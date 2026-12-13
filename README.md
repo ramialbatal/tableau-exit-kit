@@ -111,6 +111,8 @@ The tests need `pytest` and `sqlglot`:
 python -m pytest -q
 ```
 
-Not affiliated with Tableau, Salesforce or Anthropic.
+Tableau and the Tableau logo are trademarks of Salesforce. Claude and the Claude
+logo are trademarks of Anthropic. They appear here only to say which products this
+tool works with. This project is not affiliated with, or endorsed by, either company.
 
 Licence: [MIT](LICENSE).

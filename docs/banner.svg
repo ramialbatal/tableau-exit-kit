@@ -3,7 +3,9 @@
   <linearGradient id="word" gradientUnits="userSpaceOnUse" x1="622" y1="0" x2="774" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
   <linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="260" y1="0" x2="430" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
   <linearGradient id="frame" gradientUnits="userSpaceOnUse" x1="424" y1="0" x2="520" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
-  <linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3a5c"/><stop offset="1" stop-color="#141b2d"/></linearGradient>
+  <linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5673b8"/><stop offset="1" stop-color="#1c2947"/></linearGradient>
+  <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f3e5e"/><stop offset="1" stop-color="#43567f"/></linearGradient>
+  <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#79c0ff" stop-opacity="0.22"/><stop offset="1" stop-color="#79c0ff" stop-opacity="0"/></radialGradient>
   <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#79c0ff" stop-opacity="0.35"/><stop offset="1" stop-color="#79c0ff" stop-opacity="0"/></linearGradient>
 </defs>
 <rect width="1200" height="400" rx="20" fill="#0d1117"/>
@@ -14,26 +16,34 @@
 <path d="M52 331 H 724" stroke="#21262d" stroke-width="2" stroke-linecap="round"/>
 
 <!-- the charts jump out of the suitcase and head for the door -->
-<path d="M268 262 C 300 196, 372 224, 420 300" fill="none" stroke="url(#flow)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13"/>
+<path d="M268 262 C 300 196, 372 224, 416 300" fill="none" stroke="url(#flow)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13"/>
 
-<!-- Tableau: a framed chart on legs, leaving, and looking back -->
+<!-- Tableau: its mark on a card with legs, leaving in a hurry -->
 <g stroke="#30363d" stroke-width="3" stroke-linecap="round">
-  <path d="M58 232 H 84"/><path d="M50 252 H 82"/><path d="M60 272 H 84"/>
+  <path d="M56 226 H 84"/><path d="M48 246 H 82"/><path d="M58 266 H 84"/>
 </g>
 <g fill="none" stroke="#c9d1d9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M134 284 L 122 325 h -13"/>
-  <path d="M166 284 L 176 325 h -13"/>
-  <path d="M104 250 l -17 -15"/>
-  <path d="M196 256 Q 206 270 211 287"/>
+  <path d="M134 292 L 122 325 h -13"/>
+  <path d="M166 292 L 176 325 h -13"/>
+  <path d="M102 250 l -17 -15"/>
+  <path d="M198 258 Q 207 272 211 287"/>
 </g>
-<rect x="104" y="204" width="92" height="80" rx="11" fill="#161b22" stroke="#c9d1d9" stroke-width="4"/>
-<rect x="116" y="257" width="12" height="17" rx="2.5" fill="#79c0ff"/>
-<rect x="134" y="246" width="12" height="28" rx="2.5" fill="#ffa657"/>
-<rect x="152" y="253" width="12" height="21" rx="2.5" fill="#ff7b72"/>
-<rect x="170" y="240" width="12" height="34" rx="2.5" fill="#39c5cf"/>
-<circle cx="140" cy="222" r="6.5" fill="#f0f6fc"/><circle cx="163" cy="222" r="6.5" fill="#f0f6fc"/>
-<circle cx="143" cy="222" r="3" fill="#0d1117"/><circle cx="166" cy="222" r="3" fill="#0d1117"/>
-<path d="M131 211 l 12 -4 M159 207 l 12 4" stroke="#c9d1d9" stroke-width="3" stroke-linecap="round"/>
+<rect x="102" y="196" width="96" height="96" rx="18" fill="#f6f8fa"/>
+<g>
+  <path fill="#7099a6" d="M149 209.5 h2.1 v14.8 h-2.1 Z M143.1 215.9 h13.8 v2.1 h-13.8 Z"/>
+  <path fill="#eb912c" d="M130.3 216.2 h3 v21.6 h-3 Z M121.5 225.6 h20.7 v2.7 h-20.7 Z"/>
+  <path fill="#59879b" d="M166.5 216.2 h3.2 v21.6 h-3.2 Z M157.8 225.5 h20.7 v3 h-20.7 Z"/>
+  <path fill="#e8762c" d="M148 231.4 h3.9 v24.7 h-3.9 Z M138.4 241.9 h23.2 v3.8 h-23.2 Z"/>
+  <path fill="#5b6591" d="M176.4 236 h2.9 v15.7 h-2.9 Z M170.5 242.5 h14.7 v2.6 h-14.7 Z"/>
+  <path fill="#7099a6" d="M120.7 236.4 h2.1 v14.7 h-2.1 Z M114.8 242.6 h13.8 v2.2 h-13.8 Z"/>
+  <path fill="#c72035" d="M130.2 249.6 h3.2 v21.6 h-3.2 Z M121.5 258.9 h20.7 v3 h-20.7 Z"/>
+  <path fill="#1f447e" d="M166.5 249.6 h3.2 v21.6 h-3.2 Z M157.8 259 h20.7 v2.7 h-20.7 Z"/>
+  <path fill="#5b6591" d="M148.6 262.7 h2.9 v15.7 h-2.9 Z M142.7 269.3 h14.7 v2.6 h-14.7 Z"/>
+</g>
+<g fill="#79c0ff">
+  <path d="M210 196 q 5 8 0 12 q -5 -4 0 -12 Z"/>
+  <path d="M224 210 q 4 7 0 10 q -4 -3 0 -10 Z"/>
+</g>
 
 <!-- its suitcase, open -->
 <rect x="206" y="290" width="66" height="38" rx="6" fill="#2a2013" stroke="#d29922" stroke-width="3"/>
@@ -52,37 +62,35 @@
   <path d="M-11 8 L -4 0 L 3 4 L 11 -8" fill="none" stroke="#79c0ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 
-<!-- the door, lit from the other side, with one chart already through -->
-<rect x="424" y="170" width="96" height="161" rx="6" fill="url(#light)" stroke="url(#frame)" stroke-width="5"/>
-<g transform="translate(470 296) rotate(-6)">
+<!-- the exit: a lit doorway with its door swung open, and one chart already through -->
+<ellipse cx="472" cy="252" rx="112" ry="124" fill="url(#halo)"/>
+<path d="M424 331 V 180 a10 10 0 0 1 10 -10 H 510 a10 10 0 0 1 10 10 V 331 Z" fill="url(#light)"/>
+<g transform="translate(468 296) rotate(-6)">
   <path d="M-7 17 v8 M7 17 v8" stroke="#79c0ff" stroke-width="3" stroke-linecap="round"/>
   <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#0d1117" stroke="#79c0ff" stroke-width="2.5"/>
   <rect x="-11" y="-2" width="5.5" height="12" rx="1.5" fill="#79c0ff"/><rect x="-2.75" y="2" width="5.5" height="8" rx="1.5" fill="#79c0ff"/><rect x="5.5" y="-9" width="5.5" height="19" rx="1.5" fill="#79c0ff"/>
 </g>
-<path d="M520 171 L 576 190 V 346 L 520 330 Z" fill="#1c2330" stroke="#484f58" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="566" cy="266" r="4.5" fill="#e3b341"/>
-<rect x="438" y="134" width="68" height="25" rx="6" fill="#0f2d17" stroke="#56d364" stroke-width="2"/>
-<text x="473" y="152" text-anchor="middle" font-size="14" font-weight="800" letter-spacing="2" fill="#56d364">EXIT</text>
+<path d="M424 331 V 180 a10 10 0 0 1 10 -10 H 510 a10 10 0 0 1 10 10 V 331" fill="none" stroke="url(#frame)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- the door itself: two panels, an edge, a handle -->
+<path d="M523 173 L 578 195 V 350 L 523 332 Z" fill="url(#leaf)" stroke="#9fb0cf" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M532 193 L 566 206 V 256 L 532 248 Z M532 263 L 566 270 V 331 L 532 320 Z" fill="#2a3855" stroke="#7d8fb3" stroke-width="2" stroke-linejoin="round"/>
+<path d="M578 195 l 7 1.5 V 351.5 l -7 -1.5 Z" fill="#1b2438" stroke="#9fb0cf" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="572" cy="263" r="3.8" fill="#e3b341"/>
+<!-- the sign above it -->
+<path d="M446 155 V 168 M498 155 V 168" stroke="#484f58" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="418" y="120" width="108" height="40" rx="12" fill="#56d364" opacity="0.10"/>
+<rect x="425" y="126" width="94" height="28" rx="7" fill="#0f2d17" stroke="#56d364" stroke-width="2.5"/>
+<text x="460" y="146" text-anchor="middle" font-size="16" font-weight="800" letter-spacing="2" fill="#56d364">EXIT</text>
+<path d="M489 140 h 16 M499 134 l 6 6 l -6 6" fill="none" stroke="#56d364" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
 
-<!-- Claude: holding the door, waving them in -->
-<g fill="none" stroke="#f0865a" stroke-linecap="round" stroke-linejoin="round">
-  <g stroke-width="6"><path d="M626 290 V 325 h -9"/><path d="M648 290 V 325 h 9"/></g>
-  <g stroke-width="7"><path d="M612 262 Q 594 264 580 252"/><path d="M662 250 Q 682 240 690 220"/></g>
-  <g stroke-width="11">
-    <path d="M637 226 V 214"/><path d="M607 256 H 595"/><path d="M667 256 H 679"/>
-    <path d="M615.8 234.8 L 607.3 226.3"/><path d="M658.2 234.8 L 666.7 226.3"/><path d="M615.8 277.2 L 607.3 285.7"/><path d="M658.2 277.2 L 666.7 285.7"/>
-  </g>
+<!-- Claude: its symbol on its orange tile, holding the door, waving them in -->
+<g fill="none" stroke="#d97757" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke-width="6"><path d="M624 296 V 325 h -9"/><path d="M650 296 V 325 h 9"/></g>
+  <g stroke-width="7"><path d="M598 270 Q 592 268 587 258"/><path d="M677 252 Q 690 244 696 224"/></g>
 </g>
-<circle cx="637" cy="256" r="29" fill="#f0865a"/>
-<circle cx="580" cy="252" r="5.5" fill="#f0865a"/><circle cx="690" cy="220" r="5.5" fill="#f0865a"/>
-<circle cx="627" cy="250" r="4" fill="#0d1117"/><circle cx="647" cy="250" r="4" fill="#0d1117"/>
-<path d="M625 263 Q 637 274 649 263" fill="none" stroke="#0d1117" stroke-width="3.5" stroke-linecap="round"/>
-
-<!-- who is who -->
-<g font-size="15" font-weight="600" fill="#6e7681" text-anchor="middle">
-  <text x="150" y="353">Tableau</text>
-  <text x="637" y="353">Claude</text>
-</g>
+<circle cx="587" cy="257" r="5.5" fill="#d97757"/><circle cx="696" cy="224" r="5.5" fill="#d97757"/>
+<rect x="596" y="214" width="82" height="82" rx="20" fill="#d97757"/>
+<path transform="translate(610.5 228.5) scale(0.53)" fill="#ffffff" d="m19.6 66.5 19.7-11 .3-1-.3-.5h-1l-3.3-.2-11.2-.3L14 53l-9.5-.5-2.4-.5L0 49l.2-1.5 2-1.3 2.9.2 6.3.5 9.5.6 6.9.4L38 49.1h1.6l.2-.7-.5-.4-.4-.4L29 41l-10.6-7-5.6-4.1-3-2-1.5-2-.6-4.2 2.7-3 3.7.3.9.2 3.7 2.9 8 6.1L37 36l1.5 1.2.6-.4.1-.3-.7-1.1L33 25l-6-10.4-2.7-4.3-.7-2.6c-.3-1-.4-2-.4-3l3-4.2L28 0l4.2.6L33.8 2l2.6 6 4.1 9.3L47 29.9l2 3.8 1 3.4.3 1h.7v-.5l.5-7.2 1-8.7 1-11.2.3-3.2 1.6-3.8 3-2L61 2.6l2 2.9-.3 1.8-1.1 7.7L59 27.1l-1.5 8.2h.9l1-1.1 4.1-5.4 6.9-8.6 3-3.5L77 13l2.3-1.8h4.3l3.1 4.7-1.4 4.9-4.4 5.6-3.7 4.7-5.3 7.1-3.2 5.7.3.4h.7l12-2.6 6.4-1.1 7.6-1.3 3.5 1.6.4 1.6-1.4 3.4-8.2 2-9.6 2-14.3 3.3-.2.1.2.3 6.4.6 2.8.2h6.8l12.6 1 3.3 2 1.9 2.7-.3 2-5.1 2.6-6.8-1.6-16-3.8-5.4-1.3h-.8v.4l4.6 4.5 8.3 7.5L89 80.1l.5 2.4-1.3 2-1.4-.2-9.2-7-3.6-3-8-6.8h-.5v.7l1.8 2.7 9.8 14.7.5 4.5-.7 1.4-2.6 1-2.7-.6-5.8-8-6-9-4.7-8.2-.5.4-2.9 30.2-1.3 1.5-3 1.2-2.5-2-1.4-3 1.4-6.2 1.6-8 1.3-6.4 1.2-7.9.7-2.6v-.2H49L43 72l-9 12.3-7.2 7.6-1.7.7-3-1.5.3-2.8L24 86l10-12.8 6-7.9 4-4.6-.1-.5h-.3L17.2 77.4l-4.7.6-2-2 .2-3 1-1 8-5.5Z"/>
 
 <!-- dotted path on to the dashboard -->
 <path d="M706 252 L 762 252" fill="none" stroke="#6e7681" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13"/>
