@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="tableau-exit-kit: give me your Tableau workbook, I will migrate it">
+<defs>
+  <linearGradient id="word" gradientUnits="userSpaceOnUse" x1="622" y1="0" x2="774" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
+  <linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="300" y1="0" x2="760" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
+  <linearGradient id="door" gradientUnits="userSpaceOnUse" x1="560" y1="0" x2="650" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
+  <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1a2b"/><stop offset="1" stop-color="#131a2a"/></linearGradient>
+  <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#79c0ff" stop-opacity="0.35"/><stop offset="1" stop-color="#79c0ff" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1200" height="400" rx="20" fill="#0d1117"/>
+
+<text x="600" y="104" text-anchor="middle" font-size="88" font-weight="800" letter-spacing="-2.5" fill="#f0f6fc">tableau<tspan fill="#484f58">-</tspan><tspan fill="url(#word)">exit</tspan><tspan fill="#484f58">-</tspan>kit</text>
+
+<!-- the worksheets of a Tableau workbook, on the left -->
+<g font-size="20" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#c9d1d9">
+  <rect x="56" y="172" width="250" height="42" rx="21" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+  <text x="181" y="200" text-anchor="middle">Sales by Region</text>
+  <rect x="72" y="230" width="218" height="42" rx="21" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+  <text x="181" y="258" text-anchor="middle">Monthly Sales</text>
+  <rect x="72" y="288" width="218" height="42" rx="21" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+  <text x="181" y="316" text-anchor="middle">Running Total</text>
+</g>
+
+<!-- dotted paths into the exit -->
+<g fill="none" stroke="url(#flow)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13">
+  <path d="M318 193 C 420 193, 456 240, 522 248"/>
+  <path d="M302 251 L 522 251"/>
+  <path d="M302 309 C 420 309, 456 262, 522 254"/>
+</g>
+
+<!-- the exit: a door with an arrow going out -->
+<rect x="536" y="176" width="128" height="150" rx="22" fill="url(#tile)" stroke="url(#door)" stroke-width="3"/>
+<g fill="none" stroke="url(#door)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M606 212 H 582 a10 10 0 0 0 -10 10 V 280 a10 10 0 0 0 10 10 H 606"/>
+  <path d="M596 251 H 640"/>
+  <path d="M624 233 L 642 251 L 624 269"/>
+</g>
+
+<!-- dotted path out to the dashboard -->
+<path d="M678 251 L 762 251" fill="none" stroke="#6e7681" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13"/>
+
+<!-- the Claude dashboard, on the right -->
+<rect x="776" y="160" width="392" height="176" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+<text x="794" y="186" font-size="15" font-weight="600" fill="#8b949e">Sales overview</text>
+<circle cx="1113" cy="181" r="4" fill="#56d364"/>
+<text x="1123" y="186" font-size="14" fill="#56d364">live</text>
+
+<!-- tile 1: bars -->
+<rect x="792" y="198" width="112" height="124" rx="9" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<g fill="#79c0ff">
+  <rect x="806" y="282" width="13" height="28" rx="3" opacity="0.55"/>
+  <rect x="824" y="264" width="13" height="46" rx="3" opacity="0.7"/>
+  <rect x="842" y="274" width="13" height="36" rx="3" opacity="0.6"/>
+  <rect x="860" y="246" width="13" height="64" rx="3" opacity="0.85"/>
+  <rect x="878" y="254" width="13" height="56" rx="3"/>
+</g>
+
+<!-- tile 2: a line -->
+<rect x="916" y="198" width="112" height="124" rx="9" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+<path d="M928 298 L 946 284 L 964 290 L 982 266 L 1000 272 L 1016 244 V 310 H 928 Z" fill="url(#area)"/>
+<path d="M928 298 L 946 284 L 964 290 L 982 266 L 1000 272 L 1016 244" fill="none" stroke="#79c0ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1016" cy="244" r="5" fill="#0d1117" stroke="#79c0ff" stroke-width="3"/>
+
+<!-- tile 3: not migrated, and said so -->
+<rect x="1040" y="198" width="112" height="124" rx="9" fill="#17140c" stroke="#d29922" stroke-width="1.5" stroke-dasharray="6 5"/>
+<rect x="1053" y="247" width="86" height="26" rx="13" fill="#3d2c0a" stroke="#d29922" stroke-width="2"/>
+<text x="1096" y="265" text-anchor="middle" font-size="13" font-weight="700" fill="#e3b341">FLAGGED</text>
+
+<!-- checks on what moved -->
+<g stroke-width="2">
+  <circle cx="888" cy="214" r="10" fill="#0f2d17" stroke="#56d364"/>
+  <circle cx="1012" cy="214" r="10" fill="#0f2d17" stroke="#56d364"/>
+</g>
+<g fill="none" stroke="#56d364" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M883 214 l4 4 l7 -8"/>
+  <path d="M1007 214 l4 4 l7 -8"/>
+</g>
+
+<text x="600" y="376" text-anchor="middle" font-size="24" fill="#8b949e">Give me your Tableau workbook, I will migrate it.</text>
+</svg>

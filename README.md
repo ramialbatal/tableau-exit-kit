@@ -1,9 +1,22 @@
-# Tableau Exit Kit
+<div align="center">
 
-A free, open-source Claude skill that migrates Tableau dashboards to Claude
-Dashboards, for teams whose data lives in BigQuery.
+<img src="docs/banner.svg" alt="tableau-exit-kit: give me your Tableau workbook, I will migrate it" width="760">
 
-> Give me your Tableau workbook, I will migrate it.
+**A free, open-source Claude skill that migrates Tableau dashboards to Claude Dashboards,
+for teams whose data lives in BigQuery.**
+
+<sub>Also called: Tableau migration, BI migration, dashboard migration, Tableau to BigQuery SQL, Tableau workbook converter.</sub>
+
+[![CI](https://github.com/ramialbatal/tableau-exit-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ramialbatal/tableau-exit-kit/actions/workflows/ci.yml)
+[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-4b6bfb)](https://agentskills.io)
+[![Warehouse: BigQuery](https://img.shields.io/badge/warehouse-BigQuery-0969da)](#scope-of-v1)
+[![Tried on Tableau 8.2 to 2026.3](https://img.shields.io/badge/tried%20on-Tableau%208.2%20to%202026.3-8250df)](#status)
+[![Status: early](https://img.shields.io/badge/status-early-bc4c00)](#status)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+**[Status](#status) · [Use it](#use-it) · [Before you start](#before-you-start) · [What it will not do](#what-it-will-not-do) · [For developers](#for-developers)**
+
+</div>
 
 You do not need to know Python or a command line. You add the skill to
 Claude once, then give Claude your workbook in a chat.
