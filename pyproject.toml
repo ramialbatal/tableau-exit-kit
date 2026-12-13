@@ -1,0 +1,17 @@
+[project]
+name = "tableau-exit-kit"
+version = "0.1.0"
+description = "A Claude skill that migrates Tableau dashboards to Claude Dashboards, for BigQuery."
+requires-python = ">=3.11"
+dependencies = [
+    "defusedxml==0.7.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["skill/scripts"]
+testpaths = ["tests"]

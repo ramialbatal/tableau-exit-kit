@@ -1,0 +1,1308 @@
+{
+  "dashboards": [
+    {
+      "name": "Mixed",
+      "size": {
+        "maxheight": "800",
+        "maxwidth": "1200",
+        "minheight": "800",
+        "minwidth": "1200"
+      },
+      "type": null,
+      "zones": [
+        {
+          "depth": 0,
+          "direction": "vert",
+          "h": 100000,
+          "id": "1",
+          "name": null,
+          "parent": null,
+          "type": "layout-flow",
+          "w": 100000,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "depth": 1,
+          "h": 50000,
+          "id": "2",
+          "name": "By Country",
+          "parent": "1",
+          "type": "worksheet",
+          "w": 100000,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "depth": 1,
+          "h": 50000,
+          "id": "3",
+          "name": "Mystery",
+          "parent": "1",
+          "type": "worksheet",
+          "w": 100000,
+          "x": 0,
+          "y": 50000
+        },
+        {
+          "depth": 1,
+          "h": 10000,
+          "id": "4",
+          "name": null,
+          "parent": "1",
+          "type": "web",
+          "w": 100000,
+          "x": 0,
+          "y": 90000
+        }
+      ]
+    }
+  ],
+  "datasources": [
+    {
+      "action_fields": [],
+      "caption": "orders+customers",
+      "column_map": [],
+      "columns": [
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Sales",
+          "datatype": "real",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "sales",
+          "references": [],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Segment",
+          "datatype": "string",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "segment",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        }
+      ],
+      "connection": {
+        "calculations": [],
+        "class": "federated",
+        "connections": [
+          {
+            "billing_project": "demo-project",
+            "class": "bigquery",
+            "dataset": "sales",
+            "dialect": "google-sql",
+            "name": "bigquery.rel01",
+            "project": "demo-project"
+          }
+        ],
+        "published": null,
+        "relation": {
+          "name": null,
+          "relations": [
+            {
+              "connection": "bigquery.rel01",
+              "name": "orders",
+              "table": "[sales].[orders]",
+              "table_parts": [
+                "sales",
+                "orders"
+              ],
+              "type": "table"
+            },
+            {
+              "connection": "bigquery.rel01",
+              "name": "customers",
+              "table": "[sales].[customers]",
+              "table_parts": [
+                "sales",
+                "customers"
+              ],
+              "type": "table"
+            }
+          ],
+          "type": "collection"
+        }
+      },
+      "date_options": {},
+      "extract": {
+        "enabled": true,
+        "filters": [
+          {
+            "class": "categorical",
+            "column": "[segment]",
+            "context": false,
+            "field": {
+              "datasource": null,
+              "name": "segment"
+            },
+            "group": null,
+            "kind": "include",
+            "members": [
+              {
+                "raw": "\"Consumer\"",
+                "type": "string",
+                "value": "Consumer"
+              }
+            ],
+            "ui": {}
+          }
+        ]
+      },
+      "filters": [],
+      "groups": [],
+      "is_bigquery": true,
+      "metadata": [],
+      "name": "federated.rel0001",
+      "object_graph": {
+        "objects": [
+          {
+            "caption": "customers",
+            "id": "customers_B2"
+          },
+          {
+            "caption": "orders",
+            "id": "orders_A1"
+          }
+        ],
+        "relationships": 1
+      },
+      "provided_file": null,
+      "repository_id": null
+    },
+    {
+      "action_fields": [],
+      "caption": "events",
+      "column_map": [],
+      "columns": [
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Mine",
+          "datatype": "boolean",
+          "default_format": null,
+          "formula": "[user_id] = USERNAME()",
+          "functions": [
+            "USERNAME"
+          ],
+          "hidden": false,
+          "lod": [],
+          "name": "Calculation_2001",
+          "references": [
+            {
+              "name": "user_id",
+              "qualifier": null
+            }
+          ],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Detail",
+          "datatype": "real",
+          "default_format": null,
+          "formula": "{ INCLUDE [user_id] : SUM([amount]) }",
+          "functions": [
+            "SUM"
+          ],
+          "hidden": false,
+          "lod": [
+            "INCLUDE"
+          ],
+          "name": "Calculation_2002",
+          "references": [
+            {
+              "name": "user_id",
+              "qualifier": null
+            },
+            {
+              "name": "amount",
+              "qualifier": null
+            }
+          ],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Amount",
+          "datatype": "real",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "amount",
+          "references": [],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Amount (bin)",
+          "datatype": "integer",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "amount (bin)",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "ordinal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Country",
+          "datatype": "string",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "country",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "User Id",
+          "datatype": "string",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "user_id",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        }
+      ],
+      "connection": {
+        "calculations": [],
+        "class": "federated",
+        "connections": [
+          {
+            "billing_project": "demo-project",
+            "class": "bigquery",
+            "dataset": "web",
+            "dialect": "google-sql",
+            "name": "bigquery.sql01",
+            "project": "demo-project"
+          }
+        ],
+        "published": null,
+        "relation": {
+          "connection": "bigquery.sql01",
+          "name": "Custom SQL Query",
+          "parameters": [],
+          "sql_raw": "SELECT user_id, country, amount FROM `demo-project.web.events` WHERE amount >> 0",
+          "type": "text"
+        }
+      },
+      "date_options": {},
+      "extract": null,
+      "filters": [],
+      "groups": [],
+      "is_bigquery": true,
+      "metadata": [],
+      "name": "federated.sql0001",
+      "object_graph": null,
+      "provided_file": null,
+      "repository_id": null
+    },
+    {
+      "action_fields": [],
+      "caption": "budget",
+      "column_map": [],
+      "columns": [
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Budget",
+          "datatype": "real",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "budget",
+          "references": [],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Team",
+          "datatype": "string",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "team",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        }
+      ],
+      "connection": {
+        "calculations": [],
+        "class": "federated",
+        "connections": [
+          {
+            "class": "excel-direct",
+            "name": "excel-direct.x1"
+          }
+        ],
+        "published": null,
+        "relation": {
+          "connection": "excel-direct.x1",
+          "name": "Sheet1",
+          "table": "[Sheet1$]",
+          "table_parts": [
+            "Sheet1$"
+          ],
+          "type": "table"
+        }
+      },
+      "date_options": {},
+      "extract": null,
+      "filters": [],
+      "groups": [],
+      "is_bigquery": false,
+      "metadata": [],
+      "name": "federated.xls0001",
+      "object_graph": null,
+      "provided_file": null,
+      "repository_id": null
+    },
+    {
+      "action_fields": [],
+      "caption": "Sales (published)",
+      "column_map": [],
+      "columns": [
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Amount",
+          "datatype": "real",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "amount",
+          "references": [],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Team",
+          "datatype": "string",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "team",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        }
+      ],
+      "connection": {
+        "calculations": [],
+        "class": "sqlproxy",
+        "connections": [],
+        "published": {
+          "friendly_name": "Sales (published)",
+          "name": "Sales_DS",
+          "provided_file": null
+        },
+        "relation": null
+      },
+      "date_options": {},
+      "extract": null,
+      "filters": [],
+      "groups": [],
+      "is_bigquery": false,
+      "metadata": [],
+      "name": "sqlproxy.pub0001",
+      "object_graph": null,
+      "provided_file": null,
+      "repository_id": "Sales_DS"
+    }
+  ],
+  "embedded_files": [],
+  "flags": [
+    {
+      "code": "TEK-F026",
+      "detail": "USERNAME",
+      "path": "workbook/datasources/datasource[federated.sql0001]/column[Calculation_2001]",
+      "scope": {
+        "datasource": "federated.sql0001",
+        "kind": "column",
+        "name": "Calculation_2001"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-F028",
+      "detail": "INCLUDE",
+      "path": "workbook/datasources/datasource[federated.sql0001]/column[Calculation_2002]",
+      "scope": {
+        "datasource": "federated.sql0001",
+        "kind": "column",
+        "name": "Calculation_2002"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-N006",
+      "detail": "",
+      "path": "workbook/datasources/datasource[federated.sql0001]/column[Calculation_2002]",
+      "scope": {
+        "datasource": "federated.sql0001",
+        "kind": "column",
+        "name": "Calculation_2002"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-F025",
+      "detail": "bin",
+      "path": "workbook/datasources/datasource[federated.sql0001]/column[amount (bin)]/calculation",
+      "scope": {
+        "datasource": "federated.sql0001",
+        "kind": "column",
+        "name": "amount (bin)"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-N001",
+      "detail": "",
+      "path": "workbook/dashboards/dashboard[Mixed]",
+      "scope": {
+        "kind": "dashboard",
+        "name": "Mixed"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-N002",
+      "detail": "web",
+      "path": "workbook/dashboards/dashboard[Mixed]",
+      "scope": {
+        "kind": "dashboard",
+        "name": "Mixed"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-F012",
+      "detail": "2 tables",
+      "path": "workbook/datasources/datasource[federated.rel0001]/object-graph",
+      "scope": {
+        "kind": "datasource",
+        "name": "federated.rel0001"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-N003",
+      "detail": "mystery-setting",
+      "path": "workbook/datasources/datasource[federated.rel0001]/connection",
+      "scope": {
+        "kind": "datasource",
+        "name": "federated.rel0001"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-N005",
+      "detail": "",
+      "path": "workbook/datasources/datasource[federated.rel0001]/extract",
+      "scope": {
+        "kind": "datasource",
+        "name": "federated.rel0001"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-F010",
+      "detail": "excel-direct",
+      "path": "workbook/datasources/datasource[federated.xls0001]/connection",
+      "scope": {
+        "kind": "datasource",
+        "name": "federated.xls0001"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-F011",
+      "detail": "Sales_DS",
+      "path": "workbook/datasources/datasource[sqlproxy.pub0001]",
+      "scope": {
+        "kind": "datasource",
+        "name": "sqlproxy.pub0001"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-N008",
+      "detail": "1",
+      "path": "workbook/actions",
+      "scope": {
+        "kind": "workbook"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-F013",
+      "detail": "2 data sources",
+      "path": "workbook/worksheets/worksheet[Blend]",
+      "scope": {
+        "kind": "worksheet",
+        "name": "Blend"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-N004",
+      "detail": "",
+      "path": "workbook/worksheets/worksheet[By Country]/table/panes/pane",
+      "scope": {
+        "kind": "worksheet",
+        "name": "By Country"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-F001",
+      "detail": "feature-from-the-future",
+      "path": "workbook/worksheets/worksheet[Mystery]/table/view",
+      "scope": {
+        "kind": "worksheet",
+        "name": "Mystery"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-F020",
+      "detail": "pcto:sum:amount:qk",
+      "path": "workbook/worksheets/worksheet[Top Countries]/table/view/datasource-dependencies/column-instance",
+      "scope": {
+        "kind": "worksheet",
+        "name": "Top Countries"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-F021",
+      "detail": "filter rule end",
+      "path": "workbook/worksheets/worksheet[Top Countries]/table/view/filter/groupfilter",
+      "scope": {
+        "kind": "worksheet",
+        "name": "Top Countries"
+      },
+      "severity": "block"
+    }
+  ],
+  "parameters": [],
+  "provided_datasources": [],
+  "schema_version": 1,
+  "source": {
+    "file": "demo_mixed.twb",
+    "packaged": false,
+    "sha256": "sha256:e956547cbbba6719220495dfb0a7b531cdcf9b3de6a8ad3566e8e277f998b0e3"
+  },
+  "summary": {
+    "dashboards": 1,
+    "datasources": {
+      "bigquery": 2,
+      "total": 4
+    },
+    "flags": {
+      "block": 10,
+      "note": 7
+    },
+    "worksheets": {
+      "empty": 1,
+      "flagged": 6,
+      "ok": 1,
+      "total": 8
+    }
+  },
+  "tool_version": "0.1.0",
+  "workbook": {
+    "features": [],
+    "original_version": "18.1",
+    "source_build": "2024.1.1 (20241.24.0312.0932)",
+    "source_platform": "win",
+    "version": "18.1"
+  },
+  "worksheets": [
+    {
+      "aggregated": null,
+      "blocking": [],
+      "cols": {
+        "fields": [],
+        "operators": [],
+        "text": ""
+      },
+      "dashboards": [],
+      "datasources": [],
+      "fields_used": [],
+      "filters": [],
+      "hidden": false,
+      "instances": [],
+      "name": "Blank",
+      "notes": [
+        "TEK-N008"
+      ],
+      "panes": [],
+      "parameters_used": [],
+      "parse_status": "empty",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [],
+        "operators": [],
+        "text": ""
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [
+        "TEK-F010",
+        "TEK-F011",
+        "TEK-F013"
+      ],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.xls0001",
+            "name": "sum:budget:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.xls0001].[sum:budget:qk]"
+      },
+      "dashboards": [],
+      "datasources": [
+        "federated.xls0001",
+        "sqlproxy.pub0001"
+      ],
+      "fields_used": [
+        {
+          "column": "budget",
+          "datasource": "federated.xls0001"
+        },
+        {
+          "column": "team",
+          "datasource": "sqlproxy.pub0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "budget",
+          "datasource": "federated.xls0001",
+          "derivation": "Sum",
+          "name": "sum:budget:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        },
+        {
+          "column": "team",
+          "datasource": "sqlproxy.pub0001",
+          "derivation": "None",
+          "name": "none:team:nk",
+          "pivot": "key",
+          "type": "nominal"
+        }
+      ],
+      "name": "Blend",
+      "notes": [
+        "TEK-N008"
+      ],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Bar"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "flagged",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "sqlproxy.pub0001",
+            "name": "none:team:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[sqlproxy.pub0001].[none:team:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.sql0001",
+            "name": "sum:amount:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.sql0001].[sum:amount:qk]"
+      },
+      "dashboards": [
+        "Mixed"
+      ],
+      "datasources": [
+        "federated.sql0001"
+      ],
+      "fields_used": [
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001"
+        },
+        {
+          "column": "country",
+          "datasource": "federated.sql0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "country",
+          "datasource": "federated.sql0001",
+          "derivation": "None",
+          "name": "none:country:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001",
+          "derivation": "Sum",
+          "name": "sum:amount:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "By Country",
+      "notes": [
+        "TEK-N004",
+        "TEK-N008"
+      ],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Bar"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "ok",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.sql0001",
+            "name": "none:country:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.sql0001].[none:country:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [
+        "TEK-F026"
+      ],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.sql0001",
+            "name": "sum:amount:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.sql0001].[sum:amount:qk]"
+      },
+      "dashboards": [],
+      "datasources": [
+        "federated.sql0001"
+      ],
+      "fields_used": [
+        {
+          "column": "Calculation_2001",
+          "datasource": "federated.sql0001"
+        },
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001"
+        },
+        {
+          "column": "user_id",
+          "datasource": "federated.sql0001"
+        }
+      ],
+      "filters": [
+        {
+          "class": "categorical",
+          "column": "[federated.sql0001].[none:Calculation_2001:nk]",
+          "context": false,
+          "field": {
+            "datasource": "federated.sql0001",
+            "name": "none:Calculation_2001:nk"
+          },
+          "group": null,
+          "kind": "include",
+          "members": [
+            {
+              "raw": "true",
+              "type": "boolean",
+              "value": true
+            }
+          ],
+          "ui": {}
+        }
+      ],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "Calculation_2001",
+          "datasource": "federated.sql0001",
+          "derivation": "None",
+          "name": "none:Calculation_2001:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001",
+          "derivation": "Sum",
+          "name": "sum:amount:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "My Rows",
+      "notes": [
+        "TEK-N008"
+      ],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Text"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "flagged",
+      "row_level_rules": true,
+      "rows": {
+        "fields": [],
+        "operators": [],
+        "text": ""
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [
+        "TEK-F001"
+      ],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.sql0001",
+            "name": "sum:amount:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.sql0001].[sum:amount:qk]"
+      },
+      "dashboards": [
+        "Mixed"
+      ],
+      "datasources": [
+        "federated.sql0001"
+      ],
+      "fields_used": [
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001"
+        },
+        {
+          "column": "country",
+          "datasource": "federated.sql0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "country",
+          "datasource": "federated.sql0001",
+          "derivation": "None",
+          "name": "none:country:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001",
+          "derivation": "Sum",
+          "name": "sum:amount:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Mystery",
+      "notes": [
+        "TEK-N008"
+      ],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Bar"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "flagged",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.sql0001",
+            "name": "none:country:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.sql0001].[none:country:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [
+        "TEK-F011"
+      ],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "sqlproxy.pub0001",
+            "name": "sum:amount:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[sqlproxy.pub0001].[sum:amount:qk]"
+      },
+      "dashboards": [],
+      "datasources": [
+        "sqlproxy.pub0001"
+      ],
+      "fields_used": [
+        {
+          "column": "amount",
+          "datasource": "sqlproxy.pub0001"
+        },
+        {
+          "column": "team",
+          "datasource": "sqlproxy.pub0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "team",
+          "datasource": "sqlproxy.pub0001",
+          "derivation": "None",
+          "name": "none:team:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "amount",
+          "datasource": "sqlproxy.pub0001",
+          "derivation": "Sum",
+          "name": "sum:amount:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Published",
+      "notes": [
+        "TEK-N008"
+      ],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Bar"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "flagged",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "sqlproxy.pub0001",
+            "name": "none:team:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[sqlproxy.pub0001].[none:team:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [
+        "TEK-F012"
+      ],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.rel0001",
+            "name": "sum:sales:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.rel0001].[sum:sales:qk]"
+      },
+      "dashboards": [],
+      "datasources": [
+        "federated.rel0001"
+      ],
+      "fields_used": [
+        {
+          "column": "sales",
+          "datasource": "federated.rel0001"
+        },
+        {
+          "column": "segment",
+          "datasource": "federated.rel0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "segment",
+          "datasource": "federated.rel0001",
+          "derivation": "None",
+          "name": "none:segment:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.rel0001",
+          "derivation": "Sum",
+          "name": "sum:sales:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Related",
+      "notes": [
+        "TEK-N003",
+        "TEK-N005",
+        "TEK-N008"
+      ],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Bar"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "flagged",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.rel0001",
+            "name": "none:segment:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.rel0001].[none:segment:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [
+        "TEK-F020",
+        "TEK-F021"
+      ],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.sql0001",
+            "name": "pcto:sum:amount:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.sql0001].[pcto:sum:amount:qk]"
+      },
+      "dashboards": [],
+      "datasources": [
+        "federated.sql0001"
+      ],
+      "fields_used": [
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001"
+        },
+        {
+          "column": "country",
+          "datasource": "federated.sql0001"
+        }
+      ],
+      "filters": [
+        {
+          "class": "categorical",
+          "column": "[federated.sql0001].[none:country:nk]",
+          "context": false,
+          "field": {
+            "datasource": "federated.sql0001",
+            "name": "none:country:nk"
+          },
+          "function": "end",
+          "group": null,
+          "kind": "unsupported",
+          "ui": {}
+        }
+      ],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "country",
+          "datasource": "federated.sql0001",
+          "derivation": "None",
+          "name": "none:country:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "amount",
+          "datasource": "federated.sql0001",
+          "derivation": "Sum",
+          "name": "pcto:sum:amount:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Top Countries",
+      "notes": [
+        "TEK-N008"
+      ],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Bar"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "flagged",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.sql0001",
+            "name": "none:country:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.sql0001].[none:country:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    }
+  ]
+}

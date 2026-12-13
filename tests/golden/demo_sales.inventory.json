@@ -1,0 +1,1160 @@
+{
+  "dashboards": [
+    {
+      "name": "Overview",
+      "size": {
+        "maxheight": "800",
+        "maxwidth": "1200",
+        "minheight": "800",
+        "minwidth": "1200"
+      },
+      "type": null,
+      "zones": [
+        {
+          "depth": 0,
+          "h": 100000,
+          "id": "1",
+          "name": null,
+          "parent": null,
+          "type": "layout-basic",
+          "w": 100000,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "depth": 1,
+          "h": 8000,
+          "id": "2",
+          "name": null,
+          "parent": "1",
+          "type": "title",
+          "w": 100000,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "depth": 1,
+          "h": 8000,
+          "id": "3",
+          "name": null,
+          "parent": "1",
+          "text": "Demo sales overview",
+          "type": "text",
+          "w": 60000,
+          "x": 0,
+          "y": 8000
+        },
+        {
+          "depth": 1,
+          "h": 8000,
+          "id": "4",
+          "name": null,
+          "parent": "1",
+          "type": "bitmap",
+          "w": 40000,
+          "x": 60000,
+          "y": 8000
+        },
+        {
+          "depth": 1,
+          "h": 40000,
+          "id": "5",
+          "name": "Sales by Region",
+          "parent": "1",
+          "type": "worksheet",
+          "w": 50000,
+          "x": 0,
+          "y": 16000
+        },
+        {
+          "depth": 1,
+          "h": 40000,
+          "id": "6",
+          "name": "Monthly Sales",
+          "parent": "1",
+          "type": "worksheet",
+          "w": 50000,
+          "x": 50000,
+          "y": 16000
+        },
+        {
+          "depth": 1,
+          "h": 44000,
+          "id": "7",
+          "name": "Customers",
+          "parent": "1",
+          "type": "worksheet",
+          "w": 30000,
+          "x": 0,
+          "y": 56000
+        },
+        {
+          "depth": 1,
+          "h": 44000,
+          "id": "8",
+          "name": "Profit Ratio by Size",
+          "parent": "1",
+          "type": "worksheet",
+          "w": 40000,
+          "x": 30000,
+          "y": 56000
+        },
+        {
+          "depth": 1,
+          "h": 44000,
+          "id": "9",
+          "name": "Running Total",
+          "parent": "1",
+          "type": "worksheet",
+          "w": 30000,
+          "x": 70000,
+          "y": 56000
+        },
+        {
+          "depth": 1,
+          "field": {
+            "datasource": "federated.demo0001",
+            "name": "none:category:nk"
+          },
+          "h": 6000,
+          "id": "10",
+          "mode": "checkdropdown",
+          "name": "Sales by Region",
+          "parent": "1",
+          "type": "filter",
+          "w": 20000,
+          "x": 80000,
+          "y": 16000
+        },
+        {
+          "depth": 1,
+          "field": {
+            "datasource": "Parameters",
+            "name": "Parameter 1"
+          },
+          "h": 6000,
+          "id": "11",
+          "mode": "slider",
+          "name": null,
+          "parent": "1",
+          "type": "paramctrl",
+          "w": 20000,
+          "x": 80000,
+          "y": 22000
+        }
+      ]
+    }
+  ],
+  "datasources": [
+    {
+      "action_fields": [],
+      "caption": "orders (demo-project.sales)",
+      "column_map": [],
+      "columns": [
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Profit Ratio",
+          "datatype": "real",
+          "default_format": "p0.0%",
+          "formula": "SUM([profit]) / SUM([sales])",
+          "functions": [
+            "SUM"
+          ],
+          "hidden": false,
+          "lod": [],
+          "name": "Calculation_1001",
+          "references": [
+            {
+              "name": "profit",
+              "qualifier": null
+            },
+            {
+              "name": "sales",
+              "qualifier": null
+            }
+          ],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Customer Sales",
+          "datatype": "real",
+          "default_format": null,
+          "formula": "{ FIXED [customer_id] : SUM([sales]) }",
+          "functions": [
+            "SUM"
+          ],
+          "hidden": false,
+          "lod": [
+            "FIXED"
+          ],
+          "name": "Calculation_1002",
+          "references": [
+            {
+              "name": "customer_id",
+              "qualifier": null
+            },
+            {
+              "name": "sales",
+              "qualifier": null
+            }
+          ],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Order Size",
+          "datatype": "string",
+          "default_format": null,
+          "formula": "// big or small\nIF [sales] >= [Parameters].[Parameter 1] THEN \"Big\" ELSE \"Small\" END",
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "Calculation_1003",
+          "references": [
+            {
+              "name": "sales",
+              "qualifier": null
+            },
+            {
+              "name": "Parameter 1",
+              "qualifier": "Parameters"
+            }
+          ],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Region (upper)",
+          "datatype": "string",
+          "default_format": null,
+          "formula": "UPPER([region])",
+          "functions": [
+            "UPPER"
+          ],
+          "hidden": false,
+          "lod": [],
+          "name": "Calculation_1004",
+          "references": [
+            {
+              "name": "region",
+              "qualifier": null
+            }
+          ],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Running Sales",
+          "datatype": "real",
+          "default_format": null,
+          "formula": "RUNNING_SUM(SUM([sales]))",
+          "functions": [
+            "RUNNING_SUM",
+            "SUM"
+          ],
+          "hidden": false,
+          "lod": [],
+          "name": "Calculation_1005",
+          "references": [
+            {
+              "name": "sales",
+              "qualifier": null
+            }
+          ],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Category",
+          "datatype": "string",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "category",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Customer Id",
+          "datatype": "integer",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "customer_id",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "ordinal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Order Date",
+          "datatype": "date",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "order_date",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "ordinal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Profit",
+          "datatype": "real",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "profit",
+          "references": [],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [
+            {
+              "key": "\"APAC\"",
+              "value": "Asia Pacific"
+            },
+            {
+              "key": "\"EMEA\"",
+              "value": "Europe, Middle East and Africa"
+            }
+          ],
+          "auto_column": null,
+          "caption": "Region",
+          "datatype": "string",
+          "default_format": null,
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "region",
+          "references": [],
+          "role": "dimension",
+          "semantic_role": null,
+          "type": "nominal"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
+          "caption": "Sales",
+          "datatype": "real",
+          "default_format": "c\"$\"#,##0",
+          "formula": null,
+          "functions": [],
+          "hidden": false,
+          "lod": [],
+          "name": "sales",
+          "references": [],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        }
+      ],
+      "connection": {
+        "calculations": [],
+        "class": "federated",
+        "connections": [
+          {
+            "billing_project": "demo-billing",
+            "class": "bigquery",
+            "dataset": "sales",
+            "dialect": "google-sql",
+            "name": "bigquery.demo01",
+            "project": "demo-project"
+          }
+        ],
+        "published": null,
+        "relation": {
+          "connection": "bigquery.demo01",
+          "name": "orders",
+          "table": "[demo-project.sales].[orders]",
+          "table_parts": [
+            "demo-project.sales",
+            "orders"
+          ],
+          "type": "table"
+        }
+      },
+      "date_options": {
+        "start_of_week": "monday"
+      },
+      "extract": null,
+      "filters": [],
+      "groups": [],
+      "is_bigquery": true,
+      "metadata": [
+        {
+          "local_name": "category",
+          "local_type": "string",
+          "parent_name": "orders",
+          "remote_name": "category"
+        },
+        {
+          "local_name": "customer_id",
+          "local_type": "integer",
+          "parent_name": "orders",
+          "remote_name": "customer_id"
+        },
+        {
+          "local_name": "order_date",
+          "local_type": "date",
+          "parent_name": "orders",
+          "remote_name": "order_date"
+        },
+        {
+          "local_name": "order_id",
+          "local_type": "integer",
+          "parent_name": "orders",
+          "remote_name": "order_id"
+        },
+        {
+          "local_name": "profit",
+          "local_type": "real",
+          "parent_name": "orders",
+          "remote_name": "profit"
+        },
+        {
+          "local_name": "region",
+          "local_type": "string",
+          "parent_name": "orders",
+          "remote_name": "region"
+        },
+        {
+          "local_name": "sales",
+          "local_type": "real",
+          "parent_name": "orders",
+          "remote_name": "sales"
+        }
+      ],
+      "name": "federated.demo0001",
+      "object_graph": null,
+      "provided_file": null,
+      "repository_id": null
+    }
+  ],
+  "embedded_files": [],
+  "flags": [
+    {
+      "code": "TEK-N006",
+      "detail": "",
+      "path": "workbook/datasources/datasource[federated.demo0001]/column[Calculation_1004]",
+      "scope": {
+        "datasource": "federated.demo0001",
+        "kind": "column",
+        "name": "Calculation_1004"
+      },
+      "severity": "note"
+    },
+    {
+      "code": "TEK-F020",
+      "detail": "RUNNING_SUM",
+      "path": "workbook/datasources/datasource[federated.demo0001]/column[Calculation_1005]",
+      "scope": {
+        "datasource": "federated.demo0001",
+        "kind": "column",
+        "name": "Calculation_1005"
+      },
+      "severity": "block"
+    },
+    {
+      "code": "TEK-N002",
+      "detail": "bitmap",
+      "path": "workbook/dashboards/dashboard[Overview]",
+      "scope": {
+        "kind": "dashboard",
+        "name": "Overview"
+      },
+      "severity": "note"
+    }
+  ],
+  "parameters": [
+    {
+      "caption": "Big order threshold",
+      "datatype": "integer",
+      "default_format": null,
+      "domain": "range",
+      "members": [],
+      "name": "Parameter 1",
+      "range": {
+        "granularity": "50",
+        "max": "1000",
+        "min": "100"
+      },
+      "value": "500"
+    },
+    {
+      "caption": "Currency",
+      "datatype": "string",
+      "default_format": null,
+      "domain": "list",
+      "members": [
+        {
+          "alias": null,
+          "value": {
+            "raw": "\"USD\"",
+            "type": "string",
+            "value": "USD"
+          }
+        },
+        {
+          "alias": null,
+          "value": {
+            "raw": "\"EUR\"",
+            "type": "string",
+            "value": "EUR"
+          }
+        }
+      ],
+      "name": "Parameter 2",
+      "range": null,
+      "value": "\"USD\""
+    }
+  ],
+  "provided_datasources": [],
+  "schema_version": 1,
+  "source": {
+    "file": "demo_sales.twb",
+    "packaged": false,
+    "sha256": "sha256:6eec65e532bf5c18fd1318bc244342b6de33ca3b91f4aedeb3c0bfacbbdb5e7f"
+  },
+  "summary": {
+    "dashboards": 1,
+    "datasources": {
+      "bigquery": 1,
+      "total": 1
+    },
+    "flags": {
+      "block": 1,
+      "note": 2
+    },
+    "worksheets": {
+      "empty": 0,
+      "flagged": 1,
+      "ok": 5,
+      "total": 6
+    }
+  },
+  "tool_version": "0.1.0",
+  "workbook": {
+    "features": [
+      "ObjectModelEncapsulateLegacy",
+      "SchemaViewerObjectModel"
+    ],
+    "original_version": "18.1",
+    "source_build": "2024.1.1 (20241.24.0312.0932)",
+    "source_platform": "mac",
+    "version": "18.1"
+  },
+  "worksheets": [
+    {
+      "aggregated": true,
+      "blocking": [],
+      "cols": {
+        "fields": [],
+        "operators": [],
+        "text": ""
+      },
+      "dashboards": [
+        "Overview"
+      ],
+      "datasources": [
+        "federated.demo0001"
+      ],
+      "fields_used": [
+        {
+          "column": "customer_id",
+          "datasource": "federated.demo0001"
+        }
+      ],
+      "filters": [],
+      "hidden": true,
+      "instances": [
+        {
+          "column": "customer_id",
+          "datasource": "federated.demo0001",
+          "derivation": "CountD",
+          "name": "ctd:customer_id:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Customers",
+      "notes": [],
+      "panes": [
+        {
+          "encodings": [
+            {
+              "channel": "text",
+              "field": {
+                "datasource": "federated.demo0001",
+                "name": "ctd:customer_id:qk"
+              }
+            }
+          ],
+          "mark": "Text"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "ok",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [],
+        "operators": [],
+        "text": ""
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "avg:Calculation_1002:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[avg:Calculation_1002:qk]"
+      },
+      "dashboards": [],
+      "datasources": [
+        "federated.demo0001"
+      ],
+      "fields_used": [
+        {
+          "column": "Calculation_1002",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "category",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "customer_id",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.demo0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "Calculation_1002",
+          "datasource": "federated.demo0001",
+          "derivation": "Avg",
+          "name": "avg:Calculation_1002:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        },
+        {
+          "column": "category",
+          "datasource": "federated.demo0001",
+          "derivation": "None",
+          "name": "none:category:nk",
+          "pivot": "key",
+          "type": "nominal"
+        }
+      ],
+      "name": "Loose Sheet",
+      "notes": [],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Automatic"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "ok",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "none:category:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[none:category:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "tmn:order_date:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[tmn:order_date:qk]"
+      },
+      "dashboards": [
+        "Overview"
+      ],
+      "datasources": [
+        "federated.demo0001"
+      ],
+      "fields_used": [
+        {
+          "column": "order_date",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "region",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.demo0001"
+        }
+      ],
+      "filters": [
+        {
+          "class": "quantitative",
+          "column": "[federated.demo0001].[none:order_date:qk]",
+          "context": false,
+          "field": {
+            "datasource": "federated.demo0001",
+            "name": "none:order_date:qk"
+          },
+          "group": null,
+          "included_values": "in-range",
+          "kind": "range",
+          "max": "#2025-12-31#",
+          "min": "#2025-01-01#",
+          "ui": {}
+        },
+        {
+          "class": "categorical",
+          "column": "[federated.demo0001].[none:region:nk]",
+          "context": true,
+          "field": {
+            "datasource": "federated.demo0001",
+            "name": "none:region:nk"
+          },
+          "group": null,
+          "kind": "exclude",
+          "members": [
+            {
+              "raw": "\"LATAM\"",
+              "type": "string",
+              "value": "LATAM"
+            }
+          ],
+          "ui": {}
+        }
+      ],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "order_date",
+          "datasource": "federated.demo0001",
+          "derivation": "None",
+          "name": "none:order_date:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        },
+        {
+          "column": "region",
+          "datasource": "federated.demo0001",
+          "derivation": "None",
+          "name": "none:region:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.demo0001",
+          "derivation": "Sum",
+          "name": "sum:sales:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        },
+        {
+          "column": "order_date",
+          "datasource": "federated.demo0001",
+          "derivation": "Month-Trunc",
+          "name": "tmn:order_date:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Monthly Sales",
+      "notes": [],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Line"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "ok",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "sum:sales:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[sum:sales:qk]"
+      },
+      "shared_filters": [],
+      "slices": [
+        {
+          "datasource": "federated.demo0001",
+          "name": "none:order_date:qk"
+        },
+        {
+          "datasource": "federated.demo0001",
+          "name": "none:region:nk"
+        }
+      ],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "usr:Calculation_1001:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[usr:Calculation_1001:qk]"
+      },
+      "dashboards": [
+        "Overview"
+      ],
+      "datasources": [
+        "federated.demo0001"
+      ],
+      "fields_used": [
+        {
+          "column": "Calculation_1001",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "Calculation_1003",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "profit",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.demo0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "Calculation_1003",
+          "datasource": "federated.demo0001",
+          "derivation": "None",
+          "name": "none:Calculation_1003:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "Calculation_1001",
+          "datasource": "federated.demo0001",
+          "derivation": "User",
+          "name": "usr:Calculation_1001:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Profit Ratio by Size",
+      "notes": [],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Bar"
+        }
+      ],
+      "parameters_used": [
+        "Parameter 1"
+      ],
+      "parse_status": "ok",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "none:Calculation_1003:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[none:Calculation_1003:nk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [
+        "TEK-F020"
+      ],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "tmn:order_date:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[tmn:order_date:qk]"
+      },
+      "dashboards": [
+        "Overview"
+      ],
+      "datasources": [
+        "federated.demo0001"
+      ],
+      "fields_used": [
+        {
+          "column": "Calculation_1005",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "order_date",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.demo0001"
+        }
+      ],
+      "filters": [],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "order_date",
+          "datasource": "federated.demo0001",
+          "derivation": "Month-Trunc",
+          "name": "tmn:order_date:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        },
+        {
+          "column": "Calculation_1005",
+          "datasource": "federated.demo0001",
+          "derivation": "User",
+          "name": "usr:Calculation_1005:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Running Total",
+      "notes": [],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Line"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "flagged",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "usr:Calculation_1005:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[usr:Calculation_1005:qk]"
+      },
+      "shared_filters": [],
+      "slices": [],
+      "sorts": [],
+      "title": null
+    },
+    {
+      "aggregated": true,
+      "blocking": [],
+      "cols": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "sum:sales:qk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[sum:sales:qk]"
+      },
+      "dashboards": [
+        "Overview"
+      ],
+      "datasources": [
+        "federated.demo0001"
+      ],
+      "fields_used": [
+        {
+          "column": "category",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "region",
+          "datasource": "federated.demo0001"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.demo0001"
+        }
+      ],
+      "filters": [
+        {
+          "class": "categorical",
+          "column": "[federated.demo0001].[none:category:nk]",
+          "context": false,
+          "field": {
+            "datasource": "federated.demo0001",
+            "name": "none:category:nk"
+          },
+          "group": null,
+          "kind": "include",
+          "members": [
+            {
+              "raw": "\"Furniture\"",
+              "type": "string",
+              "value": "Furniture"
+            },
+            {
+              "raw": "\"Technology\"",
+              "type": "string",
+              "value": "Technology"
+            }
+          ],
+          "ui": {}
+        }
+      ],
+      "hidden": false,
+      "instances": [
+        {
+          "column": "category",
+          "datasource": "federated.demo0001",
+          "derivation": "None",
+          "name": "none:category:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "region",
+          "datasource": "federated.demo0001",
+          "derivation": "None",
+          "name": "none:region:nk",
+          "pivot": "key",
+          "type": "nominal"
+        },
+        {
+          "column": "sales",
+          "datasource": "federated.demo0001",
+          "derivation": "Sum",
+          "name": "sum:sales:qk",
+          "pivot": "key",
+          "type": "quantitative"
+        }
+      ],
+      "name": "Sales by Region",
+      "notes": [],
+      "panes": [
+        {
+          "encodings": [],
+          "mark": "Automatic"
+        }
+      ],
+      "parameters_used": [],
+      "parse_status": "ok",
+      "row_level_rules": false,
+      "rows": {
+        "fields": [
+          {
+            "datasource": "federated.demo0001",
+            "name": "none:region:nk"
+          }
+        ],
+        "operators": [],
+        "text": "[federated.demo0001].[none:region:nk]"
+      },
+      "shared_filters": [],
+      "slices": [
+        {
+          "datasource": "federated.demo0001",
+          "name": "none:category:nk"
+        }
+      ],
+      "sorts": [],
+      "title": "Sales by region"
+    }
+  ]
+}

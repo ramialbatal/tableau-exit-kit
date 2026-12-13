@@ -1,0 +1,213 @@
+"""Forms found in workbooks exported from Tableau.
+
+Each case here copies the shape of something seen in Tableau's own public
+sample files (see samples/SOURCES.md), rewritten with synthetic names, so the
+suite does not depend on the downloaded files.
+"""
+
+import pytest
+
+from exitkit import loader, parse
+
+from conftest import ROOT
+
+NS = "xmlns:user='http://www.tableausoftware.com/xml/user'"
+OBJ = "__tableau_internal_object_id__"
+
+
+def book(tmp_path, *, columns="", ds_extra="", conn_extra="", deps="", view_extra="",
+         table_extra="", rows="[ds].[none:a:nk]", cols="[ds].[sum:n:qk]"):
+    xml = f"""<workbook {NS} version='18.1'><datasources>
+<datasource name='ds' inline='true'>
+  <connection class='federated'><named-connections><named-connection name='bq'>
+    <connection class='bigquery' CATALOG='p' schema='s' connection-dialect='google-sql'/>
+  </named-connection></named-connections>
+  <relation connection='bq' name='t' table='[s].[t]' type='table'/>{conn_extra}</connection>
+  <column name='[a]' datatype='string' role='dimension' type='nominal'/>
+  <column name='[n]' datatype='integer' role='measure' type='quantitative'/>
+  {columns}{ds_extra}
+</datasource></datasources>
+<worksheets><worksheet name='W'><table><view>
+  <datasources><datasource name='ds'/></datasources>
+  <datasource-dependencies datasource='ds'>
+    <column-instance column='[a]' derivation='None' name='[none:a:nk]' pivot='key' type='nominal'/>
+    <column-instance column='[n]' derivation='Sum' name='[sum:n:qk]' pivot='key' type='quantitative'/>
+    {deps}
+  </datasource-dependencies>{view_extra}
+  <aggregation value='true'/></view>
+  <panes><pane><mark class='Automatic'/></pane></panes>
+  <rows>{rows}</rows><cols>{cols}</cols>{table_extra}
+</table></worksheet></worksheets></workbook>"""
+    path = tmp_path / "w.twb"
+    path.write_text(xml, encoding="utf-8")
+    inv = parse.build_inventory(loader.load(path))
+    return inv, inv["worksheets"][0]
+
+
+def test_baseline_is_clean(tmp_path):
+    inv, ws = book(tmp_path)
+    assert ws["parse_status"] == "ok" and inv["flags"] == []
+
+
+def test_table_row_count_field(tmp_path):
+    """Since 2020.2 each table has a count field with an extra name in front."""
+    inv, ws = book(
+        tmp_path,
+        columns=f"<_.fcp.ObjectModelTableType.true...column caption='t' datatype='table' "
+                f"name='[{OBJ}].[t_ABC123]' role='measure' type='quantitative'/>"
+                f"<column name='[Calculation_1]' datatype='real' role='measure' type='quantitative'>"
+                f"<calculation class='tableau' formula='SUM([n]) / COUNT([{OBJ}].[t_ABC123])'/></column>",
+        deps=f"<column-instance column='[{OBJ}].[t_ABC123]' derivation='Count' "
+             f"name='[{OBJ}].[cnt:t_ABC123:qk]' pivot='key' type='quantitative'/>"
+             f"<column-instance column='[Calculation_1]' derivation='User' "
+             f"name='[usr:Calculation_1:qk]' pivot='key' type='quantitative'/>",
+        rows=f"[ds].[{OBJ}].[cnt:t_ABC123:qk]", cols="[ds].[usr:Calculation_1:qk]")
+    assert ws["parse_status"] == "ok", inv["flags"]
+    assert ws["rows"]["fields"] == [{"datasource": "ds", "name": "cnt:t_ABC123:qk"}]
+    assert {"datasource": "ds", "column": "t_ABC123"} in ws["fields_used"]
+
+
+def test_number_of_records_field(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        columns="<column datatype='integer' name='[Number of Records]' role='measure' "
+                "type='quantitative' user:auto-column='numrec'>"
+                "<calculation class='tableau' formula='1'/></column>",
+        conn_extra="<calculations><calculation column='[Number of Records]' formula='1'/></calculations>",
+        deps="<column-instance column='[Number of Records]' derivation='Sum' "
+             "name='[sum:Number of Records:qk]' pivot='key' type='quantitative'/>",
+        cols="[ds].[sum:Number of Records:qk]")
+    assert ws["parse_status"] == "ok", inv["flags"]
+
+
+def test_connection_calculation_gives_a_field_its_formula(tmp_path):
+    """In real files the field often has no formula of its own."""
+    inv, ws = book(
+        tmp_path,
+        conn_extra="<calculations><calculation column='[Number of Records]' formula='1'/></calculations>",
+        deps="<column datatype='integer' name='[Number of Records]' role='measure' type='quantitative'/>"
+             "<column-instance column='[Number of Records]' derivation='Sum' "
+             "name='[sum:Number of Records:qk]' pivot='key' type='quantitative'/>",
+        cols="[ds].[sum:Number of Records:qk]")
+    assert ws["parse_status"] == "ok", inv["flags"]
+    col = next(c for c in inv["datasources"][0]["columns"] if c["name"] == "Number of Records")
+    assert col["formula"] == "1"
+
+
+def test_connection_calculation_that_disagrees_is_flagged(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        columns="<column datatype='integer' name='[x]' role='measure' type='quantitative'>"
+                "<calculation class='tableau' formula='1'/></column>",
+        conn_extra="<calculations><calculation column='[x]' formula='2'/></calculations>",
+        deps="<column-instance column='[x]' derivation='Sum' name='[sum:x:qk]' "
+             "pivot='key' type='quantitative'/>",
+        cols="[ds].[sum:x:qk]")
+    assert ws["blocking"] == ["TEK-F002"]
+
+
+def test_dashboard_action_link_is_not_a_set(tmp_path):
+    """Tableau adds a hidden group per dashboard action. It is not a set the
+    author made, and the filter on it is left out with a note."""
+    inv, ws = book(
+        tmp_path,
+        ds_extra="<group caption='Action (A)' hidden='true' name='[Action (A)]' "
+                 "name-style='unqualified' user:auto-column='sheet_link'>"
+                 "<groupfilter function='level-members' level='[a]'/></group>",
+        view_extra="<filter class='categorical' column='[ds].[Action (A)]'>"
+                   "<groupfilter function='level-members' level='[a]' "
+                   "user:ui-action-filter='[Action1]' user:ui-enumeration='all' "
+                   "user:ui-marker='enumerate'/></filter>"
+                   "<slices><column>[ds].[Action (A)]</column></slices>")
+    assert ws["parse_status"] == "ok", inv["flags"]
+    assert ws["notes"] == ["TEK-N010"]
+    assert ws["filters"][0]["kind"] == "action"
+    assert inv["datasources"][0]["action_fields"] == ["Action (A)"]
+
+
+def test_set_is_flagged_once_as_a_set(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        ds_extra="<group caption='MySet' name='[MySet]' name-style='unqualified' "
+                 "user:ui-builder='filter-group'><groupfilter function='member' "
+                 "level='[a]' member='&quot;x&quot;'/></group>",
+        deps="<column-instance column='[MySet]' derivation='InOut' name='[io:MySet:nk]' "
+             "pivot='key' type='nominal'/>",
+        rows="[ds].[io:MySet:nk]")
+    assert ws["blocking"] == ["TEK-F022", "TEK-F025"]      # and not "missing field"
+
+
+def test_subtotals_are_a_note_and_pages_block(tmp_path):
+    _, ws = book(tmp_path, table_extra="<subtotals><column>[ds].[none:a:nk]</column></subtotals>")
+    assert ws["parse_status"] == "ok" and ws["notes"] == ["TEK-N011"]
+    _, ws = book(tmp_path, table_extra="<pages><column>[ds].[none:a:nk]</column></pages>"
+                                       "<page-trail-options enabled='true'/>")
+    assert ws["blocking"] == ["TEK-F031"]
+
+
+def test_sorts_are_recorded_and_do_not_block(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        view_extra="<manual-sort column='[ds].[none:a:nk]' direction='ASC'><dictionary>"
+                   "<bucket>\"b\"</bucket><bucket>\"a\"</bucket></dictionary></manual-sort>"
+                   "<shelf-sorts><shelf-sort-v2 dimension-to-sort='[ds].[none:a:nk]' "
+                   "direction='DESC' measure-to-sort-by='[ds].[sum:n:qk]' shelf='rows'/></shelf-sorts>"
+                   "<sort class='computed' column='[ds].[none:a:nk]' direction='DESC' "
+                   "using='[ds].[sum:n:qk]'/>")
+    assert ws["parse_status"] == "ok", inv["flags"]
+    assert [s["kind"] for s in ws["sorts"]] == ["manual-sort", "shelf-sort-v2", "sort"]
+    assert ws["sorts"][0]["order"] == ['"b"', '"a"']
+
+
+@pytest.mark.parametrize("value, blocked", [("false", []), ("true", ["TEK-F002"])])
+def test_scope_isolation(tmp_path, value, blocked):
+    _, ws = book(
+        tmp_path,
+        columns=f"<column name='[c]' datatype='real' role='measure' type='quantitative'>"
+                f"<calculation class='tableau' formula='SUM([n])' scope-isolation='{value}'/></column>",
+        deps="<column-instance column='[c]' derivation='User' name='[usr:c:qk]' "
+             "pivot='key' type='quantitative'/>",
+        cols="[ds].[usr:c:qk]")
+    assert ws["blocking"] == blocked
+
+
+def test_table_calculation_inside_a_calculation(tmp_path):
+    _, ws = book(
+        tmp_path,
+        columns="<column name='[c]' datatype='real' role='measure' type='quantitative'>"
+                "<calculation class='tableau' formula='SUM([n])'>"
+                "<table-calc ordering-type='Rows'/></calculation></column>",
+        deps="<column-instance column='[c]' derivation='User' name='[usr:c:qk]' "
+             "pivot='key' type='quantitative'/>",
+        cols="[ds].[usr:c:qk]")
+    assert ws["blocking"] == ["TEK-F020"]
+
+
+def test_cosmetic_parts_seen_in_real_files_are_skipped(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        ds_extra="<field-sort-info field-sort-order-type='custom-order'/>"
+                 "<extract count='-1' enabled='false' units='records' user-specific='false'/>",
+        conn_extra="<refresh increment-key='' incremental-updates='false'/>",
+        columns="<column name='[r]' datatype='string' role='dimension' type='nominal' "
+                "aggregate-role-from='[a]'/>"
+                "<column name='[u]' datatype='integer' role='measure' type='quantitative' "
+                "user:unnamed='W'><calculation class='tableau' formula='SUM([n])'/></column>")
+    assert ws["parse_status"] == "ok"
+    assert [f["code"] for f in inv["flags"]] == ["TEK-N006"]     # [u] is unused
+
+
+# --- the downloaded files themselves, when they are present -------------------------
+
+SAMPLES = ROOT / "samples"
+REAL = sorted(p for p in SAMPLES.rglob("*") if p.suffix.lower() in (".twb", ".twbx")) \
+    if SAMPLES.is_dir() else []
+
+
+@pytest.mark.skipif(not REAL, reason="samples/ is not downloaded (see samples/SOURCES.md)")
+@pytest.mark.parametrize("path", REAL, ids=lambda p: p.name)
+def test_real_workbook_has_no_part_the_parser_does_not_know(path):
+    inv = parse.build_inventory(loader.load(path))
+    unknown = [(f["code"], f["detail"]) for f in inv["flags"]
+               if f["code"] in ("TEK-F001", "TEK-F002", "TEK-F030")]
+    assert unknown == []

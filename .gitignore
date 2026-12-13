@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+out/
+# Downloaded sample workbooks are not redistributed. Only the list of sources is kept.
+samples/*
+!samples/SOURCES.md

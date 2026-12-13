@@ -1,0 +1,170 @@
+"""The fixed catalogue of error codes (DESIGN.md section 15).
+
+Every stop and every flag has one code, one sentence for the user and one
+action. Scripts report codes. Claude relays them and never works around one.
+
+Kinds:
+  stop   nothing is built (section 13)
+  block  the worksheet that owns the item is not migrated
+  note   the item is left out or changed, the worksheet still migrates
+  bug    the skill itself failed
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Code:
+    code: str
+    kind: str
+    message: str
+    action: str
+
+
+_CODES = [
+    # --- stops -----------------------------------------------------------
+    Code("TEK-S001", "stop", "The file could not be opened.",
+         "Check the path and that the file still exists, then run again."),
+    Code("TEK-S002", "stop", "The file is not a Tableau workbook or data source.",
+         "Give a .twb or .twbx workbook, or a .tds or .tdsx data source."),
+    Code("TEK-S003", "stop", "The packaged file is damaged or unsafe to open.",
+         "Export the workbook again from Tableau."),
+    Code("TEK-S004", "stop", "The package does not hold exactly one workbook or data source.",
+         "Export the workbook again from Tableau as a single .twbx file."),
+    Code("TEK-S005", "stop", "The workbook XML is damaged and cannot be read.",
+         "Export the workbook again from Tableau."),
+    Code("TEK-S006", "stop", "The file declares XML entities or a document type, which Tableau files never do.",
+         "Do not use this file. Export the workbook again from Tableau."),
+    Code("TEK-S007", "stop", "The file is larger or more deeply nested than the limits allow.",
+         "Split the workbook, or raise the limit if you trust the file."),
+    Code("TEK-S008", "stop", "The XML is not a Tableau workbook or data source.",
+         "Give a file exported from Tableau."),
+    Code("TEK-S009", "stop", "No data source in this workbook points at BigQuery.",
+         "This version migrates BigQuery sources only. The sources found are listed in the inventory."),
+    # --- blocks ----------------------------------------------------------
+    Code("TEK-F001", "block", "The workbook holds a part this version does not understand.",
+         "Report the part named in the detail so a handler can be added."),
+    Code("TEK-F002", "block", "A known part carries a setting this version does not understand.",
+         "Report the setting named in the detail so a handler can be added."),
+    Code("TEK-F010", "block", "The data source is not BigQuery.",
+         "Move the data to BigQuery, or rebuild these charts by hand."),
+    Code("TEK-F011", "block", "The data source is published on Tableau Server and its file was not provided.",
+         "Download the data source from Tableau Server (.tds or .tdsx) and run again with it."),
+    Code("TEK-F012", "block", "The data source uses relationships between tables.",
+         "Not migrated in this version. Replace the relationship with a join or a custom SQL query."),
+    Code("TEK-F013", "block", "The worksheet blends more than one data source.",
+         "Not migrated in this version. Combine the sources in one query."),
+    Code("TEK-F014", "block", "The connection runs initial SQL.",
+         "Not migrated. Move what the initial SQL does into the tables or a view."),
+    Code("TEK-F015", "block", "The connection uses BigQuery legacy SQL.",
+         "Switch the connection to standard SQL in Tableau and export again."),
+    Code("TEK-F016", "block", "The data source combines tables in a way this version does not migrate.",
+         "Unions and pivots are not migrated. Use a custom SQL query."),
+    Code("TEK-F020", "block", "The worksheet uses a table calculation.",
+         "Not migrated in this version (running totals, rank, percent of total)."),
+    Code("TEK-F021", "block", "The worksheet uses a filter kind this version does not migrate.",
+         "Top N, conditional and wildcard filters are not migrated."),
+    Code("TEK-F022", "block", "A field is aggregated or split in a way this version does not migrate.",
+         "The detail names the aggregation."),
+    Code("TEK-F023", "block", "The worksheet uses Measure Names or Measure Values.",
+         "Not migrated in this version."),
+    Code("TEK-F024", "block", "The worksheet is a map.",
+         "Maps are not migrated in this version."),
+    Code("TEK-F025", "block", "The worksheet uses a set, a bin or a group.",
+         "Not migrated in this version. A calculated field with CASE can replace a group."),
+    Code("TEK-F026", "block", "The worksheet depends on who is viewing it (a user filter or user function).",
+         "The dashboard is Blocked until BigQuery row access policies replace this rule."),
+    Code("TEK-F027", "block", "A calculated field passes raw SQL to the database.",
+         "Not migrated. Rewrite the field with Tableau functions."),
+    Code("TEK-F028", "block", "A calculated field uses INCLUDE or EXCLUDE.",
+         "Not migrated in this version. FIXED is supported."),
+    Code("TEK-F029", "block", "The worksheet draws more than one measure axis.",
+         "Charts with several measures side by side, or on two axes, are not migrated in this version."),
+    Code("TEK-F030", "block", "The worksheet refers to a data source or field that is not in the workbook.",
+         "Open the workbook in Tableau, fix the broken reference and export again."),
+    Code("TEK-F031", "block", "The worksheet uses the Pages shelf.",
+         "Not migrated in this version. Use a filter in place of the page control."),
+    # --- notes -----------------------------------------------------------
+    Code("TEK-N001", "note", "Phone and tablet layouts are ignored.",
+         "The default layout is used."),
+    Code("TEK-N002", "note", "A dashboard object is left out.",
+         "Images, web pages and extensions are not migrated."),
+    Code("TEK-N003", "note", "The connection has settings that were not read.",
+         "Only their names are listed. Values are never copied."),
+    Code("TEK-N004", "note", "A reference line is left out.",
+         "Add it by hand on the new dashboard if needed."),
+    Code("TEK-N005", "note", "The data source is an extract. It is migrated as a live query.",
+         "Numbers will come from live data, not from the last extract refresh."),
+    Code("TEK-N006", "note", "A calculated field is not used by any worksheet.",
+         "It is not translated."),
+    Code("TEK-N007", "note", "A custom SQL query contains parameters.",
+         "Each one must be a kind of filter the dashboard supports, or the query is flagged later."),
+    Code("TEK-N008", "note", "Dashboard actions are not migrated.",
+         "Charts migrate without the click-to-filter behaviour."),
+    Code("TEK-N009", "note", "A story is not migrated.",
+         "Its sheets and dashboards are migrated on their own."),
+    Code("TEK-N010", "note", "A filter set by a dashboard action is left out.",
+         "The chart shows the unfiltered state."),
+    Code("TEK-N011", "note", "Totals and subtotals are left out.",
+         "The other numbers are unchanged. Add totals by hand on the new dashboard if needed."),
+    # --- bugs ------------------------------------------------------------
+    Code("TEK-B001", "bug", "The skill failed in a way it should not.",
+         "This is a bug in the skill. Report the code and the step. Do not write the missing output by hand."),
+    Code("TEK-B002", "bug", "A file written by the skill does not pass its own checks.",
+         "This is a bug in the skill. Report the code and the step. Do not edit the file by hand."),
+]
+
+CATALOGUE: dict[str, Code] = {c.code: c for c in _CODES}
+assert len(CATALOGUE) == len(_CODES), "duplicate error code"
+
+
+class StopError(Exception):
+    """Raised to stop the run with a catalogue code. Never carries data values."""
+
+    def __init__(self, code: str, detail: str = ""):
+        assert CATALOGUE[code].kind == "stop", code
+        super().__init__(f"{code} {detail}".strip())
+        self.code = code
+        self.detail = detail
+
+
+class BugError(Exception):
+    """Raised when the skill's own output is wrong."""
+
+    def __init__(self, code: str, detail: str = ""):
+        assert CATALOGUE[code].kind == "bug", code
+        super().__init__(f"{code} {detail}".strip())
+        self.code = code
+        self.detail = detail
+
+
+def describe(code: str, detail: str = "") -> dict:
+    c = CATALOGUE[code]
+    return {"code": c.code, "kind": c.kind, "message": c.message,
+            "action": c.action, "detail": detail}
+
+
+def render_markdown() -> str:
+    """The catalogue as references/error-codes.md. A test keeps them in step."""
+    titles = {"stop": "Stops", "block": "Blocks", "note": "Notes", "bug": "Bugs"}
+    intro = {
+        "stop": "Nothing is built.",
+        "block": "The worksheet that owns the item is not migrated.",
+        "note": "The item is left out or changed. The worksheet still migrates.",
+        "bug": "The skill itself failed. Claude reports it and does not work around it.",
+    }
+    out = ["# Error codes", "",
+           "Generated from `skill/scripts/exitkit/errors.py`. Do not edit by hand.", ""]
+    for kind in ("stop", "block", "note", "bug"):
+        out += [f"## {titles[kind]}", "", intro[kind], "",
+                "| Code | What it means | What to do |", "|---|---|---|"]
+        out += [f"| {c.code} | {c.message} | {c.action} |"
+                for c in _CODES if c.kind == kind]
+        out.append("")
+    return "\n".join(out)
+
+
+if __name__ == "__main__":
+    print(render_markdown(), end="")

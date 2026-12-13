@@ -1,0 +1,1215 @@
+"""Stage 2: read a workbook into an inventory.
+
+This parser is an allowlist (DESIGN.md principle 2). Every element it accepts
+has a handler here. An element or setting with no handler is flagged, and the
+flag blocks the worksheets that depend on it. Nothing is guessed.
+
+Three things can happen to a child element:
+  handled   a handler reads it
+  IGNORE    it only changes how things look, so it is skipped on purpose
+  flagged   everything else (TEK-F001)
+
+Secrets: connection settings are read by name from a short list. Usernames,
+servers and tokens are never copied, not even into a flag's detail.
+"""
+
+from __future__ import annotations
+
+import re
+
+from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, formula
+from .errors import CATALOGUE, BugError, StopError
+
+USER_NS = "{http://www.tableausoftware.com/xml/user}"
+XML_NS = "{http://www.w3.org/XML/1998/namespace}"
+
+# Newer Tableau versions write some elements and attributes twice, once for
+# readers that know a feature and once for those that do not, as
+# "_.fcp.<Feature>.true...<name>" and "_.fcp.<Feature>.false...<name>".
+_FCP = re.compile(r"^_\.fcp\.([A-Za-z0-9_]+)\.(true|false)\.\.\.(.+)$")
+
+IGNORE = object()
+WORKBOOK = {"kind": "workbook"}
+
+# Since Tableau 2020.2 each table has a row-count field, written with this
+# extra name in front: [datasource].[__tableau_internal_object_id__].[...].
+OBJECT_ID = "__tableau_internal_object_id__"
+
+SUPPORTED_DERIVATIONS = frozenset({
+    "None", "Sum", "Avg", "Min", "Max", "Count", "CountD", "User",
+    "Year", "Quarter", "Month", "Day",
+    "Year-Trunc", "Quarter-Trunc", "Month-Trunc", "Week-Trunc", "Day-Trunc",
+})
+MEASURE_NAMES_FIELDS = frozenset({":Measure Names", "Multiple Values"})
+GENERATED_GEO_FIELDS = frozenset({
+    "Latitude (generated)", "Longitude (generated)", "Geometry (generated)",
+})
+MAP_MARKS = frozenset({"Multipolygon"})
+ENCODING_CHANNELS = frozenset({
+    "color", "size", "text", "lod", "tooltip", "shape", "path",
+})
+
+DATASOURCE_ATTRS = frozenset({
+    "name", "caption", "inline", "version", "hasconnection", "formatted-name",
+    "source-platform",
+})
+COLUMN_ATTRS = frozenset({
+    "name", "caption", "datatype", "role", "type", "aggregation",
+    "default-format", "hidden", "param-domain-type", "value", "semantic-role",
+    "datatype-customized",
+    "alias",                # a parameter's display text for its current value
+    "user:auto-column",     # "numrec": Tableau's own Number of Records field
+    "user:unnamed",         # a calculation typed straight onto a shelf
+    "aggregate-role-from",  # a geographic role built from another field
+})
+INSTANCE_ATTRS = frozenset({"column", "derivation", "name", "pivot", "type"})
+RELATION_ATTRS = frozenset({"type", "name", "table", "connection", "join"})
+FILTER_ATTRS = frozenset({
+    "class", "column", "context", "filter-group", "included-values",
+    "first-period", "last-period", "period-type", "period-type-v2",
+    "include-future", "include-null",
+})
+GROUPFILTER_ATTRS = frozenset({
+    "function", "level", "member", "from", "to", "count", "end", "units",
+    "expression", "user:op",
+})
+EXTRACT_ATTRS = frozenset({"enabled", "count", "units", "object-id", "id", "user-specific"})
+
+# BigQuery connection settings. The first set is read. The second is known
+# and never read. Anything else is reported by name only (TEK-N003).
+BQ_READ = frozenset({
+    "class", "CATALOG", "EXECCATALOG", "project", "schema",
+    "connection-dialect", "one-time-sql",
+})
+BQ_NEVER_READ = frozenset({
+    "authentication", "username", "password", "server", "server-oauth",
+    "workgroup-auth-mode", "REDIRECT_URI", "SCOPE",
+    "odbc-connect-string-extras", "query-band-spec", "port", "dbname",
+    "name", "caption", "table", "sslmode",
+})
+
+ZONE_CONTAINERS = frozenset({"layout-basic", "layout-flow"})
+ZONE_KNOWN = frozenset({
+    "worksheet", "container", "filter", "paramctrl", "text", "title", "empty",
+    "color", "size", "shape", "map", "highlighter",
+}) | ZONE_CONTAINERS
+ZONE_LEFT_OUT = frozenset({"bitmap", "web", "dashboard-object", "extension"})
+
+
+# --------------------------------------------------------------------------
+# Reading names
+# --------------------------------------------------------------------------
+
+def _name(raw: str) -> str:
+    if raw.startswith(USER_NS):
+        return "user:" + raw[len(USER_NS):]
+    if raw.startswith(XML_NS):
+        return "xml:" + raw[len(XML_NS):]
+    return raw
+
+
+def _split_fcp(raw: str):
+    m = _FCP.match(raw)
+    return (m.group(3), m.group(2) == "true") if m else (raw, None)
+
+
+def tag(el) -> str:
+    return _split_fcp(_name(el.tag))[0]
+
+
+def kids(el) -> list:
+    """Child elements as (tag, element). Where both forms of a feature-prefixed
+    tag are present, the ".true..." form wins."""
+    named = [(c, *_split_fcp(_name(c.tag))) for c in el if isinstance(c.tag, str)]
+    has_true = {base for _, base, variant in named if variant is True}
+    return [(base, c) for c, base, variant in named
+            if not (variant is False and base in has_true)]
+
+
+def attrs(el) -> dict:
+    plain, on, off = {}, {}, {}
+    for k, v in el.attrib.items():
+        base, variant = _split_fcp(_name(k))
+        (on if variant is True else off if variant is False else plain)[base] = v
+    return {**off, **plain, **on}
+
+
+def bracket_parts(s: str) -> list:
+    """"[a].[b]" -> ["a", "b"]. "]]" inside brackets is a literal "]"."""
+    parts, i = [], 0
+    while i < len(s or ""):
+        if s[i] == "[":
+            j, buf = i + 1, []
+            while j < len(s):
+                if s[j] == "]":
+                    if j + 1 < len(s) and s[j + 1] == "]":
+                        buf.append("]")
+                        j += 2
+                        continue
+                    break
+                buf.append(s[j])
+                j += 1
+            parts.append("".join(buf))
+            i = j + 1
+        else:
+            i += 1
+    return parts
+
+
+def unbracket(s: str | None) -> str | None:
+    if s is None:
+        return None
+    parts = bracket_parts(s)
+    return parts[-1] if parts else s
+
+
+def _ref(parts: list) -> dict | None:
+    if not parts:
+        return None
+    if len(parts) >= 2 and parts[-2] == OBJECT_ID:
+        return {"datasource": parts[-3] if len(parts) >= 3 else None, "name": parts[-1]}
+    if len(parts) == 1:
+        return {"datasource": None, "name": parts[0]}
+    return {"datasource": parts[-2], "name": parts[-1]}
+
+
+def field_ref(s: str | None) -> dict | None:
+    """"[datasource].[instance]" -> {"datasource", "name"}."""
+    return _ref(bracket_parts(s or ""))
+
+
+def shelf(text: str) -> dict:
+    """A rows or cols shelf: its fields in order, and the operators between them."""
+    text = text or ""
+    fields, operators, chain = [], set(), []
+    joined, i = False, 0
+
+    def flush():
+        if chain:
+            fields.append(_ref(list(chain)))
+            chain.clear()
+
+    while i < len(text):
+        c = text[i]
+        if c == "[":
+            j = i + 1
+            while j < len(text):
+                if text[j] == "]":
+                    if text[j + 1:j + 2] == "]":
+                        j += 2
+                        continue
+                    break
+                j += 1
+            name = bracket_parts(text[i:j + 1])[0] if j < len(text) else text[i + 1:]
+            if not joined:
+                flush()
+            chain.append(name)
+            joined = False
+            i = j + 1
+        elif c == "." and chain and text[i + 1:i + 2] == "[":
+            joined = True
+            i += 1
+        else:
+            if c in "/*+":
+                operators.add(c)
+            flush()
+            joined = False
+            i += 1
+    flush()
+    return {"text": text, "fields": fields, "operators": sorted(operators)}
+
+
+_MEMBER_NUMBER = re.compile(r"-?\d+(\.\d+)?([eE][+-]?\d+)?")
+
+
+def member(raw: str | None) -> dict:
+    """A filter value as Tableau writes it. Numbers stay text, to keep every digit."""
+    raw = raw or ""
+    if raw == "%null%":
+        return {"raw": raw, "type": "null", "value": None}
+    if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+        return {"raw": raw, "type": "string", "value": raw[1:-1]}
+    if len(raw) >= 3 and raw[0] == "#" and raw[-1] == "#":
+        return {"raw": raw, "type": "date", "value": raw[1:-1]}
+    if raw in ("true", "false"):
+        return {"raw": raw, "type": "boolean", "value": raw == "true"}
+    if _MEMBER_NUMBER.fullmatch(raw):
+        return {"raw": raw, "type": "number", "value": raw}
+    return {"raw": raw, "type": "unknown", "value": raw}
+
+
+def _int(s):
+    try:
+        return int(s)
+    except (TypeError, ValueError):
+        return None
+
+
+# --------------------------------------------------------------------------
+# The parser
+# --------------------------------------------------------------------------
+
+class Parser:
+    def __init__(self):
+        self.flags: list = []
+
+    # -- flags and the allowlist --------------------------------------------
+
+    def flag(self, code: str, scope: dict, path: str, detail: str = "") -> None:
+        self.flags.append({"code": code, "severity": CATALOGUE[code].kind,
+                           "scope": dict(scope), "path": path, "detail": detail})
+
+    def take(self, el, known, scope, path, also=()) -> dict:
+        """The element's settings. One this parser does not know is flagged."""
+        a = attrs(el)
+        for k in sorted(a):
+            if k not in known and k not in also and not k.startswith("xml:"):
+                self.flag("TEK-F002", scope, path, f"{tag(el)}@{k}")
+        return a
+
+    def each(self, el, spec: dict, scope, path) -> None:
+        """Run the handler for each child. A child with no handler is flagged."""
+        for t, child in kids(el):
+            handler = spec.get(t)
+            if handler is None:
+                self.flag("TEK-F001", scope, path, t)
+            elif handler is not IGNORE:
+                handler(child)
+
+    # -- workbook -------------------------------------------------------------
+
+    def workbook(self, root) -> dict:
+        a = attrs(root)
+        st = {
+            "workbook": {
+                "version": a.get("version"),
+                "original_version": a.get("original-version"),
+                "source_build": a.get("source-build"),
+                "source_platform": a.get("source-platform"),
+                "features": [],
+            },
+            "datasources": [], "parameters": [], "worksheets": [],
+            "dashboards": [], "shared_views": [], "hidden_sheets": [],
+        }
+        p = "workbook"
+
+        def manifest(el):
+            st["workbook"]["features"] = sorted({t for t, _ in kids(el)})
+
+        def datasources(el):
+            self.each(el, {"datasource": lambda d: self._datasource(d, st, p + "/datasources")},
+                      WORKBOOK, p + "/datasources")
+
+        def worksheets(el):
+            self.each(el, {"worksheet": lambda w: st["worksheets"].append(
+                self._worksheet(w, p + "/worksheets"))}, WORKBOOK, p + "/worksheets")
+
+        def dashboards(el):
+            self.each(el, {"dashboard": lambda d: st["dashboards"].append(
+                self._dashboard(d, p + "/dashboards"))}, WORKBOOK, p + "/dashboards")
+
+        def windows(el):
+            for t, w in kids(el):
+                if t != "window":
+                    self.flag("TEK-F001", WORKBOOK, p + "/windows", t)
+                    continue
+                wa = attrs(w)
+                if wa.get("hidden") == "true" and wa.get("name"):
+                    st["hidden_sheets"].append(wa["name"])
+
+        def actions(el):
+            if kids(el):
+                self.flag("TEK-N008", WORKBOOK, p + "/actions", str(len(kids(el))))
+
+        def shared_views(el):
+            self.each(el, {"shared-view": lambda v: st["shared_views"].append(
+                self._shared_view(v, p + "/shared-views"))}, WORKBOOK, p + "/shared-views")
+
+        self.each(root, {
+            "document-format-change-manifest": manifest,
+            "preferences": IGNORE, "repository-location": IGNORE,
+            "thumbnails": IGNORE, "mapsources": IGNORE, "style": IGNORE,
+            "style-theme": IGNORE,      # the workbook's colour theme
+            "external": IGNORE,         # embedded custom shape images
+            "datasources": datasources, "worksheets": worksheets,
+            "dashboards": dashboards, "windows": windows, "actions": actions,
+            "shared-views": shared_views,
+        }, WORKBOOK, p)
+        return st
+
+    # -- data sources -----------------------------------------------------------
+
+    def _datasource(self, el, st: dict, path: str, provided_file: str | None = None):
+        a0 = attrs(el)
+        name = a0.get("name") or a0.get("formatted-name") or ""
+        scope = {"kind": "datasource", "name": name}
+        p = f"{path}/datasource[{name}]"
+        a = self.take(el, DATASOURCE_ATTRS, scope, p)
+
+        if name == "Parameters" and a.get("hasconnection") == "false":
+            self.each(el, {
+                "column": lambda c: st["parameters"].append(self._parameter(c, p)),
+                "aliases": IGNORE, "layout": IGNORE, "style": IGNORE,
+                "semantic-values": IGNORE, "folders-common": IGNORE,
+            }, scope, p)
+            return None
+
+        ds = {
+            "name": name, "caption": a.get("caption"),
+            "connection": {"class": None, "connections": [], "relation": None,
+                           "published": None, "calculations": []},
+            "columns": [], "metadata": [], "column_map": [],
+            "extract": None, "filters": [], "object_graph": None,
+            "date_options": {}, "groups": [], "action_fields": [],
+            "provided_file": provided_file,
+            "repository_id": None,
+        }
+
+        def group(g):
+            ga = attrs(g)
+            gname = unbracket(ga.get("name")) or ""
+            if ga.get("user:auto-column") == "sheet_link":
+                # Not a set or a group the author made. Tableau adds one of
+                # these for each dashboard action and tooltip link.
+                ds["action_fields"].append(gname)
+                return
+            ds["groups"].append(gname)
+            self.flag("TEK-F025", {"kind": "column", "datasource": name, "name": gname},
+                      p + "/group", "group or set")
+
+        def date_options(d):
+            da = self.take(d, {"start-of-week", "fiscal-year-start"}, scope, p + "/date-options")
+            ds["date_options"] = {k.replace("-", "_"): v for k, v in sorted(da.items())}
+
+        def repository(r):
+            # Only the published name. The server address is never read.
+            ds["repository_id"] = attrs(r).get("id")
+
+        self.each(el, {
+            "connection": lambda c: self._connection(c, ds, scope, p + "/connection"),
+            "column": lambda c: ds["columns"].append(self._column(c, name, p)),
+            "extract": lambda x: self._extract(x, ds, scope, p + "/extract"),
+            "filter": lambda f: ds["filters"].append(self._filter(f, scope, p + "/filter")),
+            "group": group,
+            "object-graph": lambda g: self._object_graph(g, ds, scope, p + "/object-graph"),
+            "date-options": date_options,
+            "repository-location": repository,
+            "aliases": IGNORE, "layout": IGNORE, "style": IGNORE,
+            "semantic-values": IGNORE, "folders-common": IGNORE, "folder": IGNORE,
+            "drill-paths": IGNORE, "default-sorts": IGNORE,
+            "field-sort-info": IGNORE,  # the order of fields in the data pane
+            "document-format-change-manifest": IGNORE,  # in data source files
+            "datasource-dependencies": IGNORE, "column-instance": IGNORE,
+        }, scope, p)
+
+        st["datasources"].append(ds)
+        return ds
+
+    def _connection(self, el, ds: dict, scope, p: str) -> None:
+        a = attrs(el)
+        cls = a.get("class", "")
+        conn = ds["connection"]
+        conn["class"] = cls
+        body = {
+            "relation": lambda r: conn.update(relation=self._relation(r, scope, p + "/relation")),
+            "metadata-records": lambda m: self._metadata(m, ds, scope, p + "/metadata-records"),
+            "cols": lambda c: self._column_map(c, ds, scope, p + "/cols"),
+            "calculations": lambda c: self._connection_calculations(c, ds, scope, p + "/calculations"),
+            "refresh": IGNORE,          # the history of extract refreshes
+        }
+        if cls == "federated":
+            def named(ncs):
+                for t, nc in kids(ncs):
+                    if t != "named-connection":
+                        self.flag("TEK-F001", scope, p + "/named-connections", t)
+                        continue
+                    nc_name = attrs(nc).get("name")
+                    for t2, inner in kids(nc):
+                        if t2 != "connection":
+                            self.flag("TEK-F001", scope, p + "/named-connections", t2)
+                            continue
+                        conn["connections"].append(self._inner_connection(inner, nc_name, scope, p))
+            self.each(el, {"named-connections": named, **body}, scope, p)
+        elif cls == "bigquery":
+            conn["connections"].append(self._inner_connection(el, None, scope, p))
+            self.each(el, body, scope, p)
+        elif cls == "sqlproxy":
+            conn["published"] = {"name": a.get("dbname"),
+                                 "friendly_name": a.get("server-ds-friendly-name")}
+        else:
+            conn["connections"].append({"name": None, "class": cls})
+            self.flag("TEK-F010", scope, p, cls)
+
+    def _inner_connection(self, el, nc_name, scope, p: str) -> dict:
+        a = attrs(el)
+        cls = a.get("class", "")
+        out = {"name": nc_name, "class": cls}
+        if cls != "bigquery":
+            self.flag("TEK-F010", scope, p, cls)
+            return out
+        unknown = sorted(k for k in a if k not in BQ_READ and k not in BQ_NEVER_READ)
+        if unknown:
+            self.flag("TEK-N003", scope, p, ", ".join(unknown))
+        out.update({
+            "project": a.get("CATALOG") or a.get("project"),
+            "billing_project": a.get("EXECCATALOG"),
+            "dataset": a.get("schema"),
+            "dialect": a.get("connection-dialect"),
+        })
+        if (a.get("one-time-sql") or "").strip():
+            self.flag("TEK-F014", scope, p)
+        if a.get("connection-dialect") not in (None, "", "google-sql"):
+            self.flag("TEK-F015", scope, p, a.get("connection-dialect"))
+        return out
+
+    def _relation(self, el, scope, p: str) -> dict:
+        a = self.take(el, RELATION_ATTRS, scope, p)
+        typ = a.get("type", "")
+        r = {"type": typ, "name": a.get("name")}
+        if typ == "table":
+            r.update(table=a.get("table"), table_parts=bracket_parts(a.get("table") or ""),
+                     connection=a.get("connection"))
+            self.each(el, {"columns": IGNORE}, scope, p)
+        elif typ == "text":
+            # Kept exactly as stored. Tableau writes "<<" and ">>" for literal
+            # angle brackets here; stage 4 decodes them.
+            sql = el.text or ""
+            params = sorted(set(re.findall(r"<(\[Parameters\]\.\[[^\]]+\])>", sql)))
+            r.update(sql_raw=sql, connection=a.get("connection"), parameters=params)
+            if params:
+                self.flag("TEK-N007", scope, p, str(len(params)))
+            self.each(el, {"columns": IGNORE}, scope, p)
+        elif typ == "join":
+            r.update(join=a.get("join"), clauses=[], relations=[])
+            self.each(el, {
+                "clause": lambda c: r["clauses"].append(self._clause(c, scope, p + "/clause")),
+                "relation": lambda c: r["relations"].append(self._relation(c, scope, p + "/relation")),
+            }, scope, p)
+        elif typ == "collection":
+            r["relations"] = []
+            self.each(el, {"relation": lambda c: r["relations"].append(
+                self._relation(c, scope, p + "/relation"))}, scope, p)
+        else:
+            self.flag("TEK-F016", scope, p, typ)
+        return r
+
+    def _clause(self, el, scope, p: str) -> dict:
+        a = self.take(el, {"type"}, scope, p)
+        out = {"type": a.get("type"), "expressions": []}
+        self.each(el, {"expression": lambda e: out["expressions"].append(
+            self._expression(e, scope, p))}, scope, p)
+        return out
+
+    def _expression(self, el, scope, p: str) -> dict:
+        a = self.take(el, {"op"}, scope, p + "/expression")
+        out = {"op": a.get("op"), "args": []}
+        self.each(el, {"expression": lambda e: out["args"].append(
+            self._expression(e, scope, p))}, scope, p + "/expression")
+        return out
+
+    def _metadata(self, el, ds: dict, scope, p: str) -> None:
+        keep = {"remote-name", "local-name", "parent-name", "local-type", "object-id"}
+        for t, rec in kids(el):
+            if t != "metadata-record":
+                self.flag("TEK-F001", scope, p, t)
+                continue
+            if attrs(rec).get("class") != "column":
+                continue
+            row = {k.replace("-", "_"): (c.text or "").strip()
+                   for k, c in kids(rec) if k in keep}
+            for k in ("local_name", "parent_name", "object_id"):
+                if k in row:
+                    row[k] = unbracket(row[k])
+            ds["metadata"].append(row)
+
+    def _column_map(self, el, ds: dict, scope, p: str) -> None:
+        def one(m):
+            a = self.take(m, {"key", "value"}, scope, p + "/map")
+            ds["column_map"].append({"column": unbracket(a.get("key")),
+                                     "source": bracket_parts(a.get("value") or "")})
+        self.each(el, {"map": one}, scope, p)
+
+    def _connection_calculations(self, el, ds: dict, scope, p: str) -> None:
+        def one(c):
+            a = self.take(c, {"column", "formula"}, scope, p)
+            ds["connection"]["calculations"].append(
+                {"column": unbracket(a.get("column")), "formula": a.get("formula")})
+        self.each(el, {"calculation": one}, scope, p)
+
+    def _extract(self, el, ds: dict, scope, p: str) -> None:
+        a = self.take(el, EXTRACT_ATTRS, scope, p)
+        if a.get("user-specific") not in (None, "false"):
+            self.flag("TEK-F002", scope, p, "extract@user-specific")
+        ex = {"enabled": a.get("enabled") == "true", "filters": []}
+        # The extract's own connection points at the embedded data file. It is
+        # never opened and nothing about it is read.
+        self.each(el, {
+            "connection": IGNORE, "refresh": IGNORE,
+            "filter": lambda f: ex["filters"].append(self._filter(f, scope, p + "/filter")),
+        }, scope, p)
+        ds["extract"] = ex
+
+    def _object_graph(self, el, ds: dict, scope, p: str) -> None:
+        objects, relationships = [], []
+
+        def read_objects(o):
+            for t, c in kids(o):
+                if t == "object":
+                    ca = attrs(c)
+                    objects.append({"id": ca.get("id"), "caption": ca.get("caption")})
+                else:
+                    self.flag("TEK-F001", scope, p + "/objects", t)
+
+        def read_relationships(r):
+            relationships.extend(c for t, c in kids(r) if t == "relationship")
+
+        self.each(el, {"objects": read_objects, "relationships": read_relationships}, scope, p)
+        ds["object_graph"] = {
+            "objects": sorted(objects, key=lambda o: (o["id"] or "", o["caption"] or "")),
+            "relationships": len(relationships),
+        }
+        if len(objects) > 1 or relationships:
+            self.flag("TEK-F012", scope, p, f"{len(objects)} tables")
+
+    # -- columns and parameters ---------------------------------------------------
+
+    def _column(self, el, ds_name: str, p: str) -> dict:
+        name = unbracket(attrs(el).get("name")) or ""
+        scope = {"kind": "column", "datasource": ds_name, "name": name}
+        pp = f"{p}/column[{name}]"
+        a = self.take(el, COLUMN_ATTRS, scope, pp)
+        col = {
+            "name": name, "caption": a.get("caption"), "datatype": a.get("datatype"),
+            "role": a.get("role"), "type": a.get("type"),
+            "aggregation": a.get("aggregation"), "default_format": a.get("default-format"),
+            "hidden": a.get("hidden") == "true", "semantic_role": a.get("semantic-role"),
+            "auto_column": a.get("user:auto-column"),
+            "formula": None, "functions": [], "references": [], "lod": [],
+            "aliases": [],
+        }
+
+        def calculation(c):
+            cls = attrs(c).get("class", "")
+            if cls in ("bin", "categorical-bin"):
+                self.flag("TEK-F025", scope, pp + "/calculation", cls)
+                return
+            if cls != "tableau":
+                self.flag("TEK-F001", scope, pp + "/calculation", f"calculation class {cls}")
+                return
+            ca = self.take(c, {"class", "formula", "scope-isolation"}, scope, pp + "/calculation")
+            if ca.get("scope-isolation") not in (None, "false"):
+                # Only "false" has been seen, on ordinary calculations.
+                self.flag("TEK-F002", scope, pp + "/calculation", "calculation@scope-isolation")
+            col["formula"] = ca.get("formula") or ""
+            self._scan_formula(col, scope, pp)
+            self.each(c, {"table-calc": lambda _t: self.flag(
+                "TEK-F020", scope, pp + "/calculation", "table calculation")},
+                scope, pp + "/calculation")
+
+        def aliases(al):
+            def one(x):
+                xa = self.take(x, {"key", "value"}, scope, pp + "/aliases")
+                col["aliases"].append({"key": xa.get("key"), "value": xa.get("value")})
+            self.each(al, {"alias": one}, scope, pp + "/aliases")
+            col["aliases"].sort(key=lambda x: (x["key"] or "", x["value"] or ""))
+
+        self.each(el, {"calculation": calculation, "aliases": aliases, "desc": IGNORE},
+                  scope, pp)
+        return col
+
+    def _scan_formula(self, col: dict, scope, pp: str) -> None:
+        s = formula.scan(col["formula"])
+        col["functions"] = list(s.functions)
+        col["references"] = [{"qualifier": q, "name": n} for q, n in s.fields]
+        col["lod"] = list(s.lod)
+        fns = set(s.functions)
+        hit = sorted(fns & formula.TABLE_CALC_FUNCTIONS)
+        if hit:
+            self.flag("TEK-F020", scope, pp, ", ".join(hit))
+        hit = sorted(fns & formula.USER_FUNCTIONS)
+        if hit:
+            self.flag("TEK-F026", scope, pp, ", ".join(hit))
+        hit = sorted(f for f in fns if f.startswith("RAWSQL"))
+        if hit:
+            self.flag("TEK-F027", scope, pp, ", ".join(hit))
+        hit = sorted(set(s.lod) & {"INCLUDE", "EXCLUDE"})
+        if hit:
+            self.flag("TEK-F028", scope, pp, ", ".join(hit))
+
+    def _parameter(self, el, p: str) -> dict:
+        name = unbracket(attrs(el).get("name")) or ""
+        scope = {"kind": "column", "datasource": "Parameters", "name": name}
+        pp = f"{p}/column[{name}]"
+        a = self.take(el, COLUMN_ATTRS, scope, pp)
+        par = {"name": name, "caption": a.get("caption"), "datatype": a.get("datatype"),
+               "domain": a.get("param-domain-type"), "value": a.get("value"),
+               "default_format": a.get("default-format"), "range": None, "members": []}
+
+        def rng(r):
+            ra = self.take(r, {"min", "max", "granularity"}, scope, pp + "/range")
+            par["range"] = {k: ra.get(k) for k in ("min", "max", "granularity")}
+
+        def members(ms):
+            def one(m):
+                ma = self.take(m, {"value", "alias"}, scope, pp + "/members")
+                par["members"].append({"value": member(ma.get("value")), "alias": ma.get("alias")})
+            self.each(ms, {"member": one}, scope, pp + "/members")
+
+        # A parameter's "calculation" only repeats its current value.
+        self.each(el, {"calculation": IGNORE, "range": rng, "members": members,
+                       "aliases": IGNORE, "desc": IGNORE}, scope, pp)
+        return par
+
+    # -- filters ------------------------------------------------------------------
+
+    def _filter(self, el, scope, p: str) -> dict:
+        a = attrs(el)
+        ui = {k: a[k] for k in sorted(a) if k.startswith("user:ui-")}
+        self.take(el, FILTER_ATTRS, scope, p, also=ui)
+        cls = a.get("class", "")
+        f = {"class": cls, "column": a.get("column"), "field": field_ref(a.get("column")),
+             "context": a.get("context") == "true", "group": a.get("filter-group"),
+             "ui": ui, "kind": "unsupported"}
+        if cls == "categorical":
+            roots = []
+            self.each(el, {"groupfilter": roots.append}, scope, p)
+            if len(roots) == 1:
+                f.update(self._groupfilter(roots[0], scope, p + "/groupfilter"))
+            else:
+                self.flag("TEK-F021", scope, p, f"{len(roots)} rules in one filter")
+        elif cls == "quantitative":
+            f.update(kind="range", included_values=a.get("included-values"), min=None, max=None)
+            self.each(el, {"min": lambda m: f.update(min=(m.text or "").strip()),
+                           "max": lambda m: f.update(max=(m.text or "").strip())}, scope, p)
+        elif cls == "relative-date":
+            f.update(kind="relative_date",
+                     period_type=a.get("period-type-v2") or a.get("period-type"),
+                     first_period=a.get("first-period"), last_period=a.get("last-period"),
+                     include_future=a.get("include-future"), include_null=a.get("include-null"))
+            self.each(el, {}, scope, p)
+        else:
+            self.flag("TEK-F021", scope, p, f"filter class {cls}")
+        return f
+
+    def _groupfilter(self, el, scope, p: str) -> dict:
+        a = attrs(el)
+        ui = {k for k in a if k.startswith("user:ui-")}
+        self.take(el, GROUPFILTER_ATTRS, scope, p, also=ui)
+        fn = a.get("function", "")
+        children = [c for t, c in kids(el) if t == "groupfilter"]
+        for t, _ in kids(el):
+            if t != "groupfilter":
+                self.flag("TEK-F001", scope, p, t)
+
+        if "user:ui-action-filter" in a:
+            self.flag("TEK-N010", scope, p)
+            return {"kind": "action"}
+        if fn == "member" and not children:
+            m = member(a.get("member"))
+            if m["type"] == "unknown":
+                self.flag("TEK-F021", scope, p, "a filter value in a form not understood")
+            return {"kind": "include", "members": [m]}
+        if fn == "level-members" and not children:
+            return {"kind": "all"}
+        if fn == "union" and children:
+            members = []
+            for c in children:
+                inner = self._groupfilter(c, scope, p)
+                if inner.get("kind") != "include":
+                    return {"kind": "unsupported", "function": fn}
+                members.extend(inner["members"])
+            return {"kind": "include",
+                    "members": sorted(members, key=lambda m: m["raw"])}
+        if fn == "except" and len(children) == 2 \
+                and attrs(children[0]).get("function") == "level-members":
+            self.take(children[0], GROUPFILTER_ATTRS, scope, p,
+                      also={k for k in attrs(children[0]) if k.startswith("user:ui-")})
+            inner = self._groupfilter(children[1], scope, p)
+            if inner.get("kind") == "include":
+                return {"kind": "exclude", "members": inner["members"]}
+            return {"kind": "unsupported", "function": fn}
+        self.flag("TEK-F021", scope, p, f"filter rule {fn}")
+        return {"kind": "unsupported", "function": fn}
+
+    # -- worksheets ---------------------------------------------------------------
+
+    def _view(self, el, scope, p: str) -> dict:
+        view = {"datasources": [], "instances": [], "dependency_columns": [],
+                "filters": [], "slices": [], "aggregated": None, "sorts": []}
+
+        def datasources(d):
+            def one(x):
+                xa = self.take(x, {"name", "caption"}, scope, p + "/datasources")
+                view["datasources"].append(xa.get("name"))
+            self.each(d, {"datasource": one}, scope, p + "/datasources")
+
+        def dependencies(d):
+            ds_name = self.take(d, {"datasource"}, scope, p + "/datasource-dependencies").get("datasource")
+            dp = p + "/datasource-dependencies"
+
+            def instance(ci):
+                ca = self.take(ci, INSTANCE_ATTRS, scope, dp + "/column-instance")
+                inst = {"datasource": ds_name, "name": unbracket(ca.get("name")),
+                        "column": unbracket(ca.get("column")),
+                        "derivation": ca.get("derivation"), "type": ca.get("type"),
+                        "pivot": ca.get("pivot")}
+                self.each(ci, {"table-calc": lambda _t: self.flag(
+                    "TEK-F020", scope, dp + "/column-instance", inst["name"] or "")},
+                    scope, dp + "/column-instance")
+                if inst["derivation"] not in SUPPORTED_DERIVATIONS:
+                    self.flag("TEK-F022", scope, dp + "/column-instance",
+                              str(inst["derivation"]))
+                view["instances"].append(inst)
+
+            self.each(d, {
+                "column": lambda c: view["dependency_columns"].append(
+                    (ds_name, self._column(c, ds_name or "", "workbook/datasources/datasource[%s]" % ds_name))),
+                "column-instance": instance,
+            }, scope, dp)
+
+        def slices(s):
+            self.each(s, {"column": lambda c: view["slices"].append(field_ref(c.text or ""))},
+                      scope, p + "/slices")
+
+        def aggregation(g):
+            view["aggregated"] = self.take(g, {"value"}, scope, p + "/aggregation").get("value") == "true"
+
+        def sort(s):
+            # Sorting changes the order of what is shown, never a number.
+            view["sorts"].append({"kind": tag(s),
+                                  "settings": {k: v for k, v in sorted(attrs(s).items())},
+                                  "order": [b.text or "" for b in s.iter("bucket")]})
+
+        def shelf_sorts(ss):
+            for _t, c in kids(ss):
+                sort(c)
+
+        self.each(el, {
+            "datasources": datasources, "datasource-dependencies": dependencies,
+            "filter": lambda f: view["filters"].append(self._filter(f, scope, p + "/filter")),
+            "slices": slices, "aggregation": aggregation,
+            "sort": sort, "manual-sort": sort, "shelf-sorts": shelf_sorts,
+            "mapsources": IGNORE,
+        }, scope, p)
+        return view
+
+    def _shared_view(self, el, path: str) -> dict:
+        name = attrs(el).get("name") or ""
+        scope = {"kind": "datasource", "name": name}
+        p = f"{path}/shared-view[{name}]"
+        self.take(el, {"name"}, scope, p)
+        view = self._view(el, scope, p)
+        view["datasource"] = name
+        return view
+
+    def _worksheet(self, el, path: str) -> dict:
+        name = attrs(el).get("name") or ""
+        scope = {"kind": "worksheet", "name": name}
+        p = f"{path}/worksheet[{name}]"
+        self.take(el, {"name"}, scope, p)
+        ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
+              "cols": shelf(""), "panes": []}
+
+        def table(t):
+            tp = p + "/table"
+            self.each(t, {
+                "view": lambda v: ws.update(view=self._view(v, scope, tp + "/view")),
+                "style": IGNORE,
+                "panes": lambda ps: self._panes(ps, ws, scope, tp + "/panes"),
+                "rows": lambda r: ws.update(rows=shelf(r.text or "")),
+                "cols": lambda c: ws.update(cols=shelf(c.text or "")),
+                "subtotals": lambda _s: self.flag("TEK-N011", scope, tp),
+                "pages": lambda _p: self.flag("TEK-F031", scope, tp),
+                "page-trail-options": IGNORE,
+            }, scope, tp)
+
+        def layout_options(lo):
+            text = "".join(r.text or "" for r in lo.iter("run")).strip()
+            ws["title"] = text or None
+
+        self.each(el, {"table": table, "layout-options": layout_options,
+                       "simple-id": IGNORE, "repository-location": IGNORE}, scope, p)
+        return ws
+
+    def _panes(self, el, ws: dict, scope, p: str) -> None:
+        panes = []
+        self.each(el, {"pane": panes.append}, scope, p)
+        if len(panes) > 1:
+            self.flag("TEK-F029", scope, p, f"{len(panes)} panes")
+        for pane in panes:
+            ws["panes"].append(self._pane(pane, scope, p + "/pane"))
+
+    def _pane(self, el, scope, p: str) -> dict:
+        out = {"mark": None, "encodings": []}
+
+        def mark(m):
+            out["mark"] = self.take(m, {"class"}, scope, p + "/mark").get("class")
+
+        def encodings(e):
+            for t, c in kids(e):
+                if t not in ENCODING_CHANNELS:
+                    self.flag("TEK-F001", scope, p + "/encodings", t)
+                    continue
+                ca = self.take(c, {"column"}, scope, p + "/encodings")
+                out["encodings"].append({"channel": t, "field": field_ref(ca.get("column"))})
+
+        self.each(el, {
+            "view": IGNORE, "style": IGNORE, "customized-tooltip": IGNORE,
+            "customized-label": IGNORE, "mark": mark, "encodings": encodings,
+            "reference-line": lambda _r: self.flag("TEK-N004", scope, p),
+        }, scope, p)
+        return out
+
+    # -- dashboards -----------------------------------------------------------------
+    # A dashboard is layout. Its zones do not change any number, so zone
+    # settings are read by name and the rest is skipped without a flag.
+
+    def _dashboard(self, el, path: str) -> dict:
+        a = attrs(el)
+        name = a.get("name") or ""
+        scope = {"kind": "dashboard", "name": name}
+        p = f"{path}/dashboard[{name}]"
+        db = {"name": name, "type": a.get("type"), "size": {}, "zones": []}
+        if a.get("type") == "storyboard":
+            self.flag("TEK-N009", scope, p)
+
+        def size(s):
+            sa = attrs(s)
+            db["size"] = {k: sa[k] for k in sorted(sa)
+                          if k in ("minwidth", "minheight", "maxwidth", "maxheight", "sizing-mode")}
+
+        def zones(z):
+            for t, c in kids(z):
+                if t == "zone":
+                    self._zone(c, db, scope, p, 0, None)
+
+        self.each(el, {
+            "size": size, "zones": zones,
+            "devicelayouts": lambda _d: self.flag("TEK-N001", scope, p),
+            "style": IGNORE, "simple-id": IGNORE, "datasources": IGNORE,
+            "datasource-dependencies": IGNORE, "layout-options": IGNORE,
+            "repository-location": IGNORE,
+        }, scope, p)
+        return db
+
+    def _zone(self, el, db: dict, scope, p: str, depth: int, parent) -> None:
+        a = attrs(el)
+        ztype = a.get("type-v2") or a.get("type")
+        if not ztype:
+            ztype = "worksheet" if a.get("name") else "container"
+        zone = {"id": a.get("id"), "type": ztype, "name": a.get("name"),
+                "x": _int(a.get("x")), "y": _int(a.get("y")),
+                "w": _int(a.get("w")), "h": _int(a.get("h")),
+                "depth": depth, "parent": parent}
+        if ztype in ("filter", "paramctrl"):
+            zone["field"] = field_ref(a.get("param"))
+            zone["mode"] = a.get("mode")
+        elif ztype == "layout-flow":
+            zone["direction"] = a.get("param")
+        elif ztype == "text":
+            zone["text"] = "".join(r.text or "" for r in el.iter("run")).strip()
+        if ztype in ZONE_LEFT_OUT or ztype not in ZONE_KNOWN:
+            self.flag("TEK-N002", scope, p, ztype)
+        db["zones"].append(zone)
+        for t, c in kids(el):
+            if t == "zone":
+                self._zone(c, db, scope, p, depth + 1, a.get("id"))
+
+
+# --------------------------------------------------------------------------
+# Putting the inventory together
+# --------------------------------------------------------------------------
+
+def _scope_key(scope: dict) -> tuple:
+    return (scope["kind"], scope.get("datasource", ""), scope.get("name", ""))
+
+
+def _is_bigquery(ds: dict) -> bool:
+    classes = [c.get("class") for c in ds["connection"]["connections"]]
+    return bool(classes) and all(c == "bigquery" for c in classes)
+
+
+def build_inventory(loaded, provided=()) -> dict:
+    """The inventory for one workbook, plus any data source files given with it."""
+    if loaded.kind != "workbook":
+        raise BugError("TEK-B001", "build_inventory needs a workbook")
+    parser = Parser()
+    st = parser.workbook(loaded.root)
+
+    # Data source files downloaded from Tableau Server.
+    provided_ds = []
+    for item in sorted(provided, key=lambda x: x.file_name):
+        holder = {"datasources": [], "parameters": []}
+        ds = parser._datasource(item.root, holder, "datasource-file", provided_file=item.file_name)
+        if ds is not None:
+            ds["sha256"] = item.sha256
+            provided_ds.append(ds)
+
+    # Tableau keeps these names unique. Two of the same name means the file
+    # is damaged, and every later stage looks things up by name.
+    for kind, items in (("data sources", st["datasources"]),
+                        ("worksheets", st["worksheets"]),
+                        ("dashboards", st["dashboards"])):
+        names = [x["name"] for x in items]
+        if len(names) != len(set(names)):
+            raise StopError("TEK-S005", f"two {kind} share a name")
+
+    datasources = {ds["name"]: ds for ds in st["datasources"]}
+
+    # Columns that only appear in a worksheet's own copy.
+    views = [ws["view"] for ws in st["worksheets"] if ws["view"]] + st["shared_views"]
+    for view in views:
+        for ds_name, col in view.pop("dependency_columns"):
+            ds = datasources.get(ds_name)
+            if ds is not None and all(c["name"] != col["name"] for c in ds["columns"]):
+                ds["columns"].append(col)
+
+    # Published sources: matched to a provided file by their published name.
+    for ds in st["datasources"]:
+        pub = ds["connection"]["published"]
+        if pub is None:
+            continue
+        matches = [p for p in provided_ds
+                   if p["repository_id"] and p["repository_id"] == pub["name"]]
+        if len(matches) == 1:
+            pub["provided_file"] = matches[0]["provided_file"]
+        else:
+            pub["provided_file"] = None
+            parser.flag("TEK-F011", {"kind": "datasource", "name": ds["name"]},
+                        f"workbook/datasources/datasource[{ds['name']}]",
+                        pub["name"] or "")
+
+    # A calculation written on the connection gives a field its formula. In
+    # real files the field itself often carries none (Number of Records = 1).
+    # If both carry one and they disagree, this parser does not know which holds.
+    for ds in st["datasources"]:
+        for calc in ds["connection"]["calculations"]:
+            scope = {"kind": "column", "datasource": ds["name"], "name": calc["column"] or ""}
+            path = f"workbook/datasources/datasource[{ds['name']}]/connection/calculations"
+            col = next((c for c in ds["columns"] if c["name"] == calc["column"]), None)
+            if col is None:
+                col = {"name": calc["column"] or "", "caption": None, "datatype": None,
+                       "role": None, "type": None, "aggregation": None,
+                       "default_format": None, "hidden": False, "semantic_role": None,
+                       "auto_column": None, "formula": None, "functions": [],
+                       "references": [], "lod": [], "aliases": []}
+                ds["columns"].append(col)
+            if col["formula"] is None:
+                col["formula"] = calc["formula"] or ""
+                parser._scan_formula(col, scope, path)
+            elif col["formula"].strip() != (calc["formula"] or "").strip():
+                parser.flag("TEK-F002", scope, path, "connection calculation")
+
+    for ds in st["datasources"]:
+        ds["is_bigquery"] = _is_bigquery(ds) or bool(
+            ds["connection"]["published"] and ds["connection"]["published"]["provided_file"])
+        if ds["extract"] and ds["extract"]["enabled"] and ds["is_bigquery"]:
+            parser.flag("TEK-N005", {"kind": "datasource", "name": ds["name"]},
+                        f"workbook/datasources/datasource[{ds['name']}]/extract")
+
+    # Which dashboards show each worksheet.
+    shown_on: dict = {}
+    for db in st["dashboards"]:
+        for z in db["zones"]:
+            if z["type"] == "worksheet" and z["name"]:
+                shown_on.setdefault(z["name"], set()).add(db["name"])
+
+    # Worksheets: the fields each one depends on, then the flags that reach it.
+    used_columns: set = set()
+    worksheets = []
+    for ws in st["worksheets"]:
+        view = ws["view"] or {"datasources": [], "instances": [], "filters": [],
+                              "slices": [], "aggregated": None, "sorts": []}
+        scope = {"kind": "worksheet", "name": ws["name"]}
+        path = f"workbook/worksheets/worksheet[{ws['name']}]"
+        ds_names = sorted(n for n in view["datasources"] if n and n != "Parameters")
+        if len(ds_names) > 1:
+            parser.flag("TEK-F013", scope, path, f"{len(ds_names)} data sources")
+        for n in ds_names:
+            if n not in datasources:
+                parser.flag("TEK-F030", scope, path, "data source")
+
+        shared_filters = [f for sv in st["shared_views"] if sv["datasource"] in ds_names
+                          for f in sv["filters"]]
+        shared_instances = [i for sv in st["shared_views"] if sv["datasource"] in ds_names
+                            for i in sv["instances"]]
+        instances = {(i["datasource"], i["name"]): i
+                     for i in view["instances"] + shared_instances}
+
+        refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
+        refs += [e["field"] for pane in ws["panes"] for e in pane["encodings"] if e["field"]]
+        refs += [f["field"] for f in view["filters"] + shared_filters if f["field"]]
+        refs += [s for s in view["slices"] if s]
+
+        fields, params = set(), set()
+        for ref in refs:
+            if ref["name"] in MEASURE_NAMES_FIELDS:
+                parser.flag("TEK-F023", scope, path, ref["name"])
+                continue
+            if ref["name"] in GENERATED_GEO_FIELDS:
+                parser.flag("TEK-F024", scope, path, ref["name"])
+                continue
+            if ref["datasource"] == "Parameters":
+                params.add(ref["name"])
+                continue
+            owner = datasources.get(ref["datasource"])
+            if owner is not None and ref["name"] in owner["action_fields"]:
+                continue        # a dashboard action's link, left out (TEK-N010)
+            inst = instances.get((ref["datasource"], ref["name"]))
+            fields.add((ref["datasource"], inst["column"] if inst else ref["name"]))
+        if any(pane["mark"] in MAP_MARKS for pane in ws["panes"]):
+            parser.flag("TEK-F024", scope, path, "map marks")
+
+        # Follow calculated fields to the fields they use. A field that is
+        # neither defined in the data source nor a column of its tables is
+        # something this parser did not understand.
+        todo = list(fields)
+        checked = set()
+        while todo:
+            ds_name, col_name = todo.pop()
+            ds = datasources.get(ds_name)
+            col = next((c for c in ds["columns"] if c["name"] == col_name), None) if ds else None
+            if (ds_name, col_name) not in checked:
+                checked.add((ds_name, col_name))
+                known = col is not None or (ds is not None and (
+                    col_name in ds["groups"] or any(
+                        m.get("local_name") == col_name for m in ds["metadata"])))
+                if not known:
+                    parser.flag("TEK-F030", scope, path, "field")
+            for r in (col["references"] if col else []):
+                if r["qualifier"] == "Parameters":
+                    params.add(r["name"])
+                    continue
+                same = r["qualifier"] in (None, OBJECT_ID)
+                nxt = (ds_name if same else r["qualifier"], r["name"])
+                if nxt not in fields:
+                    fields.add(nxt)
+                    todo.append(nxt)
+        used_columns |= fields
+
+        worksheets.append({
+            "name": ws["name"], "title": ws["title"], "datasources": ds_names,
+            "rows": ws["rows"], "cols": ws["cols"], "panes": ws["panes"],
+            "instances": sorted(view["instances"], key=lambda i: (i["datasource"] or "", i["name"] or "")),
+            "filters": view["filters"], "shared_filters": shared_filters,
+            "slices": view["slices"], "aggregated": view["aggregated"],
+            "sorts": view["sorts"],
+            "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
+                fields, key=lambda x: (x[0] or "", x[1] or ""))],
+            "parameters_used": sorted(params),
+            "dashboards": sorted(shown_on.get(ws["name"], ())),
+            "hidden": ws["name"] in st["hidden_sheets"],
+        })
+
+    # Calculated fields nobody uses are not anyone's problem.
+    for ds in st["datasources"]:
+        for col in ds["columns"]:
+            if col["formula"] is not None and (ds["name"], col["name"]) not in used_columns:
+                parser.flag("TEK-N006", {"kind": "column", "datasource": ds["name"], "name": col["name"]},
+                            f"workbook/datasources/datasource[{ds['name']}]/column[{col['name']}]")
+
+    # One copy of each flag, in a stable order.
+    seen, flags = set(), []
+    for f in sorted(parser.flags, key=lambda f: (_scope_key(f["scope"]), f["code"], f["detail"], f["path"])):
+        key = (_scope_key(f["scope"]), f["code"], f["detail"])
+        if key not in seen:
+            seen.add(key)
+            flags.append(f)
+
+    # Which flags reach which worksheet.
+    for ws in worksheets:
+        used = {(f["datasource"], f["column"]) for f in ws["fields_used"]}
+        blocking, notes = set(), set()
+        for f in flags:
+            s = f["scope"]
+            reaches = (
+                s["kind"] == "workbook"
+                or (s["kind"] == "worksheet" and s["name"] == ws["name"])
+                or (s["kind"] == "datasource" and s["name"] in ws["datasources"])
+                or (s["kind"] == "column" and (s["datasource"], s["name"]) in used)
+                or (s["kind"] == "column" and s["datasource"] == "Parameters"
+                    and s["name"] in ws["parameters_used"])
+            )
+            if reaches:
+                (blocking if f["severity"] == "block" else notes).add(f["code"])
+        ws["blocking"] = sorted(blocking)
+        ws["notes"] = sorted(notes)
+        ws["row_level_rules"] = "TEK-F026" in blocking
+        ws["parse_status"] = ("empty" if not ws["datasources"]
+                              else "flagged" if blocking else "ok")
+
+    for ds in st["datasources"]:
+        ds["columns"].sort(key=lambda c: c["name"])
+        ds["metadata"].sort(key=lambda m: (m.get("parent_name", ""), m.get("local_name", "")))
+        ds["column_map"].sort(key=lambda m: m["column"] or "")
+        ds["groups"].sort()
+        ds["action_fields"].sort()
+    for ds in provided_ds:
+        ds["columns"].sort(key=lambda c: c["name"])
+        ds["metadata"].sort(key=lambda m: (m.get("parent_name", ""), m.get("local_name", "")))
+        ds["column_map"].sort(key=lambda m: m["column"] or "")
+        ds["groups"].sort()
+        ds["action_fields"].sort()
+        ds["is_bigquery"] = _is_bigquery(ds)
+
+    worksheets.sort(key=lambda w: w["name"])
+    statuses = [w["parse_status"] for w in worksheets]
+    inventory = {
+        "schema_version": INVENTORY_SCHEMA_VERSION,
+        "tool_version": TOOL_VERSION,
+        "source": {"file": loaded.file_name, "sha256": loaded.sha256,
+                   "packaged": loaded.packaged},
+        "workbook": st["workbook"],
+        "embedded_files": loaded.embedded_files,
+        "parameters": sorted(st["parameters"], key=lambda x: x["name"]),
+        "datasources": sorted(st["datasources"], key=lambda d: d["name"]),
+        "provided_datasources": provided_ds,
+        "worksheets": worksheets,
+        "dashboards": sorted(st["dashboards"], key=lambda d: d["name"]),
+        "flags": flags,
+        "summary": {
+            "worksheets": {"total": len(worksheets),
+                           "ok": statuses.count("ok"),
+                           "flagged": statuses.count("flagged"),
+                           "empty": statuses.count("empty")},
+            "dashboards": len(st["dashboards"]),
+            "datasources": {"total": len(st["datasources"]),
+                            "bigquery": sum(1 for d in st["datasources"] if d["is_bigquery"])},
+            "flags": {"block": sum(1 for f in flags if f["severity"] == "block"),
+                      "note": sum(1 for f in flags if f["severity"] == "note")},
+        },
+    }
+    validate_inventory(inventory)
+    return inventory
+
+
+def validate_inventory(inv: dict) -> None:
+    """The inventory's own checks. A failure here is a bug in the skill."""
+    def need(cond, what):
+        if not cond:
+            raise BugError("TEK-B002", what)
+
+    need(isinstance(inv, dict), "inventory is not an object")
+    need(inv.get("schema_version") == INVENTORY_SCHEMA_VERSION, "schema_version")
+    for key, typ in (("tool_version", str), ("source", dict), ("workbook", dict),
+                     ("embedded_files", list), ("parameters", list),
+                     ("datasources", list), ("provided_datasources", list),
+                     ("worksheets", list), ("dashboards", list), ("flags", list),
+                     ("summary", dict)):
+        need(isinstance(inv.get(key), typ), key)
+    for f in inv["flags"]:
+        need(f.get("code") in CATALOGUE, "flag code")
+        need(CATALOGUE[f["code"]].kind == f.get("severity"), "flag severity")
+        need(f["severity"] in ("block", "note"), "flag kind")
+    names = [w.get("name") for w in inv["worksheets"]]
+    need(len(names) == len(set(names)), "worksheet names are not unique")
+    for w in inv["worksheets"]:
+        need(w.get("parse_status") in ("ok", "flagged", "empty"), "parse_status")
+        need((w["parse_status"] == "flagged") == bool(w["blocking"]) or w["parse_status"] == "empty",
+             "parse_status does not match blocking flags")
+        need(all(CATALOGUE[c].kind == "block" for c in w["blocking"]), "blocking code")
+    # Nothing vanishes: every worksheet has exactly one outcome.
+    counts = inv["summary"]["worksheets"]
+    need(counts["total"] == len(inv["worksheets"]), "worksheet count")
+    need(counts["ok"] + counts["flagged"] + counts["empty"] == counts["total"],
+         "worksheet outcomes do not add up")

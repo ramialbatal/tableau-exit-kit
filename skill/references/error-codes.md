@@ -1,0 +1,74 @@
+# Error codes
+
+Generated from `skill/scripts/exitkit/errors.py`. Do not edit by hand.
+
+## Stops
+
+Nothing is built.
+
+| Code | What it means | What to do |
+|---|---|---|
+| TEK-S001 | The file could not be opened. | Check the path and that the file still exists, then run again. |
+| TEK-S002 | The file is not a Tableau workbook or data source. | Give a .twb or .twbx workbook, or a .tds or .tdsx data source. |
+| TEK-S003 | The packaged file is damaged or unsafe to open. | Export the workbook again from Tableau. |
+| TEK-S004 | The package does not hold exactly one workbook or data source. | Export the workbook again from Tableau as a single .twbx file. |
+| TEK-S005 | The workbook XML is damaged and cannot be read. | Export the workbook again from Tableau. |
+| TEK-S006 | The file declares XML entities or a document type, which Tableau files never do. | Do not use this file. Export the workbook again from Tableau. |
+| TEK-S007 | The file is larger or more deeply nested than the limits allow. | Split the workbook, or raise the limit if you trust the file. |
+| TEK-S008 | The XML is not a Tableau workbook or data source. | Give a file exported from Tableau. |
+| TEK-S009 | No data source in this workbook points at BigQuery. | This version migrates BigQuery sources only. The sources found are listed in the inventory. |
+
+## Blocks
+
+The worksheet that owns the item is not migrated.
+
+| Code | What it means | What to do |
+|---|---|---|
+| TEK-F001 | The workbook holds a part this version does not understand. | Report the part named in the detail so a handler can be added. |
+| TEK-F002 | A known part carries a setting this version does not understand. | Report the setting named in the detail so a handler can be added. |
+| TEK-F010 | The data source is not BigQuery. | Move the data to BigQuery, or rebuild these charts by hand. |
+| TEK-F011 | The data source is published on Tableau Server and its file was not provided. | Download the data source from Tableau Server (.tds or .tdsx) and run again with it. |
+| TEK-F012 | The data source uses relationships between tables. | Not migrated in this version. Replace the relationship with a join or a custom SQL query. |
+| TEK-F013 | The worksheet blends more than one data source. | Not migrated in this version. Combine the sources in one query. |
+| TEK-F014 | The connection runs initial SQL. | Not migrated. Move what the initial SQL does into the tables or a view. |
+| TEK-F015 | The connection uses BigQuery legacy SQL. | Switch the connection to standard SQL in Tableau and export again. |
+| TEK-F016 | The data source combines tables in a way this version does not migrate. | Unions and pivots are not migrated. Use a custom SQL query. |
+| TEK-F020 | The worksheet uses a table calculation. | Not migrated in this version (running totals, rank, percent of total). |
+| TEK-F021 | The worksheet uses a filter kind this version does not migrate. | Top N, conditional and wildcard filters are not migrated. |
+| TEK-F022 | A field is aggregated or split in a way this version does not migrate. | The detail names the aggregation. |
+| TEK-F023 | The worksheet uses Measure Names or Measure Values. | Not migrated in this version. |
+| TEK-F024 | The worksheet is a map. | Maps are not migrated in this version. |
+| TEK-F025 | The worksheet uses a set, a bin or a group. | Not migrated in this version. A calculated field with CASE can replace a group. |
+| TEK-F026 | The worksheet depends on who is viewing it (a user filter or user function). | The dashboard is Blocked until BigQuery row access policies replace this rule. |
+| TEK-F027 | A calculated field passes raw SQL to the database. | Not migrated. Rewrite the field with Tableau functions. |
+| TEK-F028 | A calculated field uses INCLUDE or EXCLUDE. | Not migrated in this version. FIXED is supported. |
+| TEK-F029 | The worksheet draws more than one measure axis. | Charts with several measures side by side, or on two axes, are not migrated in this version. |
+| TEK-F030 | The worksheet refers to a data source or field that is not in the workbook. | Open the workbook in Tableau, fix the broken reference and export again. |
+| TEK-F031 | The worksheet uses the Pages shelf. | Not migrated in this version. Use a filter in place of the page control. |
+
+## Notes
+
+The item is left out or changed. The worksheet still migrates.
+
+| Code | What it means | What to do |
+|---|---|---|
+| TEK-N001 | Phone and tablet layouts are ignored. | The default layout is used. |
+| TEK-N002 | A dashboard object is left out. | Images, web pages and extensions are not migrated. |
+| TEK-N003 | The connection has settings that were not read. | Only their names are listed. Values are never copied. |
+| TEK-N004 | A reference line is left out. | Add it by hand on the new dashboard if needed. |
+| TEK-N005 | The data source is an extract. It is migrated as a live query. | Numbers will come from live data, not from the last extract refresh. |
+| TEK-N006 | A calculated field is not used by any worksheet. | It is not translated. |
+| TEK-N007 | A custom SQL query contains parameters. | Each one must be a kind of filter the dashboard supports, or the query is flagged later. |
+| TEK-N008 | Dashboard actions are not migrated. | Charts migrate without the click-to-filter behaviour. |
+| TEK-N009 | A story is not migrated. | Its sheets and dashboards are migrated on their own. |
+| TEK-N010 | A filter set by a dashboard action is left out. | The chart shows the unfiltered state. |
+| TEK-N011 | Totals and subtotals are left out. | The other numbers are unchanged. Add totals by hand on the new dashboard if needed. |
+
+## Bugs
+
+The skill itself failed. Claude reports it and does not work around it.
+
+| Code | What it means | What to do |
+|---|---|---|
+| TEK-B001 | The skill failed in a way it should not. | This is a bug in the skill. Report the code and the step. Do not write the missing output by hand. |
+| TEK-B002 | A file written by the skill does not pass its own checks. | This is a bug in the skill. Report the code and the step. Do not edit the file by hand. |

@@ -1,0 +1,271 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- Hand-written demo workbook for the cases that are flagged. Synthetic names only. Not exported from Tableau. -->
+<workbook original-version='18.1' source-build='2024.1.1 (20241.24.0312.0932)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Sales (published)' inline='true' name='sqlproxy.pub0001' version='18.1'>
+      <repository-location derived-from='https://tableau.internal.example/datasources/Sales_DS?rev=1.0' id='Sales_DS' path='/datasources' revision='1.0' />
+      <connection channel='https' class='sqlproxy' dbname='Sales_DS' directory='/dataserver' port='443' server='tableau.internal.example' server-ds-friendly-name='Sales (published)' username='secret.user'>
+        <relation name='sqlproxy' table='[sqlproxy]' type='table' />
+      </connection>
+      <column caption='Amount' datatype='real' name='[amount]' role='measure' type='quantitative' />
+      <column caption='Team' datatype='string' name='[team]' role='dimension' type='nominal' />
+    </datasource>
+    <datasource caption='budget' inline='true' name='federated.xls0001' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='budget' name='excel-direct.x1'>
+            <connection class='excel-direct' cleaning='no' filename='C:/Users/secret.user/budget.xlsx' />
+          </named-connection>
+        </named-connections>
+        <relation connection='excel-direct.x1' name='Sheet1' table='[Sheet1$]' type='table' />
+      </connection>
+      <column caption='Budget' datatype='real' name='[budget]' role='measure' type='quantitative' />
+      <column caption='Team' datatype='string' name='[team]' role='dimension' type='nominal' />
+    </datasource>
+    <datasource caption='orders+customers' inline='true' name='federated.rel0001' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='demo-project' name='bigquery.rel01'>
+            <connection CATALOG='demo-project' EXECCATALOG='demo-project' authentication='yes' class='bigquery' connection-dialect='google-sql' schema='sales' mystery-setting='secret-value' />
+          </named-connection>
+        </named-connections>
+        <_.fcp.ObjectModelEncapsulateLegacy.true...relation type='collection'>
+          <relation connection='bigquery.rel01' name='orders' table='[sales].[orders]' type='table' />
+          <relation connection='bigquery.rel01' name='customers' table='[sales].[customers]' type='table' />
+        </_.fcp.ObjectModelEncapsulateLegacy.true...relation>
+      </connection>
+      <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+      <column caption='Segment' datatype='string' name='[segment]' role='dimension' type='nominal' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/orders.hyper' username='secret.user' />
+        <filter class='categorical' column='[segment]'>
+          <groupfilter function='member' level='[segment]' member='&quot;Consumer&quot;' />
+        </filter>
+      </extract>
+      <object-graph>
+        <objects>
+          <object caption='orders' id='orders_A1' />
+          <object caption='customers' id='customers_B2' />
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[customer_id]' />
+              <expression op='[id]' />
+            </expression>
+            <first-end-point object-id='orders_A1' />
+            <second-end-point object-id='customers_B2' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+    <datasource caption='events' inline='true' name='federated.sql0001' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='demo-project' name='bigquery.sql01'>
+            <connection CATALOG='demo-project' EXECCATALOG='demo-project' class='bigquery' connection-dialect='google-sql' schema='web' />
+          </named-connection>
+        </named-connections>
+        <relation connection='bigquery.sql01' name='Custom SQL Query' type='text'>SELECT user_id, country, amount FROM `demo-project.web.events` WHERE amount >> 0</relation>
+      </connection>
+      <column caption='Amount' datatype='real' name='[amount]' role='measure' type='quantitative' />
+      <column caption='Country' datatype='string' name='[country]' role='dimension' type='nominal' />
+      <column caption='User Id' datatype='string' name='[user_id]' role='dimension' type='nominal' />
+      <column caption='Mine' datatype='boolean' name='[Calculation_2001]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[user_id] = USERNAME()' />
+      </column>
+      <column caption='Amount (bin)' datatype='integer' name='[amount (bin)]' role='dimension' type='ordinal'>
+        <calculation class='bin' decimals='0' formula='[amount]' peg='0' size='100' />
+      </column>
+      <column caption='Detail' datatype='real' name='[Calculation_2002]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='{ INCLUDE [user_id] : SUM([amount]) }' />
+      </column>
+    </datasource>
+  </datasources>
+  <actions>
+    <action caption='Filter 1' name='[Action1]' />
+  </actions>
+  <worksheets>
+    <worksheet name='Published'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='sqlproxy.pub0001' />
+          </datasources>
+          <datasource-dependencies datasource='sqlproxy.pub0001'>
+            <column-instance column='[team]' derivation='None' name='[none:team:nk]' pivot='key' type='nominal' />
+            <column-instance column='[amount]' derivation='Sum' name='[sum:amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[sqlproxy.pub0001].[none:team:nk]</rows>
+        <cols>[sqlproxy.pub0001].[sum:amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Blend'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='sqlproxy.pub0001' />
+            <datasource name='federated.xls0001' />
+          </datasources>
+          <datasource-dependencies datasource='sqlproxy.pub0001'>
+            <column-instance column='[team]' derivation='None' name='[none:team:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.xls0001'>
+            <column-instance column='[budget]' derivation='Sum' name='[sum:budget:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[sqlproxy.pub0001].[none:team:nk]</rows>
+        <cols>[federated.xls0001].[sum:budget:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Related'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='federated.rel0001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.rel0001'>
+            <column-instance column='[segment]' derivation='None' name='[none:segment:nk]' pivot='key' type='nominal' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.rel0001].[none:segment:nk]</rows>
+        <cols>[federated.rel0001].[sum:sales:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='By Country'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='federated.sql0001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sql0001'>
+            <column-instance column='[country]' derivation='None' name='[none:country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[amount]' derivation='Sum' name='[sum:amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane>
+            <mark class='Bar' />
+            <reference-line />
+          </pane>
+        </panes>
+        <rows>[federated.sql0001].[none:country:nk]</rows>
+        <cols>[federated.sql0001].[sum:amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='My Rows'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='federated.sql0001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sql0001'>
+            <column-instance column='[Calculation_2001]' derivation='None' name='[none:Calculation_2001:nk]' pivot='key' type='nominal' />
+            <column-instance column='[amount]' derivation='Sum' name='[sum:amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.sql0001].[none:Calculation_2001:nk]'>
+            <groupfilter function='member' level='[none:Calculation_2001:nk]' member='true' />
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane>
+            <mark class='Text' />
+          </pane>
+        </panes>
+        <rows />
+        <cols>[federated.sql0001].[sum:amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Top Countries'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='federated.sql0001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sql0001'>
+            <column-instance column='[country]' derivation='None' name='[none:country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[amount]' derivation='Sum' name='[pcto:sum:amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.sql0001].[none:country:nk]'>
+            <groupfilter count='5' end='top' function='end' units='records'>
+              <groupfilter direction='DESC' expression='SUM([amount])' function='order'>
+                <groupfilter function='level-members' level='[none:country:nk]' />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.sql0001].[none:country:nk]</rows>
+        <cols>[federated.sql0001].[pcto:sum:amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Mystery'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='federated.sql0001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sql0001'>
+            <column-instance column='[country]' derivation='None' name='[none:country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[amount]' derivation='Sum' name='[sum:amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <feature-from-the-future strength='11' />
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.sql0001].[none:country:nk]</rows>
+        <cols>[federated.sql0001].[sum:amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Blank' />
+  </worksheets>
+  <dashboards>
+    <dashboard name='Mixed'>
+      <size maxheight='800' maxwidth='1200' minheight='800' minwidth='1200' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-flow' param='vert' w='100000' x='0' y='0'>
+          <zone h='50000' id='2' name='By Country' w='100000' x='0' y='0' />
+          <zone h='50000' id='3' name='Mystery' w='100000' x='0' y='50000' />
+          <zone h='10000' id='4' type-v2='web' url='https://tableau.internal.example/secret' w='100000' x='0' y='90000' />
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone' />
+      </devicelayouts>
+    </dashboard>
+  </dashboards>
+</workbook>

@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- Hand-written demo data source, as if downloaded from Tableau Server. Synthetic names only. -->
+<datasource formatted-name='federated.pubsrc01' inline='true' source-platform='win' version='18.1' xml:base='https://tableau.internal.example' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <repository-location id='Sales_DS' path='/datasources' revision='1.0' />
+  <connection class='federated'>
+    <named-connections>
+      <named-connection caption='demo-project' name='bigquery.pub01'>
+        <connection CATALOG='demo-project' EXECCATALOG='demo-project' class='bigquery' connection-dialect='google-sql' schema='sales' username='secret.user' />
+      </named-connection>
+    </named-connections>
+    <relation connection='bigquery.pub01' name='team_sales' table='[sales].[team_sales]' type='table' />
+  </connection>
+  <column caption='Amount' datatype='real' name='[amount]' role='measure' type='quantitative' />
+  <column caption='Team' datatype='string' name='[team]' role='dimension' type='nominal' />
+</datasource>
