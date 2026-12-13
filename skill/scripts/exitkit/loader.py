@@ -3,17 +3,22 @@
 Accepts .twb and .tds (XML) and .twbx and .tdsx (a zip holding the XML).
 Nothing is extracted to disk and nothing is executed. Embedded extracts and
 images are listed by name and size only. They are never opened.
+
+Only the Python standard library is used, so the skill runs anywhere Claude
+can run Python, with nothing to install. The XML is made safe before it is
+parsed: a Tableau file never declares a document type or entities, so a file
+that does is refused. With no document type there are no entities to expand
+and no outside files to fetch.
 """
 
 from __future__ import annotations
 
+import re
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-
-from defusedxml import ElementTree as SafeET
-from defusedxml.common import DefusedXmlException
 
 from .canon import sha256_file
 from .errors import StopError
@@ -85,6 +90,35 @@ def _read_package(path: Path, limits: Limits) -> tuple[bytes, list]:
     return data, embedded
 
 
+_DECLARED_ENCODING = re.compile(
+    rb"""^\s*<\?xml[^>]*?encoding\s*=\s*["']([^"']*)["']""")
+
+
+def parse_xml(data: bytes):
+    """Parse XML that is plain UTF-8 and declares no document type.
+
+    The checks run on the bytes the parser will see. UTF-8 is required, and
+    no other encoding may be declared, so the text scanned here is the text
+    that is parsed."""
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    if b"\x00" in data:
+        raise StopError("TEK-S005", "the file is not UTF-8 text")
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise StopError("TEK-S005", "the file is not UTF-8 text") from None
+    declared = _DECLARED_ENCODING.match(data[:400])
+    if declared and declared.group(1).strip().lower() not in (b"utf-8", b"utf8"):
+        raise StopError("TEK-S005", "the file declares an encoding other than UTF-8")
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        raise StopError("TEK-S006")
+    try:
+        return ET.fromstring(data)
+    except (ET.ParseError, ValueError, RecursionError, MemoryError) as e:
+        raise StopError("TEK-S005", type(e).__name__) from None
+
+
 def _depth(root) -> int:
     deepest, stack = 0, [(root, 1)]
     while stack:
@@ -117,13 +151,7 @@ def load(path: Path, limits: Limits = Limits()) -> Loaded:
         if not data[:256].lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<"):
             raise StopError("TEK-S002")
 
-    try:
-        root = SafeET.fromstring(data, forbid_dtd=True, forbid_entities=True,
-                                 forbid_external=True)
-    except DefusedXmlException as e:
-        raise StopError("TEK-S006", type(e).__name__) from None
-    except (SafeET.ParseError, ValueError, RecursionError, MemoryError) as e:
-        raise StopError("TEK-S005", type(e).__name__) from None
+    root = parse_xml(data)
 
     if _depth(root) > limits.max_depth:
         raise StopError("TEK-S007", "the XML is nested too deeply")

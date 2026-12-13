@@ -43,6 +43,8 @@ _CODES = [
          "Give a file exported from Tableau."),
     Code("TEK-S009", "stop", "No data source in this workbook points at BigQuery.",
          "This version migrates BigQuery sources only. The sources found are listed in the inventory."),
+    Code("TEK-S010", "stop", "A file from an earlier step is missing or cannot be read.",
+         "Run the earlier step again. Do not write or repair the file by hand."),
     # --- blocks ----------------------------------------------------------
     Code("TEK-F001", "block", "The workbook holds a part this version does not understand.",
          "Report the part named in the detail so a handler can be added."),
@@ -86,6 +88,19 @@ _CODES = [
          "Open the workbook in Tableau, fix the broken reference and export again."),
     Code("TEK-F031", "block", "The worksheet uses the Pages shelf.",
          "Not migrated in this version. Use a filter in place of the page control."),
+    # --- blocks found while translating formulas (stage 3) ------------------
+    Code("TEK-T001", "block", "A formula uses a function or operator outside the tested rules.",
+         "The field is not translated. The detail names the function."),
+    Code("TEK-T002", "block", "A formula could not be read.",
+         "Open the field in Tableau and check that it is valid, then export again."),
+    Code("TEK-T003", "block", "A formula combines types in a way the rules do not cover.",
+         "The detail names the types. Add an explicit conversion in Tableau, or rebuild this field by hand."),
+    Code("TEK-T004", "block", "A field's column was not found in the warehouse.",
+         "The column may have been renamed or removed since the workbook was saved."),
+    Code("TEK-T005", "block", "A formula uses a construct this version does not migrate.",
+         "The detail names the construct."),
+    Code("TEK-T006", "block", "A column has a type this version does not migrate.",
+         "Arrays, records, bytes, time-of-day, geography and JSON columns are not migrated."),
     # --- notes -----------------------------------------------------------
     Code("TEK-N001", "note", "Phone and tablet layouts are ignored.",
          "The default layout is used."),

@@ -13,18 +13,14 @@ Prints one JSON object on stdout. Exit codes:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from exitkit import canon, loader, parse  # noqa: E402
-from exitkit.errors import BugError, StopError, describe  # noqa: E402
-
-EXIT_STOP = 3
-EXIT_BUG = 4
+from exitkit import canon, cli, loader, parse  # noqa: E402
+from exitkit.cli import EXIT_BUG, EXIT_STOP  # noqa: E402,F401
+from exitkit.errors import StopError  # noqa: E402
 
 
 def run(workbook: Path, datasource_files: list, out_dir: Path) -> dict:
@@ -56,17 +52,7 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, required=True, help="output directory")
     args = ap.parse_args(argv)
 
-    try:
-        result, code = run(args.workbook, args.datasource, args.out), 0
-    except StopError as e:
-        result, code = {"status": "stop", **describe(e.code, e.detail)}, EXIT_STOP
-    except BugError as e:
-        result, code = {"status": "bug", **describe(e.code, e.detail)}, EXIT_BUG
-    except Exception as e:  # noqa: BLE001 - anything unexpected is a bug in the skill
-        traceback.print_exc(file=sys.stderr)
-        result, code = {"status": "bug", **describe("TEK-B001", type(e).__name__)}, EXIT_BUG
-    print(json.dumps(result, sort_keys=True))
-    return code
+    return cli.finish(lambda: run(args.workbook, args.datasource, args.out))
 
 
 if __name__ == "__main__":

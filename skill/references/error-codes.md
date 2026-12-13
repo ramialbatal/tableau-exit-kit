@@ -17,6 +17,7 @@ Nothing is built.
 | TEK-S007 | The file is larger or more deeply nested than the limits allow. | Split the workbook, or raise the limit if you trust the file. |
 | TEK-S008 | The XML is not a Tableau workbook or data source. | Give a file exported from Tableau. |
 | TEK-S009 | No data source in this workbook points at BigQuery. | This version migrates BigQuery sources only. The sources found are listed in the inventory. |
+| TEK-S010 | A file from an earlier step is missing or cannot be read. | Run the earlier step again. Do not write or repair the file by hand. |
 
 ## Blocks
 
@@ -45,6 +46,12 @@ The worksheet that owns the item is not migrated.
 | TEK-F029 | The worksheet draws more than one measure axis. | Charts with several measures side by side, or on two axes, are not migrated in this version. |
 | TEK-F030 | The worksheet refers to a data source or field that is not in the workbook. | Open the workbook in Tableau, fix the broken reference and export again. |
 | TEK-F031 | The worksheet uses the Pages shelf. | Not migrated in this version. Use a filter in place of the page control. |
+| TEK-T001 | A formula uses a function or operator outside the tested rules. | The field is not translated. The detail names the function. |
+| TEK-T002 | A formula could not be read. | Open the field in Tableau and check that it is valid, then export again. |
+| TEK-T003 | A formula combines types in a way the rules do not cover. | The detail names the types. Add an explicit conversion in Tableau, or rebuild this field by hand. |
+| TEK-T004 | A field's column was not found in the warehouse. | The column may have been renamed or removed since the workbook was saved. |
+| TEK-T005 | A formula uses a construct this version does not migrate. | The detail names the construct. |
+| TEK-T006 | A column has a type this version does not migrate. | Arrays, records, bytes, time-of-day, geography and JSON columns are not migrated. |
 
 ## Notes
 

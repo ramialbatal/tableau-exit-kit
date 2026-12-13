@@ -1,0 +1,716 @@
+"""Stage 3, tier 1: turn a Tableau formula into a BigQuery expression by rules.
+
+Every rule works from the types of its arguments, which come from the
+warehouse (schema.json), not from the formula text alone. A formula the rules
+do not cover raises Untranslatable with a catalogue code. Nothing is guessed.
+
+Where Tableau gives NULL and BigQuery raises an error, the rule uses a form
+that gives NULL (DESIGN.md principle 7).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from . import calc
+from .parse import OBJECT_ID
+
+NUMERIC = ("integer", "real", "decimal")
+TEMPORAL = ("date", "datetime", "timestamp")      # in order of widening
+
+# BigQuery column types this version reads.
+WAREHOUSE_KINDS = {
+    "STRING": "string", "INT64": "integer", "INTEGER": "integer",
+    "FLOAT64": "real", "FLOAT": "real", "NUMERIC": "decimal",
+    "BIGNUMERIC": "decimal", "DECIMAL": "decimal", "BIGDECIMAL": "decimal",
+    "BOOL": "boolean", "BOOLEAN": "boolean", "DATE": "date",
+    "DATETIME": "datetime", "TIMESTAMP": "timestamp",
+}
+# Tableau's own name for a column's type -> the warehouse kinds it fits as is.
+TABLEAU_FITS = {
+    "string": ("string",), "integer": ("integer",),
+    "real": ("real", "decimal", "integer"), "boolean": ("boolean",),
+    "date": ("date",), "datetime": ("datetime", "timestamp"),
+}
+PARAMETER_KINDS = {"string": "string", "integer": "integer", "real": "real",
+                   "boolean": "boolean", "date": "date", "datetime": "datetime"}
+
+DATE_PARTS = ("year", "quarter", "month", "week", "day")
+TIME_PARTS = ("hour", "minute", "second")
+WEEKDAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
+
+
+class Untranslatable(Exception):
+    def __init__(self, code: str, detail: str = ""):
+        super().__init__(f"{code} {detail}".strip())
+        self.code = code
+        self.detail = detail
+
+
+@dataclass(frozen=True)
+class Sql:
+    text: str
+    kind: str            # string integer real decimal boolean date datetime timestamp null
+    agg: bool = False    # the value is a total over rows
+    atom: bool = True    # can sit inside a larger expression without brackets
+    const: bool = False  # holds no column
+
+
+@dataclass
+class Context:
+    """What one catalogue entry gathers while it is translated."""
+    fixed: list = field(default_factory=list)
+    parameters: set = field(default_factory=set)
+    columns: dict = field(default_factory=dict)
+    functions: set = field(default_factory=set)
+    uses_clock: bool = False
+    stack: list = field(default_factory=list)
+    in_lod: bool = False
+
+
+@dataclass(frozen=True)
+class Column:
+    sql: str             # the quoted reference
+    kind: str
+    warehouse_type: str
+
+
+@dataclass(frozen=True)
+class Parameter:
+    blank: str           # the name of the dashboard filter blank
+    kind: str
+
+
+def quote_identifier(name: str) -> str:
+    if not name or "`" in name or "\\" in name or "\n" in name:
+        raise Untranslatable("TEK-T004", "a column name that cannot be quoted")
+    return f"`{name}`"
+
+
+def quote_string(value: str) -> str:
+    out = value.replace("\\", "\\\\").replace("'", "\\'")
+    out = out.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    return f"'{out}'"
+
+
+def b(x: Sql) -> str:
+    """The expression, in brackets if it needs them."""
+    return x.text if x.atom else f"({x.text})"
+
+
+def _widen(x: Sql, kind: str) -> Sql:
+    """A date as a datetime or timestamp at midnight, as Tableau compares them."""
+    if x.kind == kind or x.kind == "null" or kind not in TEMPORAL:
+        return x
+    fn = "DATETIME" if kind == "datetime" else "TIMESTAMP"
+    return Sql(f"{fn}({x.text})", kind, x.agg, True, x.const)
+
+
+def common_kind(items: list, what: str) -> str:
+    kinds = {x.kind for x in items} - {"null"}
+    if not kinds:
+        return "null"
+    if len(kinds) == 1:
+        return kinds.pop()
+    if kinds <= set(NUMERIC):
+        return "real" if "real" in kinds else "decimal"
+    if kinds <= set(TEMPORAL):
+        return max(kinds, key=TEMPORAL.index)
+    raise Untranslatable("TEK-T003", f"{what}: {' and '.join(sorted(kinds))}")
+
+
+def together(items: list, what: str) -> tuple[list, str]:
+    kind = common_kind(items, what)
+    return [_widen(x, kind) for x in items], kind
+
+
+def mixing(items: list) -> bool:
+    """One result for the group: a total, or a row value. Never both."""
+    aggs = [x for x in items if x.agg]
+    rows = [x for x in items if not x.agg and not x.const]
+    if aggs and rows:
+        raise Untranslatable("TEK-T005", "a total mixed with a row value")
+    return bool(aggs)
+
+
+def literal_int(node) -> int | None:
+    if isinstance(node, calc.Num) and node.text.isdigit():
+        return int(node.text)
+    if isinstance(node, calc.Unary) and node.op == "-":
+        inner = literal_int(node.arg)
+        return -inner if inner is not None else None
+    return None
+
+
+class Translator:
+    """Translates the formulas of one data source."""
+
+    def __init__(self, columns: dict, formulas: dict, parameters: dict,
+                 week_start: str | None = None):
+        self.columns = columns          # field name -> Column
+        self.formulas = formulas        # field name -> formula text
+        self.parameters = parameters    # parameter name -> Parameter
+        self.week_start = week_start if week_start in WEEKDAYS else None
+
+    # -- entry points ---------------------------------------------------------
+
+    def field(self, name: str, ctx: Context) -> Sql:
+        """The expression for one field of the data source."""
+        if name in self.formulas:
+            if name in ctx.stack:
+                raise Untranslatable("TEK-T002", "a field that refers to itself")
+            try:
+                tree = calc.parse(self.formulas[name])
+            except calc.FormulaError as e:
+                raise Untranslatable("TEK-T002", str(e)) from None
+            ctx.stack.append(name)
+            try:
+                out = self.expr(tree, ctx)
+            finally:
+                ctx.stack.pop()
+            return Sql(out.text, out.kind, out.agg, out.atom, out.const)
+        col = self.columns.get(name)
+        if col is None:
+            raise Untranslatable("TEK-T004", name)
+        if isinstance(col, Untranslatable):
+            raise col           # why this column could not be resolved
+        ctx.columns[name] = col
+        return Sql(col.sql, col.kind)
+
+    # -- the tree ---------------------------------------------------------------
+
+    def expr(self, node, ctx: Context) -> Sql:
+        if isinstance(node, calc.Num):
+            return Sql(node.text, "integer" if node.text.isdigit() else "real", const=True)
+        if isinstance(node, calc.Str):
+            return Sql(quote_string(node.value), "string", const=True)
+        if isinstance(node, calc.Bool):
+            return Sql("TRUE" if node.value else "FALSE", "boolean", const=True)
+        if isinstance(node, calc.Null):
+            return Sql("NULL", "null", const=True)
+        if isinstance(node, calc.DateLit):
+            return self._date_literal(node)
+        if isinstance(node, calc.Field):
+            return self._field(node, ctx)
+        if isinstance(node, calc.Unary):
+            return self._unary(node, ctx)
+        if isinstance(node, calc.Binary):
+            return self._binary(node, ctx)
+        if isinstance(node, calc.In):
+            return self._in(node, ctx)
+        if isinstance(node, calc.If):
+            return self._if(node, ctx)
+        if isinstance(node, calc.Case):
+            return self._case(node, ctx)
+        if isinstance(node, calc.Lod):
+            return self._lod(node, ctx)
+        if isinstance(node, calc.Call):
+            return self._call(node, ctx)
+        raise Untranslatable("TEK-T002", "a part of the formula that was not read")
+
+    def _date_literal(self, node) -> Sql:
+        if _ISO_DATE.fullmatch(node.text):
+            return Sql(f"DATE '{node.text}'", "date", const=True)
+        if _ISO_DATETIME.fullmatch(node.text):
+            return Sql(f"DATETIME '{node.text.replace('T', ' ')}'", "datetime", const=True)
+        raise Untranslatable("TEK-T005", "a date written in a form that depends on the locale")
+
+    def _field(self, node, ctx: Context) -> Sql:
+        if node.qualifier == "Parameters":
+            par = self.parameters.get(node.name)
+            if par is None:
+                raise Untranslatable("TEK-T004", "a parameter that is not in the workbook")
+            ctx.parameters.add(node.name)
+            blank = "{{" + par.blank + "}}"
+            if par.kind == "string":
+                return Sql(f"'{blank}'", "string", const=True)
+            if par.kind == "date":
+                return Sql(f"DATE '{blank}'", "date", const=True)
+            if par.kind == "datetime":
+                return Sql(f"DATETIME '{blank}'", "datetime", const=True)
+            # A number is bracketed, so a negative value cannot join the
+            # operator before it into something else.
+            return Sql(f"({blank})", par.kind, const=True)
+        if node.qualifier == OBJECT_ID:
+            raise Untranslatable("TEK-T005", "a table used outside COUNT")
+        if node.qualifier is not None:
+            raise Untranslatable("TEK-T005", "a field from another data source")
+        out = self.field(node.name, ctx)
+        return out if out.atom else Sql(f"({out.text})", out.kind, out.agg, True, out.const)
+
+    def _unary(self, node, ctx: Context) -> Sql:
+        x = self.expr(node.arg, ctx)
+        if node.op == "NOT":
+            self._need(x, ("boolean",), "NOT")
+            return Sql(f"NOT {b(x)}", "boolean", x.agg, False, x.const)
+        self._need(x, NUMERIC, "a minus sign")
+        if x.const and x.atom and x.text[:1].isdigit():
+            return Sql(f"-{x.text}", x.kind, const=True)
+        return Sql(f"-{b(x)}", x.kind, x.agg, False, x.const)
+
+    def _binary(self, node, ctx: Context) -> Sql:
+        op = node.op
+        left, right = self.expr(node.left, ctx), self.expr(node.right, ctx)
+        agg = mixing([left, right])
+        const = left.const and right.const
+
+        if op in ("AND", "OR"):
+            self._need(left, ("boolean",), op)
+            self._need(right, ("boolean",), op)
+            return Sql(f"{b(left)} {op} {b(right)}", "boolean", agg, False, const)
+
+        if op in ("=", "!=", "<", ">", "<=", ">="):
+            (left, right), _ = together([left, right], "a comparison")
+            return Sql(f"{b(left)} {op} {b(right)}", "boolean", agg, False, const)
+
+        if op in ("%", "^"):
+            raise Untranslatable("TEK-T001", f"operator {op}")
+
+        lk, rk = left.kind, right.kind
+        if op == "/":
+            self._need(left, NUMERIC, "a division")
+            self._need(right, NUMERIC, "a division")
+            kind = "real" if "real" in (lk, rk) or {lk, rk} <= {"integer", "null"} else "decimal"
+            # Tableau gives NULL for a division by zero. BigQuery raises an error.
+            return Sql(f"SAFE_DIVIDE({left.text}, {right.text})", kind, agg, True, const)
+
+        if op == "+" and lk == "string" and rk in ("string", "null"):
+            return Sql(f"CONCAT({left.text}, {right.text})", "string", agg, True, const)
+        if op == "+" and lk == "null" and rk == "string":
+            return Sql(f"CONCAT({left.text}, {right.text})", "string", agg, True, const)
+
+        if op in ("+", "-") and lk in TEMPORAL and rk == "integer":
+            return self._shift_days(left, right, op, agg)
+        if op == "+" and lk == "integer" and rk in TEMPORAL:
+            return self._shift_days(right, left, op, agg)
+        if op == "-" and lk == "date" and rk == "date":
+            return Sql(f"DATE_DIFF({left.text}, {right.text}, DAY)", "integer", agg, True, const)
+
+        what = {"+": "an addition", "-": "a subtraction", "*": "a multiplication"}[op]
+        self._need(left, NUMERIC, what)
+        self._need(right, NUMERIC, what)
+        kind = common_kind([left, right], what)
+        if kind == "null":
+            kind = "integer"
+        return Sql(f"{b(left)} {op} {b(right)}", kind, agg, False, const)
+
+    @staticmethod
+    def _shift_days(when: Sql, days: Sql, op: str, agg: bool) -> Sql:
+        prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}[when.kind]
+        fn = f"{prefix}_ADD" if op == "+" else f"{prefix}_SUB"
+        return Sql(f"{fn}({when.text}, INTERVAL {b(days)} DAY)", when.kind, agg, True, False)
+
+    def _in(self, node, ctx: Context) -> Sql:
+        items = [self.expr(node.expr, ctx)] + [self.expr(i, ctx) for i in node.items]
+        agg = mixing(items)
+        items, _ = together(items, "IN")
+        inside = ", ".join(x.text for x in items[1:])
+        return Sql(f"{b(items[0])} IN ({inside})", "boolean", agg, False,
+                   all(x.const for x in items))
+
+    def _if(self, node, ctx: Context) -> Sql:
+        conds = [self.expr(c, ctx) for c, _ in node.branches]
+        values = [self.expr(v, ctx) for _, v in node.branches]
+        if node.default is not None:
+            values.append(self.expr(node.default, ctx))
+        for c in conds:
+            self._need(c, ("boolean",), "IF")
+        agg = mixing(conds + values)
+        values, kind = together(values, "the results of IF")
+        parts = [f"WHEN {c.text} THEN {v.text}" for c, v in zip(conds, values)]
+        if node.default is not None:
+            parts.append(f"ELSE {values[-1].text}")
+        return Sql(f"CASE {' '.join(parts)} END", kind, agg, True,
+                   all(x.const for x in conds + values))
+
+    def _case(self, node, ctx: Context) -> Sql:
+        subject = self.expr(node.subject, ctx)
+        tests = [self.expr(w, ctx) for w, _ in node.whens]
+        values = [self.expr(v, ctx) for _, v in node.whens]
+        if node.default is not None:
+            values.append(self.expr(node.default, ctx))
+        agg = mixing([subject] + tests + values)
+        compared, _ = together([subject] + tests, "CASE")
+        values, kind = together(values, "the results of CASE")
+        parts = [f"WHEN {t.text} THEN {v.text}" for t, v in zip(compared[1:], values)]
+        if node.default is not None:
+            parts.append(f"ELSE {values[-1].text}")
+        return Sql(f"CASE {b(compared[0])} {' '.join(parts)} END", kind, agg, True,
+                   all(x.const for x in compared + values))
+
+    def _lod(self, node, ctx: Context) -> Sql:
+        """A FIXED expression becomes its own grouped step (DESIGN.md 7.1).
+        Here it is only named. Stage 4 builds the step and joins it back."""
+        if node.kind != "FIXED":
+            raise Untranslatable("TEK-T005", node.kind)
+        if ctx.in_lod:
+            raise Untranslatable("TEK-T005", "FIXED inside FIXED")
+        ctx.in_lod = True
+        try:
+            dims = [self.expr(d, ctx) for d in node.dims]
+            inner = self.expr(node.expr, ctx)
+        finally:
+            ctx.in_lod = False
+        if any(d.agg for d in dims):
+            raise Untranslatable("TEK-T005", "a total used as a FIXED dimension")
+        if not inner.agg:
+            raise Untranslatable("TEK-T005", "FIXED without a total inside")
+        step = f"__fixed_{len(ctx.fixed) + 1}"
+        ctx.fixed.append({"id": step, "dimensions": [d.text for d in dims],
+                          "expression": inner.text, "type": inner.kind})
+        return Sql(f"`{step}`", inner.kind)
+
+    # -- functions ------------------------------------------------------------------
+
+    def _call(self, node, ctx: Context) -> Sql:
+        name = node.name
+        handler = getattr(self, "_fn_" + name.lower(), None)
+        if handler is None:
+            raise Untranslatable("TEK-T001", name)
+        ctx.functions.add(name)
+        return handler(node, ctx)
+
+    def _args(self, node, ctx: Context, low: int, high: int | None = None) -> list:
+        high = low if high is None else high
+        if not low <= len(node.args) <= high:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        return [self.expr(a, ctx) for a in node.args]
+
+    @staticmethod
+    def _need(x: Sql, kinds: tuple, what: str) -> None:
+        if x.kind not in kinds and x.kind != "null":
+            raise Untranslatable("TEK-T003", f"{what} on a {x.kind} value")
+
+    # aggregates
+    def _aggregate(self, node, ctx: Context, template: str, kinds, result) -> Sql:
+        (x,) = self._args(node, ctx, 1)
+        if x.agg:
+            raise Untranslatable("TEK-T005", "a total of a total")
+        if kinds:
+            self._need(x, kinds, node.name)
+        kind = result(x.kind) if callable(result) else result
+        return Sql(template.format(x.text), kind, True, True, False)
+
+    def _fn_sum(self, node, ctx):
+        return self._aggregate(node, ctx, "SUM({})", NUMERIC, lambda k: k)
+
+    def _fn_avg(self, node, ctx):
+        return self._aggregate(node, ctx, "AVG({})", NUMERIC,
+                               lambda k: "decimal" if k == "decimal" else "real")
+
+    def _fn_count(self, node, ctx):
+        if len(node.args) == 1 and isinstance(node.args[0], calc.Field) \
+                and node.args[0].qualifier == OBJECT_ID:
+            return Sql("COUNT(*)", "integer", True, True, False)    # rows of the table
+        return self._aggregate(node, ctx, "COUNT({})", None, "integer")
+
+    def _fn_countd(self, node, ctx):
+        return self._aggregate(node, ctx, "COUNT(DISTINCT {})", None, "integer")
+
+    def _min_max(self, node, ctx, one: str, two: str) -> Sql:
+        if len(node.args) == 2:
+            items = self._args(node, ctx, 2)
+            agg = mixing(items)
+            items, kind = together(items, node.name)
+            # Both give NULL when either value is NULL.
+            return Sql(f"{two}({items[0].text}, {items[1].text})", kind, agg, True,
+                       all(x.const for x in items))
+        return self._aggregate(node, ctx, one + "({})", None, lambda k: k)
+
+    def _fn_min(self, node, ctx):
+        return self._min_max(node, ctx, "MIN", "LEAST")
+
+    def _fn_max(self, node, ctx):
+        return self._min_max(node, ctx, "MAX", "GREATEST")
+
+    # logic
+    def _fn_iif(self, node, ctx):
+        items = self._args(node, ctx, 3, 4)
+        test, values = items[0], items[1:]
+        self._need(test, ("boolean",), "IIF")
+        agg = mixing(items)
+        values, kind = together(values, "the results of IIF")
+        # When the test is NULL, Tableau gives the fourth argument, or NULL.
+        # BigQuery's IF would give the "else" value, so IF is not used.
+        text = f"CASE WHEN {test.text} THEN {values[0].text} WHEN NOT {b(test)} THEN {values[1].text}"
+        if len(values) == 3:
+            text += f" ELSE {values[2].text}"
+        return Sql(text + " END", kind, agg, True, all(x.const for x in items))
+
+    def _fn_ifnull(self, node, ctx):
+        items = self._args(node, ctx, 2)
+        agg = mixing(items)
+        items, kind = together(items, "IFNULL")
+        return Sql(f"IFNULL({items[0].text}, {items[1].text})", kind, agg, True,
+                   all(x.const for x in items))
+
+    def _fn_zn(self, node, ctx):
+        (x,) = self._args(node, ctx, 1)
+        self._need(x, NUMERIC, "ZN")
+        return Sql(f"IFNULL({x.text}, 0)", "integer" if x.kind == "null" else x.kind,
+                   x.agg, True, x.const)
+
+    def _fn_isnull(self, node, ctx):
+        (x,) = self._args(node, ctx, 1)
+        return Sql(f"({b(x)} IS NULL)", "boolean", x.agg, True, x.const)
+
+    # dates
+    def _part(self, node, allowed) -> str:
+        first = node.args[0] if node.args else None
+        if not isinstance(first, calc.Str):
+            raise Untranslatable("TEK-T005", f"{node.name} without a fixed date part")
+        part = first.value.strip().lower()
+        if part not in allowed:
+            raise Untranslatable("TEK-T005", f"date part {part}")
+        return part
+
+    def _week(self, node, index: int) -> str:
+        """WEEK needs the day the week starts on: an argument, or the data
+        source's own setting. With neither, the week is not guessed."""
+        start = None
+        if len(node.args) > index:
+            arg = node.args[index]
+            if not isinstance(arg, calc.Str) or arg.value.strip().lower() not in WEEKDAYS:
+                raise Untranslatable("TEK-T005", "a week start that is not a day name")
+            start = arg.value.strip().lower()
+        start = start or self.week_start
+        if start is None:
+            raise Untranslatable("TEK-T005", "a week, with no week start set in the data source")
+        return f"WEEK({start.upper()})"
+
+    def _unit(self, node, part: str, index: int) -> str:
+        return self._week(node, index) if part == "week" else part.upper()
+
+    def _fn_datetrunc(self, node, ctx):
+        if not 2 <= len(node.args) <= 3:
+            raise Untranslatable("TEK-T002", f"DATETRUNC with {len(node.args)} arguments")
+        part = self._part(node, DATE_PARTS + TIME_PARTS)
+        d = self.expr(node.args[1], ctx)
+        self._need(d, TEMPORAL, "DATETRUNC")
+        if d.kind == "date" and part in TIME_PARTS:
+            return d
+        prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}.get(d.kind, "DATE")
+        return Sql(f"{prefix}_TRUNC({d.text}, {self._unit(node, part, 2)})", d.kind,
+                   d.agg, True, d.const)
+
+    def _extract(self, node, ctx, part: str, value) -> Sql:
+        d = self.expr(value, ctx)
+        self._need(d, TEMPORAL, node.name)
+        if part in TIME_PARTS and d.kind == "date":
+            raise Untranslatable("TEK-T003", f"{part} of a date with no time")
+        return Sql(f"EXTRACT({part.upper()} FROM {d.text})", "integer", d.agg, True, d.const)
+
+    def _fn_datepart(self, node, ctx):
+        if len(node.args) != 2:
+            raise Untranslatable("TEK-T002", f"DATEPART with {len(node.args)} arguments")
+        # The week number is left out: Tableau and BigQuery number weeks differently.
+        part = self._part(node, ("year", "quarter", "month", "day") + TIME_PARTS)
+        return self._extract(node, ctx, part, node.args[1])
+
+    def _simple_part(self, node, ctx, part: str) -> Sql:
+        if len(node.args) != 1:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        return self._extract(node, ctx, part, node.args[0])
+
+    def _fn_year(self, node, ctx):
+        return self._simple_part(node, ctx, "year")
+
+    def _fn_quarter(self, node, ctx):
+        return self._simple_part(node, ctx, "quarter")
+
+    def _fn_month(self, node, ctx):
+        return self._simple_part(node, ctx, "month")
+
+    def _fn_day(self, node, ctx):
+        return self._simple_part(node, ctx, "day")
+
+    def _fn_dateadd(self, node, ctx):
+        if len(node.args) != 3:
+            raise Untranslatable("TEK-T002", f"DATEADD with {len(node.args)} arguments")
+        part = self._part(node, DATE_PARTS + TIME_PARTS)
+        n = self.expr(node.args[1], ctx)
+        d = self.expr(node.args[2], ctx)
+        self._need(n, ("integer",), "the amount in DATEADD")
+        self._need(d, TEMPORAL, "DATEADD")
+        agg = mixing([n, d])
+        step = f"INTERVAL {b(n)} {part.upper()}"
+        if d.kind == "date" and part in TIME_PARTS:
+            return Sql(f"DATETIME_ADD(DATETIME({d.text}), {step})", "datetime", agg)
+        if d.kind == "timestamp" and part not in ("day",) + TIME_PARTS:
+            # TIMESTAMP_ADD takes no week, month, quarter or year.
+            return Sql(f"TIMESTAMP(DATETIME_ADD(DATETIME({d.text}), {step}))", "timestamp", agg)
+        prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}.get(d.kind, "DATE")
+        return Sql(f"{prefix}_ADD({d.text}, {step})", d.kind if d.kind != "null" else "date", agg)
+
+    def _fn_datediff(self, node, ctx):
+        if not 3 <= len(node.args) <= 4:
+            raise Untranslatable("TEK-T002", f"DATEDIFF with {len(node.args)} arguments")
+        part = self._part(node, DATE_PARTS + TIME_PARTS)
+        start, end = self.expr(node.args[1], ctx), self.expr(node.args[2], ctx)
+        self._need(start, TEMPORAL, "DATEDIFF")
+        self._need(end, TEMPORAL, "DATEDIFF")
+        agg = mixing([start, end])
+        (start, end), kind = together([start, end], "DATEDIFF")
+        unit = self._unit(node, part, 3)
+        if kind == "date" and part not in TIME_PARTS:
+            return Sql(f"DATE_DIFF({end.text}, {start.text}, {unit})", "integer", agg)
+        # Tableau counts the boundaries crossed. DATETIME_DIFF does too.
+        # TIMESTAMP_DIFF counts whole intervals, so it is not used.
+        if kind != "datetime":
+            start = Sql(f"DATETIME({start.text})", "datetime")
+            end = Sql(f"DATETIME({end.text})", "datetime")
+        return Sql(f"DATETIME_DIFF({end.text}, {start.text}, {unit})", "integer", agg)
+
+    def _fn_today(self, node, ctx):
+        self._args(node, ctx, 0)
+        ctx.uses_clock = True
+        return Sql("CURRENT_DATE()", "date", const=True)
+
+    def _fn_now(self, node, ctx):
+        self._args(node, ctx, 0)
+        ctx.uses_clock = True
+        return Sql("CURRENT_DATETIME()", "datetime", const=True)
+
+    def _fn_date(self, node, ctx):
+        (x,) = self._args(node, ctx, 1)
+        if x.kind == "date":
+            return x
+        self._need(x, ("datetime", "timestamp"), "DATE")
+        return Sql(f"DATE({x.text})", "date", x.agg, True, x.const)
+
+    # strings
+    def _strings(self, node, ctx, count: int) -> list:
+        items = self._args(node, ctx, count)
+        for x in items:
+            self._need(x, ("string",), node.name)
+        return items
+
+    def _fn_contains(self, node, ctx):
+        s, sub = self._strings(node, ctx, 2)
+        return Sql(f"STRPOS({s.text}, {sub.text}) > 0", "boolean", mixing([s, sub]), False,
+                   s.const and sub.const)
+
+    def _fn_upper(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"UPPER({s.text})", "string", s.agg, True, s.const)
+
+    def _fn_lower(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"LOWER({s.text})", "string", s.agg, True, s.const)
+
+    def _fn_trim(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"TRIM({s.text})", "string", s.agg, True, s.const)
+
+    def _fn_len(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"LENGTH({s.text})", "integer", s.agg, True, s.const)
+
+    def _fn_replace(self, node, ctx):
+        s, old, new = self._strings(node, ctx, 3)
+        return Sql(f"REPLACE({s.text}, {old.text}, {new.text})", "string",
+                   mixing([s, old, new]), True, s.const and old.const and new.const)
+
+    def _count_arg(self, node, index: int, lowest: int) -> int:
+        """LEFT, RIGHT and MID take a fixed whole number here. What Tableau
+        does with a negative or computed length is not confirmed, so those
+        are not translated."""
+        n = literal_int(node.args[index])
+        if n is None or n < lowest:
+            raise Untranslatable("TEK-T005", f"{node.name} with a length that is not a fixed whole number")
+        return n
+
+    def _side(self, node, ctx, fn: str) -> Sql:
+        if len(node.args) != 2:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        s = self.expr(node.args[0], ctx)
+        self._need(s, ("string",), node.name)
+        return Sql(f"{fn}({s.text}, {self._count_arg(node, 1, 0)})", "string", s.agg, True, s.const)
+
+    def _fn_left(self, node, ctx):
+        return self._side(node, ctx, "LEFT")
+
+    def _fn_right(self, node, ctx):
+        return self._side(node, ctx, "RIGHT")
+
+    def _fn_mid(self, node, ctx):
+        if not 2 <= len(node.args) <= 3:
+            raise Untranslatable("TEK-T002", f"MID with {len(node.args)} arguments")
+        s = self.expr(node.args[0], ctx)
+        self._need(s, ("string",), "MID")
+        parts = [s.text, str(self._count_arg(node, 1, 1))]
+        if len(node.args) == 3:
+            parts.append(str(self._count_arg(node, 2, 0)))
+        return Sql(f"SUBSTR({', '.join(parts)})", "string", s.agg, True, s.const)
+
+    # numbers
+    def _fn_abs(self, node, ctx):
+        (x,) = self._args(node, ctx, 1)
+        self._need(x, NUMERIC, "ABS")
+        return Sql(f"ABS({x.text})", x.kind, x.agg, True, x.const)
+
+    def _fn_round(self, node, ctx):
+        if not 1 <= len(node.args) <= 2:
+            raise Untranslatable("TEK-T002", f"ROUND with {len(node.args)} arguments")
+        x = self.expr(node.args[0], ctx)
+        self._need(x, NUMERIC, "ROUND")
+        if len(node.args) == 1:
+            return Sql(f"ROUND({x.text})", x.kind, x.agg, True, x.const)
+        places = literal_int(node.args[1])
+        if places is None:
+            raise Untranslatable("TEK-T005", "ROUND with a number of places that is not fixed")
+        return Sql(f"ROUND({x.text}, {places})", x.kind, x.agg, True, x.const)
+
+    def _whole(self, node, ctx, fn: str) -> Sql:
+        (x,) = self._args(node, ctx, 1)
+        self._need(x, NUMERIC, node.name)
+        if x.kind == "integer":
+            return x
+        # Tableau gives a whole number. BigQuery gives a decimal one, and the
+        # cast can fail on a value too large, hence SAFE_CAST.
+        return Sql(f"SAFE_CAST({fn}({x.text}) AS INT64)", "integer", x.agg, True, x.const)
+
+    def _fn_ceiling(self, node, ctx):
+        return self._whole(node, ctx, "CEIL")
+
+    def _fn_floor(self, node, ctx):
+        return self._whole(node, ctx, "FLOOR")
+
+    def _fn_div(self, node, ctx):
+        a, c = self._args(node, ctx, 2)
+        self._need(a, ("integer",), "DIV")
+        self._need(c, ("integer",), "DIV")
+        # NULL for a division by zero, as Tableau gives.
+        return Sql(f"IF({b(c)} = 0, NULL, DIV({a.text}, {c.text}))", "integer",
+                   mixing([a, c]), True, a.const and c.const)
+
+    def _fn_int(self, node, ctx):
+        (x,) = self._args(node, ctx, 1)
+        if x.kind == "integer":
+            return x
+        if x.kind in ("real", "decimal"):
+            # Tableau cuts the decimals off. A plain cast in BigQuery rounds.
+            return Sql(f"SAFE_CAST(TRUNC({x.text}) AS INT64)", "integer", x.agg, True, x.const)
+        if x.kind == "string":
+            return Sql(f"SAFE_CAST(TRUNC(SAFE_CAST({x.text} AS FLOAT64)) AS INT64)", "integer",
+                       x.agg, True, x.const)
+        if x.kind == "boolean":
+            return Sql(f"CAST({x.text} AS INT64)", "integer", x.agg, True, x.const)
+        raise Untranslatable("TEK-T003", f"INT on a {x.kind} value")
+
+    def _fn_float(self, node, ctx):
+        (x,) = self._args(node, ctx, 1)
+        if x.kind == "real":
+            return x
+        if x.kind in ("integer", "decimal"):
+            return Sql(f"CAST({x.text} AS FLOAT64)", "real", x.agg, True, x.const)
+        if x.kind == "string":
+            return Sql(f"SAFE_CAST({x.text} AS FLOAT64)", "real", x.agg, True, x.const)
+        raise Untranslatable("TEK-T003", f"FLOAT on a {x.kind} value")
+
+
+SUPPORTED_FUNCTIONS = tuple(sorted(
+    name[4:].upper() for name in dir(Translator) if name.startswith("_fn_")))

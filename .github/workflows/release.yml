@@ -1,0 +1,26 @@
+name: release
+
+# Pushing a tag like v0.2.0 builds the skill zip and attaches it to a GitHub
+# release, so people can download it without touching the code.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install "pytest>=8" "sqlglot>=30"
+      - run: python -m pytest -q
+      - run: python tools/build_skill.py --out dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/tableau-exit-kit.zip --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | Draft v0.3 |
+| Status | Draft v0.4 |
 | Date | 13 December 2026 |
 | Owner | Rami |
-| Working name | `tableau-exit-kit` (can change) |
+| Name | `tableau-exit-kit` |
 
 ## 1. Summary
 
@@ -39,6 +39,9 @@ thing they can do about it.
 - Never weaken a data access rule that is visible in the workbook, and say
   plainly which rules a workbook cannot show (section 11).
 - Simple enough to try in an afternoon.
+- Usable by someone who is not technical. The user adds the skill to Claude
+  once and gives Claude a workbook. They never see a command line, and there
+  is nothing to install: the scripts use only Python's standard library.
 
 ### Non-goals for v1
 
@@ -108,8 +111,8 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | Preflight | Code + Claude | Workbook, connector list | Go or stop, with a reason |
 | 2 | Parse | Code, Claude for the schema read | `.twb` / `.twbx`, optional `.tds` / `.tdsx` | `inventory.json`, `schema.json` |
-| 3 | Translate | Code first, Claude for gaps | `inventory.json` | `metrics.yml`, `migration.lock.json` |
-| 4 | Compile queries | Code | `inventory.json`, `metrics.yml` | `queries/*.sql`, filter rules |
+| 3 | Translate | Code first, Claude for gaps | `inventory.json`, `schema.json` | `metrics.json`, `migration.lock.json` |
+| 4 | Compile queries | Code | `inventory.json`, `metrics.json` | `queries/*.sql`, filter rules |
 | 5 | Check SQL | Code for parsing, Claude for the dry run | `queries/*.sql` | Pass or fail per query |
 | 6 | Build | Code templates, written to the store by Claude | Checked queries, chart specs | Claude dashboards, `manifest.json` |
 | 7 | Verify | Code | Stored documents, new results, optional Tableau exports | Status per dashboard and per number |
@@ -188,7 +191,7 @@ the same choice for the cases it supports and flags the rest.
 | `inventory.json` | Everything found in the workbook, in a stable order. The single input to all later stages. |
 | `schema.json` | The columns and types of every table the workbook uses, as the warehouse has them now. |
 | `decisions.json` | The user's answers at the checkpoint (section 13), so a rerun does not ask again. |
-| `metrics.yml` | The metric catalogue: one entry per calculated field, measure or dimension, with its Tableau formula, its SQL expression, and how the SQL was produced. |
+| `metrics.json` | The metric catalogue: one entry per field that a migratable worksheet uses, with its Tableau formula, its SQL expression, how the SQL was produced, or the reason it was not translated. JSON, so every stage reads it with the standard library. The report shows it in readable form. |
 | `queries/<dashboard>/<sheet>.sql` | The exact SQL stored in each dashboard. |
 | `views.sql` | Optional. One view per data source, with its row-level calculated fields as columns, for the data team to review and apply themselves. Never run by the skill. Aggregate measures are not views: they have no rows of their own until a chart gives them a grouping. They stay in the catalogue. |
 | `migration.lock.json` | AI-translated formulas, keyed by a hash of the formula together with its resolved columns, their types and the tool version, so reruns reuse them. |
@@ -294,12 +297,18 @@ functions and operators and their BigQuery equivalents. Planned coverage for
 v1:
 
 - Aggregates: `SUM`, `AVG`, `MIN`, `MAX`, `COUNT`, `COUNTD`
-- Logic: `IF / ELSEIF / ELSE`, `CASE`, `IIF`, `IFNULL`, `ZN`, `ISNULL`
-- Dates: `DATEADD`, `DATEDIFF`, `DATETRUNC`, `DATEPART`, `TODAY`, `NOW`, `YEAR`, `MONTH`, `DAY`
+- Logic: `IF / ELSEIF / ELSE`, `CASE`, `IIF`, `IFNULL`, `ZN`, `ISNULL`, `IN`
+- Dates: `DATEADD`, `DATEDIFF`, `DATETRUNC`, `DATEPART`, `TODAY`, `NOW`, `YEAR`, `QUARTER`, `MONTH`, `DAY`, `DATE` on a date and time
 - Strings: `CONTAINS`, `LEFT`, `RIGHT`, `MID`, `LEN`, `UPPER`, `LOWER`, `TRIM`, `REPLACE`
-- Numbers: `ROUND`, `ABS`, `CEILING`, `FLOOR`, `DIV`
-- Operators: arithmetic, comparison, `AND / OR / NOT`, string `+`
+- Numbers: `ROUND`, `ABS`, `CEILING`, `FLOOR`, `DIV`, `INT`, `FLOAT`
+- Operators: `+ - * /`, comparison, `AND / OR / NOT`, string `+`, date plus or minus days
 - Level of detail: `FIXED` (as its own grouped step, section 7.1)
+
+This list is built (milestone M2). Some forms inside it are left out on
+purpose, because what Tableau does is not confirmed: the week number, a week
+with no week start set, text functions with a computed length, and dates
+written in a locale's own form. `skill/references/tableau-to-sql.md` lists
+them, and lists which rules still have to be confirmed against Tableau.
 
 `MEDIAN` is held back until open question 5 is answered.
 
@@ -315,10 +324,16 @@ has golden tests:
 | Week start is a setting of the data source | `WEEK` starts on Sunday | Read the setting, use `WEEK(MONDAY)` and so on |
 | Fiscal year start is a setting of the data source | No equivalent | Read the setting. Flag if not January. |
 | `MIN(a, b)` and `MAX(a, b)` with two arguments | Aggregates take one | `LEAST` and `GREATEST` |
-| `INT("abc")`, `FLOAT`, `DATE` on text that does not convert give NULL | `CAST` is an error | `SAFE_CAST` |
+| `INT("abc")`, `FLOAT("abc")` give NULL | `CAST` is an error | `SAFE_CAST` |
+| `INT(2.7)` is 2: the decimals are cut off | `CAST(2.7 AS INT64)` is 3: it rounds | `TRUNC` first |
+| `IIF(test, a, b)` gives NULL when the test is NULL | `IF(test, a, b)` gives `b` | `CASE WHEN test THEN a WHEN NOT test THEN b END` |
+| `CEILING` and `FLOOR` give a whole number | `CEIL` and `FLOOR` give a decimal one | `SAFE_CAST(... AS INT64)` |
+| `DATEDIFF` counts the boundaries crossed, on any date type | `TIMESTAMP_DIFF` counts whole intervals | Go through `DATETIME_DIFF` |
+| `DATEPART('week', d)` | Weeks of the year are numbered differently | Not translated in v1 |
 | `SQRT`, `LN`, `LOG` of a value outside their range give NULL | An error | The `SAFE.` prefix |
 
-The last two rows and the first follow one rule: where Tableau gives NULL and
+The rows on division, failed conversions and out-of-range maths follow one
+rule: where Tableau gives NULL and
 BigQuery raises an error, the translation uses BigQuery's safe form. A
 BigQuery error fails the whole query, so one bad row would blank a chart that
 Tableau drew without complaint.
@@ -346,7 +361,7 @@ by a visible placeholder and listed in the report.
 The claim is precise: the same workbook, the same lockfile, the same answers
 in `decisions.json`, the same tool version and the same `schema.json` give
 byte-identical generated
-files (`inventory.json`, `metrics.yml`, `queries/`, the page). `manifest.json`
+files (`inventory.json`, `metrics.json`, `queries/`, the page). `manifest.json`
 holds the identifiers of the dashboards that were created, so it differs
 between users.
 
@@ -437,7 +452,7 @@ unlabelled.
 | Text in the workbook instructs Claude (prompt injection) | Workbook text reaches Claude in many places: formulas, field and sheet names, comments, the inventory and the report. Quoting it is not a defence. The controls are limits on what a hijacked step could do: the read-only role, AI output held to one expression over the formula's own columns (section 8), stored-equals-generated (section 9), and no ability to share. |
 | Secrets or raw data leak from the workbook | Embedded extracts are never opened. Connection usernames, tokens and server details are stripped from `inventory.json` and the report. |
 | Queries are expensive, and every viewer runs them | Three guards. A dry-run bytes estimate with a per-query cap: queries over the cap are flagged, not stored. A freshness setting on each dashboard so a result is reused instead of run again (proposed default: one day). And the report gives the estimated bytes per dashboard load, since the cap bounds one query and not the total. Queries that use `TODAY()` are noted: BigQuery does not serve them from its own cache. |
-| The skill itself is tampered with | Few, pinned dependencies. Scripts make no network calls. Open source and reviewable. |
+| The skill itself is tampered with | No dependencies outside Python's standard library. Scripts make no network calls. Open source and reviewable. |
 
 ## 12. Scope for v1
 
@@ -548,7 +563,7 @@ step that does the first two at all.
 | NULL in a dimension | Grouped as its own row and labelled "Null", as Tableau does. |
 | Whole numbers above 2^53, long decimals | Sent to the page as text, not as JavaScript numbers, which would lose digits. The parity check uses decimal arithmetic. |
 | Dates | Queries return dates as dates. The page never converts them to the viewer's local time, which can shift the day. |
-| `TODAY()` and `NOW()` | BigQuery uses UTC. The report notes each use (open question 8). |
+| `TODAY()` and `NOW()` | BigQuery uses UTC. The report notes each use (open question 7). |
 | Not-a-number and infinity | Shown as such. Never shown as 0 or blank. |
 | A result with very many rows | Each query asks for one row more than a cap (proposed: 10,000). If that row comes back, the chart says it shows the first rows only, and the report lists it. |
 | Field names with spaces, quotes, reserved words or non-Latin letters | Every identifier is quoted. Result columns get generated names (`c1`, `c2`), and the page maps them to labels. |
@@ -617,14 +632,14 @@ step that does the first two at all.
 tableau-exit-kit/
   README.md
   DESIGN.md
-  LICENSE                      # to choose, see open questions
+  LICENSE                      # MIT
   skill/
     SKILL.md                   # the playbook Claude follows
     scripts/
       exitkit/                 # shared code: loader, parser, formula scanner, error codes
       inventory.py             # stage 2 (built)
       census.py                # open question 2: count what real workbooks use (built)
-      translate.py             # stage 3, tier 1
+      translate.py             # stage 3, tier 1 (built)
       compile_query.py         # stage 4, worksheet to SQL and filter rules
       check_sql.py             # stage 5
       build_spec.py            # stage 6, chart specs and page from templates
@@ -632,13 +647,12 @@ tableau-exit-kit/
       parity_check.py          # stage 7
       report.py                # stage 8
     references/
-      tableau-to-sql.md        # guidance for tier 2 translations
+      tableau-to-sql.md        # what each rule assumes, and what is left to confirm
       chart-mapping.md         # shelves and mark type to chart template
       platform-facts.md        # section 3, with the date last checked
       error-codes.md           # every stop and flag: code, message, what to do
     templates/
       page.html
-      metrics.yml
       migration-report.md
   tests/
     golden/                    # formula and SQL pairs, worksheet and query pairs
@@ -647,11 +661,19 @@ tableau-exit-kit/
     damaged/                   # broken and fuzzed files for the parser
     test_determinism.py
     test_accounting.py         # nothing vanishes
+  tools/
+    build_skill.py             # packs skill/ into the zip a user uploads to Claude
   .github/workflows/ci.yml
+  .github/workflows/release.yml  # a version tag publishes the zip
 ```
 
-Proposed stack: Python 3.11+, standard-library `zipfile`, `defusedxml` for
-parsing, `sqlglot` (BigQuery dialect) for SQL parsing and formatting, `pytest`.
+Stack: Python 3.11+, standard library only at run time. The skill must run
+wherever Claude runs Python, for a user who cannot install anything. XML is
+parsed with the standard library after two checks that make it safe: the file
+must be plain UTF-8, and it must not declare a document type or entities
+(Tableau files never do). `sqlglot` (BigQuery dialect) and `pytest` are used
+by the tests only. Whether stage 5 needs `sqlglot` at run time, and how it
+would then be shipped inside the skill, is decided at that milestone.
 
 ## 17. Open questions
 
@@ -663,15 +685,17 @@ To settle before writing code:
 4. Can the store be written from a file on any Claude surface, so the text does not pass through Claude? On the surface checked, it cannot, and one write is capped at 64 KB.
 5. Does BigQuery have an exact median that works with `GROUP BY`? If not, `MEDIAN` needs its own grouped step or stays flagged.
 6. Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Both queries would then run on the same data at the same moment, and the user would export nothing.
-7. Can the skill's Python dependencies be installed where the skill runs, or must they be shipped inside it?
-8. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
-9. Where do the tests that need BigQuery run (the dry run, the trial run, the truth fixtures)? CI needs a project it can query.
-10. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
-11. Which licence (MIT or Apache 2.0)?
-12. Ownership: is any of this built on employer time or data? If so, clear it before publishing.
-13. Final name.
+7. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
+8. Where do the tests that need BigQuery run (the dry run, the trial run, the truth fixtures)? CI needs a project it can query.
+9. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
+10. Ownership: is any of this built on employer time or data? If so, clear it before publishing.
 
 Answered since v0.1:
+
+- **Which licence?** MIT.
+- **Can the skill's dependencies be installed where it runs?** The question
+  is avoided: the skill has none at run time.
+- **Final name?** `tableau-exit-kit`.
 
 - **How do certified queries work, and should the catalogue target them?**
   What is certified is one whole call with its filter rules. Changing any
@@ -688,13 +712,24 @@ Answered since v0.1:
 |---|---|---|
 | M0 | Answer the open questions | Section 17 is closed, including the census |
 | M1 | Parser | A demo workbook produces a stable `inventory.json`, an unknown element flags its worksheet, and damaged files produce a stop message. **Built, and tuned on Tableau's public samples. Not yet run on a workbook that connects to BigQuery.** |
-| M2 | Translator, tier 1 | Golden tests pass for the section 8 list and its differences table |
+| M2 | Translator, tier 1 | Golden tests pass for the section 8 list and its differences table. **Built. The generated SQL parses as BigQuery SQL. It has not been run on BigQuery, and no rule has been checked against numbers from Tableau yet.** |
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates |
 | M5 | Parity check and report | The demo migration reports Verified |
 | M6 | Publish | Public repository, README, one demo workbook |
 
 ## 19. Changes since v0.1
+
+### v0.4
+
+- Built: the parser (M1) and the rule-based translator (M2).
+- New goal: usable by someone who is not technical. No dependencies at run
+  time, and the skill ships as one zip.
+- The catalogue is `metrics.json`, not `metrics.yml`.
+- More differences between Tableau and BigQuery found while writing the
+  rules: `IIF` with a NULL test, `INT` cutting decimals, whole-number
+  `CEILING` and `FLOOR`, boundary counting in `DATEDIFF`, week numbers.
+- Licence and name settled.
 
 ### v0.3
 

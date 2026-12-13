@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "datasources": {
+    "federated.demo0001": {
+      "tables": {
+        "orders": {
+          "columns": {
+            "order_id": "INT64",
+            "order_date": "DATE",
+            "region": "STRING",
+            "category": "STRING",
+            "customer_id": "INT64",
+            "sales": "FLOAT64",
+            "profit": "FLOAT64"
+          }
+        }
+      }
+    }
+  }
+}

@@ -5,50 +5,56 @@ Dashboards, for teams whose data lives in BigQuery.
 
 > Give me your Tableau workbook, I will migrate it.
 
-**Status:** early. The first of the pipeline's working stages is built: the
-skill reads a workbook and reports what can and cannot migrate. It does not
-build dashboards yet. See [DESIGN.md](DESIGN.md) for the plan and its
-milestones.
+You do not need to know Python or a command line. You add the skill to
+Claude once, then give Claude your workbook in a chat.
 
-The parser has been tuned on 19 workbooks and 20 data source files from
-Tableau's own public samples, written by Tableau 8.2 to 2026.3. It reads all
-of them without meeting a part it does not know. None of those samples
-connects to BigQuery, so the BigQuery connection settings have not yet been
-checked against a real export.
+## Status
 
-Not affiliated with Tableau, Salesforce or Anthropic.
+Early. Two of the eight steps are built:
 
-## Try it
+| Step | State |
+|---|---|
+| Read the workbook and say what can and cannot migrate | Built |
+| Translate its formulas to BigQuery SQL | Built |
+| Rebuild each chart's query, check it, build the dashboards, verify, report | Not built yet |
 
-```bash
-python skill/scripts/inventory.py tests/workbooks/demo_sales.twb --out out
-```
+So today you get an assessment of your workbook and its formulas in
+BigQuery SQL. You do not get dashboards yet. See [DESIGN.md](DESIGN.md) for
+the plan.
 
-```bash
-python -m pytest -q
-```
+What it has been tested on: 19 workbooks and 20 data source files from
+Tableau's own public samples, written by Tableau 8.2 to 2026.3. None of them
+connects to BigQuery, so the BigQuery connection settings and the generated
+SQL have not yet been checked against a real BigQuery workbook.
 
-Needs Python 3.11 or later and `defusedxml` (`pytest` for the tests).
+## Use it
+
+1. **Get the skill.** Download `tableau-exit-kit.zip` from this repository's
+   Releases page.
+2. **Add it to Claude.** In Claude, open Customize, then Skills. Press "+",
+   then "Create skill", then "Upload a skill", and choose the zip. If you do
+   not see Skills, turn on code execution in Settings, under Capabilities.
+3. **Give Claude your workbook.** Start a chat, attach your `.twb` or `.twbx`
+   file and say: *Migrate this Tableau workbook.*
+
+Claude reads the file and tells you, in plain words, which worksheets can
+move as they are, which cannot, and why.
+
+Two tips:
+
+- If your workbook uses data sources published on Tableau Server, Claude
+  will ask you to download those too (`.tds` or `.tdsx`).
+- A `.twbx` can be large because it carries a copy of the data. If it is too
+  large to attach, save the workbook as `.twb` in Tableau. That file has no
+  data in it, and it is all the skill needs.
 
 ## Before you start
 
-- Connect BigQuery in Claude with a role that can only read the datasets
-  your dashboards need. This is what keeps the migration read-only.
+- To translate formulas, connect BigQuery in Claude with a role that can
+  only read the datasets your dashboards need. This is what keeps the
+  migration read-only.
 - To share a migrated dashboard with live data, you need an organization
   plan. On a personal plan only you see the numbers.
-
-## How it will work
-
-1. You export your Tableau workbook (`.twb` or `.twbx`). If it uses data
-   sources published on Tableau Server, download those too (`.tds` or `.tdsx`).
-2. The skill reads it and lists every data source, formula, filter and chart.
-3. Each chart's query is rebuilt as BigQuery SQL by tested rules. Anything else is flagged.
-4. Each Tableau dashboard is rebuilt as a Claude dashboard with live queries.
-5. You get a report: what migrated, what did not, and which numbers are verified.
-
-It asks you something at most once, before it creates anything, and only for
-decisions that are yours: access rules, cost, or replacing someone's edits.
-Everything else it handles and reports.
 
 ## What it will not do
 
@@ -56,8 +62,42 @@ Everything else it handles and reports.
 - Share anything. Dashboards stay private until you share them.
 - Guess. A formula it cannot translate safely is left out and reported.
 - Hide doubt. A dashboard whose numbers were not checked against Tableau says so on the page.
+- Read your data extracts or copy your passwords. Embedded data is never
+  opened, and connection usernames, servers and tokens are left out.
+
+It asks you something at most once, before it creates anything, and only for
+decisions that are yours: access rules, cost, or replacing someone's edits.
+Everything else it handles and reports.
 
 ## Scope of v1
 
 Tableau to Claude Dashboards, BigQuery only. Details in
 [DESIGN.md](DESIGN.md#12-scope-for-v1).
+
+## For developers
+
+The skill is the `skill/` folder: a playbook for Claude (`SKILL.md`) and
+Python scripts that Claude runs. The scripts use only the standard library,
+so they run wherever Claude runs Python. Python 3.11 or later.
+
+```bash
+python skill/scripts/inventory.py tests/workbooks/demo_sales.twb --out out
+```
+
+```bash
+python skill/scripts/translate.py --inventory out/inventory.json --schema tests/schemas/demo_sales.schema.json --out out
+```
+
+```bash
+python tools/build_skill.py
+```
+
+The tests need `pytest` and `sqlglot`:
+
+```bash
+python -m pytest -q
+```
+
+Not affiliated with Tableau, Salesforce or Anthropic.
+
+Licence: [MIT](LICENSE).

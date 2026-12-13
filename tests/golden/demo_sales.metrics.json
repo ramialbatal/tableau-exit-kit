@@ -1,0 +1,337 @@
+{
+  "fields": [
+    {
+      "aggregate": true,
+      "column": "Calculation_1001",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "profit": {
+          "column": "`profit`",
+          "type": "FLOAT64"
+        },
+        "sales": {
+          "column": "`sales`",
+          "type": "FLOAT64"
+        }
+      },
+      "fixed": [],
+      "formula_hash": "sha256:19ef21e4cfbc3385a8b9539be1a58b7649eedea3a83dcbe79f0fb4ef290b354d",
+      "functions": [
+        "SUM"
+      ],
+      "id": "federated.demo0001/Calculation_1001",
+      "label": "Profit Ratio",
+      "origin": "rules",
+      "parameters": [],
+      "reason": null,
+      "sql": "SAFE_DIVIDE(SUM(`profit`), SUM(`sales`))",
+      "status": "translated",
+      "tableau_formula": "SUM([profit]) / SUM([sales])",
+      "type": "real",
+      "used_in": [
+        "Profit Ratio by Size"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "Calculation_1002",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "customer_id": {
+          "column": "`customer_id`",
+          "type": "INT64"
+        },
+        "sales": {
+          "column": "`sales`",
+          "type": "FLOAT64"
+        }
+      },
+      "fixed": [
+        {
+          "dimensions": [
+            "`customer_id`"
+          ],
+          "expression": "SUM(`sales`)",
+          "id": "__fixed_1",
+          "type": "real"
+        }
+      ],
+      "formula_hash": "sha256:fc98fc5ab9376d87b737754352839d8bebe11d1af04bb89346ebc9cf36031f1c",
+      "functions": [
+        "SUM"
+      ],
+      "id": "federated.demo0001/Calculation_1002",
+      "label": "Customer Sales",
+      "origin": "rules",
+      "parameters": [],
+      "reason": null,
+      "sql": "`__fixed_1`",
+      "status": "translated",
+      "tableau_formula": "{ FIXED [customer_id] : SUM([sales]) }",
+      "type": "real",
+      "used_in": [
+        "Loose Sheet"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "Calculation_1003",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "sales": {
+          "column": "`sales`",
+          "type": "FLOAT64"
+        }
+      },
+      "fixed": [],
+      "formula_hash": "sha256:bc55937e5e5a0b399339a34fdbb3b26861762dc405b7de7ed8167706b08cd11e",
+      "functions": [],
+      "id": "federated.demo0001/Calculation_1003",
+      "label": "Order Size",
+      "origin": "rules",
+      "parameters": [
+        "Parameter 1"
+      ],
+      "reason": null,
+      "sql": "CASE WHEN `sales` >= ({{parameter_1}}) THEN 'Big' ELSE 'Small' END",
+      "status": "translated",
+      "tableau_formula": "// big or small\nIF [sales] >= [Parameters].[Parameter 1] THEN \"Big\" ELSE \"Small\" END",
+      "type": "string",
+      "used_in": [
+        "Profit Ratio by Size"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "category",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "category": {
+          "column": "`category`",
+          "type": "STRING"
+        }
+      },
+      "fixed": [],
+      "formula_hash": null,
+      "functions": [],
+      "id": "federated.demo0001/category",
+      "label": "Category",
+      "origin": "column",
+      "parameters": [],
+      "reason": null,
+      "sql": "`category`",
+      "status": "translated",
+      "tableau_formula": null,
+      "type": "string",
+      "used_in": [
+        "Loose Sheet",
+        "Sales by Region"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "customer_id",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "customer_id": {
+          "column": "`customer_id`",
+          "type": "INT64"
+        }
+      },
+      "fixed": [],
+      "formula_hash": null,
+      "functions": [],
+      "id": "federated.demo0001/customer_id",
+      "label": "Customer Id",
+      "origin": "column",
+      "parameters": [],
+      "reason": null,
+      "sql": "`customer_id`",
+      "status": "translated",
+      "tableau_formula": null,
+      "type": "integer",
+      "used_in": [
+        "Customers",
+        "Loose Sheet"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "order_date",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "order_date": {
+          "column": "`order_date`",
+          "type": "DATE"
+        }
+      },
+      "fixed": [],
+      "formula_hash": null,
+      "functions": [],
+      "id": "federated.demo0001/order_date",
+      "label": "Order Date",
+      "origin": "column",
+      "parameters": [],
+      "reason": null,
+      "sql": "`order_date`",
+      "status": "translated",
+      "tableau_formula": null,
+      "type": "date",
+      "used_in": [
+        "Monthly Sales"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "profit",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "profit": {
+          "column": "`profit`",
+          "type": "FLOAT64"
+        }
+      },
+      "fixed": [],
+      "formula_hash": null,
+      "functions": [],
+      "id": "federated.demo0001/profit",
+      "label": "Profit",
+      "origin": "column",
+      "parameters": [],
+      "reason": null,
+      "sql": "`profit`",
+      "status": "translated",
+      "tableau_formula": null,
+      "type": "real",
+      "used_in": [
+        "Profit Ratio by Size"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "region",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "region": {
+          "column": "`region`",
+          "type": "STRING"
+        }
+      },
+      "fixed": [],
+      "formula_hash": null,
+      "functions": [],
+      "id": "federated.demo0001/region",
+      "label": "Region",
+      "origin": "column",
+      "parameters": [],
+      "reason": null,
+      "sql": "`region`",
+      "status": "translated",
+      "tableau_formula": null,
+      "type": "string",
+      "used_in": [
+        "Monthly Sales",
+        "Sales by Region"
+      ],
+      "uses_clock": false
+    },
+    {
+      "aggregate": false,
+      "column": "sales",
+      "datasource": "federated.demo0001",
+      "fields": {
+        "sales": {
+          "column": "`sales`",
+          "type": "FLOAT64"
+        }
+      },
+      "fixed": [],
+      "formula_hash": null,
+      "functions": [],
+      "id": "federated.demo0001/sales",
+      "label": "Sales",
+      "origin": "column",
+      "parameters": [],
+      "reason": null,
+      "sql": "`sales`",
+      "status": "translated",
+      "tableau_formula": null,
+      "type": "real",
+      "used_in": [
+        "Loose Sheet",
+        "Monthly Sales",
+        "Profit Ratio by Size",
+        "Sales by Region"
+      ],
+      "uses_clock": false
+    }
+  ],
+  "parameters": [
+    {
+      "blank": "parameter_1",
+      "caption": "Big order threshold",
+      "name": "Parameter 1",
+      "type": "integer"
+    }
+  ],
+  "schema_version": 1,
+  "source": {
+    "file": "demo_sales.twb",
+    "packaged": false,
+    "sha256": "sha256:6eec65e532bf5c18fd1318bc244342b6de33ca3b91f4aedeb3c0bfacbbdb5e7f"
+  },
+  "summary": {
+    "fields": {
+      "total": 9,
+      "translated": 9,
+      "untranslated": 0
+    },
+    "worksheets": {
+      "empty": 0,
+      "flagged": 1,
+      "total": 6,
+      "translated": 5,
+      "untranslated": 0
+    }
+  },
+  "tool_version": "0.1.0",
+  "worksheets": [
+    {
+      "name": "Customers",
+      "reasons": [],
+      "status": "translated"
+    },
+    {
+      "name": "Loose Sheet",
+      "reasons": [],
+      "status": "translated"
+    },
+    {
+      "name": "Monthly Sales",
+      "reasons": [],
+      "status": "translated"
+    },
+    {
+      "name": "Profit Ratio by Size",
+      "reasons": [],
+      "status": "translated"
+    },
+    {
+      "name": "Running Total",
+      "reasons": [],
+      "status": "flagged"
+    },
+    {
+      "name": "Sales by Region",
+      "reasons": [],
+      "status": "translated"
+    }
+  ]
+}

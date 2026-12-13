@@ -145,3 +145,48 @@ def test_nothing_is_written_next_to_the_package(make_package, tmp_path):
     loader.load(p)
     assert set(tmp_path.iterdir()) == before | {p}
     assert zipfile.is_zipfile(p)
+
+
+# --- the checks that make plain XML parsing safe --------------------------------------
+
+@pytest.mark.parametrize("data, code", [
+    (GOOD.decode().encode("utf-16"), "TEK-S005"),                       # UTF-16 with a mark
+    (GOOD.decode().encode("utf-16-le"), "TEK-S005"),                    # UTF-16 without one
+    (b"<?xml version='1.0' encoding='utf-16'?>" + GOOD, "TEK-S005"),
+    (b"<?xml version='1.0' encoding='UTF-7'?>" + GOOD, "TEK-S005"),
+    (b"<?xml version='1.0' encoding='iso-8859-1'?>" + GOOD, "TEK-S005"),
+    (b"<workbook>\xff\xfe</workbook>", "TEK-S005"),                     # not UTF-8
+    (b"<workbook><!-- <!DOCTYPE x> --></workbook>", "TEK-S006"),        # refused even in a comment
+    (b"<!DOCTYPE workbook><workbook/>", "TEK-S006"),
+    (b"<workbook><![CDATA[<!ENTITY a 'b'>]]></workbook>", "TEK-S006"),
+])
+def test_only_plain_utf8_without_a_document_type(tmp_path, data, code):
+    p = tmp_path / "a.twb"
+    p.write_bytes(data)
+    # A file that does not even start like XML is refused one step earlier.
+    assert stop_code(p) in (code, "TEK-S002")
+
+
+def test_declared_utf8_is_accepted(tmp_path):
+    p = tmp_path / "a.twb"
+    p.write_bytes(b"<?xml version='1.0' encoding='UTF-8' ?>\n" + GOOD)
+    assert loader.load(p).kind == "workbook"
+    p.write_bytes("<workbook version='18.1' name='المبيعات'/>".encode())
+    assert loader.load(p).root.get("name") == "المبيعات"
+
+
+def test_the_skill_uses_only_the_standard_library():
+    """Nothing to install: the skill must run wherever Claude runs Python."""
+    import ast
+    import sys
+    from conftest import ROOT
+    allowed = set(sys.stdlib_module_names) | {"exitkit"}
+    for path in (ROOT / "skill" / "scripts").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                names = [node.module or ""]
+            for name in names:
+                assert name.split(".")[0] in allowed, f"{path.name} imports {name}"
