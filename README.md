@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="tableau-exit-kit: give me your Tableau workbook, I will migrate it" width="760">
+<img src="docs/banner.svg" alt="tableau-exit-kit: Tableau walks out with its suitcase, the charts jump out and run through the door that Claude holds open" width="760">
 
 **A free, open-source Claude skill that migrates Tableau dashboards to Claude Dashboards,
 for teams whose data lives in BigQuery.**
