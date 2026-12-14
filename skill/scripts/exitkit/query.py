@@ -363,11 +363,25 @@ class Worksheet:
         if ws.get("aggregated") is False:
             raise NotCompiled("TEK-T101")
 
-        # The fields the chart shows, in shelf order.
+        # The fields the chart shows, in shelf order. Measure Values stands
+        # for the measures it lists; Measure Names is which of them a value
+        # belongs to, so each listed measure is a column of its own.
         refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
         for channel in CHANNEL_ORDER:
             for pane in ws["panes"]:
                 refs += [e["field"] for e in pane["encodings"] if e["channel"] == channel]
+        expanded = []
+        for ref in refs:
+            name = (ref or {}).get("name")
+            if name == ":Measure Names":
+                continue
+            if name == "Multiple Values":
+                if not ws.get("measure_values"):
+                    raise NotCompiled("TEK-T102", "Measure Values with no list of measures")
+                expanded += ws["measure_values"]
+                continue
+            expanded.append(ref)
+        refs = expanded
         seen, shown = set(), []
         for ref in refs:
             key = (ref.get("datasource"), ref.get("name")) if ref else None
@@ -393,6 +407,8 @@ class Worksheet:
             + [("shared", f) for f in ws.get("shared_filters", [])]
         )
         for origin, f in sources:
+            if (f.get("field") or {}).get("name") == ":Measure Names":
+                continue                # which measures to show, read above
             if origin in ("data source", "extract"):
                 if f.get("field") is None:
                     raise NotCompiled("TEK-T103", f"a {origin} filter with no field")

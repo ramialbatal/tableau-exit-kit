@@ -713,6 +713,7 @@
       "filters": [],
       "hidden": false,
       "instances": [],
+      "measure_values": null,
       "name": "Blank",
       "notes": [
         "TEK-N008"
@@ -783,6 +784,7 @@
           "type": "nominal"
         }
       ],
+      "measure_values": null,
       "name": "Blend",
       "notes": [
         "TEK-N008"
@@ -860,6 +862,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "By Country",
       "notes": [
         "TEK-N004",
@@ -962,6 +965,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "My Rows",
       "notes": [
         "TEK-N008"
@@ -1036,6 +1040,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Mystery",
       "notes": [
         "TEK-N008"
@@ -1113,6 +1118,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Published",
       "notes": [
         "TEK-N008"
@@ -1190,6 +1196,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Related",
       "notes": [
         "TEK-N003",
@@ -1284,6 +1291,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Top Countries",
       "notes": [
         "TEK-N008"

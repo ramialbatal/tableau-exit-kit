@@ -193,3 +193,41 @@ def test_free_text_rule_refuses_quotes():
     assert rx.match("North East (2025)")
     for bad in ("a'b", 'a"b', "a`b", "a\\b"):
         assert not rx.match(bad)
+
+
+# --- several measures in one chart ----------------------------------------------------
+
+def _ws(mark="Automatic", rows=(), cols=()):
+    return {"name": "W", "title": None, "panes": [{"mark": mark, "encodings": []}],
+            "rows": {"fields": [{"datasource": "ds", "name": n} for n in rows]},
+            "cols": {"fields": [{"datasource": "ds", "name": n} for n in cols]}}
+
+
+def _col(alias, field, role, typ):
+    return {"alias": alias, "field": field, "role": role, "type": typ, "label": alias.title()}
+
+
+def test_several_measures_by_one_dimension_are_panels():
+    q = {"columns": [_col("region", "none:region:nk", "dimension", "string"),
+                     _col("sales", "sum:sales:qk", "measure", "real"),
+                     _col("orders", "cnt:order_id:qk", "measure", "integer")]}
+    spec = build.chart_spec(_ws(rows=["none:region:nk"], cols=["sum:sales:qk", "cnt:order_id:qk"]), q, "src")
+    assert spec["kind"] == "panels"
+    assert [(p["kind"], p["x"], p["y"]) for p in spec["panels"]] == [
+        ("hbar", "sales", "region"), ("hbar", "orders", "region")]
+    html = build._card(spec, "c1", "W")
+    assert html.count('data-draw="c1p') == 2 and "<h4>Sales</h4>" in html
+
+
+def test_several_measures_alone_are_headline_numbers():
+    q = {"columns": [_col("sales", "sum:sales:qk", "measure", "real"),
+                     _col("orders", "cnt:order_id:qk", "measure", "integer")]}
+    spec = build.chart_spec(_ws(), q, "src")
+    assert spec["kind"] == "kpis" and [p["y"] for p in spec["panels"]] == ["sales", "orders"]
+
+
+def test_measure_values_as_text_is_a_table():
+    q = {"columns": [_col("region", "none:region:nk", "dimension", "string"),
+                     _col("sales", "sum:sales:qk", "measure", "real"),
+                     _col("orders", "cnt:order_id:qk", "measure", "integer")]}
+    assert build.chart_spec(_ws(mark="Text"), q, "src")["kind"] == "table"

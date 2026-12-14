@@ -932,10 +932,10 @@ class Parser:
         return ws
 
     def _panes(self, el, ws: dict, scope, p: str) -> None:
+        # Several panes: one per measure axis. Each measure is its own column
+        # of the query, so the numbers do not depend on how they are drawn.
         panes = []
         self.each(el, {"pane": panes.append}, scope, p)
-        if len(panes) > 1:
-            self.flag("TEK-F029", scope, p, f"{len(panes)} panes")
         for pane in panes:
             ws["panes"].append(self._pane(pane, scope, p + "/pane"))
 
@@ -1145,13 +1145,30 @@ def build_inventory(loaded, provided=()) -> dict:
 
         refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
         refs += [e["field"] for pane in ws["panes"] for e in pane["encodings"] if e["field"]]
+
+        # Measure Values: the measures it shows are the ones the Measure
+        # Names filter keeps, in the order of its manual sort if it has one.
+        measure_values = None
+        names_filter = [f for f in view["filters"] if (f["field"] or {}).get("name") == ":Measure Names"]
+        if len(names_filter) == 1 and names_filter[0]["kind"] == "include":
+            listed = [field_ref(m["value"]) for m in names_filter[0]["members"] if m["type"] == "string"]
+            order = next((s["order"] for s in view["sorts"] if s["kind"] == "manual-sort"
+                          and field_ref(s["settings"].get("column")) == names_filter[0]["field"]), None)
+            if order:
+                rank = {field_ref(b.strip('"')).get("name") if field_ref(b.strip('"')) else b: i
+                        for i, b in enumerate(order)}
+                listed.sort(key=lambda r: rank.get(r["name"] if r else "", len(rank)))
+            if listed and all(listed):
+                measure_values = listed
+                refs += listed
         refs += [f["field"] for f in view["filters"] + shared_filters if f["field"]]
         refs += [s for s in view["slices"] if s]
 
         fields, params = set(), set()
         for ref in refs:
             if ref["name"] in MEASURE_NAMES_FIELDS:
-                parser.flag("TEK-F023", scope, path, ref["name"])
+                if measure_values is None:
+                    parser.flag("TEK-F023", scope, path, ref["name"])
                 continue
             if ref["name"] in GENERATED_GEO_FIELDS:
                 parser.flag("TEK-F024", scope, path, ref["name"])
@@ -1204,6 +1221,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],
             "parameters_used": sorted(params),
+            "measure_values": measure_values,
             "dashboards": sorted(shown_on.get(ws["name"], ())),
             "hidden": ws["name"] in st["hidden_sheets"],
         })

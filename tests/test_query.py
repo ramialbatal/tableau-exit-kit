@@ -64,7 +64,8 @@ JOINED = """<relation join='{kind}' type='join'>
 
 
 def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, columns=COLUMNS,
-                 instances=INSTANCES, tables=None, ds_extra="", view_extra=""):
+                 instances=INSTANCES, tables=None, ds_extra="", view_extra="",
+                 pane="<mark class='Automatic'/>"):
     xml = f"""<workbook {NS} version='18.1'><datasources>
 <datasource name='ds' inline='true'>
   <connection class='federated'><named-connections><named-connection name='bq'>
@@ -77,7 +78,7 @@ def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, column
   <datasource-dependencies datasource='ds'>{instances}</datasource-dependencies>
   {filters}{view_extra}
   <aggregation value='true'/></view>
-  <panes><pane><mark class='Automatic'/></pane></panes>
+  <panes><pane>{pane}</pane></panes>
   <rows>{rows}</rows><cols>{cols}</cols>
 </table></worksheet></worksheets></workbook>"""
     path = tmp_path / "w.twb"
@@ -361,3 +362,48 @@ def test_numeric_bin(tmp_path):
     assert w["status"] == "compiled", w["reason"]
     got = {int(b): s for b, s in run(w["sql"])}
     assert got == {-10: -3.0, 0: 12.0, 10: 10.0, 20: 20.0, 50: 50.0, 100: 100.0}
+
+
+# --- several measures and Measure Values -------------------------------------------
+
+MV_INSTANCES = INSTANCES + ("<column-instance column='[order_id]' derivation='Count' "
+                            "name='[cnt:order_id:qk]' pivot='key' type='quantitative'/>")
+
+
+def measure_names_filter(*names):
+    members = "".join(f"<groupfilter function='member' level='[:Measure Names]' "
+                      f"member='&quot;[ds].[{n}]&quot;'/>" for n in names)
+    return (f"<filter class='categorical' column='[ds].[:Measure Names]'>"
+            f"<groupfilter function='union' user:op='manual'>{members}</groupfilter></filter>")
+
+
+def test_measure_values_become_one_column_each(tmp_path):
+    """Measure Values listing SUM(sales) and COUNT(order_id), by category.
+    A: 10 + 100 + 7 - 3 + 0 = 114 over 5 orders. B: 20 + 5 + 50 = 75 over 3."""
+    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[:Measure Names]",
+                          pane="<mark class='Text'/><encodings><text column='[ds].[Multiple Values]'/></encodings>",
+                          instances=MV_INSTANCES,
+                          filters=measure_names_filter("sum:sales:qk", "cnt:order_id:qk")
+                          + "<manual-sort column='[ds].[:Measure Names]' direction='ASC'><dictionary>"
+                            "<bucket>&quot;[ds].[sum:sales:qk]&quot;</bucket>"
+                            "<bucket>&quot;[ds].[cnt:order_id:qk]&quot;</bucket></dictionary></manual-sort>")
+    ws = inv["worksheets"][0]
+    assert ws["parse_status"] == "ok", ws["blocking"]
+    # The shelves name Measure Values on a card, as Tableau does.
+    assert w["status"] == "compiled", w["reason"]
+    assert [c["field"] for c in w["columns"]] == ["none:category:nk", "sum:sales:qk", "cnt:order_id:qk"]
+    assert not [f for f in w["filters"] if f["field"] == ":Measure Names"]
+    assert run(w["sql"]) == [("A", 114.0, 5), ("B", 75.0, 3)]
+
+
+def test_measure_values_without_a_list_stays_blocked(tmp_path):
+    inv, _ = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[Multiple Values]")
+    assert "TEK-F023" in inv["worksheets"][0]["blocking"]
+
+
+def test_two_measures_on_two_panes(tmp_path):
+    """Two measures on rows give two panes in Tableau: no longer blocked."""
+    inv, w = compile_book(tmp_path, rows="[ds].[sum:sales:qk] [ds].[cnt:order_id:qk]",
+                          cols="[ds].[none:category:nk]", instances=MV_INSTANCES)
+    assert inv["worksheets"][0]["parse_status"] == "ok"
+    assert run(w["sql"]) == [(114.0, 5, "A"), (75.0, 3, "B")]

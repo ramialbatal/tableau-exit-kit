@@ -64,6 +64,22 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
 
     if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
         return spec | {"kind": "kpi", "y": meas[0]["alias"], "yType": "number"}
+    if not dims and len(meas) > 1 and mark in ("Automatic", "Text", None):
+        # Several headline numbers, each with its own label.
+        return spec | {"kind": "kpis", "panels": [
+            {"kind": "kpi", "y": m["alias"], "yType": "number", "title": m["label"],
+             "source": source, "label": m["label"], "columns": spec["columns"]} for m in meas]}
+    if len(dims) == 1 and len(meas) > 1 and mark != "Text":
+        # Several measures against one dimension: one panel per measure, each
+        # on its own axis, as Tableau draws separate panes.
+        one = ws_inv | {"panes": ws_inv["panes"]}
+        panels = []
+        for m in meas:
+            sub = chart_spec(one, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source)
+            if sub["kind"] == "table":
+                return spec | {"kind": "table"}
+            panels.append(sub | {"title": m["label"], "label": f"{spec['label']}: {m['label']}"})
+        return spec | {"kind": "panels", "panels": panels}
     if len(dims) == 1 and len(meas) == 1 and mark != "Text":
         d, m = dims[0], meas[0]
         continuous = d["field"].rsplit(":", 1)[-1] in CONTINUOUS
@@ -105,6 +121,20 @@ def _loader(ds_id: str, cols: list) -> str:
 
 def _card(spec: dict, draw: str, title: str) -> str:
     t = html.escape(title)
+    if spec["kind"] in ("panels", "kpis"):
+        # Each panel is a drawing of its own; its title is known now, so it
+        # is in the HTML.
+        cls = "tek-kpis" if spec["kind"] == "kpis" else "tek-panels"
+        inner = "".join(f'<div class="tek-panel"><h4>{html.escape(p["title"])}</h4>'
+                        + _body(p, f"{draw}p{i}") + "</div>"
+                        for i, p in enumerate(spec["panels"], 1))
+        return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
+                f'<h3>{t}</h3><div class="{cls}">{inner}</div></article>')
+    return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
+            f'<h3>{t}</h3>{_body(spec, draw)}</article>')
+
+
+def _body(spec: dict, draw: str) -> str:
     attr = html.escape(json.dumps(spec, sort_keys=True), quote=True)
     src = html.escape(spec["source"])
     if spec["kind"] == "kpi":
@@ -119,8 +149,7 @@ def _card(spec: dict, draw: str, title: str) -> str:
     else:
         body = (f'<div class="tek-chart dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}"></div>')
-    return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
-            f'<h3>{t}</h3>{body}</article>')
+    return body
 
 
 def _placeholder(name: str, reason: dict | None) -> str:
@@ -139,6 +168,8 @@ CSS = """
 .tek-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
 .tek-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
 .tek-chart { min-height: 260px; }
+.tek-panel h4 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
+.tek-kpis { display: flex; flex-wrap: wrap; gap: var(--cds-gap-lg); }
 .tek-chart-box { position: relative; }
 .tek-kpi { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.6rem; font-variant-numeric: tabular-nums; min-height: 3rem; }
 .tek-table-wrap { overflow-x: auto; }

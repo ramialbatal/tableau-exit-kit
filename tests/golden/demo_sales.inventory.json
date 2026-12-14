@@ -624,6 +624,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Customers",
       "notes": [],
       "panes": [
@@ -708,6 +709,7 @@
           "type": "nominal"
         }
       ],
+      "measure_values": null,
       "name": "Loose Sheet",
       "notes": [],
       "panes": [
@@ -838,6 +840,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Monthly Sales",
       "notes": [],
       "panes": [
@@ -930,6 +933,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Profit Ratio by Size",
       "notes": [],
       "panes": [
@@ -1013,6 +1017,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Running Total",
       "notes": [],
       "panes": [
@@ -1125,6 +1130,7 @@
           "type": "quantitative"
         }
       ],
+      "measure_values": null,
       "name": "Sales by Region",
       "notes": [],
       "panes": [
