@@ -107,9 +107,10 @@ Writes `OUT/queries.json` and one `OUT/queries/<worksheet>.sql` per chart
 that could be written. Each worksheet ends as `compiled`, `not_compiled`
 (with a code and a reason) or `skipped` (flagged or untranslated earlier).
 
-Filters are written as fixed values, except a filter on a text field with a
-card on a Tableau dashboard: it is a blank (`blank`) the dashboard fills
-with the viewer's picks, listed in the worksheet's `controls`.
+Filters are written as fixed values, except a filter with a card on a
+Tableau dashboard: a list of text, whole numbers or dates, or a range of
+numbers or dates. Those are blanks the dashboard fills with the viewer's
+choice, listed in the worksheet's `controls`.
 
 ## Stage 5: check each query on BigQuery
 
@@ -169,8 +170,9 @@ python scripts/build_dashboard.py --record --out OUT --url DASHBOARD_URL
 
 Each query runs with every viewer's own BigQuery access. Tell the user so.
 
-Workbook parameters, and the filter cards on text fields of Tableau's
-dashboards, become filters on the dashboard, listed in `filters` with the
+Workbook parameters, and the filter cards of Tableau's dashboards (a list
+of text, whole numbers or dates; a range of numbers or dates), become
+filters on the dashboard, listed in `filters` with the
 rule that limits what a viewer can send: tell the user, in words, what each
 rule lets a viewer ask for. A card offers only the values read in stage 5,
 so a value added to the data later cannot be picked until the dashboard is

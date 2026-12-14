@@ -80,13 +80,16 @@ def default_values(inv: dict, cat: dict) -> dict:
 
 
 def control_defaults(queries: dict) -> dict:
-    """Filter blank -> the text for its saved picks: joined by commas, or
-    empty for every value."""
+    """Filter blank -> the text for its saved choice: a list's picks joined
+    by commas, or empty for every value; a range's two ends, empty for none."""
     out = {}
     for w in queries["worksheets"]:
         for c in w.get("controls") or []:
             d = c["default"]
-            out[c["blank"]] = d if isinstance(d, str) else ",".join(d)
+            if c.get("kind") == "range":
+                out.update(zip(c["blanks"], d))
+            else:
+                out[c["blank"]] = d if isinstance(d, str) else ",".join(d)
     return out
 
 
@@ -110,7 +113,7 @@ def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None 
                 for c in w.get("controls") or []:
                     # One read of the values per card, from the first
                     # worksheet (by name) that has it.
-                    if c["blank"] not in cards:
+                    if c.get("kind") == "list" and c["blank"] not in cards:
                         sql = fill_blanks(c["values_sql"], defaults)
                         check(sql, allowed)
                         cards[c["blank"]] = {"blank": c["blank"], "label": c["label"],

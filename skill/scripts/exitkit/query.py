@@ -376,27 +376,79 @@ class Worksheet:
         raise NotCompiled("TEK-T103", f"filter kind {f['kind']}")
 
     def _control(self, f: dict, origin: str) -> dict | None:
-        """A filter with a card on a dashboard, on a text field: a blank the
-        page fills with the viewer's picks. Empty means every value, as
-        Tableau's "(All)". A filter this cannot do stays at its saved values."""
+        """A filter with a card on a dashboard: blanks the page fills with the
+        viewer's choice. A filter this cannot do stays at its saved values.
+
+            list    picks among a text, whole-number or date field's values;
+                    empty means every value, as Tableau's "(All)"
+            range   a "from" and a "to" on a number or date; an empty box
+                    means no limit on that side
+        """
         ref = f.get("field") or {}
         mode = self.controls.get((ref.get("datasource"), ref.get("name")), False)
-        if mode is False or origin not in ("worksheet", "shared") or f["kind"] not in ("include", "all") \
-                or f.get("latest") or f.get("ranges"):
+        if mode is False or origin not in ("worksheet", "shared") or f.get("latest"):
             return None
         r = self.resolve(ref)
-        if r["role"] != "dimension" or r["type"] != "string" or "`__fx" in r["sql"]:
+        if "`__fx" in r["sql"]:
             return None
-        saved = [] if f["kind"] == "all" else f["members"]
-        if any(m["type"] != "string" or not params_mod.safe_choice(m["value"]) for m in saved):
-            return None
-        one = mode in ONE_VALUE_MODES and len(saved) <= 1
         tag = hashlib.sha256(f"{self.ds['name']}|{ref['name']}".encode()).hexdigest()[:6]
         blank = f"f_{alias_for(r['label'], set())[:30]}_{tag}"
-        values = sorted({m["value"] for m in saved})
-        return {"blank": blank, "label": r["label"], "x": r["sql"], "one": one,
+        if f["kind"] == "range":
+            return self._range_control(f, r, blank)
+        if f["kind"] not in ("include", "all") or f.get("ranges") or r["role"] != "dimension":
+            return None
+        # Text as it is; a whole number or a date as BigQuery writes it as
+        # text, which is how the values are read and how the picks come back.
+        as_text = {"string": "string", "integer": "number", "date": "date"}.get(r["type"])
+        if as_text is None:
+            return None
+        saved = [] if f["kind"] == "all" else f["members"]
+        for m in saved:
+            if m["type"] != as_text or not params_mod.safe_choice(str(m["value"])):
+                return None
+            if as_text == "number" and not re.fullmatch(r"-?\d+", m["value"]):
+                return None
+            if as_text == "date" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", m["value"]):
+                return None
+        x = r["sql"] if as_text == "string" else f"CAST({r['sql']} AS STRING)"
+        one = mode in ONE_VALUE_MODES and len(saved) <= 1
+        values = sorted({str(m["value"]) for m in saved})
+        b = "{{" + blank + "}}"
+        return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": one,
                 "default": (values[0] if values else "") if one else values,
-                "sql": f"('{{{{{blank}}}}}' = '' OR {r['sql']} IN UNNEST(SPLIT('{{{{{blank}}}}}', ',')))"}
+                "where": "row", "sql": f"('{b}' = '' OR {x} IN UNNEST(SPLIT('{b}', ',')))"}
+
+    def _range_control(self, f: dict, r: dict, blank: str) -> dict | None:
+        inc = f.get("included_values") or "in-range"
+        if inc not in ("in-range", "all"):
+            return None             # ranges that keep or drop Null stay as saved
+        if r["type"] in ("integer", "real", "decimal"):
+            kind, cast, pattern = "number", "NUMERIC", params_mod.BOUND_NUMBER
+        elif r["type"] == "date":
+            kind, cast, pattern = "date", "DATE", params_mod.BOUND_DATE
+        else:
+            return None
+        ends = []
+        for side in ("min", "max"):
+            raw = f.get(side) if inc == "in-range" else None
+            if raw in (None, ""):
+                ends.append("")
+                continue
+            m = member(raw)
+            v = str(m["value"])
+            if kind == "date" and m["type"] == "date":
+                v = re.sub(r" 00:00:00(\.0+)?$", "", v)
+            if m["type"] != ("number" if kind == "number" else "date") or not re.fullmatch(pattern, v):
+                return None
+            ends.append(v)
+        lo, hi = blank + "_from", blank + "_to"
+        x = r["sql"]
+        conds = [f"('{{{{{b}}}}}' = '' OR {x} {op} SAFE_CAST('{{{{{b}}}}}' AS {cast}))"
+                 for b, op in ((lo, ">="), (hi, "<="))]
+        return {"kind": "range", "blank": blank, "blanks": [lo, hi], "label": r["label"],
+                "type": kind, "pattern": pattern, "default": ends,
+                "where": "total" if r["role"] == "measure" else "row",
+                "sql": " AND ".join(conds)}
 
     def _condition(self, f: dict, origin: str) -> str | None:
         """A Condition filter: keep the field's values for which a formula
@@ -519,9 +571,9 @@ class Worksheet:
                     # A data source's own filter names its field without the source.
                     f = dict(f, field=dict(f["field"], datasource=self.ds["name"]))
             made = self._control(f, origin)
-            if made is not None:
-                step = "base" if f.get("context") else "where"
-                (base if step == "base" else rows).append(made["sql"])
+            if made is not None and not (f.get("context") and made["where"] == "total"):
+                step = "base" if f.get("context") else "having" if made["where"] == "total" else "where"
+                (base if step == "base" else totals if step == "having" else rows).append(made["sql"])
                 controls.append(made)
                 ref = f.get("field") or {}
                 filters.append({"field": ref.get("name"), "kind": f["kind"], "origin": origin,
@@ -554,13 +606,15 @@ class Worksheet:
             return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in conds)) if conds else ""
 
         for c in controls:
+            del c["sql"], c["where"]
+            if c["kind"] != "list":
+                continue
             # The values the card offers: the field's values in the data,
             # after the filters before it, but not after its own.
             own = "{{" + c["blank"] + "}}"
             c["values_sql"] = (f"SELECT DISTINCT {c.pop('x')} AS `value`\nFROM {src}"
                                f"{where_clause([b for b in base if own not in b])}\n"
                                f"ORDER BY 1\nLIMIT {params_mod.MAX_CHOICES + 1}\n")
-            del c["sql"]
 
         for step, x in latest:
             # The newest value among the rows the earlier filters keep.

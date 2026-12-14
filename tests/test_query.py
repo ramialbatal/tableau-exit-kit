@@ -595,8 +595,66 @@ def test_a_card_this_cannot_do_stays_at_its_saved_values(tmp_path, filters, why)
     assert w["controls"] == [] and "{{" not in w["sql"], why
 
 
-def test_a_card_on_a_number_stays_at_its_saved_values(tmp_path):
+def fill_each(sql, values):
+    import re
+    return re.sub(r"\{\{(f_[a-z0-9_]+)\}\}", lambda m: values[m.group(1).rsplit("_", 1)[-1]], sql)
+
+
+def range_filter(field, lo=None, hi=None, included="in-range"):
+    ends = "".join(f"<{k}>{v}</{k}>" for k, v in (("min", lo), ("max", hi)) if v is not None)
+    return (f"<filter class='quantitative' column='[ds].[{field}]' included-values='{included}'>"
+            f"{ends}</filter>")
+
+
+@pytest.mark.parametrize("lo,hi,expected", [
+    ("", "", [("East", 27.0), ("O'Neil, \"x\"", 0.0), ("West", 105.0), (None, 57.0)]),
+    ("0", "", [("East", 30.0), ("O'Neil, \"x\"", 0.0), ("West", 105.0), (None, 57.0)]),
+    ("5", "20", [("East", 30.0), ("West", 5.0), (None, 7.0)]),
+    ("", "-1", [("East", -3.0)]),
+    ("10.5", "", [("East", 20.0), ("West", 100.0), (None, 50.0)]),
+])
+def test_a_range_card_is_two_boxes(tmp_path, lo, hi, expected):
+    """A range on the row's sales: an empty box is no limit on that side."""
     _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
-                        filters=categorical("none:order_id:ok", ["1", "2"]),
+                        filters=range_filter("none:sales:qk", "0", "100"),
+                        instances=INSTANCES + "<column-instance column='[sales]' derivation='None' "
+                                              "name='[none:sales:qk]' pivot='key' type='quantitative'/>",
+                        dashboards=card("none:sales:qk", "slider"))
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert c["kind"] == "range" and c["default"] == ["0", "100"] and "values_sql" not in c
+    got = run(fill_each(w["sql"], {"from": lo, "to": hi}))
+    assert by_region(got) == by_region(expected)
+
+
+def test_a_range_card_at_its_saved_ends_matches_the_fixed_filter(tmp_path):
+    inst = INSTANCES + ("<column-instance column='[sales]' derivation='None' name='[none:sales:qk]' "
+                        "pivot='key' type='quantitative'/>")
+    args = dict(rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                filters=range_filter("none:sales:qk", "5", "60"), instances=inst)
+    _, fixed = compile_book(tmp_path, **args)
+    _, live = compile_book(tmp_path, **args, dashboards=card("none:sales:qk", "slider"))
+    assert "{{" not in fixed["sql"] and live["controls"]
+    assert by_region(run(fill_each(live["sql"], {"from": "5", "to": "60"}))) == by_region(run(fixed["sql"]))
+
+
+def test_a_range_that_keeps_null_stays_as_saved(tmp_path):
+    inst = INSTANCES + ("<column-instance column='[sales]' derivation='None' name='[none:sales:qk]' "
+                        "pivot='key' type='quantitative'/>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=range_filter("none:sales:qk", "5", "60", "in-range-or-null"),
+                        instances=inst, dashboards=card("none:sales:qk", "slider"))
+    assert w["controls"] == [] and "{{" not in w["sql"]
+
+
+def test_a_card_on_whole_numbers_is_a_list(tmp_path):
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=categorical("none:order_id:ok", ["1", "3"]),
+                        instances=INSTANCES + "<column-instance column='[order_id]' derivation='None' "
+                                              "name='[none:order_id:ok]' pivot='key' type='ordinal'/>",
                         dashboards=card("none:order_id:ok"))
-    assert w["controls"] == [] and "{{" not in (w["sql"] or "")
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert c["default"] == ["1", "3"]
+    assert by_region(run(fill(w["sql"], "1,3"))) == by_region([("East", 10.0), ("West", 100.0)])
+    assert sorted(v for (v,) in run(c["values_sql"])) == [str(i) for i in range(1, 9)]

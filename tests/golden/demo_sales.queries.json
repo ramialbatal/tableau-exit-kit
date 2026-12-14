@@ -164,6 +164,7 @@
             "Furniture",
             "Technology"
           ],
+          "kind": "list",
           "label": "Category",
           "one": false,
           "values_sql": "SELECT DISTINCT `category` AS `value`\nFROM `demo-project.sales.orders`\nORDER BY 1\nLIMIT 201\n"

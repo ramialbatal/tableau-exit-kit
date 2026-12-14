@@ -217,6 +217,14 @@ def _controls(filters: list) -> str:
                        f'<span data-draw="pick-{f["blank"]}">—</span></summary>'
                        f'<div class="tek-checks-list">{boxes}</div></details></div>')
             continue
+        if c["kind"] == "bound":
+            typ_attr = "date" if c["input"] == "date" else "text"
+            mode = ' inputmode="decimal"' if c["input"] == "number" else ""
+            out.append(f'<label class="tek-filter"><span>{cap}</span>'
+                       f'<input type="{typ_attr}" class="tek-input"{mode} data-param="{f["blank"]}" '
+                       f'data-type="bound" aria-label="{cap}" data-pattern="{html.escape(f["rule"]["pattern"])}">'
+                       '</label>')
+            continue
         if c["kind"] == "list":
             opts = "".join(f'<option value="{html.escape(_js_value(v))}">{html.escape(str(lab))}</option>'
                            for v, lab in zip(c["values"], c["labels"]))
@@ -269,8 +277,12 @@ CONTROLS_JS = """
         dash.setParams({ [el.dataset.param]: p.length === all.length ? [] : p });
         return;
       }
-      let v = el.value;
+      let v = el.value.trim();
       if (el.validity && !el.validity.valid) return;
+      if (t === 'bound') {                            // empty: no limit
+        if (new RegExp(el.dataset.pattern, 'u').test(v)) dash.setParams({ [el.dataset.param]: v });
+        return;
+      }
       if (!v && el.tagName !== 'SELECT') return;     // a list's "(All)" is empty
       if (t === 'number') v = Number(v);
       else if (t === 'boolean') v = v === 'true';
@@ -306,6 +318,17 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
             cards.setdefault(c["blank"], c)
     ok, kept = {}, {}
     for b, c in sorted(cards.items()):
+        if c.get("kind") == "range":
+            # Two boxes, "from" and "to". The rule is a plain number or date,
+            # or empty for no limit on that side.
+            word = "date" if c["type"] == "date" else "number"
+            for blank, end, value in zip(c["blanks"], ("from", "to"), c["default"]):
+                ok[blank] = {"blank": blank, "name": f"{c['label']} {end}",
+                             "caption": f"{c['label']} {end}", "type": "bound", "default": value,
+                             "rule": {"pattern": c["pattern"],
+                                      "description": f"Any {word}, or none for no limit"},
+                             "control": {"kind": "bound", "input": c["type"]}}
+            continue
         got = read.get(b) or {}
         if "values" not in got:
             reason = got.get("reason") or {"message": "Its values were not read."}

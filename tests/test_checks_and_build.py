@@ -368,3 +368,37 @@ def test_a_card_whose_values_were_not_read_keeps_its_saved_picks(demo):
 def test_safe_choice(value, ok):
     from exitkit import params
     assert params.safe_choice(value) is ok
+
+
+def test_a_range_card_becomes_two_boxes():
+    """Build from a worksheet with a range card: two blanks, each a plain date or empty."""
+    q = {"worksheets": [{"name": "W", "controls": [
+        {"kind": "range", "blank": "f_d_1", "blanks": ["f_d_1_from", "f_d_1_to"], "label": "Order Date",
+         "type": "date", "pattern": params_BOUND_DATE(), "default": ["2025-01-01", ""]}]}]}
+    ok, kept = build.card_filters(q, {"controls": {}})
+    assert kept == {} and set(ok) == {"f_d_1_from", "f_d_1_to"}
+    assert ok["f_d_1_from"]["default"] == "2025-01-01" and ok["f_d_1_to"]["default"] == ""
+    assert checks.control_defaults(q) == {"f_d_1_from": "2025-01-01", "f_d_1_to": ""}
+    html_bar = build._controls([ok["f_d_1_from"]])
+    assert 'type="date"' in html_bar and 'data-type="bound"' in html_bar
+
+
+def params_BOUND_DATE():
+    from exitkit import params
+    return params.BOUND_DATE
+
+
+@pytest.mark.parametrize("value,ok", [("", True), ("2025-01-31", True), ("0002-01-01", False),
+                                      ("2025-01-31' OR 1=1 --", False), ("2025-1-31", False)])
+def test_bound_date_rule(value, ok):
+    import re
+    from exitkit import params
+    assert bool(re.fullmatch(params.BOUND_DATE.strip("^$"), value)) is ok
+
+
+@pytest.mark.parametrize("value,ok", [("", True), ("10", True), ("-3.25", True), ("1e5", False),
+                                      ("5)) OR TRUE --", False), ("1,000", False)])
+def test_bound_number_rule(value, ok):
+    import re
+    from exitkit import params
+    assert bool(re.fullmatch(params.BOUND_NUMBER.strip("^$"), value)) is ok

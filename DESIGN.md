@@ -742,6 +742,20 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.8 (range and number cards)
+
+- A range card on a number or a date becomes two boxes, "from" and "to".
+  Each blank is text inside quotes, cast with `SAFE_CAST`, and empty means
+  no limit, so Tableau's "all values" stays all values, new rows included.
+  The rule is a plain number (15 digits, 9 decimals) or a date from 1900 to
+  2099, which also refuses a year half typed.
+- A list card on whole numbers or dates is a checklist like one on text: the
+  field is compared as BigQuery writes it as text.
+- Ranges that keep or drop Null, and ranges on a date with a time, stay at
+  their saved values for now.
+- On BigQuery, the demo's monthly sales at the saved dates give exactly the
+  old query's twelve numbers.
+
 ### v0.7 (verify and report)
 
 - Stage 7 checks three things, all in code: the documents stored in the
