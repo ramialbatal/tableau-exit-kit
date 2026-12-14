@@ -1,0 +1,110 @@
+# Code review and evaluation, 14 December 2026
+
+A full review of tableau-exit-kit: every module read, with linting, dead-code
+search and test coverage measurement; the whole corpus compiled and passed
+through stage 5's SQL check; the evaluation set built from the workbooks
+whose licences allow it. What was found was fixed and tested in the same
+pass. This page records the facts, the fixes, and what is still not proven.
+
+## The code
+
+| Part | Lines | What it does |
+|---|---|---|
+| `skill/scripts/exitkit/` (19 modules) | 7,130 | The engine, Python standard library only |
+| `skill/scripts/exitkit/charts.js` | 444 | Charts and maps on the dashboard page (d3) |
+| `skill/scripts/*.py` (8 scripts) | 600 | One command line per stage |
+| `tests/` (17 files) | 4,100 | 279 test functions, 897 tests with parameters |
+| `tools/` | | Truth workbooks, map data, coverage, sandbox data, packaging |
+
+The runtime needs nothing beyond Python 3.11. Tests use pytest, sqlglot and
+DuckDB. CI runs every push on Python 3.11 and 3.13.
+
+**Architecture.** One script per stage, each reading the files the stage
+before wrote and writing its own, with a version on every file. Every
+script prints one JSON object and exits 0 (ok), 3 (stop, with a reason the
+person can act on) or 4 (a bug in the skill). The modules follow the stages:
+
+```
+loader  -> parse (inventory)         stage 2  read the workbook safely
+calc, formula, rules -> catalogue    stage 3  formulas to BigQuery SQL
+query                                stage 4  one query per worksheet
+sqlcheck, checks, params             stage 5  check and run each query
+build, charts.js, geo                stage 6  the Claude dashboard
+parity, verify                       stage 7  compare, give a status
+report                               stage 8  the migration report
+```
+
+Each later stage trusts nothing it reads: stage 4 to 6 refuse a file from
+another version (TEK-S010), and stage 5 checks every query, as written and
+with its saved values filled in, before anything runs.
+
+## Checks run in this review
+
+| Check | Result |
+|---|---|
+| Tests | 897 pass, on Python 3.11 and 3.13 |
+| Line and branch coverage | 90% overall. Lowest: `report.py` 74%, `params.py` 76%, `cli.py` 81%, `query.py` and `parity.py` 83% |
+| Lint (pyflakes, bugbear) | Clean, but for one harmless default argument (a frozen dataclass) |
+| Dead code | Two unused constants, removed |
+| Unsafe HTML in the page code | None: no `innerHTML`, `eval` or `document.write`; every label is escaped |
+| Speed and memory | All 473 GitHub and BigQuery workbooks read and compiled in 4 seconds (median 8 ms each), peak memory 26 MB |
+| Corpus through stage 5 | Every query compiled from a real BigQuery workbook passes stage 5, except one workbook whose custom SQL reads a dataset its connection does not name, which is refused by design |
+
+## Found and fixed
+
+| What | Effect before the fix | Fix |
+|---|---|---|
+| Stage 5's checker took the `FROM` in `EXTRACT(WEEK(SUNDAY) FROM x)` for a table | Every sheet with a week number or a relative week was refused before it ran | The checker finds the bracket that holds a `FROM`. Every query the truth tests run now passes the checker first, so this cannot come back unseen |
+| A real parameter saved as `3.` (Tableau's form) was not read | 11 sheets of the corpus (all bin sizes) refused for a missing value | Numbers with a bare point are read |
+| A total of a FIXED value was taken over rows | `AVG({FIXED [Customer]: SUM(Sales)})` weighted customers by their number of orders; SUM of a coarser FIXED counted once per order | Totals of level of detail values are worked out at their grain, as Tableau's documentation says (DESIGN.md 7.1). INCLUDE and EXCLUDE built on the same model |
+| A filter card changed every sheet on its dashboard that filtered the same field | A sheet with its own filter moved with another sheet's card | A card follows the sheet its zone names; a shared filter's card, every sheet sharing it |
+| Stage 5's judge crashed on a byte or row count that was not a number, or on an error text in place of answers | A bug exit instead of a clear failure | Each is a failure with a code |
+| The Tableau comparison read `NaN` and `Infinity` as numbers | A crash comparing them | They are not numbers there |
+| A `metrics.json` from an earlier version reached stage 4 | A crash inside stage 4 | Refused with TEK-S010 at stages 4 to 6 |
+| The scripts of stages 4 to 8 had no test of their own | Wiring errors between stages could pass CI | `tests/test_end_to_end.py` runs all eight stages through their command lines, with BigQuery's answers made by DuckDB on the sandbox data |
+
+Smaller tidying: every `zip` says whether its lengths must match; one place
+works out a total's type; join names are read by the same function as every
+other bracketed name; the stage 4 docstring describes the steps it builds.
+
+## Datasets
+
+| Dataset | Size | Used for |
+|---|---|---|
+| Truth tables in `tests/test_query.py` | 8 orders, 3 customers, with Nulls, quotes, commas, ties, negatives | Answers worked out by hand |
+| Sandbox orders (`tools/sandbox.sql`) | 400 orders in 2025, plus small map tables | The demo dashboards, BigQuery checks, the end-to-end test |
+| GitHub set | 402 public workbooks from 366 repositories | Coverage |
+| Expert set | 71 workbooks from four Packt books | Coverage |
+| BigQuery set | 71 public workbooks with a BigQuery source | Coverage, stage 5 on real connection settings |
+| Tableau set | 22 of Tableau's own samples | Parser forms |
+
+The 214 whose licences allow it (MIT, Apache-2.0, BSD) are now in
+`evaluation/`, each pinned to the commit it came from and checked against
+it, with its licence text. The other 355 are listed by URL. See
+`evaluation/README.md`.
+
+## Results
+
+If the data were in BigQuery, these would migrate as they are:
+
+| Set | Worksheets | Whole workbooks |
+|---|---|---|
+| GitHub, all 402 | 60% | 85 |
+| Expert | 58% | 12 |
+| BigQuery set (the 25 in `evaluation/`) | 85% | 10 |
+
+The sole blockers left, by worksheets: relationships between tables (505),
+table calculations (466), maps not drawn yet (72), sets, groups and bins in
+forms not covered (33).
+
+## What is not proven yet
+
+- **No number has been compared with Tableau's own.** Every answer is
+  checked against hand-worked numbers and against BigQuery, but the hand
+  numbers follow Tableau's documentation, not Tableau. The three truth
+  workbooks are ready for a session in Tableau Desktop. Until then every
+  migrated dashboard says "unverified". The checks that most need it: totals
+  of level of detail values, a pivot's empty values, Top N ties, week numbers.
+- **No real company workbook has been run.** All workbooks so far are public.
+- **The page has been tested in a browser by one person only.** A viewer
+  with a different account has not opened a shared dashboard yet.
