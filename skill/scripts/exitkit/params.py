@@ -34,6 +34,7 @@ CHOICE_SIGNS = set(" .&/_()+:-%#!?@*")
 # number or date. Years 1900 to 2099, so a year half typed (0002) is refused.
 BOUND_NUMBER = r"^(|-?[0-9]{1,15}(\.[0-9]{1,9})?)$"
 BOUND_DATE = r"^(|(19|20)[0-9]{2}-[01][0-9]-[0-3][0-9])$"
+BOUND_DATETIME = r"^(|(19|20)[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9])$"
 MAX_CHOICES = 200
 
 

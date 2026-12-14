@@ -126,7 +126,7 @@ def test_dashboard_action_link_is_not_a_set(tmp_path):
     assert inv["datasources"][0]["action_fields"] == ["Action (A)"]
 
 
-def test_set_is_flagged_once_as_a_set(tmp_path):
+def test_a_listed_set_is_a_formula(tmp_path):
     inv, ws = book(
         tmp_path,
         ds_extra="<group caption='MySet' name='[MySet]' name-style='unqualified' "
@@ -135,7 +135,21 @@ def test_set_is_flagged_once_as_a_set(tmp_path):
         deps="<column-instance column='[MySet]' derivation='InOut' name='[io:MySet:nk]' "
              "pivot='key' type='nominal'/>",
         rows="[ds].[io:MySet:nk]")
-    assert ws["blocking"] == ["TEK-F022", "TEK-F025"]      # and not "missing field"
+    assert ws["blocking"] == []
+    (col,) = [c for c in inv["datasources"][0]["columns"] if c["name"] == "MySet"]
+    assert col["formula"] == 'IF ISNULL([a]) THEN FALSE ELSE [a] IN ("x") END'
+
+
+def test_a_condition_set_is_flagged_once_as_a_set(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        ds_extra="<group caption='MySet' name='[MySet]' name-style='unqualified' "
+                 "user:ui-builder='filter-group'><groupfilter expression='SUM([b]) &gt; 0' function='filter'>"
+                 "<groupfilter function='level-members' level='[a]'/></groupfilter></group>",
+        deps="<column-instance column='[MySet]' derivation='InOut' name='[io:MySet:nk]' "
+             "pivot='key' type='nominal'/>",
+        rows="[ds].[io:MySet:nk]")
+    assert ws["blocking"] == ["TEK-F025"]      # and not "missing field"
 
 
 def test_subtotals_are_a_note_and_pages_block(tmp_path):

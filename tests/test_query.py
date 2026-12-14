@@ -65,7 +65,7 @@ JOINED = """<relation join='{kind}' type='join'>
 
 def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, columns=COLUMNS,
                  instances=INSTANCES, tables=None, ds_extra="", view_extra="",
-                 pane="<mark class='Automatic'/>", parameters="", dashboards=""):
+                 pane="<mark class='Automatic'/>", parameters="", dashboards="", pages="", windows=""):
     xml = f"""<workbook {NS} version='18.1'><datasources>{parameters}
 <datasource name='ds' inline='true'>
   <connection class='federated'><named-connections><named-connection name='bq'>
@@ -79,8 +79,8 @@ def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, column
   {filters}{view_extra}
   <aggregation value='true'/></view>
   <panes><pane>{pane}</pane></panes>
-  <rows>{rows}</rows><cols>{cols}</cols>
-</table></worksheet></worksheets>{dashboards}</workbook>"""
+  <rows>{rows}</rows><cols>{cols}</cols>{pages}
+</table></worksheet></worksheets>{dashboards}{windows}</workbook>"""
     path = tmp_path / "w.twb"
     path.write_text(xml, encoding="utf-8")
     inv = parse.build_inventory(loader.load(path))
@@ -723,3 +723,248 @@ def test_measure_names_with_a_filter_that_hides_a_measure_stays_blocked(tmp_path
                           filters=measure_names_filter("sum:sales:qk"),
                           pane="<mark class='Automatic'/><encodings><color column='[ds].[:Measure Names]'/></encodings>")
     assert "TEK-F023" in inv["worksheets"][0]["blocking"]
+
+
+# --- Top N among a chosen list, and combinations of values --------------------------
+
+def member_xml(level, v):
+    return f"<groupfilter function='member' level='[{level}]' member='{v}'/>"
+
+
+def top_within(n, members, exclude=False):
+    inner = "".join(member_xml("none:region:nk", m) for m in members)
+    inner = f"<groupfilter function='union'>{inner}</groupfilter>" if len(members) > 1 else inner
+    if exclude:
+        inner = (f"<groupfilter function='except'><groupfilter function='level-members' "
+                 f"level='[none:region:nk]'/>{inner}</groupfilter>")
+    return ("<filter class='categorical' column='[ds].[none:region:nk]'>"
+            f"<groupfilter count='{n}' end='top' function='end' units='records' user:ui-marker='end'>"
+            "<groupfilter direction='DESC' expression='SUM([sales])' function='order' user:ui-marker='order'>"
+            f"{inner}</groupfilter></groupfilter></filter>")
+
+
+@pytest.mark.parametrize("members,exclude,expected", [
+    # Top 1 of East and West: West (105).
+    (["&quot;East&quot;", "&quot;West&quot;"], False, [("West", 105.0)]),
+    # Top 1 of everything but West: Null (57), ahead of East (27).
+    (["&quot;West&quot;"], True, [(None, 57.0)]),
+    # Top 2 of East and O'Neil: both, though Null and West are bigger.
+    (["&quot;East&quot;", "&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;"], False,
+     [("East", 27.0), ("O'Neil, \"x\"", 0.0)]),
+])
+def test_top_n_among_a_chosen_list(tmp_path, members, exclude, expected):
+    n = 2 if len(expected) == 2 else 1
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                          filters=top_within(n, members, exclude))
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F021"]
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region(expected)
+
+
+def pairs(mode, combos):
+    boxes = "".join(f"<groupfilter function='crossjoin'>{member_xml('none:region:nk', r)}"
+                    f"{member_xml('none:category:nk', c)}</groupfilter>" for r, c in combos)
+    listed = f"<groupfilter function='union'>{boxes}</groupfilter>" if len(combos) > 1 else boxes
+    col = f"[ds].[{'Exclusions' if mode == 'exclude' else 'Inclusions'} (region,category)]"
+    if mode == "include":
+        return f"<filter class='categorical' column='{col}'>{listed}</filter>"
+    every = ("<groupfilter function='crossjoin'><groupfilter function='level-members' level='[none:region:nk]'/>"
+             "<groupfilter function='level-members' level='[none:category:nk]'/></groupfilter>")
+    return (f"<filter class='categorical' column='{col}'><groupfilter function='except'>{every}{listed}"
+            "</groupfilter></filter>")
+
+
+Q = "&quot;"
+
+
+@pytest.mark.parametrize("mode,combos,expected", [
+    # East with A (10, -3) and West with B (5).
+    ("include", [(f"{Q}East{Q}", f"{Q}A{Q}"), (f"{Q}West{Q}", f"{Q}B{Q}")],
+     [("A", "East", 7.0), ("B", "West", 5.0)]),
+    # Everything but those two: East B, O'Neil A, West A, and both Null-region rows.
+    ("exclude", [(f"{Q}East{Q}", f"{Q}A{Q}"), (f"{Q}West{Q}", f"{Q}B{Q}")],
+     [("A", "O'Neil, \"x\"", 0.0), ("A", "West", 100.0), ("A", None, 7.0), ("B", "East", 20.0), ("B", None, 50.0)]),
+    # A listed Null region is matched too.
+    ("exclude", [("%null%", f"{Q}B{Q}")],
+     [("A", "East", 7.0), ("A", "O'Neil, \"x\"", 0.0), ("A", "West", 100.0), ("A", None, 7.0),
+      ("B", "East", 20.0), ("B", "West", 5.0)]),
+])
+def test_combinations_of_values(tmp_path, mode, combos, expected):
+    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk] / [ds].[none:region:nk]",
+                          cols="[ds].[sum:sales:qk]", filters=pairs(mode, combos))
+    assert not [f for f in inv["flags"] if f["code"] in ("TEK-F021", "TEK-F001")], inv["flags"]
+    assert w["status"] == "compiled", w["reason"]
+    got = sorted(run(w["sql"]), key=lambda r: (r[0], r[1] is None, r[1] or ""))
+    assert got == sorted(expected, key=lambda r: (r[0], r[1] is None, r[1] or ""))
+
+
+# --- relative dates and date-and-time ranges ----------------------------------------
+
+DATED_COLUMNS = ("<column name='[d]' datatype='date' role='dimension' type='ordinal'/>"
+                 "<column name='[t]' datatype='datetime' role='dimension' type='ordinal'/>"
+                 "<column name='[sales]' datatype='real' role='measure' type='quantitative'/>")
+DATED_INST = ("<column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative'/>"
+              "<column-instance column='[d]' derivation='None' name='[none:d:qk]' pivot='key' type='quantitative'/>"
+              "<column-instance column='[t]' derivation='None' name='[none:t:qk]' pivot='key' type='quantitative'/>")
+
+
+def run_dated(sql, rows):
+    """The SQL on a table of (d DATE, t DATETIME, sales), dates as offsets from today."""
+    import datetime as dt
+    today = dt.date.today()
+    sql = sql.replace("`p.s.orders`", "orders")
+    duck = sqlglot.transpile(sql, read="bigquery", write="duckdb")[0]
+    con = duckdb.connect()
+    con.execute("CREATE TABLE orders (d DATE, t TIMESTAMP, sales DOUBLE)")
+    con.executemany("INSERT INTO orders VALUES (?, ?, ?)",
+                    [(None if d is None else today + dt.timedelta(days=d), t, s) for d, t, s in rows])
+    return con.execute(duck).fetchall()
+
+
+def dated_book(tmp_path, filters, dashboards=""):
+    return compile_book(tmp_path, rows="", cols="[ds].[sum:sales:qk]", filters=filters,
+                        columns=DATED_COLUMNS, instances=DATED_INST, dashboards=dashboards,
+                        tables={"orders": {"columns": {"d": "DATE", "t": "DATETIME", "sales": "FLOAT64"}}})
+
+
+@pytest.mark.parametrize("attrs,expected", [
+    # The last 7 days, today included, nothing after today: -6 .. 0.
+    ("first-period='-6' include-future='false' include-null='false' last-period='0' period-type-v2='day'", 1 + 2 + 4),
+    # The same, keeping empty dates.
+    ("first-period='-6' include-future='false' include-null='true' last-period='0' period-type-v2='day'", 1 + 2 + 4 + 32),
+    # Yesterday only.
+    ("first-period='-1' include-future='true' include-null='false' last-period='-1' period-type-v2='day'", 2),
+])
+def test_relative_dates(tmp_path, attrs, expected):
+    flt = f"<filter class='relative-date' column='[ds].[none:d:qk]' {attrs}/>"
+    _, w = dated_book(tmp_path, flt)
+    assert w["status"] == "compiled", w["reason"]
+    rows = [(0, None, 1.0), (-1, None, 2.0), (-6, None, 4.0), (-7, None, 8.0), (1, None, 16.0), (None, None, 32.0)]
+    assert run_dated(w["sql"], rows) == [(float(expected),)]
+
+
+def test_a_relative_week_needs_a_week_start(tmp_path):
+    flt = ("<filter class='relative-date' column='[ds].[none:d:qk]' first-period='-1' include-future='true' "
+           "include-null='false' last-period='0' period-type-v2='week'/>")
+    _, w = dated_book(tmp_path, flt)
+    assert w["status"] == "not_compiled" and "week start" in w["reason"]["detail"]
+
+
+def test_a_date_and_time_range_card(tmp_path):
+    import datetime as dt
+    flt = range_filter("none:t:qk", "#2025-01-01 10:00:00#", "#2025-01-01 12:00:00#")
+    _, w = dated_book(tmp_path, flt, card("none:t:qk", "slider").replace("[ds].[none:t:qk]", "[ds].[none:t:qk]"))
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert c["type"] == "datetime" and c["default"] == ["2025-01-01T10:00:00", "2025-01-01T12:00:00"]
+    rows = [(0, dt.datetime(2025, 1, 1, 9, 59, 59), 1.0), (0, dt.datetime(2025, 1, 1, 10, 0, 0), 2.0),
+            (0, dt.datetime(2025, 1, 1, 12, 0, 0), 4.0), (0, dt.datetime(2025, 1, 1, 12, 0, 1), 8.0)]
+    sql = fill_each(w["sql"], {"from": "2025-01-01T10:00:00", "to": "2025-01-01T12:00:00"})
+    assert run_dated(sql, rows) == [(6.0,)]
+    assert run_dated(fill_each(w["sql"], {"from": "", "to": ""}), rows) == [(15.0,)]
+
+
+# --- pages --------------------------------------------------------------------------
+
+def paged_book(tmp_path, current, field="none:region:nk"):
+    """A worksheet with pages, saved on one page (its window's current page)."""
+    xml_window = (f"<windows><window class='worksheet' name='W'><viewpoint><current-page><multibucket>"
+                  f"<bucket>{current}</bucket></multibucket></current-page></viewpoint></window></windows>"
+                  if current is not None else "")
+    return compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
+                        view_extra="", pages=f"<pages><column>[ds].[{field}]</column></pages>",
+                        windows=xml_window)
+
+
+@pytest.mark.parametrize("page,expected", [
+    ("West", [("A", 100.0), ("B", 5.0)]),
+    ("East", [("A", 7.0), ("B", 20.0)]),
+])
+def test_pages_are_a_choice_of_one_value(tmp_path, page, expected):
+    inv, w = paged_book(tmp_path, "&quot;West&quot;")
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F031"]
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert c["one"] and c["all"] is False and c["default"] == "West"
+    assert run(fill(w["sql"], page)) == expected
+    assert sorted(v for (v,) in run(c["values_sql"]) if v) == ["East", "O'Neil, \"x\"", "West"]
+
+
+def test_pages_with_no_saved_page_stay_blocked(tmp_path):
+    inv, _ = paged_book(tmp_path, None)
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F031"] == ["pages with no saved page"]
+
+
+# --- sets that list their members ----------------------------------------------------
+
+def set_xml(members, exclude=False):
+    inner = "".join(member_xml("region", m) for m in members)
+    inner = f"<groupfilter function='union'>{inner}</groupfilter>" if len(members) > 1 else inner
+    if exclude:
+        inner = f"<groupfilter function='except'><groupfilter function='level-members' level='[region]'/>{inner}</groupfilter>"
+    return (f"<group caption='Coast' name='[Coast]' name-style='unqualified' user:ui-builder='filter-group'>"
+            f"{inner}</group>")
+
+
+SET_INST = INSTANCES + ("<column-instance column='[Coast]' derivation='InOut' name='[io:Coast:nk]' "
+                        "pivot='key' type='nominal'/>")
+
+
+@pytest.mark.parametrize("members,exclude,expected", [
+    # In: East and West (27 + 105). Out: O'Neil and the Null region (0 + 57).
+    (["&quot;East&quot;", "&quot;West&quot;"], False, [(False, 57.0), (True, 132.0)]),
+    # A listed Null is in.
+    (["&quot;East&quot;", "%null%"], False, [(False, 105.0), (True, 84.0)]),
+    # Everything but West: a Null region is in, as it is not left out.
+    (["&quot;West&quot;"], True, [(False, 105.0), (True, 84.0)]),
+])
+def test_a_listed_set_in_and_out(tmp_path, members, exclude, expected):
+    inv, w = compile_book(tmp_path, rows="[ds].[io:Coast:nk]", cols="[ds].[sum:sales:qk]",
+                          ds_extra=set_xml(members, exclude), instances=SET_INST)
+    assert not [f for f in inv["flags"] if f["code"] in ("TEK-F025", "TEK-F022")], inv["flags"]
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == expected
+
+
+def test_a_filter_on_a_set(tmp_path):
+    flt = ("<filter class='categorical' column='[ds].[io:Coast:nk]'>"
+           "<groupfilter function='member' level='[io:Coast:nk]' member='true'/></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", filters=flt,
+                        ds_extra=set_xml(["&quot;East&quot;", "&quot;West&quot;"]), instances=SET_INST)
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == [("East", 27.0), ("West", 105.0)]
+
+
+def top_set_xml(n, end="top", direction="DESC"):
+    return (f"<group caption='Big regions' name='[Big]' name-style='unqualified' user:ui-builder='filter-group'>"
+            f"<groupfilter count='{n}' end='{end}' function='end' units='records' user:ui-marker='end'>"
+            f"<groupfilter direction='{direction}' expression='SUM([sales])' function='order' user:ui-marker='order'>"
+            "<groupfilter function='level-members' level='[region]'/></groupfilter></groupfilter></group>")
+
+
+TOP_SET_INST = INSTANCES + ("<column-instance column='[Big]' derivation='InOut' name='[io:Big:nk]' "
+                            "pivot='key' type='nominal'/>")
+
+
+@pytest.mark.parametrize("n,end,expected", [
+    # Top 2 by sales: West (105) and the Null region (57) are in.
+    (2, "top", [("East", False, 27.0), ("O'Neil, \"x\"", False, 0.0), ("West", True, 105.0), (None, True, 57.0)]),
+    # Bottom 1: O'Neil (0).
+    (1, "bottom", [("East", False, 27.0), ("O'Neil, \"x\"", True, 0.0), ("West", False, 105.0), (None, False, 57.0)]),
+])
+def test_a_top_n_set(tmp_path, n, end, expected):
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk] / [ds].[io:Big:nk]", cols="[ds].[sum:sales:qk]",
+                          ds_extra=top_set_xml(n, end), instances=TOP_SET_INST)
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F025"], inv["flags"]
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region(expected)
+
+
+def test_a_filter_on_a_top_n_set_keeps_its_members(tmp_path):
+    flt = ("<filter class='categorical' column='[ds].[io:Big:nk]'>"
+           "<groupfilter function='member' level='[io:Big:nk]' member='true'/></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]", filters=flt,
+                        ds_extra=top_set_xml(2), instances=TOP_SET_INST)
+    assert w["status"] == "compiled", w["reason"]
+    # West (100 A, 5 B) and the Null region (7 A, 50 B).
+    assert run(w["sql"]) == [("A", 107.0), ("B", 55.0)]

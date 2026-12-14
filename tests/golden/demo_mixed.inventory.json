@@ -733,6 +733,7 @@
       "notes": [
         "TEK-N008"
       ],
+      "page": null,
       "panes": [],
       "parameters_used": [],
       "parse_status": "empty",
@@ -804,6 +805,7 @@
       "notes": [
         "TEK-N008"
       ],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -883,6 +885,7 @@
         "TEK-N004",
         "TEK-N008"
       ],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -986,6 +989,7 @@
       "notes": [
         "TEK-N008"
       ],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -1061,6 +1065,7 @@
       "notes": [
         "TEK-N008"
       ],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -1139,6 +1144,7 @@
       "notes": [
         "TEK-N008"
       ],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -1219,6 +1225,7 @@
         "TEK-N005",
         "TEK-N008"
       ],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -1296,7 +1303,8 @@
           },
           "group": null,
           "kind": "top",
-          "ui": {}
+          "ui": {},
+          "within": null
         }
       ],
       "hidden": false,
@@ -1323,6 +1331,7 @@
       "notes": [
         "TEK-N008"
       ],
+      "page": null,
       "panes": [
         {
           "encodings": [],

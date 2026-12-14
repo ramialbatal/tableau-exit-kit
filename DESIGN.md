@@ -742,6 +742,38 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.10 (filter forms, dates, pages, sets)
+
+- Top N among a chosen list: the ranking step only sees the chosen values
+  (or all but the left-out ones, Null kept).
+- Combinations of values of several fields, as "Keep Only" and "Exclude" on
+  marks make them ("Inclusions (A,B)", "Exclusions (A,B)"): a row is kept
+  when one combination holds all its values (or, to exclude, when none
+  does), compared with IS NOT DISTINCT FROM so a listed Null matches.
+- Relative dates ("last 3 months"): whole periods counted from the one today
+  falls in, on BigQuery's clock (UTC). Without "include future", nothing
+  after today. A relative week needs the data source's week start. Only one
+  such filter is in the samples, so how Tableau counts "include future" is
+  an assumption to confirm.
+- A range card on a date with a time: two date-and-time boxes. The page adds
+  the seconds a phone's box leaves out, since BigQuery needs them; a
+  timestamp is compared in UTC.
+- Pages: one value at a time, a choice with no "(All)", starting at the page
+  the workbook was saved on (read from its window). Pages with no saved page
+  stay blocked.
+- Sets: one that lists its members (or the ones left out) is a formula for
+  its membership, Null in or out as Tableau has it. A Top N set is a ranking
+  step after context filters, joined back with LEFT JOIN and read as
+  `COALESCE(in, FALSE)`. "In/Out" (`io:`) is the set's TRUE or FALSE, and a
+  filter on it keeps TRUE or FALSE. Sets made by a condition, or combining
+  other sets, stay blocked.
+- Unions are not done: every union in the samples joins CSV or Excel files,
+  none BigQuery tables.
+- Checked on BigQuery: a Top N set, an exclusion of combinations, Top N among
+  a list, a listed set and a page give exactly the local answers.
+- The large set goes from 53% to 55% of worksheets (whole workbooks 44 to 50);
+  the expert set from 43% to 44%.
+
 ### v0.9 (quick wins)
 
 - A whole-number parameter is `SAFE_CAST(TRUNC({{p}}) AS INT64)` in the

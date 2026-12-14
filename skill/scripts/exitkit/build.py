@@ -218,8 +218,9 @@ def _controls(filters: list) -> str:
                        f'<div class="tek-checks-list">{boxes}</div></details></div>')
             continue
         if c["kind"] == "bound":
-            typ_attr = "date" if c["input"] == "date" else "text"
-            mode = ' inputmode="decimal"' if c["input"] == "number" else ""
+            typ_attr = {"date": "date", "datetime": "datetime-local"}.get(c["input"], "text")
+            mode = ' inputmode="decimal"' if c["input"] == "number" else \
+                ' step="1"' if c["input"] == "datetime" else ""
             out.append(f'<label class="tek-filter"><span>{cap}</span>'
                        f'<input type="{typ_attr}" class="tek-input"{mode} data-param="{f["blank"]}" '
                        f'data-type="bound" aria-label="{cap}" data-pattern="{html.escape(f["rule"]["pattern"])}">'
@@ -274,6 +275,8 @@ CONTROLS_JS = """
     const now = dash.params()[el.dataset.param];
     let v = el.value.trim();
     if (el.validity && !el.validity.valid) return false;
+    // A date-and-time box leaves out the seconds when they are zero.
+    if (el.type === 'datetime-local' && /T\\d\\d:\\d\\d$/.test(v)) v += ':00';
     if (t === 'bound') {                              // empty: no limit
       if (!new RegExp(el.dataset.pattern, 'u').test(v)) return false;
     } else {
@@ -332,7 +335,7 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
         if c.get("kind") == "range":
             # Two boxes, "from" and "to". The rule is a plain number or date,
             # or empty for no limit on that side.
-            word = "date" if c["type"] == "date" else "number"
+            word = {"date": "date", "datetime": "date and time"}.get(c["type"], "number")
             for blank, end, value in zip(c["blanks"], ("from", "to"), c["default"]):
                 ok[blank] = {"blank": blank, "name": f"{c['label']} {end}",
                              "caption": f"{c['label']} {end}", "type": "bound", "default": value,
@@ -347,7 +350,11 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
             continue
         values = got["values"]
         f = {"blank": b, "name": c["label"], "caption": c["label"], "type": "string"}
-        if c["one"]:
+        if c["one"] and c.get("all") is False:
+            # A page: one value, always.
+            ok[b] = f | {"default": c["default"], "rule": {"enum": values},
+                         "control": {"kind": "list", "values": values, "labels": values}}
+        elif c["one"]:
             # One pick, or "" for every value, as Tableau's "(All)".
             ok[b] = f | {"default": c["default"], "rule": {"enum": [""] + values},
                          "control": {"kind": "list", "values": [""] + values,

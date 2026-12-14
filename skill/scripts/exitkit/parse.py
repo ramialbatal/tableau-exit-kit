@@ -43,6 +43,7 @@ SUPPORTED_DERIVATIONS = frozenset({
     "Attribute",            # ATTR: the value where all rows share it
     "MY", "MDY",            # discrete month and year, discrete exact date
     "Weekday", "Hour",
+    "InOut",                # a set's membership: in or out
 })
 MEASURE_NAMES_FIELDS = frozenset({":Measure Names", "Multiple Values"})
 GENERATED_GEO_FIELDS = frozenset({
@@ -323,7 +324,7 @@ class Parser:
                 "features": [],
             },
             "datasources": [], "parameters": [], "worksheets": [],
-            "dashboards": [], "shared_views": [], "hidden_sheets": [],
+            "dashboards": [], "shared_views": [], "hidden_sheets": [], "current_pages": {},
         }
         p = "workbook"
 
@@ -350,6 +351,11 @@ class Parser:
                 wa = attrs(w)
                 if wa.get("hidden") == "true" and wa.get("name"):
                     st["hidden_sheets"].append(wa["name"])
+                # The page a worksheet with pages showed when it was saved.
+                buckets = [b.text for vp in w.findall("viewpoint") for cp in vp.findall("current-page")
+                           for mb in cp.findall("multibucket") for b in mb.findall("bucket")]
+                if wa.get("name") and len(buckets) == 1:
+                    st["current_pages"][wa["name"]] = buckets[0]
 
         def actions(el):
             if kids(el):
@@ -411,6 +417,17 @@ class Parser:
                 # Not a set or a group the author made. Tableau adds one of
                 # these for each dashboard action and tooltip link.
                 ds["action_fields"].append(gname)
+                return
+            formula = self._set_formula(g, {"kind": "column", "datasource": name, "name": gname}, p + "/group")
+            if formula is not None:
+                # A set that lists its members: membership is a formula.
+                col = {"name": gname, "caption": ga.get("caption"), "datatype": "boolean",
+                       "role": "dimension", "type": "nominal", "aggregation": None,
+                       "default_format": None, "hidden": False, "semantic_role": None,
+                       "auto_column": None, "formula": formula, "functions": [], "references": [],
+                       "lod": [], "aliases": [], "set": True}
+                self._scan_formula(col, {"kind": "column", "datasource": name, "name": gname}, p + "/group")
+                ds["columns"].append(col)
                 return
             ds["groups"].append(gname)
             self.flag("TEK-F025", {"kind": "column", "datasource": name, "name": gname},
@@ -615,6 +632,50 @@ class Parser:
             self.flag("TEK-F012", scope, p, f"{len(objects)} tables")
 
     # -- columns and parameters ---------------------------------------------------
+
+    def _set_formula(self, g, scope, p: str) -> str | None:
+        """A set that lists the values in it (or the ones left out) as the
+        formula for its membership: TRUE in, FALSE out, as Tableau's In/Out.
+        None for any other set (Top N, a condition, a combination of sets)."""
+        roots = [c for t, c in kids(g) if t == "groupfilter"]
+        if len(roots) != 1 or any(t != "groupfilter" for t, _ in kids(g)):
+            return None
+        levels = {attrs(e).get("level") for e in roots[0].iter() if attrs(e).get("level")}
+        fns = {attrs(e).get("function") for e in roots[0].iter()}
+        field = levels.pop() if len(levels) == 1 else None
+        if fns <= {"end", "order", "level-members"} and field:
+            # A Top N set: the top values of the field by an expression,
+            # worked out after context filters, as a Top N filter is.
+            rule = self._groupfilter(roots[0], scope, p)
+            if rule.get("kind") != "top" or rule.get("within"):
+                return None
+            n = f"[Parameters].[{rule['count_parameter']}]" if rule.get("count_parameter") else str(rule["count"])
+            highest = 1 if (rule["direction"] == "DESC") == (rule["end"] == "top") else 0
+            return f"__TOPSET({field}, {rule['expression']}, {n}, {highest})"
+        if field is None or not fns <= {"member", "union", "except", "level-members"}:
+            return None
+        rule = self._groupfilter(roots[0], scope, p)
+        if rule.get("kind") not in ("include", "exclude") or rule.get("ranges") or not rule.get("members"):
+            return None
+        values, null = [], False
+        for m in rule["members"]:
+            if m["type"] == "null":
+                null = True
+            elif m["type"] == "string":
+                values.append(_formula_text(m["value"]))
+            elif m["type"] == "number":
+                values.append(m["value"])
+            else:
+                return None
+        if None in values:
+            return None
+        listed = f"{field} IN ({', '.join(values)})" if values else "FALSE"
+        inside = rule["kind"] == "include"
+        # A Null value is in the set when it is listed (included) or not
+        # listed (excluded).
+        null_in = "TRUE" if null == inside else "FALSE"
+        return (f"IF ISNULL({field}) THEN {null_in} ELSE "
+                f"{listed if inside else f'NOT ({listed})'} END")
 
     def _group_formula(self, c, scope, p: str) -> str | None:
         """A group (Tableau's "categorical bin") as the formula it stands
@@ -843,6 +904,43 @@ class Parser:
             self.flag("TEK-F002", scope, p, f"filter@kind={kind}")
         return f
 
+    def _tuples(self, el, scope, p: str) -> dict | None:
+        """Combinations of values of several fields -> {levels, boxes}: each
+        box is {level: [members]} (or None for any value of that field), and
+        a row is in the set when some box holds all its values. None when the
+        rule is another kind."""
+        def boxes(e):
+            a = attrs(e)
+            self.take(e, GROUPFILTER_ATTRS, scope, p, also={k for k in a if k.startswith("user:ui-")})
+            fn, lvl = a.get("function"), a.get("level")
+            ch = [c for t, c in kids(e) if t == "groupfilter"]
+            if fn == "member" and not ch and lvl:
+                m = member(a.get("member"))
+                return None if m["type"] == "unknown" else [{unbracket(lvl): [m]}]
+            if fn == "level-members" and not ch and lvl:
+                return [{unbracket(lvl): None}]
+            if fn in ("union", "crossjoin") and ch:
+                parts = [boxes(c) for c in ch]
+                if any(x is None for x in parts):
+                    return None
+                if fn == "union":
+                    return [b for x in parts for b in x]
+                out = [{}]
+                for x in parts:
+                    if any(set(r) & set(b) for r in out for b in x):
+                        return None         # the same field twice in one combination
+                    out = [r | b for r in out for b in x]
+                return out
+            return None
+
+        got = boxes(el)
+        if not got:
+            return None
+        levels = sorted({lvl for b in got for lvl in b})
+        if len(levels) < 2:
+            return None
+        return {"levels": levels, "boxes": got}
+
     def _top(self, end, order, scope, p: str) -> dict | None:
         """Top or bottom N of a field's values, ranked by an expression:
         the one form of Top N filter this version migrates."""
@@ -853,11 +951,19 @@ class Parser:
         for t, _ in kids(order):
             if t != "groupfilter":
                 self.flag("TEK-F001", scope, p, t)
-        if len(inner) != 1 or attrs(inner[0]).get("function") != "level-members" \
-                or kids(inner[0]):
+        if len(inner) != 1:
             return None
-        self.take(inner[0], GROUPFILTER_ATTRS, scope, p,
-                  also={k for k in attrs(inner[0]) if k.startswith("user:ui-")})
+        within = None
+        if attrs(inner[0]).get("function") == "level-members" and not kids(inner[0]):
+            self.take(inner[0], GROUPFILTER_ATTRS, scope, p,
+                      also={k for k in attrs(inner[0]) if k.startswith("user:ui-")})
+        else:
+            # The top values among those chosen on the General tab.
+            chosen = self._groupfilter(inner[0], scope, p)
+            if chosen.get("kind") not in ("include", "exclude") or chosen.get("ranges") \
+                    or not chosen.get("members"):
+                return None
+            within = {"kind": chosen["kind"], "members": chosen["members"]}
         count = a.get("count") or ""
         count_parameter = None
         if count.startswith("[Parameters].["):
@@ -869,7 +975,8 @@ class Parser:
             return None
         return {"kind": "top", "end": a["end"], "direction": o["direction"],
                 "count": int(count) if count_parameter is None else None,
-                "count_parameter": count_parameter, "expression": o["expression"]}
+                "count_parameter": count_parameter, "expression": o["expression"],
+                "within": within}
 
     def _groupfilter(self, el, scope, p: str) -> dict:
         a = attrs(el)
@@ -905,6 +1012,14 @@ class Parser:
                 attrs(c).get("function") == "level-members" and not kids(c) for c in children):
             # Every value of each field, in every combination: no limit.
             return {"kind": "all"}
+        if fn in ("crossjoin", "union") and any(attrs(c).get("function") == "crossjoin" or
+                                                 attrs(c).get("level") != attrs(children[0]).get("level")
+                                                 for c in children):
+            # Combinations of values of several fields, as "Keep Only" on
+            # marks of a chart with two dimensions makes them.
+            tuples = self._tuples(el, scope, p)
+            if tuples is not None:
+                return {"kind": "tuples", "mode": "include", **tuples}
         if fn == "filter" and a.get("expression") and len(children) == 1 \
                 and self._groupfilter(children[0], scope, p).get("kind") == "all":
             # Keep the values for which a formula holds (the Condition tab).
@@ -919,6 +1034,19 @@ class Parser:
                 ranges.extend(inner.get("ranges", []))
             return {"kind": "include",
                     "members": sorted(members, key=lambda m: m["raw"]), "ranges": ranges}
+        if fn == "except" and len(children) == 2 \
+                and attrs(children[0]).get("function") == "crossjoin":
+            # "Exclude" on marks of a chart with several dimensions: every
+            # combination except the ones listed.
+            every = self._tuples(children[0], scope, p)
+            gone = self._tuples(children[1], scope, p)
+            if every is not None and gone is not None \
+                    and all(v is None for box in every["boxes"] for v in box.values()) \
+                    and set(gone["levels"]) <= set(every["levels"]):
+                return {"kind": "tuples", "mode": "exclude", "levels": every["levels"],
+                        "boxes": gone["boxes"]}
+            self.flag("TEK-F021", scope, p, "an exclusion of combinations in a form not understood")
+            return {"kind": "unsupported", "function": fn}
         if fn == "except" and len(children) == 2 \
                 and attrs(children[0]).get("function") == "level-members":
             self.take(children[0], GROUPFILTER_ATTRS, scope, p,
@@ -1022,7 +1150,7 @@ class Parser:
         p = f"{path}/worksheet[{name}]"
         self.take(el, {"name", "lock-updates", "lock-quick-filters", "tab-color"}, scope, p)
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
-              "cols": shelf(""), "panes": []}
+              "cols": shelf(""), "panes": [], "pages": []}
 
         def table(t):
             tp = p + "/table"
@@ -1033,7 +1161,9 @@ class Parser:
                 "rows": lambda r: ws.update(rows=shelf(r.text or "")),
                 "cols": lambda c: ws.update(cols=shelf(c.text or "")),
                 "subtotals": lambda _s: self.flag("TEK-N011", scope, tp),
-                "pages": lambda _p: self.flag("TEK-F031", scope, tp),
+                # The pages shelf: one page at a time, chosen by the viewer.
+                "pages": lambda pg: ws.update(pages=[field_ref((c.text or "").strip())
+                                                     for t, c in kids(pg) if t == "column"]),
                 "page-trail-options": IGNORE,
                 # How marks, labels and tooltips look. No number changes.
                 "tooltip-style": IGNORE, "mark-labels": IGNORE, "annotations": IGNORE,
@@ -1320,8 +1450,26 @@ def build_inventory(loaded, provided=()) -> dict:
             if listed and all(listed):
                 measure_values = listed
                 refs += listed
-        refs += [f["field"] for f in view["filters"] + shared_filters if f["field"]]
+        for f in view["filters"] + shared_filters:
+            if f.get("kind") == "tuples" and f["field"]:
+                # The filter's own field ("Exclusions (A,B)") is made up by
+                # Tableau; the fields it combines are the real ones.
+                refs += [{"datasource": f["field"]["datasource"], "name": lvl} for lvl in f["levels"]]
+            elif f["field"]:
+                refs.append(f["field"])
         refs += [s for s in view["slices"] if s]
+
+        # Pages: one page at a time. Migrated as a choice of one value,
+        # starting at the page the workbook was saved on.
+        page = None
+        if ws["pages"]:
+            current = st["current_pages"].get(ws["name"])
+            if len(ws["pages"]) == 1 and ws["pages"][0] and current is not None:
+                page = {"field": ws["pages"][0], "current": member(current)}
+                refs.append(ws["pages"][0])
+            else:
+                parser.flag("TEK-F031", scope, path, "pages with no saved page" if current is None
+                            else "pages of several fields")
 
         # Measure Names needs a list only with Measure Values. Alone, it tells
         # apart measures already on the shelves (by colour, say), and adds
@@ -1387,6 +1535,7 @@ def build_inventory(loaded, provided=()) -> dict:
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],
             "parameters_used": sorted(params),
             "measure_values": measure_values,
+            "page": page,
             "dashboards": sorted(shown_on.get(ws["name"], ())),
             "hidden": ws["name"] in st["hidden_sheets"],
         })

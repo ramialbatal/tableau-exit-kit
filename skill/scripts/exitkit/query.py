@@ -40,6 +40,7 @@ PREFIX_DERIVATIONS = {
     "tyr": "Year-Trunc", "tqr": "Quarter-Trunc", "tmn": "Month-Trunc",
     "twk": "Week-Trunc", "tdy": "Day-Trunc",
     "attr": "Attribute", "my": "MY", "mdy": "MDY", "wd": "Weekday", "hr": "Hour",
+    "io": "InOut",
 }
 TOTALS = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX", "Count": "COUNT"}
 DATE_PART_DERIVATIONS = {"Year": "YEAR", "Quarter": "QUARTER", "Month": "MONTH", "Day": "DAY"}
@@ -52,6 +53,11 @@ _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
 _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
 # Tableau's filter cards that pick one value. Every other card picks several.
 ONE_VALUE_MODES = ("dropdown", "radiolist", "slider")
+
+
+def _uses_a_step(sql: str) -> bool:
+    """True when the SQL reads a FIXED step or a Top N set's step."""
+    return "`__fx" in sql or "`__set" in sql
 
 
 class NotCompiled(Exception):
@@ -180,6 +186,7 @@ class Worksheet:
         self.instances = {(i["datasource"], i["name"]): i for i in ws["instances"]}
         self.fixed: dict = {}         # (dims, expression) -> step name
         self.fixed_steps: list = []
+        self.set_steps: list = []
         self.parameters: set = set()
 
     # -- fields ---------------------------------------------------------------
@@ -199,6 +206,16 @@ class Worksheet:
             f = local.get(m.group(1))
             if f is None:
                 raise BugError("TEK-B002", "a FIXED step missing from the catalogue")
+            if f.get("kind") == "top":
+                # A Top N set: in when its value is one of the top N.
+                key = ("set", f["key"], f["by"], f["n"], f["highest_first"])
+                step = self.fixed.get(key)
+                if step is None:
+                    step = f"__set{len(self.set_steps) + 1}"
+                    self.fixed[key] = step
+                    self.set_steps.append({"name": step, "key": f["key"], "by": f["by"],
+                                           "n": f["n"], "desc": f["highest_first"]})
+                return f"COALESCE(`{step}`.`{step}_in`, FALSE)"
             key = (tuple(f["dimensions"]), f["expression"])
             step = self.fixed.get(key)
             if step is None:
@@ -237,6 +254,11 @@ class Worksheet:
             return {"sql": sql, "role": "measure", "type": kind, "label": label}
         if derivation in (None, "None"):
             return {"sql": sql, "role": "dimension", "type": kind, "label": label}
+        if derivation == "InOut":
+            # A set's In/Out: its membership, TRUE in and FALSE out.
+            if kind != "boolean":
+                raise NotCompiled("TEK-T102", "In/Out of a field that is not a set")
+            return {"sql": sql, "role": "dimension", "type": "boolean", "label": label}
         if derivation in TOTALS:
             if derivation in ("Sum", "Avg") and kind not in rules.NUMERIC:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
@@ -329,7 +351,7 @@ class Worksheet:
         if f["kind"] in ("include", "exclude"):
             if f.get("latest"):
                 # "Latest value on open": the newest value, not the saved one.
-                if where != "row" or "`__fx" in x:
+                if where != "row" or _uses_a_step(x):
                     raise NotCompiled("TEK-T103", "a latest-value filter on a total or a FIXED field")
                 return ("__latest__", x), where
             values, null = self._members(f["members"], r["type"])
@@ -354,6 +376,8 @@ class Worksheet:
             if any_of:
                 return f"{x} IS NULL OR NOT ({any_of})", where
             return (f"{x} IS NOT NULL" if null else None), where
+        if f["kind"] == "relative_date":
+            return self._relative_date(f, r), where
         if f["kind"] == "range":
             inc = f.get("included_values") or "in-range"
             if inc == "all":
@@ -385,11 +409,11 @@ class Worksheet:
                     means no limit on that side
         """
         ref = f.get("field") or {}
-        mode = self.controls.get((ref.get("datasource"), ref.get("name")), False)
-        if mode is False or origin not in ("worksheet", "shared") or f.get("latest"):
+        mode = "page" if origin == "page" else self.controls.get((ref.get("datasource"), ref.get("name")), False)
+        if mode is False or origin not in ("worksheet", "shared", "page") or f.get("latest"):
             return None
         r = self.resolve(ref)
-        if "`__fx" in r["sql"]:
+        if _uses_a_step(r["sql"]):
             return None
         tag = hashlib.sha256(f"{self.ds['name']}|{ref['name']}".encode()).hexdigest()[:6]
         blank = f"f_{alias_for(r['label'], set())[:30]}_{tag}"
@@ -403,6 +427,10 @@ class Worksheet:
         if as_text is None:
             return None
         saved = [] if f["kind"] == "all" else f["members"]
+        if as_text == "date":
+            # A date saved at midnight is the date ("#2018-12-01 00:00:00#").
+            saved = [dict(m, value=re.sub(r" 00:00:00(\.0+)?$", "", str(m["value"])))
+                     if m["type"] == "date" else m for m in saved]
         for m in saved:
             if m["type"] != as_text or not params_mod.safe_choice(str(m["value"])):
                 return None
@@ -411,6 +439,14 @@ class Worksheet:
             if as_text == "date" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", m["value"]):
                 return None
         x = r["sql"] if as_text == "string" else f"CAST({r['sql']} AS STRING)"
+        if mode == "page":
+            # Pages: always one page, with no "(All)".
+            if len(saved) != 1:
+                return None
+            v = str(saved[0]["value"])
+            b = "{{" + blank + "}}"
+            return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": True,
+                    "all": False, "default": v, "where": "row", "sql": f"{x} = '{b}'"}
         one = mode in ONE_VALUE_MODES and len(saved) <= 1
         values = sorted({str(m["value"]) for m in saved})
         b = "{{" + blank + "}}"
@@ -426,6 +462,9 @@ class Worksheet:
             kind, cast, pattern = "number", "NUMERIC", params_mod.BOUND_NUMBER
         elif r["type"] == "date":
             kind, cast, pattern = "date", "DATE", params_mod.BOUND_DATE
+        elif r["type"] in ("datetime", "timestamp"):
+            # A timestamp is compared at that time in UTC, as BigQuery has it.
+            kind, cast, pattern = "datetime", "DATETIME", params_mod.BOUND_DATETIME
         else:
             return None
         ends = []
@@ -438,13 +477,19 @@ class Worksheet:
             v = str(m["value"])
             if kind == "date" and m["type"] == "date":
                 v = re.sub(r" 00:00:00(\.0+)?$", "", v)
+            if kind == "datetime" and m["type"] == "date":
+                v = re.sub(r"\.0+$", "", v).replace(" ", "T")
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+                    v += "T00:00:00"
             if m["type"] != ("number" if kind == "number" else "date") or not re.fullmatch(pattern, v):
                 return None
             ends.append(v)
         lo, hi = blank + "_from", blank + "_to"
         x = r["sql"]
-        conds = [f"('{{{{{b}}}}}' = '' OR {x} {op} SAFE_CAST('{{{{{b}}}}}' AS {cast}))"
-                 for b, op in ((lo, ">="), (hi, "<="))]
+        def end(b):
+            value = f"SAFE_CAST('{{{{{b}}}}}' AS {cast})"
+            return f"TIMESTAMP({value})" if r["type"] == "timestamp" else value
+        conds = [f"('{{{{{b}}}}}' = '' OR {x} {op} {end(b)})" for b, op in ((lo, ">="), (hi, "<="))]
         sql = " AND ".join(conds)
         if inc == "in-range-or-null":
             # Tableau's "Include Null values": empty rows stay, whatever the ends.
@@ -454,6 +499,55 @@ class Worksheet:
         return {"kind": "range", "blank": blank, "blanks": [lo, hi], "label": r["label"],
                 "type": kind, "pattern": pattern, "default": ends,
                 "where": "total" if r["role"] == "measure" else "row", "sql": sql}
+
+    def _tuples(self, f: dict) -> str:
+        """Combinations of values of several fields: a row is kept when one
+        combination holds all its values (or, to exclude, when none does).
+        IS NOT DISTINCT FROM, so a listed Null matches and nothing is unknown."""
+        ds = (f.get("field") or {}).get("datasource") or self.ds["name"]
+        cols = {lvl: self.resolve({"datasource": ds, "name": lvl}) for lvl in f["levels"]}
+        if any(c["role"] != "dimension" or _uses_a_step(c["sql"]) for c in cols.values()):
+            raise NotCompiled("TEK-T103", "combinations of values on a total or a FIXED field")
+        boxes = []
+        for box in f["boxes"]:
+            parts = []
+            for lvl, members in sorted(box.items()):
+                if members is None:
+                    continue
+                c = cols[lvl]
+                ors = [f"{c['sql']} IS NULL" if m["type"] == "null" else
+                       f"{c['sql']} IS NOT DISTINCT FROM {self._literal(m, c['type'])}" for m in members]
+                parts.append(ors[0] if len(ors) == 1 else "(" + " OR ".join(ors) + ")")
+            boxes.append(" AND ".join(parts) if parts else "TRUE")
+        match = " OR ".join(f"({b})" for b in boxes) if len(boxes) > 1 else boxes[0]
+        return match if f["mode"] == "include" else f"NOT ({match})"
+
+    def _relative_date(self, f: dict, r: dict) -> str:
+        """A relative date filter ("last 3 months"): whole periods counted
+        from the one today falls in, on BigQuery's clock (UTC). Without
+        "include future", nothing after today."""
+        unit = (f.get("period_type") or "").upper()
+        if r["type"] not in rules.TEMPORAL or unit not in ("DAY", "WEEK", "MONTH", "QUARTER", "YEAR"):
+            raise NotCompiled("TEK-T103", f"a relative date of {unit.lower() or 'no'} periods")
+        try:
+            first, last = int(f.get("first_period")), int(f.get("last_period"))
+        except (TypeError, ValueError):
+            raise NotCompiled("TEK-T103", "a relative date with no periods") from None
+        if unit == "WEEK":
+            start = self.ds["date_options"].get("start_of_week")
+            if not start:
+                raise NotCompiled("TEK-T103", "a relative week, with no week start set in the data source")
+            trunc = f"DATE_TRUNC(CURRENT_DATE(), WEEK({start.upper()}))"
+        else:
+            trunc = f"DATE_TRUNC(CURRENT_DATE(), {unit})"
+        d = r["sql"] if r["type"] == "date" else f"DATE({r['sql']})"
+        cond = (f"{d} >= DATE_ADD({trunc}, INTERVAL {first} {unit}) "
+                f"AND {d} < DATE_ADD({trunc}, INTERVAL {last + 1} {unit})")
+        if f.get("include_future") == "false":
+            cond += f" AND {d} <= CURRENT_DATE()"
+        if f.get("include_null") == "true":
+            cond = f"{r['sql']} IS NULL OR ({cond})"
+        return cond
 
     def _condition(self, f: dict, origin: str) -> str | None:
         """A Condition filter: keep the field's values for which a formula
@@ -465,7 +559,7 @@ class Worksheet:
         key = self.resolve(f["field"])
         by_entry = self._entry(f["by"]["name"])
         by_sql = self._row_sql(by_entry)
-        if key["role"] != "dimension" or "`__fx" in key["sql"] or "`__fx" in by_sql:
+        if key["role"] != "dimension" or _uses_a_step(key["sql"]) or _uses_a_step(by_sql):
             raise NotCompiled("TEK-T103", "a condition filter this version does not migrate")
         if not by_entry["aggregate"]:
             own = self._entry(self.instances.get((f["field"]["datasource"], f["field"]["name"]), {})
@@ -486,7 +580,7 @@ class Worksheet:
         by = self.resolve(f["by"])
         if key["role"] != "dimension" or by["role"] != "measure":
             raise NotCompiled("TEK-T103", "a Top N filter that does not rank a dimension by a total")
-        if "`__fx" in key["sql"] or "`__fx" in by["sql"]:
+        if _uses_a_step(key["sql"]) or _uses_a_step(by["sql"]):
             raise NotCompiled("TEK-T103", "a Top N filter on a FIXED field")
         if f.get("count_parameter"):
             blank = self.blanks.get(f["count_parameter"])
@@ -497,8 +591,14 @@ class Worksheet:
         else:
             n = str(int(f["count"]))
         highest_first = (f["direction"] == "DESC") == (f["end"] == "top")
+        within = None
+        if f.get("within"):
+            # Ranked only among the values chosen on the General tab.
+            w = f["within"]
+            within, _ = self.filter_sql({"kind": w["kind"], "members": w["members"], "ranges": [],
+                                         "field": f["field"]})
         self.top_steps.append({"name": f"__top{len(self.top_steps) + 1}", "key": key["sql"],
-                               "by": by["sql"], "desc": highest_first, "n": n})
+                               "by": by["sql"], "desc": highest_first, "n": n, "within": within})
 
     # -- the query --------------------------------------------------------------
 
@@ -549,6 +649,8 @@ class Worksheet:
             + [("extract", f) for f in ((self.ds.get("extract") or {}).get("filters") or [])]
             + [("worksheet", f) for f in ws["filters"]]
             + [("shared", f) for f in ws.get("shared_filters", [])]
+            + ([("page", {"kind": "include", "members": [ws["page"]["current"]], "ranges": [],
+                          "field": ws["page"]["field"]})] if ws.get("page") else [])
         )
         for origin, f in sources:
             if (f.get("field") or {}).get("name") == ":Measure Names":
@@ -561,6 +663,13 @@ class Worksheet:
                                 "control": (ref.get("datasource"), ref.get("name")) in self.controls})
                 if cond is not None:
                     rows.append(cond)
+                continue
+            if f["kind"] == "tuples":
+                cond = self._tuples(f)
+                step = "base" if origin in ("data source", "extract") or f.get("context") else "where"
+                (base if step == "base" else rows).append(cond)
+                filters.append({"field": None, "kind": "tuples", "origin": origin, "step": step,
+                                "applied": True, "control": False})
                 continue
             if f["kind"] == "top":
                 self._top(f, origin)
@@ -600,7 +709,7 @@ class Worksheet:
             if cond is not None:
                 (base if step == "base" else rows if step == "where" else totals).append(cond)
 
-        if any("`__fx" in c for c in base):
+        if any(_uses_a_step(c) for c in base):
             # Tableau works out FIXED after context filters, so a context
             # filter cannot depend on one.
             raise NotCompiled("TEK-T103", "a context or data source filter on a FIXED field")
@@ -635,6 +744,15 @@ class Worksheet:
             ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}"
                         f"{where_clause(base)}{group}\n)")
 
+        for step in self.set_steps:
+            nm = step["name"]
+            ctes.append(
+                f"`{nm}` AS (\nSELECT `{nm}_k`, TRUE AS `{nm}_in` FROM (\n"
+                f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {'DESC' if step['desc'] else 'ASC'} "
+                f"NULLS LAST, `{nm}_k`) AS `{nm}_r`\n"
+                f"FROM (\nSELECT {step['key']} AS `{nm}_k`, {step['by']} AS `{nm}_v`\nFROM {src}"
+                f"{where_clause(base)}\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")
+
         for step in self.top_steps:
             nm = step["name"]
             if "having" in step:
@@ -646,12 +764,16 @@ class Worksheet:
                 f"`{nm}` AS (\nSELECT `{nm}_k` FROM (\n"
                 f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {order} NULLS LAST, `{nm}_k`) AS `{nm}_r`\n"
                 f"FROM (\nSELECT {step['key']} AS `{nm}_k`, {step['by']} AS `{nm}_v`\nFROM {src}"
-                f"{where_clause(base)}\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")
+                f"{where_clause(base + ([step['within']] if step.get('within') else []))}"
+                f"\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")
 
         joins = ""
         for step in self.top_steps:
             nm = step["name"]
             joins += f"\nINNER JOIN `{nm}`\n  ON {step['key']} IS NOT DISTINCT FROM `{nm}`.`{nm}_k`"
+        for step in self.set_steps:
+            nm = step["name"]
+            joins += f"\nLEFT JOIN `{nm}`\n  ON {step['key']} IS NOT DISTINCT FROM `{nm}`.`{nm}_k`"
         for step in self.fixed_steps:
             if step["dimensions"]:
                 on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{step['name']}`.`{step['name']}_d{i}`"

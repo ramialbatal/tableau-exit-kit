@@ -52,8 +52,12 @@ def _sql_of(field: dict) -> str | None:
     """A field's SQL, with each FIXED step written out as what it computes."""
     sql = field.get("sql")
     for fx in field.get("fixed") or []:
-        dims = ", ".join(fx["dimensions"]) or "the whole table"
-        sql = sql.replace(f"`{fx['id']}`", f"({fx['expression']} per {dims})")
+        if fx.get("kind") == "top":
+            what = f"(in the {'top' if fx['highest_first'] else 'bottom'} {fx['n']} of {fx['key']} by {fx['by']})"
+        else:
+            dims = ", ".join(fx["dimensions"]) or "the whole table"
+            what = f"({fx['expression']} per {dims})"
+        sql = sql.replace(f"`{fx['id']}`", what)
     return sql
 
 

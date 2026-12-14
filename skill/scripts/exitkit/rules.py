@@ -372,8 +372,31 @@ class Translator:
 
     # -- functions ------------------------------------------------------------------
 
+    def _topset(self, node, ctx: Context) -> Sql:
+        """__TOPSET(field, expression, n, highest first): a Top N set's
+        membership, written by the parser for a set, never by an author.
+        Like FIXED, it is only named here; stage 4 builds its step."""
+        if len(node.args) != 4:
+            raise Untranslatable("TEK-T002", "a Top N set in a form not read")
+        key, by = self.expr(node.args[0], ctx), self.expr(node.args[1], ctx)
+        if key.agg or not by.agg or key.const:
+            raise Untranslatable("TEK-T005", "a Top N set that does not rank a field by a total")
+        count, first = node.args[2], literal_int(node.args[3])
+        if isinstance(count, calc.Field) and count.qualifier == "Parameters":
+            n = self.expr(count, ctx).text
+        elif literal_int(count) is not None and literal_int(count) >= 0:
+            n = str(literal_int(count))
+        else:
+            raise Untranslatable("TEK-T005", "a Top N set whose count is not a number or a parameter")
+        step = f"__fixed_{len(ctx.fixed) + 1}"
+        ctx.fixed.append({"id": step, "kind": "top", "key": key.text, "by": by.text, "n": n,
+                          "highest_first": first == 1, "type": "boolean"})
+        return Sql(f"`{step}`", "boolean")
+
     def _call(self, node, ctx: Context) -> Sql:
         name = node.name
+        if name == "__TOPSET":
+            return self._topset(node, ctx)
         handler = getattr(self, "_fn_" + name.lower(), None)
         if handler is None:
             raise Untranslatable("TEK-T001", name)

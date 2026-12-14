@@ -627,6 +627,7 @@
       "measure_values": null,
       "name": "Customers",
       "notes": [],
+      "page": null,
       "panes": [
         {
           "encodings": [
@@ -712,6 +713,7 @@
       "measure_values": null,
       "name": "Loose Sheet",
       "notes": [],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -844,6 +846,7 @@
       "measure_values": null,
       "name": "Monthly Sales",
       "notes": [],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -937,6 +940,7 @@
       "measure_values": null,
       "name": "Profit Ratio by Size",
       "notes": [],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -1021,6 +1025,7 @@
       "measure_values": null,
       "name": "Running Total",
       "notes": [],
+      "page": null,
       "panes": [
         {
           "encodings": [],
@@ -1135,6 +1140,7 @@
       "measure_values": null,
       "name": "Sales by Region",
       "notes": [],
+      "page": null,
       "panes": [
         {
           "encodings": [],
