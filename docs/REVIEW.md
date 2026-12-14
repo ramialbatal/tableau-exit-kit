@@ -1,9 +1,12 @@
 # Code review and evaluation, 14 December 2026
 
-A full review of tableau-exit-kit: every module read, with linting, dead-code
-search and test coverage measurement; the whole corpus compiled and passed
-through stage 5's SQL check; the evaluation set built from the workbooks
-whose licences allow it. What was found was fixed and tested in the same
+A full review of tableau-exit-kit. Read line by line in this pass: the
+query builder, stage 5's SQL checker and judge, the file loader, the Tableau
+comparison and stage 7 (the parts that decide what runs and what is
+trusted). Every module, including those read in the morning's review: lint,
+dead-code search, line and branch coverage, and the whole corpus compiled
+and passed through stage 5's SQL check. Then the evaluation set was built
+from the workbooks whose licences allow it. What was found was fixed and tested in the same
 pass. This page records the facts, the fixes, and what is still not proven.
 
 ## The code
