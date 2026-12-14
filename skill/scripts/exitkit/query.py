@@ -116,6 +116,28 @@ def _one_relation(rel: dict, conns: dict, several: bool) -> str:
     return out
 
 
+def _pivot_sql(rel: dict, conns: dict) -> str:
+    """A pivot (columns to rows) over one table or custom SQL query. Each
+    row becomes one row per turned column: the other columns as they were,
+    the turned column's name in the names column and its value in the
+    values column. A Null value keeps its row (INCLUDE NULLS), as Tableau
+    keeps it (DESIGN.md 19, v0.15)."""
+    inner = rel.get("relations") or []
+    if len(inner) != 1 or inner[0]["type"] not in ("table", "text") or not rel.get("pivoted"):
+        raise NotCompiled("TEK-T104", "a pivot of joined tables")
+    name = inner[0].get("name") or ""
+    if any(c["table"] != name for c in rel["pivoted"]):
+        raise NotCompiled("TEK-T104", "a pivot of columns from another table")
+    labels = [c["label"] for c in rel["pivoted"]]
+    if len(set(labels)) != len(labels) or len({c["column"] for c in rel["pivoted"]}) != len(labels):
+        raise NotCompiled("TEK-T104", "a pivot that turns one column twice")
+    turned = ", ".join(f"{rules.quote_identifier(c['column'])} AS {rules.quote_string(c['label'])}"
+                       for c in rel["pivoted"])
+    src = _one_relation(inner[0], conns, False)
+    return (f"(\nSELECT * FROM {src}\nUNPIVOT INCLUDE NULLS ({rules.quote_identifier(rel['values_column'])} "
+            f"FOR {rules.quote_identifier(rel['names_column'])} IN ({turned}))\n)")
+
+
 def decode_custom_sql(raw: str) -> str:
     """Custom SQL as Tableau stores it -> SQL. Tableau doubles angle brackets."""
     if _PARAM_IN_SQL.search(raw):
@@ -151,6 +173,8 @@ def source_sql(ds: dict) -> str:
     conns = connections(ds)
     if rel["type"] in ("table", "text"):
         return _one_relation(rel, conns, False)
+    if rel["type"] == "pivot":
+        return _pivot_sql(rel, conns)
     if rel["type"] != "join":
         raise NotCompiled("TEK-T104", f"relation {rel['type']}")
     names = {r.get("name") for r in _relations(rel)}

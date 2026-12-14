@@ -53,6 +53,7 @@ The worksheet that owns the item is not migrated.
 | TEK-T004 | A field's column was not found in the warehouse. | The column may have been renamed or removed since the workbook was saved. |
 | TEK-T005 | A formula uses a construct this version does not migrate. | The detail names the construct. |
 | TEK-T006 | A column has a type this version does not migrate. | Arrays, records, bytes, time-of-day, geography and JSON columns are not migrated. |
+| TEK-T007 | A pivot turns columns of different types into one column. | BigQuery needs one type for the turned columns. Pivot only columns of one type, or cast them in a custom SQL query. |
 | TEK-T101 | The worksheet shows rows without totals (Aggregate Measures is off). | Not migrated in this version. |
 | TEK-T102 | A field on the worksheet cannot be written as part of a query. | The detail names the field or how it is totalled. |
 | TEK-T103 | A filter on the worksheet cannot be written as SQL. | The detail names the filter kind or value. |

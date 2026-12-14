@@ -1175,3 +1175,80 @@ def test_a_card_on_a_shared_filter_changes_the_sheets_that_share_it(tmp_path):
     (c,) = w["controls"]
     assert [f["origin"] for f in w["filters"]] == ["shared"] and w["filters"][0]["control"]
     assert by_region(run(fill(w["sql"], "B"))) == by_region([("East", 20.0), ("West", 5.0), (None, 50.0)])
+
+
+# --- pivots (columns to rows) ------------------------------------------------
+
+PIVOT = """<relation name='Pivot' type='pivot'>
+    <columns><column datatype='string' name='Pivot Field Names'/>
+      <column datatype='string' name='Pivot Field Values'/></columns>
+    <tag name='Pivot Field Names'><value name='[region]'/><value name='[category]'/></tag>
+    <groups><group name='Pivot Field Values'>
+      <field name='[orders].[region]'/><field name='[orders].[category]'/></group></groups>
+    {inner}
+  </relation>"""
+PIVOT_COLUMNS = COLUMNS + """
+  <column name='[Pivot Field Names]' datatype='string' role='dimension' type='nominal'/>
+  <column name='[Pivot Field Values]' datatype='string' role='dimension' type='nominal'/>
+"""
+PIVOT_INSTANCES = INSTANCES + """
+  <column-instance column='[Pivot Field Names]' derivation='None' name='[none:Pivot Field Names:nk]' pivot='key' type='nominal'/>
+  <column-instance column='[Pivot Field Values]' derivation='None' name='[none:Pivot Field Values:nk]' pivot='key' type='nominal'/>
+"""
+
+
+def test_a_pivot_turns_columns_into_rows(tmp_path):
+    """region and category turned into rows: each order twice. A Null value
+    keeps its row: orders 5 and 7 have no region, 7 + 50 = 57."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:Pivot Field Names:nk]/[ds].[none:Pivot Field Values:nk]",
+                        cols="[ds].[sum:sales:qk]", relation=PIVOT.format(inner=ONE_TABLE),
+                        columns=PIVOT_COLUMNS, instances=PIVOT_INSTANCES)
+    assert w["status"] == "compiled", w["reason"]
+    assert "UNPIVOT INCLUDE NULLS" in w["sql"]
+    got = sorted(run(w["sql"]), key=lambda r: (r[0], r[1] or ""))
+    assert got == [("category", "A", 114.0), ("category", "B", 75.0),
+                   ("region", None, 57.0), ("region", "East", 27.0),
+                   ("region", "O'Neil, \"x\"", 0.0), ("region", "West", 105.0)]
+
+
+def test_a_pivot_counts_its_rows(tmp_path):
+    # Number of Records counts the rows after the pivot: 8 orders, twice.
+    cols = PIVOT_COLUMNS + "<column name='[Number of Records]' datatype='integer' role='measure' type='quantitative'><calculation class='tableau' formula='1'/></column>"
+    inst = PIVOT_INSTANCES + "<column-instance column='[Number of Records]' derivation='Sum' name='[sum:Number of Records:qk]' pivot='key' type='quantitative'/>"
+    _, w = compile_book(tmp_path, rows="[ds].[none:Pivot Field Names:nk]", cols="[ds].[sum:Number of Records:qk]",
+                        relation=PIVOT.format(inner=ONE_TABLE), columns=cols, instances=inst)
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"])) == [("category", 8), ("region", 8)]
+
+
+@pytest.mark.parametrize("change,why", [
+    (lambda x: x.replace(ONE_TABLE, JOINED.format(kind="inner")), "joined"),
+    (lambda x: x.replace("<value name='[category]'/>", ""), None),
+])
+def test_a_pivot_this_cannot_do_is_refused(tmp_path, change, why):
+    _, w = compile_book(tmp_path, rows="[ds].[none:Pivot Field Values:nk]", cols="[ds].[sum:sales:qk]",
+                        relation=change(PIVOT.format(inner=ONE_TABLE)), columns=PIVOT_COLUMNS,
+                        instances=PIVOT_INSTANCES, tables={"orders": {"columns": ORDERS_SCHEMA},
+                                                           "customers": {"columns": CUSTOMERS_SCHEMA}})
+    assert w["status"] != "compiled"
+    if why:
+        assert why in json.dumps(w["reason"])
+
+
+def test_a_pivot_of_columns_of_different_types_says_why(tmp_path):
+    inv, w = compile_book(tmp_path, rows="[ds].[none:Pivot Field Values:nk]", cols="[ds].[sum:sales:qk]",
+                          relation=PIVOT.format(inner=ONE_TABLE).replace("[orders].[category]", "[orders].[sales]"),
+                          columns=PIVOT_COLUMNS, instances=PIVOT_INSTANCES)
+    assert w["status"] != "compiled"
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1,
+                                          "datasources": {"ds": {"tables": {"orders": {"columns": ORDERS_SCHEMA}}}}})
+    (f,) = [f for f in cat["fields"] if f["column"] == "Pivot Field Values"]
+    assert f["reason"]["code"] == "TEK-T007"
+
+
+def test_a_pivot_asks_for_the_turned_columns_types(tmp_path):
+    inv, _ = compile_book(tmp_path, rows="[ds].[none:Pivot Field Values:nk]", cols="[ds].[sum:sales:qk]",
+                          relation=PIVOT.format(inner=ONE_TABLE), columns=PIVOT_COLUMNS,
+                          instances=PIVOT_INSTANCES)
+    needs = catalogue.schema_needs(inv)["datasources"]["ds"]["tables"]
+    assert list(needs) == ["orders"] and {"region", "category"} <= set(needs["orders"]["columns"])

@@ -103,6 +103,8 @@ _CODES = [
          "The detail names the construct."),
     Code("TEK-T006", "block", "A column has a type this version does not migrate.",
          "Arrays, records, bytes, time-of-day, geography and JSON columns are not migrated."),
+    Code("TEK-T007", "block", "A pivot turns columns of different types into one column.",
+         "BigQuery needs one type for the turned columns. Pivot only columns of one type, or cast them in a custom SQL query."),
     # --- blocks found while building the query (stage 4) ------------------
     Code("TEK-T101", "block", "The worksheet shows rows without totals (Aggregate Measures is off).",
          "Not migrated in this version."),

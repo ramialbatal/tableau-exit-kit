@@ -742,6 +742,21 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.15 (pivots, sandbox data)
+
+- Pivots (columns to rows) over one table or custom SQL query become
+  BigQuery's `UNPIVOT INCLUDE NULLS`: each turned column gives a row with
+  its name and its value; the other columns stay as they were. A Null value
+  keeps its row. This is believed to be Tableau's behaviour, and still needs
+  to be checked in the Tableau session. The turned columns must have one
+  type, as BigQuery needs (else TEK-T007). A pivot of joined tables, or
+  inside a relationship, stays blocked. Checked on BigQuery and DuckDB with
+  the same answer. 11 more sheets and 2 more whole workbooks.
+- `tools/sandbox.sql` makes the sandbox tables again. The free sandbox
+  deletes a table 60 days after it is made and that cannot be raised, so
+  the file is how the demos come back. Checked against the tables: no row
+  differs.
+
 ### v0.14 (code review)
 
 - A filter card belongs to one worksheet (its zone names it), as in Tableau.

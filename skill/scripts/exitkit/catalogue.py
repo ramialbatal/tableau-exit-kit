@@ -58,6 +58,12 @@ def _relations(rel) -> list:
     return [r for child in rel.get("relations", []) for r in _relations(child)]
 
 
+def pivot_of(ds: dict) -> dict | None:
+    """The data source's pivot (columns to rows), when it has one."""
+    rel = ds["connection"]["relation"]
+    return rel if rel and rel.get("type") == "pivot" else None
+
+
 def connections(ds: dict) -> dict:
     """A data source's named connections, by name."""
     return {c.get("name"): c for c in ds["connection"]["connections"]}
@@ -87,7 +93,9 @@ def schema_needs(inv: dict) -> dict:
         for rel in _relations(ds["connection"]["relation"]):
             conn = conns.get(rel.get("connection")) or next(iter(conns.values()), {})
             columns = sorted({m["remote_name"] for m in ds["metadata"]
-                              if m.get("parent_name") == rel.get("name") and m.get("remote_name")})
+                              if m.get("parent_name") == rel.get("name") and m.get("remote_name")}
+                             | {c["column"] for c in ((pivot_of(ds) or {}).get("pivoted") or [])
+                                if c["table"] == rel.get("name")})
             tables[rel.get("name") or ""] = {
                 "table": _table_path(rel, conn) if rel["type"] == "table" else None,
                 "custom_sql": rel["type"] == "text",
@@ -110,6 +118,10 @@ def _warehouse_kind(bq_type: str):
 def _resolve_columns(ds: dict, schema_ds: dict | None) -> dict:
     """Field name -> rules.Column, or the Untranslatable that explains why not."""
     tables = (schema_ds or {}).get("tables", {})
+    pivot = pivot_of(ds)
+    if pivot is not None:
+        tables = dict(tables)
+        tables.update(_pivot_table(pivot, tables))
     relation_names = [r.get("name") or "" for r in _relations(ds["connection"]["relation"])]
     several = len(relation_names) > 1
     meta = {m["local_name"]: m for m in ds["metadata"] if m.get("local_name")}
@@ -128,6 +140,25 @@ def _resolve_columns(ds: dict, schema_ds: dict | None) -> dict:
     return out
 
 
+MIXED = "pivoted columns of different types"
+
+
+def _pivot_table(pivot: dict, tables: dict) -> dict:
+    """The two columns a pivot makes, as a table of the pivot's name: the
+    names are text; the values take the type of the columns turned, which
+    must all have one type, as BigQuery's UNPIVOT needs."""
+    kinds = set()
+    for c in pivot["pivoted"]:
+        bq = ((tables.get(c["table"]) or {}).get("columns") or {}).get(c["column"])
+        kinds.add(bq.strip().upper() if bq else None)
+    cols = {pivot["names_column"]: "STRING"}
+    if len(kinds) == 1 and None not in kinds:
+        cols[pivot["values_column"]] = kinds.pop()
+    elif None not in kinds:
+        cols[pivot["values_column"]] = MIXED
+    return {pivot.get("name") or "": {"columns": cols}} if pivot["pivoted"] else {}
+
+
 def _resolve_one(name, declared, meta, mapped, tables, several) -> rules.Column:
     if meta and meta.get("remote_name"):
         table, remote = meta.get("parent_name"), meta["remote_name"]
@@ -142,6 +173,8 @@ def _resolve_one(name, declared, meta, mapped, tables, several) -> rules.Column:
             raise rules.Untranslatable("TEK-T004", name)
         table = holders[0]
     bq_type = tables[table]["columns"].get(remote)
+    if bq_type == MIXED:
+        raise rules.Untranslatable("TEK-T007", name)
     if bq_type is None:
         raise rules.Untranslatable("TEK-T004", name)
     kind = _warehouse_kind(bq_type)

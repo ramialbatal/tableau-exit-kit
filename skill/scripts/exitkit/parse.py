@@ -618,9 +618,56 @@ class Parser:
             r["relations"] = []
             self.each(el, {"relation": lambda c: r["relations"].append(
                 self._relation(c, scope, p + "/relation"))}, scope, p)
+        elif typ == "pivot":
+            r.update(self._pivot(el, scope, p))
         else:
             self.flag("TEK-F016", scope, p, typ)
         return r
+
+    def _pivot(self, el, scope, p: str) -> dict:
+        """A pivot (columns to rows): the column that names each turned
+        column, the column that holds its value, and the columns turned, in
+        the order Tableau lists them, each as (table, column, label).
+        Anything not read here flags TEK-F016, so the sheet stays blocked."""
+        out = {"names_column": None, "values_column": None, "values_type": None,
+               "pivoted": [], "relations": []}
+        declared, labels, fields = {}, None, None
+        ok = True
+
+        def columns(c):
+            for t, col in kids(c):
+                a = self.take(col, {"name", "datatype"}, scope, p + "/columns")
+                if t == "column" and a.get("name"):
+                    declared[a["name"]] = a.get("datatype")
+
+        def tag(c):
+            nonlocal labels
+            a = self.take(c, {"name"}, scope, p + "/tag")
+            out["names_column"] = a.get("name")
+            labels = [unbracket(attrs(v).get("name") or "") for t, v in kids(c) if t == "value"]
+
+        def groups(c):
+            nonlocal fields, ok
+            found = [g for t, g in kids(c) if t == "group"]
+            if len(found) != 1:
+                ok = False
+                return
+            out["values_column"] = attrs(found[0]).get("name")
+            fields = [bracket_parts(attrs(f).get("name") or "") for t, f in kids(found[0]) if t == "field"]
+
+        self.each(el, {
+            "columns": columns, "tag": tag, "groups": groups,
+            "relation": lambda c: out["relations"].append(self._relation(c, scope, p + "/relation")),
+        }, scope, p)
+        if not ok or labels is None or fields is None or len(labels) != len(fields) or not fields \
+                or out["names_column"] not in declared or out["values_column"] not in declared \
+                or out["names_column"] == out["values_column"] or len(out["relations"]) != 1 \
+                or any(len(f) != 2 or not l for f, l in zip(fields, labels)):
+            self.flag("TEK-F016", scope, p, "pivot")
+            return out
+        out["values_type"] = declared[out["values_column"]]
+        out["pivoted"] = [{"table": f[0], "column": f[1], "label": l} for f, l in zip(fields, labels)]
+        return out
 
     def _clause(self, el, scope, p: str) -> dict:
         a = self.take(el, {"type"}, scope, p)
