@@ -24,6 +24,7 @@ import hashlib
 import json
 
 from . import TOOL_VERSION, parity
+from .errors import StopError
 
 VERIFY_SCHEMA_VERSION = 1
 SHOWN = {
@@ -58,7 +59,12 @@ def stored_documents(lists: dict) -> dict:
             line = line.strip()
             if not line:
                 continue
-            doc = json.loads(line)
+            try:
+                doc = json.loads(line)
+            except json.JSONDecodeError:
+                raise StopError("TEK-S010", f"the {collection} documents: a line that is not JSON") from None
+            if not isinstance(doc, dict) or not isinstance(doc.get("id"), str):
+                raise StopError("TEK-S010", f"the {collection} documents: a line with no id")
             out[f"{collection}/{doc['id']}"] = doc.get("data")
     return out
 

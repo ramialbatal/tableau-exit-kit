@@ -420,3 +420,71 @@ def test_judge_fails_odd_counts_and_answers_instead_of_crashing():
                      "trial_run": schema | {"totalRows": "-1", "rows": []}}}
     got = {w["name"]: (w["status"], w["reason"]["code"]) for w in checks.judge(plan_doc, results)["worksheets"]}
     assert got == {"A": ("failed", "TEK-T203"), "B": ("failed", "TEK-T203"), "C": ("failed", "TEK-T205")}
+
+
+# --- parameters as filters: every kind of parameter -------------------------------
+
+def _num(v):
+    return {"value": {"type": "number", "value": v}}
+
+
+@pytest.mark.parametrize("saved,kind,control,rule", [
+    # A list of numbers: a number rule over the list.
+    ({"domain": "list", "value": "2", "members": [_num("1"), _num("2")]}, "integer",
+     {"kind": "list", "values": [1, 2], "labels": ["1", "2"]}, {"type": "number", "enum": [1, 2]}),
+    # A short range with a step: a list of its values. Tableau saves "1." for a real 1.
+    ({"domain": "range", "value": "0.5", "range": {"min": "0.", "max": "1.", "granularity": "0.25"}}, "real",
+     {"kind": "list", "values": [0, 0.25, 0.5, 0.75, 1], "labels": ["0", "0.25", "0.5", "0.75", "1"]},
+     {"type": "number", "minimum": 0, "maximum": 1}),
+    # A step that misses the saved value: the value is added.
+    ({"domain": "range", "value": "3", "range": {"min": "0", "max": "10", "granularity": "5"}}, "integer",
+     {"kind": "list", "values": [0, 3, 5, 10], "labels": ["0", "3", "5", "10"]},
+     {"type": "number", "minimum": 0, "maximum": 10}),
+    # A whole-number range with no step: steps of one, in a number box.
+    ({"domain": "range", "value": "7", "range": {"min": "1", "max": None, "granularity": None}}, "integer",
+     {"kind": "number", "min": 1, "max": None, "step": 1}, {"type": "number", "minimum": 1}),
+    ({"domain": "range", "value": "7", "range": {"min": None, "max": "9", "granularity": None}}, "real",
+     {"kind": "number", "min": None, "max": 9, "step": None}, {"type": "number", "maximum": 9}),
+    ({"domain": "any", "value": "4"}, "integer",
+     {"kind": "number", "min": None, "max": None, "step": 1}, {"type": "number"}),
+    ({"domain": "any", "value": "true"}, "boolean",
+     {"kind": "list", "values": [True, False], "labels": ["True", "False"]}, {"type": "boolean"}),
+])
+def test_every_kind_of_parameter(saved, kind, control, rule):
+    f = params.filter_for({"blank": "p", "name": "P", "type": kind}, saved)
+    assert f["control"] == control and f["rule"] == rule
+
+
+@pytest.mark.parametrize("saved,kind", [
+    ({"domain": "list", "value": "3", "members": [_num("1"), _num("2")]}, "integer"),   # saved value not listed
+    ({"domain": "any", "value": "1e5"}, "real"),                                        # a number not understood
+    ({"domain": "any", "value": "#2025-01-01 10:00:00#"}, "datetime"),                  # no date-time box
+    ({"domain": "any", "value": '"x"'}, "integer"),                                     # text for a number
+    ({"domain": "any", "value": "#2025-13-45 10:00#"}, "date"),
+])
+def test_a_parameter_that_stays_at_its_saved_value(saved, kind):
+    with pytest.raises(params.NotAFilter):
+        params.filter_for({"blank": "p", "name": "P", "type": kind}, saved)
+
+
+def test_filters_splits_kept_from_ok():
+    inv = {"parameters": [{"name": "A", "domain": "any", "value": "1"},
+                          {"name": "B", "domain": "any", "value": '"x"'}]}
+    cat = {"parameters": [{"name": "A", "blank": "a", "type": "integer"},
+                          {"name": "B", "blank": "b", "type": "integer"}]}
+    ok, kept = params.filters(inv, cat)
+    assert list(ok) == ["a"] and list(kept) == ["b"]
+
+
+def test_a_week_start_that_is_not_a_day_is_dropped():
+    # It would go into SQL as WEEK(...), so only a day's name is kept.
+    from exitkit.loader import parse_xml
+    xml = ("<workbook><datasources><datasource name='d'><connection class='federated'/>"
+           "<date-options start-of-week='monday) FROM x --'/></datasource>"
+           "<datasource name='e'><connection class='federated'/><date-options start-of-week='Sunday'/>"
+           "</datasource></datasources></workbook>")
+    root = parse_xml(xml.encode())
+    inv = parse.build_inventory(loader.Loaded(kind="workbook", root=root, file_name="w.twb", sha256="0",
+                                              packaged=False))
+    opts = {d["name"]: d["date_options"] for d in inv["datasources"]}
+    assert opts == {"d": {}, "e": {"start_of_week": "sunday"}}

@@ -1,13 +1,15 @@
 # Code review and evaluation, 14 December 2026
 
-A full review of tableau-exit-kit. Read line by line in this pass: the
-query builder, stage 5's SQL checker and judge, the file loader, the Tableau
-comparison and stage 7 (the parts that decide what runs and what is
-trusted). Every module, including those read in the morning's review: lint,
-dead-code search, line and branch coverage, and the whole corpus compiled
-and passed through stage 5's SQL check. Then the evaluation set was built
-from the workbooks whose licences allow it. What was found was fixed and tested in the same
-pass. This page records the facts, the fixes, and what is still not proven.
+A full review of tableau-exit-kit, in two passes on the same day. Every
+module was read line by line: first the parts that decide what runs and what
+is trusted (the query builder, stage 5's SQL checker and judge, the file
+loader, the Tableau comparison, stage 7), then the rest (the parser, the
+formula reader and translator, the catalogue, parameters, the dashboard
+builder, the report). Around the reading: lint, dead-code search, line and
+branch coverage, the whole corpus compiled and passed through stage 5's
+check, and 12,000 damaged workbooks run through stages 2 to 6. What was
+found was fixed and tested in the same pass. This page records the facts,
+the fixes, and what is still not proven.
 
 ## The code
 
@@ -16,7 +18,7 @@ pass. This page records the facts, the fixes, and what is still not proven.
 | `skill/scripts/exitkit/` (19 modules) | 7,130 | The engine, Python standard library only |
 | `skill/scripts/exitkit/charts.js` | 444 | Charts and maps on the dashboard page (d3) |
 | `skill/scripts/*.py` (8 scripts) | 600 | One command line per stage |
-| `tests/` (17 files) | 4,100 | 279 test functions, 897 tests with parameters |
+| `tests/` (17 files) | 4,240 | 1,044 tests |
 | `tools/` | | Truth workbooks, map data, coverage, sandbox data, packaging |
 
 The runtime needs nothing beyond Python 3.11. Tests use pytest, sqlglot and
@@ -45,9 +47,10 @@ with its saved values filled in, before anything runs.
 
 | Check | Result |
 |---|---|
-| Tests | 897 pass, on Python 3.11 and 3.13 |
-| Line and branch coverage | 90% overall. Lowest: `report.py` 74%, `params.py` 76%, `cli.py` 81%, `query.py` and `parity.py` 83% |
+| Tests | 1,044 pass, on Python 3.11 and 3.13 |
+| Line and branch coverage | 92% overall. Lowest: `cli.py` 81% (the crash handler), `parity.py` 85%, `verify.py` 86%, `query.py` 87%; `params.py` now 99%, `report.py` 95% |
 | Lint (pyflakes, bugbear) | Clean, but for one harmless default argument (a frozen dataclass) |
+| Damaged workbooks | 12,000 real workbooks with parts removed or changed, every source made BigQuery, through stages 2 to 6 (10,000 sheets compiled): no crash. 120 of them run on every CI push |
 | Dead code | Two unused constants, removed |
 | Unsafe HTML in the page code | None: no `innerHTML`, `eval` or `document.write`; every label is escaped |
 | Speed and memory | All 473 GitHub and BigQuery workbooks read and compiled in 4 seconds (median 8 ms each), peak memory 26 MB |
@@ -65,6 +68,12 @@ with its saved values filled in, before anything runs.
 | The Tableau comparison read `NaN` and `Infinity` as numbers | A crash comparing them | They are not numbers there |
 | A `metrics.json` from an earlier version reached stage 4 | A crash inside stage 4 | Refused with TEK-S010 at stages 4 to 6 |
 | The scripts of stages 4 to 8 had no test of their own | Wiring errors between stages could pass CI | `tests/test_end_to_end.py` runs all eight stages through their command lines, with BigQuery's answers made by DuckDB on the sandbox data |
+| The report described every named step as a FIXED one | A field with INCLUDE, EXCLUDE or a total of level of detail values stopped stage 8 | Each kind of step is written out in words |
+| A range parameter's bound saved as `1.` was dropped | A range with no lower or upper limit on the page | Read, as every number Tableau writes |
+| Tableau writes a quote inside a text value by repeating it (`'O''Hanrahan'`) | Those formulas were refused | Read, as Tableau's help describes |
+| The week start went into SQL as written in the workbook | A crafted workbook could put text into `WEEK(...)` (stage 5 would still have refused another table or statement) | Only a day's name is kept |
+| A stored-document or Tableau file of the wrong shape | A crash in stage 7 | Stops with TEK-S010 |
+| Two dashboards with names that differ only in punctuation | Two sections with one id on the page | Section ids are unique |
 
 Smaller tidying: every `zip` says whether its lengths must match; one place
 works out a total's type; join names are read by the same function as every

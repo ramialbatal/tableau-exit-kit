@@ -185,3 +185,95 @@ def test_report_before_verify(built):
     inv, cat, q, chk, out, answers = built
     text = report.render(inv, cat, q, chk, _plan(out))
     assert "Not checked yet" in text
+
+
+# --- the report, part by part ---------------------------------------------------
+
+def test_the_report_writes_out_every_kind_of_step():
+    f = {"sql": "`__fixed_4` - `__fixed_5` + IF(`__fixed_2`, 1, 0) + `__fixed_3`", "fixed": [
+        {"id": "__fixed_1", "lod": "include", "dimensions": ["`c`"], "expression": "SUM(`s`)"},
+        {"id": "__fixed_2", "kind": "top", "highest_first": True, "n": "5", "key": "`r`", "by": "SUM(`s`)"},
+        {"id": "__fixed_3", "kind": "condition", "key": "`r`", "condition": "SUM(`s`) > 0"},
+        {"id": "__fixed_4", "lod": "total", "template": "AVG({})", "arg": "`__fixed_1`"},
+        {"id": "__fixed_5", "lod": "exclude", "dimensions": [], "expression": "SUM(`s`)"}]}
+    text = report._sql_of(f)
+    assert "(AVG((SUM(`s`) per the view's dimensions and `c`)), one value per level of detail)" in text
+    assert "(SUM(`s`) per the view's dimensions)" in text
+    assert "(in the top 5 of `r` by SUM(`s`))" in text and "(the values of `r` where SUM(`s`) > 0)" in text
+    assert report._sql_of({"sql": None}) is None
+    assert report._sql_of({"sql": "`__fixed_1`", "fixed": [
+        {"id": "__fixed_1", "dimensions": [], "expression": "MAX(`d`)"}]}) == "(MAX(`d`) per the whole table)"
+
+
+@pytest.mark.parametrize("rule,words", [
+    ({"type": "array", "items": {"enum": ["A", "B"]}}, "Any of these 2 values, or all of them: A, B."),
+    ({"enum": ["", "A"]}, "One of: A, or all of them."),
+    ({"type": "number", "minimum": 1, "maximum": 5}, "Any number from 1 to 5."),
+    ({"type": "number", "minimum": 1}, "Any number from 1."),
+    ({"type": "number", "maximum": 5}, "Any number up to 5."),
+    ({"type": "number"}, "Any number."),
+    ({"type": "boolean"}, "True or false."),
+    ({"pattern": "x", "description": "Any date"}, "Any date."),
+    ({"pattern": "x"}, "Text of a fixed form."),
+    ({"other": 1}, "See the rule in the dashboard's sources."),
+])
+def test_rule_words(rule, words):
+    assert report._rule_words({"rule": rule}) == words
+
+
+def test_why_a_sheet_did_not_migrate_comes_from_the_first_stage_that_said_so():
+    inv = {"worksheets": [{"name": "W", "blocking": ["TEK-F020"]}, {"name": "V", "blocking": []}]}
+    metrics = {"worksheets": [{"name": "M", "reasons": [{"code": "TEK-T001", "detail": "SPLIT"}]}]}
+    assert report._reason_of("W", {}, {}, {}, inv)["code"] == "TEK-F020"
+    assert report._reason_of("M", {}, {}, metrics, inv) | {} == {
+        "code": "TEK-T001", "message": report.CATALOGUE["TEK-T001"].message,
+        "action": report.CATALOGUE["TEK-T001"].action, "detail": "SPLIT"}
+    assert report._reason_of("V", {}, {}, {}, inv) is None
+
+
+def test_the_report_tells_every_outcome(built):
+    inv, cat, q, chk, out, answers = built
+    names = sorted(out["outcomes"])
+    mig = [n for n in names if out["outcomes"][n] == "migrated"]
+    v = {"status": "failed", "sections": [], "documents": {"datasets/x": "changed", "files/index.html": "changed"},
+         "page_edited_by_hand": ["files/index.html"],
+         "page_check": {"status": "failed", "detail": "a chart did not draw"},
+         "worksheets": {n: {"outcome": "migrated", "runs": "yes", "parity": {"outcome": "none"}} for n in mig}}
+    v["worksheets"][mig[0]] = {"outcome": "migrated", "runs": "no", "run_error": "quota",
+                               "parity": {"outcome": parity.NOT_READABLE, "detail": "no header"}}
+    v["worksheets"][mig[1]] = {"outcome": "migrated", "runs": "yes", "parity": {
+        "outcome": parity.FAILED, "mismatch_count": 1, "filters": "Region = East", "taken_at": "today",
+        "mismatches": [{"row": [None], "column": "sales", "ours": "1", "tableau": "2"}]}}
+    plan = _plan(out) | {"kept_at_saved_value": {"p": "a list that does not hold its saved value"}}
+    text = report.render(inv | {"flags": inv["flags"] + [{"code": "TEK-N013", "severity": "note"}]},
+                         cat, q, chk, plan, v)
+    for words in ("Failed: a check failed.", "Did not run in the check: quota", "## Differences from Tableau",
+                  "Could not compare: no header.", "| Null | sales | 1 | 2 |", "Region = East",
+                  "These stay at the value saved in the workbook:", "changed or missing since the build",
+                  "The page was edited after the build", "The page's own check: failed. a chart did not draw",
+                  "## Notes"):
+        assert words.lower() in text.lower(), words
+
+
+@pytest.mark.parametrize("lines", [["not json"], ['{"data": 1}'], ['[1, 2]']])
+def test_a_stored_file_of_the_wrong_shape_stops_with_a_reason(lines):
+    from exitkit.errors import StopError
+    with pytest.raises(StopError) as e:
+        verify.stored_documents({"datasets": lines})
+    assert e.value.code == "TEK-S010"
+
+
+def test_tableau_numbers_from_a_file(tmp_path):
+    import verify as verify_cli
+    (tmp_path / "w.csv").write_text("Region,Sales\nEast,27\n", encoding="utf-8")
+    (tmp_path / "t.json").write_text(json.dumps({
+        "W": {"file": "w.csv", "taken_at": "today", "filters": "none"},
+        "M": {"file": "missing.csv"},
+        "A": {"answer": {"rows": []}}}))
+    got = verify_cli._tableau(tmp_path / "t.json")
+    assert got["W"]["kind"] == "export" and "East" in got["W"]["text"]
+    assert got["M"]["unreadable"] and got["A"]["kind"] == "answer"
+    (tmp_path / "bad.json").write_text("[1]")
+    from exitkit.errors import StopError
+    with pytest.raises(StopError):
+        verify_cli._tableau(tmp_path / "bad.json")

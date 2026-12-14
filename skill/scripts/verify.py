@@ -47,7 +47,11 @@ def _one(path, what):
         return None
     for line in _lines(path, what):
         if line.strip():
-            return json.loads(line).get("data")
+            try:
+                doc = json.loads(line)
+            except json.JSONDecodeError:
+                raise StopError("TEK-S010", f"{what}: a line that is not JSON") from None
+            return doc.get("data") if isinstance(doc, dict) else None
     return None
 
 
@@ -55,6 +59,8 @@ def _tableau(path: Path) -> dict:
     if path is None:
         return {}
     given = cli.read_json(path, "tableau.json")
+    if not isinstance(given, dict) or not all(isinstance(t, dict) for t in given.values()):
+        raise StopError("TEK-S010", "tableau.json: not {worksheet: {file or answer}}")
     out = {}
     for name, t in given.items():
         base = {"taken_at": t.get("taken_at"), "filters": t.get("filters")}
