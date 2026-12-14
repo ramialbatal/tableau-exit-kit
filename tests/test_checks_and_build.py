@@ -38,11 +38,20 @@ def test_accepted(sql):
     ("SELECT * FROM ML.PREDICT(MODEL `p.d.m`, TABLE `p.d.t`)", "TEK-T202"),
     ("SELECT 'not closed FROM `p.d.t`", "TEK-T201"),
     ("CALL `p.d.proc`()", "TEK-T201"),
+    # Another table after a subquery or UNNEST, in an old-style join.
+    ("SELECT * FROM (SELECT 1 AS a) s, `x.y.z` b", "TEK-T202"),
+    ("SELECT * FROM `p.d.t`, UNNEST([1, 2]) AS n, `x.y.z`", "TEK-T202"),
+    ("SELECT * FROM UNNEST([1]) AS n WITH OFFSET AS o, `x.y.z`", "TEK-T202"),
+    ("SELECT * FROM (SELECT 1 AS a", "TEK-T201"),
 ])
 def test_refused(sql, code):
     with pytest.raises(sqlcheck.Refused) as e:
         sqlcheck.check(sql, ALLOWED)
     assert e.value.code == code
+
+
+def test_subquery_then_allowed_table_is_accepted():
+    assert sqlcheck.check("SELECT * FROM (SELECT 1 AS a) s, `p.d.t` b", ALLOWED) == ["p.d.t"]
 
 
 def test_blanks_are_filled_or_refused():
@@ -95,6 +104,56 @@ def test_judge(demo):
     assert by[names[4]]["status"] == "passed"
     s = out["summary"]
     assert s["passed"] + s["failed"] + s["refused"] + s["skipped"] == s["total"] == len(out["worksheets"])
+
+
+def test_an_answer_of_another_shape_fails_and_does_not_crash(demo):
+    _, _, _, plan = demo
+    todo = [w for w in plan["worksheets"] if w["status"] == "to_check"]
+    results = {todo[0]["name"]: {"dry_run": ["not", "an", "object"]},
+               todo[1]["name"]: {"dry_run": {"schema": "odd"}, "trial_run": None},
+               todo[2]["name"]: {"dry_run": {"error": 42}}}
+    by = {w["name"]: w for w in checks.judge(plan, results)["worksheets"]}
+    assert by[todo[0]["name"]]["reason"]["code"] == "TEK-T203"
+    assert by[todo[1]["name"]]["reason"]["code"] == "TEK-T206"
+    assert by[todo[2]["name"]]["reason"]["detail"] == "42"
+
+
+def _saved(kind, value):
+    inv = {"parameters": [{"name": "P", "value": value}]}
+    cat = {"parameters": [{"name": "P", "blank": "p", "type": kind}]}
+    return checks.default_values(inv, cat).get("p")
+
+
+@pytest.mark.parametrize("kind,value,expect", [
+    # The blank sits inside its own SQL ('{{p}}', DATE '{{p}}', ({{p}})), so
+    # the value is the bare text, never a literal with its own quotes.
+    ("string", '"West"', "West"),
+    ("string", "\"O'Neil\"", "O\\'Neil"),
+    ("integer", "500", "500"),
+    ("boolean", "true", "TRUE"),
+    ("date", "#2024-01-31#", "2024-01-31"),
+    ("date", "#2024-01-31 00:00:00#", "2024-01-31"),
+    ("datetime", "#2024-01-31 10:20:30#", "2024-01-31 10:20:30"),
+    ("datetime", "#2024-01-31#", "2024-01-31 00:00:00"),
+    ("date", "#2024-01-31 10:00:00#", None),
+    ("date", "#2024-01-31') OR TRUE --#", None),
+])
+def test_saved_values_fit_their_blank(kind, value, expect):
+    assert _saved(kind, value) == expect
+
+
+def test_a_text_parameter_runs_with_its_saved_value():
+    """A text parameter's query, filled at its saved value, is valid SQL that
+    keeps the saved region (the blank was once filled with 'West' in quotes,
+    giving ''West'')."""
+    import duckdb
+    import sqlglot
+    sql = sqlcheck.fill_blanks("SELECT r FROM t WHERE r = '{{p}}'", {"p": _saved("string", "\"O'Neil\"")})
+    duck = sqlglot.transpile(sql, read="bigquery", write="duckdb")[0]
+    con = duckdb.connect()
+    con.execute("CREATE TABLE t (r VARCHAR)")
+    con.executemany("INSERT INTO t VALUES (?)", [("West",), ("O'Neil",)])
+    assert con.execute(duck).fetchall() == [("O'Neil",)]
 
 
 def test_missing_answer_fails(demo):

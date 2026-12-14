@@ -283,7 +283,6 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
             if n in passed:
                 if n not in used:
                     ds_id = dataset_id(n, taken)
-                    q = q_by[n]
                     # The SQL as compiled. Stage 5 ran it with every blank at
                     # its saved value, which is what the page sends first. A
                     # parameter that cannot be a dashboard filter is written

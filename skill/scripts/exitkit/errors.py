@@ -187,6 +187,12 @@ def describe(code: str, detail: str = "") -> dict:
             "action": c.action, "detail": detail}
 
 
+def reason(code: str, detail: str = "") -> dict:
+    """Why a worksheet stopped at a stage, as the stage files record it."""
+    c = CATALOGUE[code]
+    return {"code": code, "message": c.message, "action": c.action, "detail": (detail or "")[:300]}
+
+
 def render_markdown() -> str:
     """The catalogue as references/error-codes.md. A test keeps them in step."""
     titles = {"stop": "Stops", "block": "Blocks", "note": "Notes", "bug": "Bugs"}

@@ -23,8 +23,8 @@ from __future__ import annotations
 import re
 
 from . import rules
-from .catalogue import _relations, _table_path
-from .errors import CATALOGUE, BugError
+from .catalogue import _relations, _table_path, connections
+from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
 from .parse import member
 
@@ -85,10 +85,6 @@ def alias_for(label: str, taken: set) -> str:
 # The source: tables, custom SQL and joins
 # --------------------------------------------------------------------------
 
-def _connections(ds: dict) -> dict:
-    return {c.get("name"): c for c in ds["connection"]["connections"]}
-
-
 def _one_relation(rel: dict, conns: dict, several: bool) -> str:
     alias = rel.get("name") or ""
     if rel["type"] == "table":
@@ -138,7 +134,7 @@ def source_sql(ds: dict) -> str:
     rel = ds["connection"]["relation"]
     if not rel:
         raise NotCompiled("TEK-T104", "no tables")
-    conns = _connections(ds)
+    conns = connections(ds)
     if rel["type"] in ("table", "text"):
         return _one_relation(rel, conns, False)
     if rel["type"] != "join":
@@ -255,7 +251,7 @@ class Worksheet:
             if kind not in rules.TEMPORAL:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
             if derivation == "MY":
-                prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}[kind]
+                prefix = rules.TYPE_PREFIX[kind]
                 return {"sql": f"{prefix}_TRUNC({sql}, MONTH)", "role": "dimension", "type": kind,
                         "label": f"Month of {label}"}
             if derivation == "MDY":
@@ -285,7 +281,7 @@ class Worksheet:
                 if not start:
                     raise NotCompiled("TEK-T102", "a week, with no week start set in the data source")
                 unit = f"WEEK({start.upper()})"
-            prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}[kind]
+            prefix = rules.TYPE_PREFIX[kind]
             return {"sql": f"{prefix}_TRUNC({sql}, {unit})", "role": "dimension", "type": kind,
                     "label": f"{derivation.split('-')[0]} of {label}"}
         raise NotCompiled("TEK-T102", f"derivation {derivation}")
@@ -328,12 +324,14 @@ class Worksheet:
         if f["kind"] in ("include", "exclude"):
             if f.get("latest"):
                 # "Latest value on open": the newest value, not the saved one.
-                if where != "row":
-                    raise NotCompiled("TEK-T103", "a latest-value filter on a total")
+                if where != "row" or "`__fx" in x:
+                    raise NotCompiled("TEK-T103", "a latest-value filter on a total or a FIXED field")
                 return ("__latest__", x), where
             values, null = self._members(f["members"], r["type"])
             inside = [f"{x} IN ({', '.join(values)})"] if values else []
             for rg in f.get("ranges", []):
+                if not rg.get("from") and not rg.get("to"):
+                    raise NotCompiled("TEK-T103", "a range of values with no ends")
                 ends = []
                 if rg.get("from"):
                     ends.append(f"{x} >= {self._literal(rg['from'], r['type'])}")
@@ -637,7 +635,3 @@ def build_queries(inv: dict, cat: dict) -> dict:
                    | {"total": len(out)},
     }
 
-
-def _reason(code: str, detail: str) -> dict:
-    c = CATALOGUE[code]
-    return {"code": code, "message": c.message, "action": c.action, "detail": detail}

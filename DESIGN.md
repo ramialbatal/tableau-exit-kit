@@ -742,6 +742,27 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.5 (code review, December 2026)
+
+- Bug fixed: a text or date parameter's saved value was filled into its
+  blank as a full literal ('West', DATE '2024-01-01'), but the blank already
+  sits inside quotes, so the trial run got ''West''. The value is now the bare
+  text for its blank, the same as the page sends. A saved date that is not a
+  plain date is left out, and its query refused, instead of being copied in.
+- The query is checked again after its blanks are filled, since the filled
+  query is what runs.
+- The read-only check now also checks a table after a subquery or `UNNEST`
+  in an old-style comma join (`FROM (SELECT ...) s, other.t`), which it
+  skipped before.
+- The judge fails, and does not crash, on a connector answer of an
+  unexpected shape.
+- Not compiled instead of wrong SQL: a latest-value filter on a `FIXED`
+  field, and a range of values with neither end.
+- Shared helpers in one place: the reason a worksheet stopped, a data
+  source's connections, the date function prefixes.
+- Speed and memory: parsing all 476 sample workbooks takes about 24 seconds
+  (the slowest 0.5 s), peaking at about 15 MB of Python objects.
+
 ### v0.4
 
 - Built: the parser (M1) and the rule-based translator (M2).

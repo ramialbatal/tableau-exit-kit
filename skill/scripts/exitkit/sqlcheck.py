@@ -168,15 +168,39 @@ def check(sql: str, allowed: set) -> list:
 
     tables = []
 
+    def after_brackets(j: int) -> int:
+        """toks[j] is "(": where its matching ")" ends."""
+        depth = 0
+        for k in range(j, len(toks)):
+            if toks[k].kind == "punct" and toks[k].text == "(":
+                depth += 1
+            elif toks[k].kind == "punct" and toks[k].text == ")":
+                depth -= 1
+                if depth == 0:
+                    return k + 1
+        raise Refused("TEK-T201", "a bracket that is not closed")
+
     def item(j: int) -> int:
-        """One FROM item at toks[j]: check it, return where it ends."""
-        if j >= len(toks) or toks[j].text == "(":
-            return j                    # a subquery: its own FROM is checked too
-        if toks[j].kind == "word" and toks[j].text.upper() == "UNNEST":
+        """One FROM item at toks[j]: check it, return where it ends. A
+        subquery's own FROM is checked where it stands; what follows the
+        subquery (an alias, a comma and another table) is checked here."""
+        if j >= len(toks):
             return j
+        if toks[j].text == "(":
+            end = after_brackets(j)
+        elif toks[j].kind == "word" and toks[j].text.upper() == "UNNEST" \
+                and j + 1 < len(toks) and toks[j + 1].text == "(":
+            end = after_brackets(j + 1)
+        else:
+            end = name(j)
+            if end is None:
+                return j
+        return alias_then_more(end)
+
+    def name(j: int):
         parts, end = _dotted(toks, j)
         if not parts:
-            return j
+            return None
         if end < len(toks) and toks[end].text == "(":
             raise Refused("TEK-T202", "a table function")
         if len(parts) == 1:
@@ -189,13 +213,25 @@ def check(sql: str, allowed: set) -> list:
             if (project, dataset) not in allowed and (project, None) not in allowed:
                 raise Refused("TEK-T202", f"{project}.{dataset}")
             tables.append(".".join(parts))
+        return end
+
+    def alias_then_more(end: int) -> int:
         # An alias, then a comma means another table (an old-style join).
         if end < len(toks) and toks[end].kind == "word" and toks[end].text.upper() == "AS":
             end += 1
         if end < len(toks) and toks[end].kind in ("word", "quoted") \
-                and toks[end].text.upper() not in CLAUSE_WORDS:
+                and toks[end].text.upper() not in CLAUSE_WORDS | {"WITH"}:
             end += 1
-        if end < len(toks) and toks[end].text == ",":
+        # UNNEST(...) [AS] x WITH OFFSET [AS] y
+        if end + 1 < len(toks) and toks[end].text.upper() == "WITH" \
+                and toks[end + 1].text.upper() == "OFFSET":
+            end += 2
+            if end < len(toks) and toks[end].text.upper() == "AS":
+                end += 1
+            if end < len(toks) and toks[end].kind in ("word", "quoted") \
+                    and toks[end].text.upper() not in CLAUSE_WORDS:
+                end += 1
+        if end < len(toks) and toks[end].kind == "punct" and toks[end].text == ",":
             return item(end + 1)
         return end
 
@@ -208,7 +244,8 @@ def check(sql: str, allowed: set) -> list:
 
 
 def fill_blanks(sql: str, values: dict) -> str:
-    """{{name}} -> a literal, for the dry run and trial run at default values."""
+    """{{name}} -> its value, for the dry run and trial run at saved values.
+    Each value is the bare text for its blank (see checks.default_values)."""
     def one(m):
         name = m.group(1)
         if name not in values:

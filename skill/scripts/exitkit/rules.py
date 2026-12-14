@@ -18,6 +18,8 @@ from .parse import OBJECT_ID
 
 NUMERIC = ("integer", "real", "decimal")
 TEMPORAL = ("date", "datetime", "timestamp")      # in order of widening
+# The prefix of BigQuery's function for each kind of date: DATE_TRUNC and so on.
+TYPE_PREFIX = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}
 
 # BigQuery column types this version reads.
 WAREHOUSE_KINDS = {
@@ -299,7 +301,7 @@ class Translator:
 
     @staticmethod
     def _shift_days(when: Sql, days: Sql, op: str, agg: bool) -> Sql:
-        prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}[when.kind]
+        prefix = TYPE_PREFIX[when.kind]
         fn = f"{prefix}_ADD" if op == "+" else f"{prefix}_SUB"
         return Sql(f"{fn}({when.text}, INTERVAL {b(days)} DAY)", when.kind, agg, True, False)
 
@@ -492,7 +494,7 @@ class Translator:
         self._need(d, TEMPORAL, "DATETRUNC")
         if d.kind == "date" and part in TIME_PARTS:
             return d
-        prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}.get(d.kind, "DATE")
+        prefix = TYPE_PREFIX.get(d.kind, "DATE")
         return Sql(f"{prefix}_TRUNC({d.text}, {self._unit(node, part, 2)})", d.kind,
                    d.agg, True, d.const)
 
@@ -542,7 +544,7 @@ class Translator:
         if d.kind == "timestamp" and part not in ("day",) + TIME_PARTS:
             # TIMESTAMP_ADD takes no week, month, quarter or year.
             return Sql(f"TIMESTAMP(DATETIME_ADD(DATETIME({d.text}), {step}))", "timestamp", agg)
-        prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}.get(d.kind, "DATE")
+        prefix = TYPE_PREFIX.get(d.kind, "DATE")
         return Sql(f"{prefix}_ADD({d.text}, {step})", d.kind if d.kind != "null" else "date", agg)
 
     def _fn_datediff(self, node, ctx):

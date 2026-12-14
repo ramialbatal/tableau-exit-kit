@@ -58,6 +58,11 @@ def _relations(rel) -> list:
     return [r for child in rel.get("relations", []) for r in _relations(child)]
 
 
+def connections(ds: dict) -> dict:
+    """A data source's named connections, by name."""
+    return {c.get("name"): c for c in ds["connection"]["connections"]}
+
+
 def _table_path(rel: dict, connection: dict) -> str | None:
     """project.dataset.table for a table relation, as far as the workbook says."""
     parts = [p for part in rel.get("table_parts", []) for p in part.split(".")]
@@ -77,10 +82,10 @@ def schema_needs(inv: dict) -> dict:
     for ds in inv["datasources"]:
         if not parse._is_bigquery(ds):
             continue
-        connections = {c.get("name"): c for c in ds["connection"]["connections"]}
+        conns = connections(ds)
         tables = {}
         for rel in _relations(ds["connection"]["relation"]):
-            conn = connections.get(rel.get("connection")) or next(iter(connections.values()), {})
+            conn = conns.get(rel.get("connection")) or next(iter(conns.values()), {})
             columns = sorted({m["remote_name"] for m in ds["metadata"]
                               if m.get("parent_name") == rel.get("name") and m.get("remote_name")})
             tables[rel.get("name") or ""] = {

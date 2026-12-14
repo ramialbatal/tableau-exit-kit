@@ -13,9 +13,11 @@ decides a query passed.
 
 from __future__ import annotations
 
+import re
+
 from . import TOOL_VERSION, rules
-from .catalogue import _relations, _table_path
-from .errors import CATALOGUE, BugError
+from .catalogue import _relations, _table_path, connections
+from .errors import BugError, reason as _reason
 from .parse import member
 from .sqlcheck import Refused, check, fill_blanks
 
@@ -27,7 +29,7 @@ def allowed_datasets(inv: dict) -> set:
     """(project, dataset) pairs the workbook's own BigQuery connections name."""
     out = set()
     for ds in inv["datasources"]:
-        conns = {c.get("name"): c for c in ds["connection"]["connections"]}
+        conns = connections(ds)
         for c in conns.values():
             if c.get("class") == "bigquery" and c.get("project"):
                 out.add((c["project"], c.get("dataset") or None))
@@ -40,28 +42,40 @@ def allowed_datasets(inv: dict) -> set:
     return out
 
 
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_DATETIME = re.compile(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(\.\d{1,6})?")
+
+
 def default_values(inv: dict, cat: dict) -> dict:
-    """Filter blank -> SQL literal of the parameter's value saved in the workbook."""
+    """Filter blank -> the text that goes in the blank for the parameter's
+    saved value, as the page fills it.
+
+    The blank already sits inside its SQL: '{{b}}' for text, DATE '{{b}}' for
+    a date, ({{b}}) for a number. So the value is the bare text, never a
+    literal with its own quotes. A value that cannot be written safely is
+    left out, and the query that needs it is refused in plan()."""
     saved = {p["name"]: p for p in inv["parameters"]}
     out = {}
     for p in cat["parameters"]:
-        raw = (saved.get(p["name"]) or {}).get("value")
-        m = member(raw)
-        kind = p["type"]
+        m = member((saved.get(p["name"]) or {}).get("value"))
+        kind, v = p["type"], m["value"]
         if m["type"] == "string" and kind == "string":
-            out[p["blank"]] = rules.quote_string(m["value"])
+            out[p["blank"]] = rules.quote_string(v)[1:-1]      # escaped, without the quotes
         elif m["type"] == "number" and kind in rules.NUMERIC:
-            out[p["blank"]] = m["value"]
+            out[p["blank"]] = v
         elif m["type"] == "boolean" and kind == "boolean":
-            out[p["blank"]] = "TRUE" if m["value"] else "FALSE"
-        elif m["type"] == "date" and kind in ("date", "datetime"):
-            out[p["blank"]] = f"{kind.upper()} '{m['value']}'"
+            out[p["blank"]] = "TRUE" if v else "FALSE"
+        elif m["type"] == "date" and kind == "date":
+            d = _DATETIME.fullmatch(v)
+            if _DATE.fullmatch(v) or (d and d.group(2) == "00:00:00" and not d.group(3)):
+                out[p["blank"]] = v[:10]
+        elif m["type"] == "date" and kind == "datetime":
+            d = _DATETIME.fullmatch(v)
+            if _DATE.fullmatch(v):
+                out[p["blank"]] = v + " 00:00:00"
+            elif d:
+                out[p["blank"]] = f"{d.group(1)} {d.group(2)}{d.group(3) or ''}"
     return out
-
-
-def _reason(code: str, detail: str = "") -> dict:
-    c = CATALOGUE[code]
-    return {"code": code, "message": c.message, "action": c.action, "detail": detail[:300]}
 
 
 def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None = None) -> dict:
@@ -76,7 +90,11 @@ def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None 
         if w["status"] == "compiled":
             try:
                 entry["tables"] = check(w["sql"], allowed)
-                entry["run_sql"] = fill_blanks(w["sql"], defaults)
+                run_sql = fill_blanks(w["sql"], defaults)
+                # The filled query is what runs, so it is checked again.
+                if check(run_sql, allowed) != entry["tables"]:
+                    raise Refused("TEK-T201", "a saved parameter value changes what the query reads")
+                entry["run_sql"] = run_sql
                 entry["status"] = "to_check"
             except Refused as e:
                 entry.update(status="refused", reason=_reason(e.code, e.detail))
@@ -91,11 +109,14 @@ def _error_of(answer) -> str | None:
         return "no answer was recorded"
     if isinstance(answer, str):
         return answer
-    if isinstance(answer, dict):
-        err = answer.get("error")
-        if err:
-            return err if isinstance(err, str) else str(err.get("message") or err)
-    return None
+    if not isinstance(answer, dict):
+        return f"an answer of an unexpected kind: {type(answer).__name__}"
+    err = answer.get("error")
+    if not err:
+        return None
+    if isinstance(err, dict):
+        return str(err.get("message") or err)
+    return str(err)
 
 
 def judge(plan_doc: dict, results: dict) -> dict:
@@ -117,7 +138,8 @@ def judge(plan_doc: dict, results: dict) -> dict:
             entry.update(status="failed", reason=_reason("TEK-T203", err))
             out.append(entry)
             continue
-        names = [f.get("name") for f in (dry.get("schema") or {}).get("fields", [])]
+        schema = dry.get("schema") if isinstance(dry.get("schema"), dict) else {}
+        names = [f.get("name") if isinstance(f, dict) else None for f in schema.get("fields") or []]
         if names != w["columns"]:
             entry.update(status="failed", reason=_reason("TEK-T206", f"{names} != {w['columns']}"))
             out.append(entry)
