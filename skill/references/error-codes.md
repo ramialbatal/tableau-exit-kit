@@ -46,6 +46,7 @@ The worksheet that owns the item is not migrated.
 | TEK-F029 | The worksheet draws more than one measure axis. | Charts with several measures side by side, or on two axes, are not migrated in this version. |
 | TEK-F030 | The worksheet refers to a data source or field that is not in the workbook. | Open the workbook in Tableau, fix the broken reference and export again. |
 | TEK-F031 | The worksheet uses the Pages shelf. | Not migrated in this version. Use a filter in place of the page control. |
+| TEK-F032 | The worksheet shows a forecast. | Not migrated. Tableau works out forecasts itself, so no query can return them. |
 | TEK-T001 | A formula uses a function or operator outside the tested rules. | The field is not translated. The detail names the function. |
 | TEK-T002 | A formula could not be read. | Open the field in Tableau and check that it is valid, then export again. |
 | TEK-T003 | A formula combines types in a way the rules do not cover. | The detail names the types. Add an explicit conversion in Tableau, or rebuild this field by hand. |

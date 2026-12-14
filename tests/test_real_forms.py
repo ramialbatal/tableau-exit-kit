@@ -16,7 +16,8 @@ OBJ = "__tableau_internal_object_id__"
 
 
 def book(tmp_path, *, columns="", ds_extra="", conn_extra="", deps="", view_extra="",
-         table_extra="", rows="[ds].[none:a:nk]", cols="[ds].[sum:n:qk]"):
+         table_extra="", rows="[ds].[none:a:nk]", cols="[ds].[sum:n:qk]",
+         pane="<mark class='Automatic'/>"):
     xml = f"""<workbook {NS} version='18.1'><datasources>
 <datasource name='ds' inline='true'>
   <connection class='federated'><named-connections><named-connection name='bq'>
@@ -35,7 +36,7 @@ def book(tmp_path, *, columns="", ds_extra="", conn_extra="", deps="", view_extr
     {deps}
   </datasource-dependencies>{view_extra}
   <aggregation value='true'/></view>
-  <panes><pane><mark class='Automatic'/></pane></panes>
+  <panes><pane>{pane}</pane></panes>
   <rows>{rows}</rows><cols>{cols}</cols>{table_extra}
 </table></worksheet></worksheets></workbook>"""
     path = tmp_path / "w.twb"
@@ -211,3 +212,64 @@ def test_real_workbook_has_no_part_the_parser_does_not_know(path):
     unknown = [(f["code"], f["detail"]) for f in inv["flags"]
                if f["code"] in ("TEK-F001", "TEK-F002", "TEK-F030")]
     assert unknown == []
+
+
+# --- Forms first seen in public workbooks that connect to BigQuery ---------
+
+
+def test_parameter_copy_in_a_worksheet_keeps_its_range(tmp_path):
+    """A worksheet repeats a parameter, range included, under its dependencies."""
+    param = ("<column caption='Top N' datatype='integer' name='[Parameter 2]' "
+             "param-domain-type='range' role='measure' type='quantitative' value='10'>"
+             "<calculation class='tableau' formula='10'/>"
+             "<range granularity='1' max='20' min='5'/></column>")
+    xml_deps = f"</datasource-dependencies><datasource-dependencies datasource='Parameters'>{param}"
+    inv, ws = book(tmp_path, deps=xml_deps)
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F001"], inv["flags"]
+
+
+def test_computed_sort_is_a_sort(tmp_path):
+    inv, ws = book(tmp_path, view_extra=(
+        "<computed-sort column='[ds].[none:a:nk]' direction='DESC' using='[ds].[sum:n:qk]'/>"))
+    assert ws["parse_status"] == "ok", inv["flags"]
+    assert ws["sorts"][0]["kind"] == "computed-sort"
+    assert ws["sorts"][0]["settings"]["direction"] == "DESC"
+
+
+def test_look_only_parts_are_skipped(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        pane="<mark class='Bar'/><mark-sizing mark-sizing-setting='marks-scaling-off'/>"
+             "<label-data column='[ds].[sum:n:qk]'/>",
+        table_extra="<show-full-range><column>[ds].[none:a:nk]</column></show-full-range>")
+    assert ws["parse_status"] == "ok", inv["flags"]
+
+
+def test_forecast_blocks_only_when_on(tmp_path):
+    off = "<forecast-specification enabled='false' model-type='auto-season'/>"
+    _, ws = book(tmp_path, table_extra=off)
+    assert ws["parse_status"] == "ok"
+    _, ws = book(tmp_path, table_extra="<forecast-specification model-type='auto-season'/>")
+    assert ws["blocking"] == ["TEK-F032"]
+
+
+def test_pie_slice_size_is_an_encoding(tmp_path):
+    inv, ws = book(tmp_path, pane="<mark class='Pie'/><encodings>"
+                                  "<wedge-size column='[ds].[sum:n:qk]'/></encodings>")
+    assert ws["parse_status"] == "ok", inv["flags"]
+    assert [e["channel"] for e in ws["panes"][0]["encodings"]] == ["wedge-size"]
+
+
+def test_geometry_is_a_map(tmp_path):
+    _, ws = book(tmp_path, pane="<mark class='Automatic'/><encodings>"
+                                "<geometry column='[ds].[none:a:nk]'/></encodings>")
+    assert ws["blocking"] == ["TEK-F024"]
+
+
+def test_filter_that_moves_to_the_latest_value_blocks(tmp_path):
+    flt = ("<filter class='categorical' column='[ds].[none:a:nk]'>"
+           "<groupfilter function='member' level='[none:a:nk]' member='&quot;x&quot;' "
+           "user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'/>"
+           "<preset type='last-values'/></filter>")
+    _, ws = book(tmp_path, view_extra=flt)
+    assert ws["blocking"] == ["TEK-F021"]

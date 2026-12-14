@@ -88,6 +88,8 @@ _CODES = [
          "Open the workbook in Tableau, fix the broken reference and export again."),
     Code("TEK-F031", "block", "The worksheet uses the Pages shelf.",
          "Not migrated in this version. Use a filter in place of the page control."),
+    Code("TEK-F032", "block", "The worksheet shows a forecast.",
+         "Not migrated. Tableau works out forecasts itself, so no query can return them."),
     # --- blocks found while translating formulas (stage 3) ------------------
     Code("TEK-T001", "block", "A formula uses a function or operator outside the tested rules.",
          "The field is not translated. The detail names the function."),

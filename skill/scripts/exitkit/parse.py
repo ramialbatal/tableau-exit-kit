@@ -47,6 +47,7 @@ GENERATED_GEO_FIELDS = frozenset({
 MAP_MARKS = frozenset({"Multipolygon"})
 ENCODING_CHANNELS = frozenset({
     "color", "size", "text", "lod", "tooltip", "shape", "path",
+    "wedge-size",       # the measure that sizes a pie's slices
 })
 
 DATASOURCE_ATTRS = frozenset({
@@ -613,8 +614,12 @@ class Parser:
             self.each(al, {"alias": one}, scope, pp + "/aliases")
             col["aliases"].sort(key=lambda x: (x["key"] or "", x["value"] or ""))
 
-        self.each(el, {"calculation": calculation, "aliases": aliases, "desc": IGNORE},
-                  scope, pp)
+        spec = {"calculation": calculation, "aliases": aliases, "desc": IGNORE}
+        if "param-domain-type" in attrs(el):
+            # A worksheet's copy of a parameter repeats the parameter's range or
+            # list of values. The parameter itself is read from the workbook.
+            spec.update({"range": IGNORE, "members": IGNORE})
+        self.each(el, spec, scope, pp)
         return col
 
     def _scan_formula(self, col: dict, scope, pp: str) -> None:
@@ -672,7 +677,17 @@ class Parser:
              "ui": ui, "kind": "unsupported"}
         if cls == "categorical":
             roots = []
-            self.each(el, {"groupfilter": roots.append}, scope, p)
+
+            def preset(ps):
+                kind = self.take(ps, {"type"}, scope, p + "/preset").get("type")
+                if kind == "last-values":
+                    # The saved value is replaced by the latest one when the
+                    # workbook opens, so the saved value is not what users see.
+                    self.flag("TEK-F021", scope, p, "filter moves to the latest value")
+                else:
+                    self.flag("TEK-F002", scope, p, f"preset@type={kind}")
+
+            self.each(el, {"groupfilter": roots.append, "preset": preset}, scope, p)
             if len(roots) == 1:
                 f.update(self._groupfilter(roots[0], scope, p + "/groupfilter"))
             else:
@@ -788,7 +803,8 @@ class Parser:
             "datasources": datasources, "datasource-dependencies": dependencies,
             "filter": lambda f: view["filters"].append(self._filter(f, scope, p + "/filter")),
             "slices": slices, "aggregation": aggregation,
-            "sort": sort, "manual-sort": sort, "shelf-sorts": shelf_sorts,
+            "sort": sort, "manual-sort": sort, "computed-sort": sort,
+            "shelf-sorts": shelf_sorts,
             "mapsources": IGNORE,
         }, scope, p)
         return view
@@ -821,7 +837,15 @@ class Parser:
                 "subtotals": lambda _s: self.flag("TEK-N011", scope, tp),
                 "pages": lambda _p: self.flag("TEK-F031", scope, tp),
                 "page-trail-options": IGNORE,
+                # Shows empty bins or dates on an axis. No number changes.
+                "show-full-range": IGNORE,
+                "forecast-specification": lambda f: forecast(f, tp),
             }, scope, tp)
+
+        def forecast(f, tp):
+            # Tableau writes these settings even when the forecast is off.
+            if attrs(f).get("enabled") != "false":
+                self.flag("TEK-F032", scope, tp)
 
         def layout_options(lo):
             text = "".join(r.text or "" for r in lo.iter("run")).strip()
@@ -847,6 +871,9 @@ class Parser:
 
         def encodings(e):
             for t, c in kids(e):
+                if t == "geometry":
+                    self.flag("TEK-F024", scope, p + "/encodings", "geometry")
+                    continue
                 if t not in ENCODING_CHANNELS:
                     self.flag("TEK-F001", scope, p + "/encodings", t)
                     continue
@@ -856,6 +883,8 @@ class Parser:
         self.each(el, {
             "view": IGNORE, "style": IGNORE, "customized-tooltip": IGNORE,
             "customized-label": IGNORE, "mark": mark, "encodings": encodings,
+            # Mark size and which field labels a mark: how it looks, not a number.
+            "mark-sizing": IGNORE, "label-data": IGNORE,
             "reference-line": lambda _r: self.flag("TEK-N004", scope, p),
         }, scope, p)
         return out
