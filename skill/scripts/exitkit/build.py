@@ -267,29 +267,40 @@ CONTROLS_JS = """
       span.textContent = p.length === 0 ? 'All' : p.length === 1 ? p[0] : p.length + ' selected';
     });
   });
+  // Send a box's value. True when it was sent, or was already the value in
+  // use; false when it is not a value its rule takes.
+  const commit = (el) => {
+    const t = el.dataset.type;
+    const now = dash.params()[el.dataset.param];
+    let v = el.value.trim();
+    if (el.validity && !el.validity.valid) return false;
+    if (t === 'bound') {                              // empty: no limit
+      if (!new RegExp(el.dataset.pattern, 'u').test(v)) return false;
+    } else {
+      if (!v && el.tagName !== 'SELECT') return false; // a list's "(All)" is empty
+      if (t === 'number') v = Number(v);
+      else if (t === 'boolean') v = v === 'true';
+      else if (el.dataset.pattern && !new RegExp(el.dataset.pattern, 'u').test(v)) return false;
+    }
+    if (v !== now) dash.setParams({ [el.dataset.param]: v });
+    return true;
+  };
   controls().forEach((el) => {
-    el.addEventListener('change', () => {
-      const t = el.dataset.type;
-      if (t === 'list') {
+    if (el.dataset.type === 'list') {
+      el.addEventListener('change', () => {
         const all = boxes(el);
         const p = all.filter((b) => b.checked).map((b) => b.value);
         if (p.length === 0) { show(); return; }       // one pick at least
         dash.setParams({ [el.dataset.param]: p.length === all.length ? [] : p });
-        return;
-      }
-      let v = el.value.trim();
-      if (el.validity && !el.validity.valid) return;
-      if (t === 'bound') {                            // empty: no limit
-        if (new RegExp(el.dataset.pattern, 'u').test(v)) dash.setParams({ [el.dataset.param]: v });
-        return;
-      }
-      if (!v && el.tagName !== 'SELECT') return;     // a list's "(All)" is empty
-      if (t === 'number') v = Number(v);
-      else if (t === 'boolean') v = v === 'true';
-      else if (el.dataset.pattern && !new RegExp(el.dataset.pattern, 'u').test(v)) return;
-      dash.setParams({ [el.dataset.param]: v });
-    });
-    el.addEventListener('blur', show);
+      });
+      return;
+    }
+    el.addEventListener('change', () => commit(el));
+    // A phone's date picker gives whole dates as they are picked, and may
+    // leave the box before it reports a change: send on input too, and on
+    // leaving, send first and put the value in use back only if refused.
+    if (el.type === 'date') el.addEventListener('input', () => commit(el));
+    el.addEventListener('blur', () => { if (!commit(el)) show(); });
   });
   // A checklist closes on a tap or click outside it, and on Escape.
   const closeOthers = (keep) => document.querySelectorAll('details.tek-checks[open]')
