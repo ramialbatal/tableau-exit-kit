@@ -310,7 +310,7 @@ with no week start set, text functions with a computed length, and dates
 written in a locale's own form. `skill/references/tableau-to-sql.md` lists
 them, and lists which rules still have to be confirmed against Tableau.
 
-`MEDIAN` is held back until open question 5 is answered.
+`MEDIAN` is held back until open question 4 is answered.
 
 Places where the two languages differ and the rule must handle it. Each one
 has golden tests:
@@ -563,7 +563,7 @@ step that does the first two at all.
 | NULL in a dimension | Grouped as its own row and labelled "Null", as Tableau does. |
 | Whole numbers above 2^53, long decimals | Sent to the page as text, not as JavaScript numbers, which would lose digits. The parity check uses decimal arithmetic. |
 | Dates | Queries return dates as dates. The page never converts them to the viewer's local time, which can shift the day. |
-| `TODAY()` and `NOW()` | BigQuery uses UTC. The report notes each use (open question 7). |
+| `TODAY()` and `NOW()` | BigQuery uses UTC. The report notes each use (open question 6). |
 | Not-a-number and infinity | Shown as such. Never shown as 0 or blank. |
 | A result with very many rows | Each query asks for one row more than a cap (proposed: 10,000). If that row comes back, the chart says it shows the first rows only, and the report lists it. |
 | Field names with spaces, quotes, reserved words or non-Latin letters | Every identifier is quoted. Result columns get generated names (`c1`, `c2`), and the page maps them to labels. |
@@ -638,7 +638,7 @@ tableau-exit-kit/
     scripts/
       exitkit/                 # shared code: loader, parser, formula scanner, error codes
       inventory.py             # stage 2 (built)
-      census.py                # open question 2: count what real workbooks use (built)
+      census.py                # open question 1: count what real workbooks use (built)
       translate.py             # stage 3, tier 1 (built)
       compile_query.py         # stage 4, worksheet to SQL and filter rules
       check_sql.py             # stage 5
@@ -679,18 +679,36 @@ would then be shipped inside the skill, is decided at that milestone.
 
 To settle before writing code:
 
-1. Does the BigQuery connector expose a dry run and a maximum-bytes cap? If not, what is the fallback (for example `LIMIT 0`)?
-2. **Census.** Which features do real workbooks use? Run the parser alone over a set of real workbooks and count: extracts, published sources, relationships, table calculations, filter kinds. The v1 scope in section 12 follows from the counts.
-3. How consistent is workbook XML across Tableau versions? Which versions do we support? First evidence: the parser reads Tableau's own public samples from versions 8.2 to 2026.3 with no unknown part, after a short list of fixes. Still missing: a real workbook that connects to BigQuery.
-4. Can the store be written from a file on any Claude surface, so the text does not pass through Claude? On the surface checked, it cannot, and one write is capped at 64 KB.
-5. Does BigQuery have an exact median that works with `GROUP BY`? If not, `MEDIAN` needs its own grouped step or stays flagged.
-6. Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Both queries would then run on the same data at the same moment, and the user would export nothing.
-7. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
-8. Where do the tests that need BigQuery run (the dry run, the trial run, the truth fixtures)? CI needs a project it can query.
-9. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
-10. Ownership: is any of this built on employer time or data? If so, clear it before publishing.
+1. **Census.** Which features do real workbooks use? Run the parser alone over a set of real workbooks and count: extracts, published sources, relationships, table calculations, filter kinds. The v1 scope in section 12 follows from the counts.
+2. How consistent is workbook XML across Tableau versions? Which versions do we support? First evidence: the parser reads Tableau's own public samples from versions 8.2 to 2026.3 with no unknown part, after a short list of fixes. Still missing: a real workbook that connects to BigQuery.
+3. Can the store be written from a file on any Claude surface, so the text does not pass through Claude? On the surface checked, it cannot, and one write is capped at 64 KB.
+4. Does BigQuery have an exact median that works with `GROUP BY`? If not, `MEDIAN` needs its own grouped step or stays flagged.
+5. Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Both queries would then run on the same data at the same moment, and the user would export nothing.
+6. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
+7. Where do the tests that need BigQuery run in CI? By hand they run in the `tableau-exit-kit` sandbox project (see below). CI would need a service account on it.
+8. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
+9. Ownership: is any of this built on employer time or data? If so, clear it before publishing.
 
 Answered since v0.1:
+
+- **Does the BigQuery connector expose a dry run and a bytes cap?** Checked
+  on 14 December 2026 with Claude's Google Cloud BigQuery connector. A dry
+  run, yes: `execute_sql_readonly` takes `dryRun`, returns the result's
+  column types and the bytes it would scan, and rejects an unknown column.
+  A bytes cap, no: there is no maximum-bytes setting. The cost guard is
+  therefore the dry run's byte count, checked before the real run, plus
+  `jobTimeoutMs`. BigQuery bills at least 10 MB per table a query reads.
+- **Do the truth queries give the same numbers on BigQuery?** Yes, on
+  14 December 2026: all seven truth cases in `tests/test_query.py` (FIXED
+  with a dimension filter, FIXED with a context filter, exclude and include
+  with NULL, a measure filter, inner and left joins) return the hand-worked
+  numbers in the `tableau-exit-kit` sandbox project. Two findings: a FIXED
+  average came back as 7.7499999999999991, not 7.75, so the parity check
+  must compare decimals with a tolerance (section 10); and BigQuery sorts
+  NULL first, DuckDB last, so tests must not rely on where NULL sorts.
+- **Does a real workbook run end to end?** Yes: a public workbook from
+  GitHub reading `publicdata.samples.gsod` went through stages 2 to 4, its
+  query passed the dry run (1.8 GB) and returned one row per year.
 
 - **Which licence?** MIT.
 - **Can the skill's dependencies be installed where it runs?** The question

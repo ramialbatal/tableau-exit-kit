@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Count what real workbooks use (DESIGN.md open question 2).
+"""Count what real workbooks use (DESIGN.md open question 1).
 
     census.py PATH [PATH ...] --out DIR
 
