@@ -278,6 +278,13 @@ CONTROLS_JS = """
     });
     el.addEventListener('blur', show);
   });
+  // A checklist closes on a tap or click outside it, and on Escape.
+  const closeOthers = (keep) => document.querySelectorAll('details.tek-checks[open]')
+    .forEach((d) => { if (d !== keep) d.open = false; });
+  document.addEventListener('pointerdown', (e) => {
+    closeOthers(e.target.closest ? e.target.closest('details.tek-checks') : null);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOthers(null); });
   document.querySelectorAll('.tek-reset').forEach((b) => b.addEventListener('click', () => {
     dash.resetParams();
     show();
