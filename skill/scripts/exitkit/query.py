@@ -420,8 +420,8 @@ class Worksheet:
 
     def _range_control(self, f: dict, r: dict, blank: str) -> dict | None:
         inc = f.get("included_values") or "in-range"
-        if inc not in ("in-range", "all"):
-            return None             # ranges that keep or drop Null stay as saved
+        if inc not in ("in-range", "in-range-or-null", "all"):
+            return None             # "only Null" and "only non-Null" have no ends
         if r["type"] in ("integer", "real", "decimal"):
             kind, cast, pattern = "number", "NUMERIC", params_mod.BOUND_NUMBER
         elif r["type"] == "date":
@@ -430,7 +430,7 @@ class Worksheet:
             return None
         ends = []
         for side in ("min", "max"):
-            raw = f.get(side) if inc == "in-range" else None
+            raw = f.get(side) if inc != "all" else None
             if raw in (None, ""):
                 ends.append("")
                 continue
@@ -445,10 +445,15 @@ class Worksheet:
         x = r["sql"]
         conds = [f"('{{{{{b}}}}}' = '' OR {x} {op} SAFE_CAST('{{{{{b}}}}}' AS {cast}))"
                  for b, op in ((lo, ">="), (hi, "<="))]
+        sql = " AND ".join(conds)
+        if inc == "in-range-or-null":
+            # Tableau's "Include Null values": empty rows stay, whatever the ends.
+            sql = f"{x} IS NULL OR ({sql})"
+        # Otherwise an end leaves out empty rows, as Tableau does, and with
+        # both boxes empty every row stays, as "all values" does.
         return {"kind": "range", "blank": blank, "blanks": [lo, hi], "label": r["label"],
                 "type": kind, "pattern": pattern, "default": ends,
-                "where": "total" if r["role"] == "measure" else "row",
-                "sql": " AND ".join(conds)}
+                "where": "total" if r["role"] == "measure" else "row", "sql": sql}
 
     def _condition(self, f: dict, origin: str) -> str | None:
         """A Condition filter: keep the field's values for which a formula

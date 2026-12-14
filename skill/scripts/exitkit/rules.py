@@ -233,6 +233,11 @@ class Translator:
                 return Sql(f"DATE '{blank}'", "date", const=True)
             if par.kind == "datetime":
                 return Sql(f"DATETIME '{blank}'", "datetime", const=True)
+            if par.kind == "integer":
+                # A whole number stays whole: the dashboard's rule can only
+                # say "a number", so anyone could send 2.5. Tableau never
+                # would, so the decimals are cut off here.
+                return Sql(f"SAFE_CAST(TRUNC({blank}) AS INT64)", "integer", const=True)
             # A number is bracketed, so a negative value cannot join the
             # operator before it into something else.
             return Sql(f"({blank})", par.kind, const=True)

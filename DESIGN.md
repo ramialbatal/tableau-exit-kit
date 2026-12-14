@@ -742,6 +742,26 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.9 (quick wins)
+
+- A whole-number parameter is `SAFE_CAST(TRUNC({{p}}) AS INT64)` in the
+  query: the dashboard's rule can only say "a number", and Tableau never
+  sends decimals there. The number box steps by 1.
+- A range card with "Include Null values" keeps its empty rows whatever the
+  ends.
+- Groups (Tableau's categorical bins) are written as the formula they stand
+  for, `IF [f] IN (...) THEN "name" ... ELSE [f] END` (or the "Other" name),
+  and translated like any formula. Values holding both kinds of quote, or a
+  backslash, stay blocked.
+- Measure Names alone, telling apart measures already on the shelves, no
+  longer blocks a worksheet. With a Measure Names filter that hides one of
+  them, it still does.
+- The large set goes from 52% to 53% of worksheets (whole workbooks 40 to
+  44); the expert set stays at 43%. No wildcard filters were found in the
+  sample workbooks. The unread filter forms there are Top N among a chosen
+  list (20 worksheets) and exclusions of combinations picked from a chart
+  (23).
+
 ### v0.8 (range and number cards)
 
 - A range card on a number or a date becomes two boxes, "from" and "to".

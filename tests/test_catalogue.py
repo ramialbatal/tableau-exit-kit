@@ -55,7 +55,7 @@ def test_demo_catalogue(demo_sales):
                                "expression": "SUM(`sales`)", "type": "real"}]
 
     size = entry(cat, "Calculation_1003")
-    assert size["sql"] == "CASE WHEN `sales` >= ({{parameter_1}}) THEN 'Big' ELSE 'Small' END"
+    assert size["sql"] == "CASE WHEN `sales` >= SAFE_CAST(TRUNC({{parameter_1}}) AS INT64) THEN 'Big' ELSE 'Small' END"
     assert cat["parameters"] == [{"name": "Parameter 1", "caption": "Big order threshold",
                                   "blank": "parameter_1", "type": "integer"}]
     assert entry(cat, "region")["origin"] == "column"

@@ -260,6 +260,18 @@ def member(raw: str | None) -> dict:
     return {"raw": raw, "type": "unknown", "value": raw}
 
 
+def _formula_text(value: str) -> str | None:
+    """Text as a Tableau formula writes it, in quotes it does not hold.
+    None for text holding both kinds of quote, or a backslash."""
+    if "\\" in value:
+        return None
+    if '"' not in value:
+        return f'"{value}"'
+    if "'" not in value:
+        return f"'{value}'"
+    return None
+
+
 def _int(s):
     try:
         return int(s)
@@ -604,6 +616,60 @@ class Parser:
 
     # -- columns and parameters ---------------------------------------------------
 
+    def _group_formula(self, c, scope, p: str) -> str | None:
+        """A group (Tableau's "categorical bin") as the formula it stands
+        for: each group's members get the group's name, and every other value
+        keeps its own, or gets the "Other" name if the group has one.
+        None when it cannot be written as a formula."""
+        a = attrs(c)
+        field = a.get("column") or ""
+        if not field.startswith("[") or not field.endswith("]"):
+            return None
+        bins = []
+        for tag, b in kids(c):
+            if tag != "bin":
+                self.flag("TEK-F001", scope, p, tag)
+                return None
+            ba = attrs(b)
+            name = member(ba.get("value"))
+            if name["type"] != "string":
+                return None
+            values, null = [], False
+            for vt, v in kids(b):
+                if vt != "value":
+                    self.flag("TEK-F001", scope, p, vt)
+                    return None
+                m = member(v.text)
+                if m["type"] == "null":
+                    null = True
+                elif m["type"] == "string":
+                    values.append(_formula_text(m["value"]))
+                elif m["type"] == "number":
+                    values.append(m["value"])
+                elif m["type"] == "date":
+                    values.append(f"#{m['value']}#")
+                else:
+                    return None
+            if None in values:
+                return None
+            tests = ([f"{field} IN ({', '.join(values)})"] if values else []) \
+                + ([f"ISNULL({field})"] if null else [])
+            label = _formula_text(name["value"])
+            if tests and label is not None:
+                bins.append((" OR ".join(tests), label))
+            elif tests:
+                return None
+        if not bins:
+            return None
+        other = a.get("default")
+        if other is not None:
+            m = member(other)
+            other = _formula_text(m["value"]) if m["type"] == "string" else None
+            if other is None:
+                return None
+        parts = [f"{'IF' if i == 0 else 'ELSEIF'} {t} THEN {lab}" for i, (t, lab) in enumerate(bins)]
+        return "\n".join(parts) + f"\nELSE {other if a.get('default') is not None else field}\nEND"
+
     def _column(self, el, ds_name: str, p: str) -> dict:
         name = unbracket(attrs(el).get("name")) or ""
         scope = {"kind": "column", "datasource": ds_name, "name": name}
@@ -640,7 +706,13 @@ class Parser:
                 self._scan_formula(col, scope, pp)
                 return
             if cls == "categorical-bin":
-                self.flag("TEK-F025", scope, pp + "/calculation", cls)
+                formula = self._group_formula(c, scope, pp + "/calculation")
+                if formula is None:
+                    self.flag("TEK-F025", scope, pp + "/calculation", cls)
+                    return
+                col["formula"] = formula
+                col["group"] = True
+                self._scan_formula(col, scope, pp)
                 return
             if cls != "tableau":
                 self.flag("TEK-F001", scope, pp + "/calculation", f"calculation class {cls}")
@@ -1251,10 +1323,16 @@ def build_inventory(loaded, provided=()) -> dict:
         refs += [f["field"] for f in view["filters"] + shared_filters if f["field"]]
         refs += [s for s in view["slices"] if s]
 
+        # Measure Names needs a list only with Measure Values. Alone, it tells
+        # apart measures already on the shelves (by colour, say), and adds
+        # nothing to the query, unless a Measure Names filter hides some of
+        # them, which this version does not migrate.
+        values_used = any(r and r["name"] == "Multiple Values" for r in refs)
+        names_ok = measure_values is not None if values_used else not names_filter
         fields, params = set(), set()
         for ref in refs:
             if ref["name"] in MEASURE_NAMES_FIELDS:
-                if measure_values is None:
+                if not names_ok:
                     parser.flag("TEK-F023", scope, path, ref["name"])
                 continue
             if ref["name"] in GENERATED_GEO_FIELDS:

@@ -126,7 +126,7 @@
         "Parameter 1"
       ],
       "reason": null,
-      "sql": "SELECT\n  CASE WHEN `sales` >= ({{parameter_1}}) THEN 'Big' ELSE 'Small' END AS `order_size`,\n  SAFE_DIVIDE(SUM(`profit`), SUM(`sales`)) AS `profit_ratio`\nFROM `demo-project.sales.orders`\nGROUP BY 1\nORDER BY 1\n",
+      "sql": "SELECT\n  CASE WHEN `sales` >= SAFE_CAST(TRUNC({{parameter_1}}) AS INT64) THEN 'Big' ELSE 'Small' END AS `order_size`,\n  SAFE_DIVIDE(SUM(`profit`), SUM(`sales`)) AS `profit_ratio`\nFROM `demo-project.sales.orders`\nGROUP BY 1\nORDER BY 1\n",
       "status": "compiled"
     },
     {

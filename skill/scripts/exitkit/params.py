@@ -103,8 +103,6 @@ def filter_for(par: dict, saved: dict) -> dict:
             rule["minimum"] = lo
         if hi is not None:
             rule["maximum"] = hi
-        if kind == "integer":
-            pass                                # the type rule stays "number"
         if lo is not None and hi is not None and step and step > 0 \
                 and (hi - lo) / step + 1 <= MAX_STEPS_IN_A_LIST:
             n = int(round((hi - lo) / step))
@@ -114,12 +112,15 @@ def filter_for(par: dict, saved: dict) -> dict:
                 values = sorted(set(values) | {default})
             return out | {"rule": rule, "control": {"kind": "list", "values": values,
                                                     "labels": [f"{v:,}" for v in values]}}
+        if kind == "integer" and not step:
+            step = 1
         return out | {"rule": rule, "control": {"kind": "number", "min": lo, "max": hi, "step": step}}
 
     if domain in ("any", None):
         if kind in ("integer", "real"):
             return out | {"rule": {"type": "number"},
-                          "control": {"kind": "number", "min": None, "max": None, "step": None}}
+                          "control": {"kind": "number", "min": None, "max": None,
+                                      "step": 1 if kind == "integer" else None}}
         if kind == "string":
             return out | {"rule": {"pattern": FREE_TEXT, "description": "Any short text"},
                           "control": {"kind": "text"}}

@@ -95,7 +95,7 @@
         "Parameter 1"
       ],
       "reason": null,
-      "sql": "CASE WHEN `sales` >= ({{parameter_1}}) THEN 'Big' ELSE 'Small' END",
+      "sql": "CASE WHEN `sales` >= SAFE_CAST(TRUNC({{parameter_1}}) AS INT64) THEN 'Big' ELSE 'Small' END",
       "status": "translated",
       "tableau_formula": "// big or small\nIF [sales] >= [Parameters].[Parameter 1] THEN \"Big\" ELSE \"Small\" END",
       "type": "string",

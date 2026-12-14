@@ -638,15 +638,6 @@ def test_a_range_card_at_its_saved_ends_matches_the_fixed_filter(tmp_path):
     assert by_region(run(fill_each(live["sql"], {"from": "5", "to": "60"}))) == by_region(run(fixed["sql"]))
 
 
-def test_a_range_that_keeps_null_stays_as_saved(tmp_path):
-    inst = INSTANCES + ("<column-instance column='[sales]' derivation='None' name='[none:sales:qk]' "
-                        "pivot='key' type='quantitative'/>")
-    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
-                        filters=range_filter("none:sales:qk", "5", "60", "in-range-or-null"),
-                        instances=inst, dashboards=card("none:sales:qk", "slider"))
-    assert w["controls"] == [] and "{{" not in w["sql"]
-
-
 def test_a_card_on_whole_numbers_is_a_list(tmp_path):
     _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
                         filters=categorical("none:order_id:ok", ["1", "3"]),
@@ -658,3 +649,77 @@ def test_a_card_on_whole_numbers_is_a_list(tmp_path):
     assert c["default"] == ["1", "3"]
     assert by_region(run(fill(w["sql"], "1,3"))) == by_region([("East", 10.0), ("West", 100.0)])
     assert sorted(v for (v,) in run(c["values_sql"])) == [str(i) for i in range(1, 9)]
+
+
+def test_a_range_card_that_keeps_empty_values(tmp_path):
+    """Customer ids 1 to 2, and the order with no customer: 10+20+100 (1), 5+7 (2), 50 (none)."""
+    inst = INSTANCES + ("<column-instance column='[customer_id]' derivation='None' name='[none:customer_id:qk]' "
+                        "pivot='key' type='quantitative'/>")
+    args = dict(rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", instances=inst,
+                filters=range_filter("none:customer_id:qk", "1", "2", "in-range-or-null"))
+    _, fixed = compile_book(tmp_path, **args)
+    _, live = compile_book(tmp_path, **args, dashboards=card("none:customer_id:qk", "slider"))
+    (c,) = live["controls"]
+    assert c["default"] == ["1", "2"]
+    expect = [("East", 30.0), ("West", 105.0), (None, 57.0)]
+    assert by_region(run(fixed["sql"])) == by_region(expect)
+    assert by_region(run(fill_each(live["sql"], {"from": "1", "to": "2"}))) == by_region(expect)
+    # From customer 2 up, and still the order with no customer.
+    assert by_region(run(fill_each(live["sql"], {"from": "2", "to": ""}))) == by_region(
+        [("East", -3.0), ("O'Neil, \"x\"", 0.0), ("West", 5.0), (None, 57.0)])
+
+
+# --- groups -------------------------------------------------------------------------
+
+def group_column(bins, default=None):
+    body = "".join(
+        f"<bin default-name='false' value='{name}'>" + "".join(f"<value>{v}</value>" for v in values) + "</bin>"
+        for name, values in bins)
+    other = f" default='{default}'" if default else ""
+    return (f"<column caption='Region group' datatype='string' name='[Region (group)]' role='dimension' type='nominal'>"
+            f"<calculation class='categorical-bin' column='[region]'{other} new-bin='true'>{body}</calculation></column>")
+
+
+GROUP_INST = INSTANCES + ("<column-instance column='[Region (group)]' derivation='None' "
+                          "name='[none:Region (group):nk]' pivot='key' type='nominal'/>")
+
+
+@pytest.mark.parametrize("default,expected", [
+    # The other values keep their own names.
+    (None, [("Coast", 132.0), ("No region", 57.0), ("O'Neil, \"x\"", 0.0)]),
+    # Or all get the "Other" name.
+    ("&quot;Other&quot;", [("Coast", 132.0), ("No region", 57.0), ("Other", 0.0)]),
+])
+def test_a_group(tmp_path, default, expected):
+    cols = COLUMNS + group_column([("&quot;Coast&quot;", ["&quot;East&quot;", "&quot;West&quot;"]),
+                                   ("&quot;No region&quot;", ["%null%"])], default)
+    inv, w = compile_book(tmp_path, rows="[ds].[none:Region (group):nk]", cols="[ds].[sum:sales:qk]",
+                          columns=cols, instances=GROUP_INST)
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F025"]
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"])) == sorted(expected)
+
+
+def test_a_group_of_values_with_both_quotes_stays_blocked(tmp_path):
+    cols = COLUMNS + group_column([("&quot;G&quot;", ["&quot;a&apos;b\\&quot;c&quot;"])])
+    inv, _ = compile_book(tmp_path, rows="[ds].[none:Region (group):nk]", cols="[ds].[sum:sales:qk]",
+                          columns=cols, instances=GROUP_INST)
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F025"] == ["categorical-bin"]
+
+
+def test_measure_names_on_colour_with_the_measures_on_the_shelves(tmp_path):
+    """Measure Names only tells two measures already on the shelves apart."""
+    inv, w = compile_book(tmp_path, rows="([ds].[sum:sales:qk] + [ds].[cnt:order_id:qk])",
+                          cols="[ds].[none:category:nk]", instances=MV_INSTANCES,
+                          pane="<mark class='Automatic'/><encodings><color column='[ds].[:Measure Names]'/></encodings>")
+    assert inv["worksheets"][0]["blocking"] == [], inv["worksheets"][0]["blocking"]
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [(114.0, 5, "A"), (75.0, 3, "B")]
+
+
+def test_measure_names_with_a_filter_that_hides_a_measure_stays_blocked(tmp_path):
+    inv, _ = compile_book(tmp_path, rows="([ds].[sum:sales:qk] + [ds].[cnt:order_id:qk])",
+                          cols="[ds].[none:category:nk]", instances=MV_INSTANCES,
+                          filters=measure_names_filter("sum:sales:qk"),
+                          pane="<mark class='Automatic'/><encodings><color column='[ds].[:Measure Names]'/></encodings>")
+    assert "TEK-F023" in inv["worksheets"][0]["blocking"]

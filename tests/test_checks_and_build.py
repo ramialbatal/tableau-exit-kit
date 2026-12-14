@@ -82,7 +82,7 @@ def test_plan_fills_parameters_with_saved_values(demo):
     _, _, _, plan = demo
     w = next(w for w in plan["worksheets"] if w["name"] == "Profit Ratio by Size")
     assert w["status"] == "to_check"
-    assert "{{" not in w["run_sql"] and ">= (500)" in w["run_sql"]
+    assert "{{" not in w["run_sql"] and ">= SAFE_CAST(TRUNC(500) AS INT64)" in w["run_sql"]
     assert w["tables"] == ["demo-project.sales.orders"]
 
 

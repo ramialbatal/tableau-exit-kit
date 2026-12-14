@@ -183,8 +183,8 @@ OK = [
     ("[ratio]", "SAFE_DIVIDE(SUM(`x`), SUM(`n`))", "real"),
     ("[double] + 1", "(SAFE_DIVIDE(SUM(`x`), SUM(`n`)) * 2) + 1", "real"),
     ("[plus] * 2", "(`n` + 1) * 2", "integer"),
-    ("[n] > [Parameters].[Parameter 1]", "`n` > ({{p_int}})", "boolean"),
-    ("[n] - [Parameters].[Parameter 1]", "`n` - ({{p_int}})", "integer"),
+    ("[n] > [Parameters].[Parameter 1]", "`n` > SAFE_CAST(TRUNC({{p_int}}) AS INT64)", "boolean"),
+    ("[n] - [Parameters].[Parameter 1]", "`n` - SAFE_CAST(TRUNC({{p_int}}) AS INT64)", "integer"),
     ("[s] = [Parameters].[Parameter 2]", "`s` = '{{p_str}}'", "boolean"),
     ("[ts] >= [Parameters].[Parameter 3]", "`ts` >= TIMESTAMP(DATE '{{p_date}}')", "boolean"),
     ("[x] * [Parameters].[Parameter 4]", "`x` * ({{p_real}})", "real"),
@@ -364,3 +364,15 @@ def test_translator_never_crashes():
             assert e.code.startswith("TEK-T")
             outcomes.add(e.code)
     assert "ok" in outcomes and len(outcomes) >= 4
+
+
+@pytest.mark.parametrize("sent,expect", [("500", 500), ("2.7", 2), ("-2.7", -2), ("1e30", None)])
+def test_a_whole_number_parameter_stays_whole(sent, expect):
+    """A viewer can send any number the rule allows; a whole-number
+    parameter cuts the decimals off, as Tableau would never send them."""
+    import duckdb
+    import sqlglot
+    sql, _ = tr("[Parameters].[Parameter 1]")
+    filled = "SELECT " + sql.text.replace("{{p_int}}", sent)
+    duck = sqlglot.transpile(filled, read="bigquery", write="duckdb")[0]
+    assert duckdb.connect().execute(duck).fetchone()[0] == expect
