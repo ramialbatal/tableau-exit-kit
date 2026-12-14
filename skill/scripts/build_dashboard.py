@@ -11,6 +11,9 @@
         DIR/manifest.json, with a hash of each document, so a rerun updates
         the same dashboard instead of making another.
 
+    Add --verify DIR/verify.json once stage 7 has run: the dashboard then
+    shows its status in a line under the title (none when verified).
+
 Prints one JSON object on stdout. Exit codes: 0 ok, 2 wrong command line,
 3 stop, 4 bug.
 """
@@ -40,7 +43,8 @@ def run(args) -> dict:
     catalogue.check_inventory(inv)
     plan = build.build(inv, cli.read_json(args.queries, "queries.json"),
                        cli.read_json(args.checks, "checks.json"), args.project,
-                       cli.read_json(args.metrics, "metrics.json"))
+                       cli.read_json(args.metrics, "metrics.json"),
+                       cli.read_json(args.verify, "verify.json")["status"] if args.verify else None)
     ddir = out / "dashboard"
     writes = []
     for path, body in sorted(plan["documents"].items()):
@@ -67,6 +71,7 @@ def main(argv=None) -> int:
     ap.add_argument("--queries", type=Path)
     ap.add_argument("--checks", type=Path)
     ap.add_argument("--project")
+    ap.add_argument("--verify", type=Path, help="stage 7's verify.json, for the status line")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
     need = ("url",) if args.record else ("inventory", "metrics", "queries", "checks", "project")

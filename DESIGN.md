@@ -742,6 +742,25 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.7 (verify and report)
+
+- Stage 7 checks three things, all in code: the documents stored in the
+  Claude dashboard are the ones built (a changed query fails, a page edited
+  by hand is only noted); the page's own check and a fresh run of every
+  query; and, for each worksheet whose Tableau numbers the user gives,
+  parity.
+- Parity reads a Tableau download (CSV or crosstab, UTF-8 or UTF-16, with
+  its $, %, thousands separators, K, M and B undone) or the answer to
+  Tableau's own SQL. Columns are matched by name, then place. Rows by their
+  dimension values. A number shown rounded matches "as displayed" within
+  half its last digit.
+- One status for the dashboard and each Tableau dashboard in it, and a line
+  under the title for every status but verified.
+- Stage 8 writes `migration-report.md` from the stage files alone, so the
+  same run gives the same report.
+- First run, on the live demo: every stored document as built, 5 of 5
+  queries ran, status Partial (the running total is a placeholder).
+
 ### v0.6 (filter cards)
 
 - A Tableau filter card on a text field, on a dashboard, becomes a dashboard

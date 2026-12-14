@@ -1,0 +1,286 @@
+"""Stage 7, parity: do the migrated query's numbers match Tableau's?
+(DESIGN.md section 10.)
+
+Tableau's numbers come from one of:
+
+    an export      the CSV or crosstab a person downloads from a Tableau
+                   sheet: comma or tab separated, UTF-8 or UTF-16, with the
+                   sheet's display formatting ($, %, thousands separators)
+    an answer      the connector's answer to the SQL Tableau itself sent to
+                   BigQuery, read from BigQuery's job history and run again
+
+The comparison is a script's, never Claude's: rows are matched by their
+dimension values, counts must match exactly, decimals within a relative
+1e-6, and a number shown rounded matches "as displayed" when it is within
+half a unit of the last digit shown.
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+from decimal import Decimal, InvalidOperation
+
+TOLERANCE = Decimal("1e-6")
+MAX_MISMATCHES = 20
+NULL_TEXTS = {"", "null", "%null%", "(null)"}
+
+# Outcomes for one worksheet.
+VERIFIED = "verified"
+AS_DISPLAYED = "matches_as_displayed"
+FAILED = "failed"
+NOTHING = "nothing_to_compare"
+NOT_READABLE = "not_readable"
+
+
+class NotReadable(Exception):
+    """Tableau's numbers could not be read or lined up with the query's."""
+
+
+# --------------------------------------------------------------------------
+# Reading
+# --------------------------------------------------------------------------
+
+def decode(raw: bytes) -> str:
+    """An export's bytes -> text. Tableau's crosstab is UTF-16 with a BOM."""
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw[3:].decode("utf-8")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise NotReadable("an export in an encoding that is not UTF-8 or UTF-16") from None
+
+
+def read_export(text: str) -> tuple[list, list]:
+    """CSV or TSV text -> (header, rows), each row a list of texts."""
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        raise NotReadable("an empty export")
+    first = lines[0]
+    delim = max(("\t", ",", ";"), key=first.count)
+    if first.count(delim) == 0 and len(lines) > 1:
+        raise NotReadable("an export with one column and no separator")
+    rows = list(csv.reader(io.StringIO("\n".join(lines)), delimiter=delim))
+    header, body = [h.strip() for h in rows[0]], rows[1:]
+    if any(len(r) != len(header) for r in body):
+        raise NotReadable("an export whose rows do not all have the header's columns")
+    return header, body
+
+
+def read_answer(answer: dict) -> tuple[list, list]:
+    """A BigQuery connector answer -> (header, rows), cells as text or None."""
+    if not isinstance(answer, dict) or answer.get("error"):
+        raise NotReadable("no answer from BigQuery")
+    fields = ((answer.get("schema") or {}).get("fields")) or []
+    rows = answer.get("rows") or []
+    if answer.get("jobComplete") is not True or str(answer.get("totalRows", len(rows))) != str(len(rows)):
+        raise NotReadable("an answer that is not complete")
+    header = [f.get("name") for f in fields]
+    body = []
+    for r in rows:
+        try:
+            body.append([c.get("v") for c in r["f"]])
+        except (KeyError, TypeError, AttributeError):
+            raise NotReadable("an answer of an unexpected shape") from None
+    if any(len(r) != len(header) for r in body):
+        raise NotReadable("an answer whose rows do not match its columns")
+    return header, body
+
+
+# --------------------------------------------------------------------------
+# Cells
+# --------------------------------------------------------------------------
+
+_UNITS = {"k": Decimal(10) ** 3, "m": Decimal(10) ** 6, "b": Decimal(10) ** 9, "bn": Decimal(10) ** 9}
+_NUMBER = re.compile(r"^(?P<neg>[-−(])?\s*(?P<cur>[^\d\s.,-]{0,3})\s*(?P<num>\d[\d,\s]*(?:\.\d+)?|\.\d+)"
+                     r"\s*(?P<unit>[kKmMbB]n?)?\s*(?P<pct>%)?\s*\)?$")
+
+
+def number(text) -> tuple[Decimal, Decimal | None] | None:
+    """A cell -> (value, half of the last digit shown, or None when exact).
+    None when the cell is not a number. Display formatting is undone:
+    currency signs, thousands separators, %, K, M and B."""
+    if text is None:
+        return None
+    s = str(text).strip()
+    if s.lower() in NULL_TEXTS:
+        return None
+    try:
+        return Decimal(s), None                 # a plain number: exact
+    except InvalidOperation:
+        pass
+    m = _NUMBER.match(s)
+    if not m:
+        return None
+    digits = m.group("num").replace(",", "").replace(" ", "")
+    try:
+        value = Decimal(digits)
+    except InvalidOperation:
+        return None
+    places = len(digits.split(".")[1]) if "." in digits else 0
+    scale = Decimal(1)
+    if m.group("unit"):
+        scale = _UNITS[m.group("unit").lower()]
+    if m.group("pct"):
+        scale = scale / 100
+    if m.group("neg"):
+        value = -value
+    half = Decimal(5) * Decimal(10) ** -(places + 1) * scale
+    return value * scale, half
+
+
+def text(cell) -> str | None:
+    if cell is None:
+        return None
+    s = str(cell).strip()
+    return None if s.lower() in NULL_TEXTS else s
+
+
+# --------------------------------------------------------------------------
+# Lining up columns
+# --------------------------------------------------------------------------
+
+_AGG = re.compile(r"^(sum|avg|average|min|max|count|cnt|countd|distinct count|attr|agg)\s*(of\s+)?\(?", re.I)
+
+
+def _norm(name: str) -> str:
+    s = (name or "").strip()
+    s = _AGG.sub("", s).rstrip(")")
+    return re.sub(r"[^0-9a-z]+", "", s.lower())
+
+
+def line_up(columns: list, header: list) -> list:
+    """For each of the query's columns, the index of Tableau's column with
+    the same name (ignoring case, signs and a total's prefix), else, when
+    the counts match, the one in the same place among those left."""
+    if len(header) != len(columns):
+        raise NotReadable(f"{len(header)} columns in Tableau's numbers, {len(columns)} in the query")
+    normed = [_norm(h) for h in header]
+    out, taken = [None] * len(columns), set()
+    for i, c in enumerate(columns):
+        for key in (_norm(c["label"]), _norm(c["name"])):
+            hits = [j for j, n in enumerate(normed) if n == key and j not in taken]
+            if len(hits) == 1:
+                out[i] = hits[0]
+                taken.add(hits[0])
+                break
+    left = [j for j in range(len(header)) if j not in taken]
+    for i in range(len(columns)):
+        if out[i] is None:
+            out[i] = left.pop(0)
+    return out
+
+
+# --------------------------------------------------------------------------
+# Comparing
+# --------------------------------------------------------------------------
+
+def _close(ours: Decimal, theirs: Decimal) -> bool:
+    if ours == theirs:
+        return True
+    big = max(abs(ours), abs(theirs))
+    return abs(ours - theirs) <= TOLERANCE * big
+
+
+def compare(columns: list, ours: tuple, theirs: tuple) -> dict:
+    """columns: the query's columns ({name, label, role, type}). ours and
+    theirs: (header, rows). Returns {outcome, rows, mismatches, ...}."""
+    o_header, o_rows = ours
+    t_header, t_rows = theirs
+    if [c["name"] for c in columns] != o_header:
+        raise NotReadable("the query's answer does not have the query's columns")
+    where = line_up(columns, t_header)
+    dims = [i for i, c in enumerate(columns) if c["role"] == "dimension"]
+    meas = [i for i, c in enumerate(columns) if c["role"] != "dimension"]
+    if not o_rows and not t_rows:
+        return {"outcome": NOTHING, "rows": 0, "mismatches": []}
+
+    def keyed(rows, place):
+        out = {}
+        for r in rows:
+            k = tuple(_key(r[place(i)], columns[i]) for i in dims)
+            if k in out:
+                raise NotReadable(f"two rows for {list(k)}")
+            out[k] = r
+        return out
+
+    mine = keyed(o_rows, lambda i: i)
+    tableau = keyed(t_rows, lambda i: where[i])
+    bad = []
+    for k in sorted(set(mine) ^ set(tableau), key=_sort_key):
+        bad.append({"row": list(k), "column": None,
+                    "ours": "a row" if k in mine else "no row",
+                    "tableau": "a row" if k in tableau else "no row"})
+    displayed = False
+    for k in sorted(set(mine) & set(tableau), key=_sort_key):
+        for i in meas:
+            a, b = mine[k][i], tableau[k][where[i]]
+            na, nb = number(a), number(b)
+            if na is None and nb is None:
+                if text(a) != text(b):
+                    bad.append(_miss(k, columns[i], a, b))
+                continue
+            if na is None or nb is None:
+                bad.append(_miss(k, columns[i], a, b))
+                continue
+            (va, _), (vb, half) = na, nb
+            if half is None:
+                if not _close(va, vb):
+                    bad.append(_miss(k, columns[i], a, b))
+            elif _close(va, vb):
+                pass
+            elif abs(va - vb) <= half:
+                displayed = True
+            else:
+                bad.append(_miss(k, columns[i], a, b))
+    outcome = FAILED if bad else AS_DISPLAYED if displayed else VERIFIED
+    return {"outcome": outcome, "rows": len(mine), "rows_tableau": len(tableau),
+            "mismatch_count": len(bad), "mismatches": bad[:MAX_MISMATCHES]}
+
+
+def _key(cell, column) -> str | None:
+    """A dimension value as a key: numbers by value, so 2024 and 2024.0 meet."""
+    t = text(cell)
+    if t is None:
+        return None
+    if column["type"] in ("integer", "real", "decimal"):
+        n = number(t)
+        if n is not None:
+            return str(n[0].normalize())
+    if column["type"] in ("date", "datetime", "timestamp"):
+        return re.sub(r"[T ]00:00:00(\.0+)?$", "", t)
+    return t
+
+
+def _sort_key(k):
+    return [(v is None, v or "") for v in k]
+
+
+def _miss(k, column, a, b) -> dict:
+    return {"row": list(k), "column": column["name"], "ours": a, "tableau": b}
+
+
+def check(columns: list, ours_answer: dict, truth: dict) -> dict:
+    """One worksheet. truth: {"kind": "export", "text": ...} or
+    {"kind": "answer", "answer": ...}, with "taken_at" and "filters" as the
+    person gave them. Never raises: an unreadable input is an outcome."""
+    base = {"source": truth.get("kind"), "taken_at": truth.get("taken_at"),
+            "filters": truth.get("filters")}
+    try:
+        if truth.get("unreadable"):
+            raise NotReadable(truth["unreadable"])
+        ours = read_answer(ours_answer)
+        if truth.get("kind") == "export":
+            theirs = read_export(truth.get("text") or "")
+        elif truth.get("kind") == "answer":
+            theirs = read_answer(truth.get("answer"))
+        else:
+            raise NotReadable("Tableau's numbers of an unknown kind")
+        return base | compare(columns, ours, theirs)
+    except NotReadable as e:
+        return base | {"outcome": NOT_READABLE, "detail": str(e), "mismatches": []}

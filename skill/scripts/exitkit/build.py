@@ -188,6 +188,7 @@ CSS = """
 .tek-checks summary::-webkit-details-marker { display: none; }
 .tek-checks-list { position: absolute; z-index: 5; max-height: 18rem; overflow-y: auto; min-width: 100%; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
 .tek-check { display: flex; gap: var(--cds-gap-xs); align-items: center; color: var(--color-fg); white-space: nowrap; padding: 2px 0; }
+.tek-head .tek-status { color: var(--color-fg); border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); }
 .tek-reset { font: inherit; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); cursor: pointer; }
 """
 
@@ -326,8 +327,12 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
     return ok, kept
 
 
-def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None = None) -> dict:
-    """One plan per Claude dashboard: its title and its documents."""
+def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None = None,
+          status: str | None = None) -> dict:
+    """One plan per Claude dashboard: its title and its documents. status is
+    stage 7's, once it has run: every status but "verified" is one line under
+    the title, so a viewer sent the link knows what the numbers are."""
+    from .verify import SHOWN
     from .checks import control_defaults, default_values
     filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
     cards, kept_cards = card_filters(queries, checks)
@@ -406,7 +411,10 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
         f"<style>{CSS}</style>\n"
         f'<header class="tek-head"><h1>{html.escape(title)}</h1>'
         f"<p>Migrated from the Tableau workbook {html.escape(inv['source'].get('file') or '')}. "
-        "Each chart runs live on BigQuery, with each viewer’s own access.</p></header>\n"
+        "Each chart runs live on BigQuery, with each viewer’s own access.</p>"
+        + (f'<p class="tek-status" id="status">{html.escape(SHOWN[status or "unverified"])}</p>'
+           if (status or "unverified") in SHOWN else "")
+        + "</header>\n"
         + _controls(bar) + "\n"
         + "\n".join(sections)
         + f"\n<script>\n{loaders}</script>\n<script src=\"charts.js\"></script>\n"
@@ -425,6 +433,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                for n in ws_inv}
     return {"tool_version": TOOL_VERSION, "title": title, "documents": docs, "hashes": hashes,
             "outcomes": outcome,
+            "datasets": {n: used[n][0] for n in sorted(used)},
+            "sections": [{"name": g, "worksheets": names} for g, names in groups],
             "filters": [{"caption": filters[b]["caption"], "blank": b, "rule": filters[b]["rule"]}
                         for b in sorted(used_filters)],
             "kept_at_saved_value": kept,

@@ -8,11 +8,10 @@ description: Migrate Tableau workbooks (.twb, .twbx) to Claude Dashboards for te
 The user is usually not technical. They give you a workbook and expect a
 result in plain words. You run the scripts. They never see a command line.
 
-Status: stages 2 to 6 of 8 are built (read the workbook, translate its
-formulas, build each chart's query, check each query on BigQuery, build the
-dashboard). Stages 7 and 8 (verify against Tableau's numbers, report) are
-not. Do not do those stages by hand. Say
-plainly what is not built yet.
+Status: stages 2 to 8 are built (read the workbook, translate its formulas,
+build each chart's query, check each query on BigQuery, build the dashboard,
+verify it, write the report). Stage 1, the preflight, has no script of its
+own: stage 2 stops with a code when a workbook cannot go further.
 
 The scripts need only Python. Do not install anything.
 
@@ -179,6 +178,52 @@ built again. Those in `kept_at_saved_value` stay at the value or picks saved
 in the workbook; say which and why. Tableau's other filters stay at their
 saved selection in this version.
 
+## Stage 7: verify the dashboard
+
+1. Plan:
+
+   ```
+   python scripts/verify.py --plan --out OUT
+   ```
+
+2. Read the dashboard back, unchanged: for each collection in `read`, call
+   `db_list` with `as_file: true` and keep the file it gives. Read
+   `data/users/<your id>/check` and `data/users/<your id>/runs` with `db_get`
+   and `as_file: true` (`db_whoami` gives the id). Where one does not exist,
+   leave it out.
+
+3. For each entry in `run` of `OUT/verify-plan.json`, call
+   `execute_sql_readonly` once with its `run_sql` exactly as written, and
+   write `OUT/answers.json`: `{"<worksheet>": <answer>}`, each answer as it
+   came, rows included.
+
+4. Tableau's numbers, if the user gives them: for a worksheet, a file they
+   downloaded from Tableau (on the sheet, Download, then Data or Crosstab),
+   or the answer to the SQL Tableau sent, from BigQuery's job history. Ask
+   when they took it and at which filter values. Write `OUT/tableau.json`:
+   `{"<worksheet>": {"file": "<path>", "taken_at": "...", "filters": "..."}}`,
+   or `{"answer": <answer>, ...}` in place of `file`. Never type numbers in
+   yourself, and never decide a match yourself.
+
+5. Judge:
+
+   ```
+   python scripts/verify.py --judge --out OUT --stored dash=FILE --stored datasets=FILE --stored files=FILE --answers OUT/answers.json [--check FILE] [--runs FILE] [--tableau OUT/tableau.json]
+   ```
+
+6. Put the status on the dashboard: run stage 6 again with
+   `--verify OUT/verify.json`, write the documents in `changed` with
+   `db_write_files`, and record it again with `--record`. Every status but
+   verified is one line under the dashboard's title.
+
+## Stage 8: the report
+
+```
+python scripts/report.py --out OUT
+```
+
+Send `OUT/migration-report.md` to the user. Do not rewrite it.
+
 ## What to tell the user
 
 In plain words, no file names unless they ask:
@@ -200,11 +245,11 @@ In plain words, no file names unless they ask:
 - If stage 5 ran: how many queries passed, and for the others, the code and
   reason from `checks.json`.
 - If stage 6 ran: that the dashboard shows each migrated chart, and a card
-  for each one that was not migrated, with the reason. The numbers are not
-  yet checked against Tableau's own (stage 7 is not built).
-
-Then say that checking the numbers against Tableau is not implemented in
-this version.
+  for each one that was not migrated, with the reason.
+- If stage 7 ran: the dashboard's status in one sentence, from
+  `migration-report.md`. Unless it is verified, say that the user can give
+  Tableau's numbers for a sheet (a download from Tableau) to check them, and
+  that nothing else proves a number right.
 
 ## Census (for maintainers)
 
