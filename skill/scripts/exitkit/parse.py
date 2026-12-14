@@ -247,7 +247,7 @@ def shelf(text: str) -> dict:
     return {"text": text, "fields": fields, "operators": sorted(operators)}
 
 
-_MEMBER_NUMBER = re.compile(r"-?\d+(\.\d+)?([eE][+-]?\d+)?")
+_MEMBER_NUMBER = re.compile(r"-?\d+(\.\d*)?([eE][+-]?\d+)?")
 
 
 def member(raw: str | None) -> dict:
@@ -264,7 +264,10 @@ def member(raw: str | None) -> dict:
     if raw in ("true", "false"):
         return {"raw": raw, "type": "boolean", "value": raw == "true"}
     if _MEMBER_NUMBER.fullmatch(raw):
-        return {"raw": raw, "type": "number", "value": raw}
+        # Tableau writes a whole real number with a bare point ("3."):
+        # the value is "3.0", a literal every reader takes.
+        value = re.sub(r"\.(?=[eE]|$)", ".0", raw)
+        return {"raw": raw, "type": "number", "value": value}
     return {"raw": raw, "type": "unknown", "value": raw}
 
 

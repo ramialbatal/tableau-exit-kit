@@ -19,6 +19,9 @@ ALLOWED = {("p", "d"), ("publicdata", "samples")}
     "WITH c AS (SELECT 1 AS x) SELECT * FROM c",
     "SELECT * FROM `p.d.t` AS t, UNNEST(t.arr) AS x",
     "SELECT EXTRACT(YEAR FROM d) FROM `p.d.t`",
+    # The part can have brackets of its own: Tableau's week numbers.
+    "SELECT EXTRACT(WEEK(SUNDAY) FROM `d`) FROM `p.d.t`",
+    "SELECT (EXTRACT(WEEK(MONDAY) FROM `d`) + IF(EXTRACT(WEEK(MONDAY) FROM DATE_TRUNC(`d`, YEAR)) = 1, 0, 1)) FROM `p.d.t`",
     "SELECT * FROM `p.d.t` a LEFT JOIN b ON a.x IS NOT DISTINCT FROM b.y".replace("JOIN b", "JOIN `p.d.u` b"),
     "SELECT 'DELETE FROM x' AS s FROM `p.d.t` -- DROP TABLE x",
     "SELECT AVG(mean_temp) FROM `publicdata.samples.gsod`;",
@@ -40,6 +43,8 @@ def test_accepted(sql):
     ("CALL `p.d.proc`()", "TEK-T201"),
     # Another table after a subquery or UNNEST, in an old-style join.
     ("SELECT * FROM (SELECT 1 AS a) s, `x.y.z` b", "TEK-T202"),
+    # A subquery inside EXTRACT still has its table checked.
+    ("SELECT EXTRACT(WEEK(SUNDAY) FROM (SELECT MAX(d) FROM `x.y.z`)) FROM `p.d.t`", "TEK-T202"),
     ("SELECT * FROM `p.d.t`, UNNEST([1, 2]) AS n, `x.y.z`", "TEK-T202"),
     ("SELECT * FROM UNNEST([1]) AS n WITH OFFSET AS o, `x.y.z`", "TEK-T202"),
     ("SELECT * FROM (SELECT 1 AS a", "TEK-T201"),

@@ -92,7 +92,10 @@ def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, column
 
 
 def run(sql: str) -> list:
-    """The BigQuery SQL, run in DuckDB on ORDERS and CUSTOMERS."""
+    """The BigQuery SQL, run in DuckDB on ORDERS and CUSTOMERS. Every query
+    first passes stage 5's own check, as it must before it is run."""
+    from exitkit import sqlcheck
+    sqlcheck.check(sqlcheck.fill_blanks(sql, _Blanks()), {("p", "s")})
     sql = sql.replace("`p.s.orders`", "orders").replace("`p.s.customers`", "customers")
     duck = sqlglot.transpile(sql, read="bigquery", write="duckdb")[0]
     con = duckdb.connect()
@@ -102,6 +105,15 @@ def run(sql: str) -> list:
     con.execute("CREATE TABLE customers (id INT, segment VARCHAR)")
     con.executemany("INSERT INTO customers VALUES (?, ?)", CUSTOMERS)
     return con.execute(duck).fetchall()
+
+
+class _Blanks(dict):
+    """Any filter blank, filled with nothing, for the stage 5 check."""
+    def __contains__(self, key):
+        return True
+
+    def __missing__(self, key):
+        return ""
 
 
 def categorical(field, members, *, exclude=False, context=False):

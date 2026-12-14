@@ -81,6 +81,9 @@ def test_member_values():
     assert member("12345678901234567890")["value"] == "12345678901234567890"
     assert member("true")["value"] is True
     assert member("weird")["type"] == "unknown"
+    # Tableau saves a whole real number with a bare point, as in value='3.'.
+    assert member("3.") == {"raw": "3.", "type": "number", "value": "3.0"}
+    assert member("2.e3")["value"] == "2.0e3"
 
 
 def test_feature_prefixed_names():

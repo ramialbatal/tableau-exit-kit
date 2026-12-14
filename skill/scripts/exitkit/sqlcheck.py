@@ -130,13 +130,25 @@ def _dotted(toks: list, i: int) -> tuple[list, int]:
 
 
 def _not_a_table_from(toks: list, k: int) -> bool:
-    """FROM inside IS [NOT] DISTINCT FROM, or EXTRACT(part FROM x)."""
+    """FROM inside IS [NOT] DISTINCT FROM, or inside EXTRACT(... FROM x),
+    whatever the part is: EXTRACT(WEEK(SUNDAY) FROM x) too."""
     if toks[k].text.upper() != "FROM" or k == 0:
         return False
     if toks[k - 1].kind == "word" and toks[k - 1].text.upper() == "DISTINCT":
         return True
-    return k >= 3 and toks[k - 2].text == "(" and toks[k - 3].kind == "word" \
-        and toks[k - 3].text.upper() == "EXTRACT"
+    depth = 0
+    for i in range(k - 1, -1, -1):
+        t = toks[i]
+        if t.kind != "punct":
+            continue
+        if t.text == ")":
+            depth += 1
+        elif t.text == "(":
+            if depth == 0:
+                # The bracket that holds this FROM: is it EXTRACT's?
+                return i > 0 and toks[i - 1].kind == "word" and toks[i - 1].text.upper() == "EXTRACT"
+            depth -= 1
+    return False
 
 
 def check(sql: str, allowed: set) -> list:

@@ -756,6 +756,20 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.17 (full code review)
+
+- Fixed: stage 5's checker read the FROM in EXTRACT(WEEK(SUNDAY) FROM x)
+  as a table, so every sheet with a week number or a relative week was
+  refused before it ran. The checker now finds the bracket that holds a
+  FROM. Every query the truth tests run now passes the checker first.
+- Fixed: a real parameter saved as "3." (Tableau's form for a whole real
+  number) was not read, so its sheets were refused at stage 5 for a blank
+  with no value. 11 sheets of the corpus, all bin sizes.
+- An end-to-end test runs every stage's script on the demo workbook, with
+  BigQuery's answers made by DuckDB on the sandbox data; the scripts of
+  stages 4 to 8 had no test of their own before.
+- Every zip says whether its lengths must match; two unused constants out.
+
 ### v0.16 (level of detail totals; INCLUDE and EXCLUDE)
 
 - Fixed: a total of a FIXED value was taken over rows. Tableau takes it over
