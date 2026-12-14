@@ -49,7 +49,7 @@ def metadata(cols: list) -> str:
 
 
 def column(name: str, kind: str, role: str, caption: str | None = None, formula: str | None = None) -> str:
-    typ = {"string": "nominal", "date": "ordinal"}.get(kind, "quantitative" if role == "measure" else "ordinal")
+    typ = {"string": "nominal", "boolean": "nominal", "date": "ordinal"}.get(kind, "quantitative" if role == "measure" else "ordinal")
     cap = f" caption={attr(caption)}" if caption else ""
     if formula is None:
         return f"<column{cap} datatype='{kind}' name='[{name}]' role='{role}' type='{typ}' />"
@@ -523,6 +523,105 @@ def workbook_three(project: str) -> str:
             + f"<windows source-height='30'>{windows}</windows></workbook>\n")
 
 
+def workbook_four(project: str) -> str:
+    """Level of detail totals, INCLUDE and EXCLUDE, a pivot, and a quote
+    written twice: what changed on 14 December 2026 (DESIGN.md 19, v0.15
+    to v0.18). Every expected answer is in tools/truth4-answers.md."""
+    T, V = "federated.truth04", "federated.pivot04"
+    table = lambda ds, t: f"[{project}.{ds}].[{t}]"
+    calcs = [
+        ("Calculation_rs", "Region Sales", "{ FIXED [region] : SUM([sales]) }"),
+        ("Calculation_cs", "Customer Sales", FIXED),
+        ("Calculation_inc", "Per Customer", "{ INCLUDE [customer_id] : SUM([sales]) }"),
+        ("Calculation_exc", "Without Category", "{ EXCLUDE [category] : SUM([sales]) }"),
+        ("Calculation_share", "Against Region", "SUM([sales]) - AVG({ EXCLUDE [category] : SUM([sales]) })"),
+        ("Calculation_in", "Average Per Customer", "AVG({ INCLUDE [customer_id] : SUM([sales]) })"),
+    ]
+    oneil = ("Calculation_q", "Is O'Neil", "[region] = 'O''Neil, \"x\"'")
+    pivot_cols = [("Pivot", "Pivot Field Names", "string"), ("Pivot", "Pivot Field Values", "string"),
+                  ("orders", "order_id", "integer"), ("orders", "customer_id", "integer"),
+                  ("orders", "sales", "real")]
+    datasources_xml = (
+        "<datasources>"
+        f"<datasource caption='Truth orders 4' inline='true' name='{T}' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.truth04', project, 'demo')}"
+        f"</named-connections><relation connection='bigquery.truth04' name='orders' "
+        f"table='{table('demo', 'orders')}' type='table' />{metadata(ORDERS_COLS)}</connection>"
+        + "".join(column(n, "real", "measure", c, f) for n, c, f in calcs)
+        + column(oneil[0], "boolean", "dimension", oneil[1], oneil[2])
+        + column("category", "string", "dimension", "Category")
+        + column("customer_id", "integer", "dimension", "Customer Id")
+        + column("region", "string", "dimension", "Region")
+        + column("sales", "real", "measure", "Sales")
+        + "</datasource>"
+        f"<datasource caption='Truth pivot 4' inline='true' name='{V}' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.pivot04', project, 'demo')}"
+        "</named-connections><relation name='Pivot' type='pivot'><columns>"
+        "<column datatype='string' name='Pivot Field Names' /><column datatype='string' name='Pivot Field Values' />"
+        "</columns><tag name='Pivot Field Names'><value name='[region]' /><value name='[category]' /></tag>"
+        "<groups><group name='Pivot Field Values'><field name='[orders].[region]' /><field name='[orders].[category]' />"
+        f"</group></groups><relation connection='bigquery.pivot04' name='orders' table='{table('demo', 'orders')}' "
+        f"type='table' /></relation>{metadata(pivot_cols)}</connection>"
+        + column("Pivot Field Names", "string", "dimension", "Pivot Field Names")
+        + column("Pivot Field Values", "string", "dimension", "Pivot Field Values")
+        + column("order_id", "integer", "dimension", "Order Id")
+        + column("sales", "real", "measure", "Sales")
+        + "</datasource></datasources>")
+
+    def dim(ds, n, cap):
+        return column(n, "string", "dimension", cap) + instance(n, "None", f"none:{n}:nk", "nominal")
+
+    def meas(ds, n, cap, derivation, prefix, kind="real", role="measure", formula=None):
+        typ = "nominal" if derivation == "Attribute" else "quantitative"
+        return column(n, kind, role, cap, formula) + instance(n, derivation, f"{prefix}:{n}:qk", typ)
+
+    f = {n: (c, x) for n, c, x in calcs}
+    reg, cat = dim(T, "region", "Region"), dim(T, "category", "Category")
+    no_b = exclude(T, "none:category:nk", [Q + "B" + Q])
+    rc = f"([{T}].[none:region:nk] / [{T}].[none:category:nk])"
+    r = f"[{T}].[none:region:nk]"
+
+    def lod(name, calc, derivation, prefix, rows, deps, filters=""):
+        c, x = f[calc]
+        return worksheet(name, T, "Truth orders 4", deps + meas(T, calc, c, derivation, prefix, formula=x),
+                         rows, f"[{T}].[{prefix}:{calc}:qk]", filters)
+
+    sheets = [
+        lod("L1 SUM of a coarser FIXED", "Calculation_rs", "Sum", "sum", rc, reg + cat),
+        lod("L2 AVG of a finer FIXED", "Calculation_cs", "Avg", "avg", f"[{T}].[none:category:nk]", cat),
+        lod("L3 AVG of INCLUDE", "Calculation_inc", "Avg", "avg", r, reg),
+        lod("L4 AVG of INCLUDE, B left out", "Calculation_inc", "Avg", "avg", r, reg + cat, no_b),
+        lod("L5 SUM of EXCLUDE, B left out", "Calculation_exc", "Sum", "sum", rc, reg + cat, no_b),
+        lod("L6 ATTR of EXCLUDE", "Calculation_exc", "Attribute", "attr", rc, reg + cat),
+        lod("L7 A mark against its region", "Calculation_share", "User", "usr", rc, reg + cat),
+        lod("L8 AVG of INCLUDE in a formula", "Calculation_in", "User", "usr", r, reg),
+        lod("L9 ATTR of a finer FIXED", "Calculation_cs", "Attribute", "attr", r, reg),
+        worksheet("Q1 A quote written twice", T, "Truth orders 4",
+                  column(oneil[0], "boolean", "dimension", oneil[1], oneil[2])
+                  + instance(oneil[0], "None", f"none:{oneil[0]}:nk", "nominal")
+                  + column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative"),
+                  f"[{T}].[none:{oneil[0]}:nk]", f"[{T}].[sum:sales:qk]"),
+        worksheet("V1 Pivot", V, "Truth pivot 4",
+                  dim(V, "Pivot Field Names", "Pivot Field Names") + dim(V, "Pivot Field Values", "Pivot Field Values")
+                  + column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative"),
+                  f"([{V}].[none:Pivot Field Names:nk] / [{V}].[none:Pivot Field Values:nk])", f"[{V}].[sum:sales:qk]"),
+        worksheet("V2 Pivot rows", V, "Truth pivot 4",
+                  dim(V, "Pivot Field Names", "Pivot Field Names")
+                  + column("order_id", "integer", "dimension", "Order Id")
+                  + instance("order_id", "Count", "cnt:order_id:qk", "quantitative"),
+                  f"[{V}].[none:Pivot Field Names:nk]", f"[{V}].[cnt:order_id:qk]"),
+    ]
+    names_ = [s_.split("name=", 1)[1].split(">", 1)[0] for s_ in sheets]
+    windows = "".join(f"<window class='worksheet' name={n}></window>" for n in names_)
+    return ("<?xml version='1.0' encoding='utf-8' ?>\n"
+            "<!-- Truth workbook 4 for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
+            "<workbook original-version='18.1' source-build='2023.2.4 (20232.23.1215.0350)' "
+            "source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>"
+            "<preferences><preference name='ui.shelf.height' value='26' /></preferences>"
+            + datasources_xml + "<worksheets>" + "".join(sheets) + "</worksheets>"
+            + f"<windows source-height='30'>{windows}</windows></workbook>\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--project", required=True)
@@ -531,9 +630,11 @@ def main() -> None:
                     help="write the second workbook: relationships and table calculations")
     ap.add_argument("--third", action="store_true",
                     help="write the third workbook: groups, sets, pages, relative dates and filter forms")
+    ap.add_argument("--fourth", action="store_true",
+                    help="write the fourth workbook: level of detail totals, INCLUDE, EXCLUDE, a pivot")
     args = ap.parse_args()
     text = workbook_two(args.project) if args.second else workbook_three(args.project) if args.third \
-        else workbook(args.project)
+        else workbook_four(args.project) if args.fourth else workbook(args.project)
     args.out.write_text(text, encoding="utf-8")
     print(args.out)
 

@@ -756,6 +756,19 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.19 (ready for the Tableau session)
+
+- truth/ holds the four truth workbooks, our answers for each sheet
+  (ANSWERS.md, answers.json, made by tools/truth.py from the sandbox data,
+  and the same numbers BigQuery gave), and the steps of the session
+  (truth/README.md). tools/truth.py compare reads Tableau's exports and
+  writes the comparison. Workbook 4 is new: totals of FIXED, INCLUDE and
+  EXCLUDE values, a pivot, and a quote written twice.
+- Fixed: stage 7 read a plain number in a Tableau export ("46.33") as exact,
+  so a value Tableau rounds for display failed. A crosstab's numbers are now
+  compared at the places they show ("matches as displayed").
+- tests/test_truth.py fails if a code change changes one of our answers.
+
 ### v0.18 (second review pass)
 
 - The report wrote out every named step as FIXED, so a field with INCLUDE,

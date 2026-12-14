@@ -1,0 +1,2797 @@
+{
+ "truth-1.twb": {
+  "Customers": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "40"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "distinct_count_of_customer_id"
+      }
+     ]
+    },
+    "totalRows": "1"
+   },
+   "columns": [
+    {
+     "label": "Distinct count of Customer Id",
+     "name": "distinct_count_of_customer_id",
+     "role": "measure",
+     "type": "integer"
+    }
+   ]
+  },
+  "Loose Sheet": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "Furniture"
+       },
+       {
+        "v": "4702.4875"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Office Supplies"
+       },
+       {
+        "v": "4702.4875"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Technology"
+       },
+       {
+        "v": "4702.4875"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "avg_of_customer_sales"
+      }
+     ]
+    },
+    "totalRows": "3"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Avg of Customer Sales",
+     "name": "avg_of_customer_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "Monthly Sales": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "11524.75"
+       },
+       {
+        "v": "2025-01-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "12410.25"
+       },
+       {
+        "v": "2025-02-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "11512.75"
+       },
+       {
+        "v": "2025-03-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "11488.25"
+       },
+       {
+        "v": "2025-04-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "15058.5"
+       },
+       {
+        "v": "2025-05-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "13173.0"
+       },
+       {
+        "v": "2025-06-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "15240.5"
+       },
+       {
+        "v": "2025-07-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "13060.0"
+       },
+       {
+        "v": "2025-08-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "11033.75"
+       },
+       {
+        "v": "2025-09-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "13657.75"
+       },
+       {
+        "v": "2025-10-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "10317.0"
+       },
+       {
+        "v": "2025-11-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "11843.5"
+       },
+       {
+        "v": "2025-12-01 00:00:00"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "month_of_order_date"
+      }
+     ]
+    },
+    "totalRows": "12"
+   },
+   "columns": [
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "Month of Order Date",
+     "name": "month_of_order_date",
+     "role": "dimension",
+     "type": "date"
+    }
+   ]
+  },
+  "Profit Ratio by Size": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "Big"
+       },
+       {
+        "v": "0.07819975059517062"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Small"
+       },
+       {
+        "v": "0.23757495361614786"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "order_size"
+      },
+      {
+       "name": "profit_ratio"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Order Size",
+     "name": "order_size",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Profit Ratio",
+     "name": "profit_ratio",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "Sales by Region": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "24004.5"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "LATAM"
+       },
+       {
+        "v": "24782.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "North"
+       },
+       {
+        "v": "25535.5"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "South"
+       },
+       {
+        "v": "25658.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "25340.5"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "5"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T1 FIXED with a dimension filter": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "46.333333333333336"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "90.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "avg_of_customer_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Avg of Customer Sales",
+     "name": "avg_of_customer_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T10 Filter value with backslash": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "x\\y"
+       },
+       {
+        "v": "2.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "name"
+      },
+      {
+       "name": "sum_of_value"
+      }
+     ]
+    },
+    "totalRows": "1"
+   },
+   "columns": [
+    {
+     "label": "Name",
+     "name": "name",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Value",
+     "name": "sum_of_value",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T2 FIXED with a context filter": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "11.333333333333334"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "40.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "avg_of_customer_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Avg of Customer Sales",
+     "name": "avg_of_customer_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T3 Exclude keeps NULL": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "107.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "55.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T4 Include with NULL": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "14.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "70.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T5 Measure filter": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "3"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T6 Inner join": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "Corporate"
+       },
+       {
+        "v": "12.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Retail"
+       },
+       {
+        "v": "130.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "segment"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Segment",
+     "name": "segment",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T7 Left join": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "47.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Corporate"
+       },
+       {
+        "v": "12.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Retail"
+       },
+       {
+        "v": "130.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "segment"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "3"
+   },
+   "columns": [
+    {
+     "label": "Segment",
+     "name": "segment",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T8 Top 1 with a tie": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "a"
+       },
+       {
+        "v": "10.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "name"
+      },
+      {
+       "name": "sum_of_value"
+      }
+     ]
+    },
+    "totalRows": "1"
+   },
+   "columns": [
+    {
+     "label": "Name",
+     "name": "name",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Value",
+     "name": "sum_of_value",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "T9 Filter value with #": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "P#1"
+       },
+       {
+        "v": "3.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "name"
+      },
+      {
+       "name": "sum_of_value"
+      }
+     ]
+    },
+    "totalRows": "1"
+   },
+   "columns": [
+    {
+     "label": "Name",
+     "name": "name",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Value",
+     "name": "sum_of_value",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  }
+ },
+ "truth-2.twb": {},
+ "truth-3.twb": {
+  "F1 Top 1 of East and West": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "1"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "F2 Exclude combinations": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": null
+       },
+       {
+        "v": "7.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "West"
+       },
+       {
+        "v": "100.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": null
+       },
+       {
+        "v": "50.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "East"
+       },
+       {
+        "v": "20.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "region"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "5"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "F3 Last year by month": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "15214.0"
+       },
+       {
+        "v": "2025-01-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "13809.25"
+       },
+       {
+        "v": "2025-02-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "16430.0"
+       },
+       {
+        "v": "2025-03-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "15506.5"
+       },
+       {
+        "v": "2025-04-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "17097.5"
+       },
+       {
+        "v": "2025-05-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "16831.0"
+       },
+       {
+        "v": "2025-06-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "16919.25"
+       },
+       {
+        "v": "2025-07-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "16357.75"
+       },
+       {
+        "v": "2025-08-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "15561.5"
+       },
+       {
+        "v": "2025-09-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "15665.5"
+       },
+       {
+        "v": "2025-10-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "13945.5"
+       },
+       {
+        "v": "2025-11-01 00:00:00"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "14761.75"
+       },
+       {
+        "v": "2025-12-01 00:00:00"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "month_of_order_date"
+      }
+     ]
+    },
+    "totalRows": "12"
+   },
+   "columns": [
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "Month of Order Date",
+     "name": "month_of_order_date",
+     "role": "dimension",
+     "type": "date"
+    }
+   ]
+  },
+  "G1 Group": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "Coast"
+       },
+       {
+        "v": "132.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "No region"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region_group"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "3"
+   },
+   "columns": [
+    {
+     "label": "Region (group)",
+     "name": "region_group",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "M1 Measure Names filter": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "114.0"
+       },
+       {
+        "v": "A"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "75.0"
+       },
+       {
+        "v": "B"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "category"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    }
+   ]
+  },
+  "P1 Pages": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "100.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "5.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "S1 Listed set": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "coast_set"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Coast set",
+     "name": "coast_set",
+     "role": "dimension",
+     "type": "boolean"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "S2 Top N set": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "top_2_regions"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Top 2 regions",
+     "name": "top_2_regions",
+     "role": "dimension",
+     "type": "boolean"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "S3 Condition set": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "low_regions"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Low regions",
+     "name": "low_regions",
+     "role": "dimension",
+     "type": "boolean"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "S4 Set of sets": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "false"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "top_or_low"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Top or low",
+     "name": "top_or_low",
+     "role": "dimension",
+     "type": "boolean"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  }
+ },
+ "truth-4.twb": {
+  "L1 SUM of a coarser FIXED": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "category"
+      },
+      {
+       "name": "sum_of_region_sales"
+      }
+     ]
+    },
+    "totalRows": "7"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Region Sales",
+     "name": "sum_of_region_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L2 AVG of a finer FIXED": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "46.333333333333336"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "64.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "avg_of_customer_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Avg of Customer Sales",
+     "name": "avg_of_customer_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L3 AVG of INCLUDE": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "28.5"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "13.5"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "52.5"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "avg_of_per_customer"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Avg of Per Customer",
+     "name": "avg_of_per_customer",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L4 AVG of INCLUDE, B left out": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "7.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "3.5"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "100.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "avg_of_per_customer"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Avg of Per Customer",
+     "name": "avg_of_per_customer",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L5 SUM of EXCLUDE, B left out": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "7.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "7.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "100.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "category"
+      },
+      {
+       "name": "sum_of_without_category"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Without Category",
+     "name": "sum_of_without_category",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L6 ATTR of EXCLUDE": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "category"
+      },
+      {
+       "name": "without_category"
+      }
+     ]
+    },
+    "totalRows": "7"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Without Category",
+     "name": "without_category",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L7 A mark against its region": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "-50.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "-7.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "-20.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "-7.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "-5.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "-100.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "category"
+      },
+      {
+       "name": "against_region"
+      }
+     ]
+    },
+    "totalRows": "7"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Against Region",
+     "name": "against_region",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L8 AVG of INCLUDE in a formula": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "28.5"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "13.5"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "52.5"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "average_per_customer"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Average Per Customer",
+     "name": "average_per_customer",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "L9 ATTR of a finer FIXED": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": null
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": null
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "-3.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": null
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "customer_sales"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Customer Sales",
+     "name": "customer_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "Q1 A quote written twice": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "false"
+       },
+       {
+        "v": "132.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "true"
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "is_o_neil"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "3"
+   },
+   "columns": [
+    {
+     "label": "Is O'Neil",
+     "name": "is_o_neil",
+     "role": "dimension",
+     "type": "boolean"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "V1 Pivot": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "category"
+       },
+       {
+        "v": "A"
+       },
+       {
+        "v": "114.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "category"
+       },
+       {
+        "v": "B"
+       },
+       {
+        "v": "75.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "region"
+       },
+       {
+        "v": null
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "region"
+       },
+       {
+        "v": "East"
+       },
+       {
+        "v": "27.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "region"
+       },
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "region"
+       },
+       {
+        "v": "West"
+       },
+       {
+        "v": "105.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "pivot_field_names"
+      },
+      {
+       "name": "pivot_field_values"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "6"
+   },
+   "columns": [
+    {
+     "label": "Pivot Field Names",
+     "name": "pivot_field_names",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Pivot Field Values",
+     "name": "pivot_field_values",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "V2 Pivot rows": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "category"
+       },
+       {
+        "v": "8"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "region"
+       },
+       {
+        "v": "8"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "pivot_field_names"
+      },
+      {
+       "name": "count_of_order_id"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Pivot Field Names",
+     "name": "pivot_field_names",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Count of Order Id",
+     "name": "count_of_order_id",
+     "role": "measure",
+     "type": "integer"
+    }
+   ]
+  }
+ }
+}

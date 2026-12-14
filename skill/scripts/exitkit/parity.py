@@ -101,10 +101,12 @@ _NUMBER = re.compile(r"^(?P<neg>[-−(])?\s*(?P<cur>[^\d\s.,-]{0,3})\s*(?P<num>\
                      r"\s*(?P<unit>[kKmMbB]n?)?\s*(?P<pct>%)?\s*\)?$")
 
 
-def number(text) -> tuple[Decimal, Decimal | None] | None:
+def number(text, shown: bool = False) -> tuple[Decimal, Decimal | None] | None:
     """A cell -> (value, half of the last digit shown, or None when exact).
     None when the cell is not a number. Display formatting is undone:
-    currency signs, thousands separators, %, K, M and B."""
+    currency signs, thousands separators, %, K, M and B. shown: the cell is
+    from a crosstab, as Tableau displayed it, so even a plain "46.33" is a
+    value rounded to two places."""
     if text is None:
         return None
     s = str(text).strip()
@@ -115,8 +117,13 @@ def number(text) -> tuple[Decimal, Decimal | None] | None:
     except InvalidOperation:
         plain = None
     if plain is not None:
-        # A plain number is exact. NaN and Infinity are not numbers to compare.
-        return (plain, None) if plain.is_finite() else None
+        # NaN and Infinity are not numbers to compare.
+        if not plain.is_finite():
+            return None
+        if not shown:
+            return plain, None
+        places = max(-plain.as_tuple().exponent, 0)
+        return plain, Decimal(5) * Decimal(10) ** -(places + 1)
     m = _NUMBER.match(s)
     if not m:
         return None
@@ -190,7 +197,7 @@ def _close(ours: Decimal, theirs: Decimal) -> bool:
     return abs(ours - theirs) <= TOLERANCE * big
 
 
-def compare(columns: list, ours: tuple, theirs: tuple) -> dict:
+def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> dict:
     """columns: the query's columns ({name, label, role, type}). ours and
     theirs: (header, rows). Returns {outcome, rows, mismatches, ...}."""
     o_header, o_rows = ours
@@ -223,7 +230,7 @@ def compare(columns: list, ours: tuple, theirs: tuple) -> dict:
     for k in sorted(set(mine) & set(tableau), key=_sort_key):
         for i in meas:
             a, b = mine[k][i], tableau[k][where[i]]
-            na, nb = number(a), number(b)
+            na, nb = number(a), number(b, shown)
             if na is None and nb is None:
                 if text(a) != text(b):
                     bad.append(_miss(k, columns[i], a, b))
@@ -284,6 +291,6 @@ def check(columns: list, ours_answer: dict, truth: dict) -> dict:
             theirs = read_answer(truth.get("answer"))
         else:
             raise NotReadable("Tableau's numbers of an unknown kind")
-        return base | compare(columns, ours, theirs)
+        return base | compare(columns, ours, theirs, shown=truth.get("kind") == "export")
     except NotReadable as e:
         return base | {"outcome": NOT_READABLE, "detail": str(e), "mismatches": []}

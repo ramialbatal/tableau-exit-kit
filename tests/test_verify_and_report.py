@@ -277,3 +277,17 @@ def test_tableau_numbers_from_a_file(tmp_path):
     from exitkit.errors import StopError
     with pytest.raises(StopError):
         verify_cli._tableau(tmp_path / "bad.json")
+
+
+def test_a_crosstab_number_is_compared_to_the_places_it_shows():
+    cols = [{"name": "c", "label": "Category", "role": "dimension", "type": "string"},
+            {"name": "v", "label": "Value", "role": "measure", "type": "real"}]
+    ours = {"schema": {"fields": [{"name": "c"}, {"name": "v"}]}, "jobComplete": True, "totalRows": "1",
+            "rows": [{"f": [{"v": "A"}, {"v": "46.333333333333336"}]}]}
+    shown = parity.check(cols, ours, export("Category,Value\nA,46.33\n"))
+    assert shown["outcome"] == parity.AS_DISPLAYED
+    # Tableau's own query answer is not rounded for display: 46.33 is a difference there.
+    raw = {"schema": {"fields": [{"name": "Category"}, {"name": "Value"}]}, "jobComplete": True,
+           "totalRows": "1", "rows": [{"f": [{"v": "A"}, {"v": "46.33"}]}]}
+    assert parity.check(cols, ours, {"kind": "answer", "answer": raw})["outcome"] == parity.FAILED
+    assert parity.check(cols, ours, export("Category,Value\nA,46.34\n"))["outcome"] == parity.FAILED
