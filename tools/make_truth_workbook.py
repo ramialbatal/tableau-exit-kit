@@ -113,6 +113,16 @@ def datasources(project: str) -> str:
         + column("sales", "real", "measure", "Sales")
         + "</datasource>")
 
+    ties = (
+        f"<datasource caption='Truth ties' inline='true' name='federated.ties01' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.ties01', project, 'demo')}"
+        f"</named-connections><relation connection='bigquery.ties01' name='ties' "
+        f"table='{table('demo', 'ties')}' type='table' />"
+        f"{metadata([('ties', 'name', 'string'), ('ties', 'value', 'real')])}</connection>"
+        + column("name", "string", "dimension", "Name")
+        + column("value", "real", "measure", "Value")
+        + "</datasource>")
+
     params = (
         "<datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>"
         "<aliases enabled='yes' />"
@@ -121,7 +131,7 @@ def datasources(project: str) -> str:
         "<calculation class='tableau' formula='500' /><range granularity='50' max='1000' min='100' />"
         "</column></datasource>")
     return ("<datasources>" + params + demo + joined("federated.inner1", "inner", "Truth inner join")
-            + joined("federated.left01", "left", "Truth left join") + sales + "</datasources>")
+            + joined("federated.left01", "left", "Truth left join") + sales + ties + "</datasources>")
 
 
 def instance(column_name: str, derivation: str, name: str, typ: str) -> str:
@@ -197,6 +207,27 @@ def worksheets() -> list:
         worksheet("T7 Left join", L, "Truth left join", seg + sales,
                   f"[{L}].[none:segment:nk]", f"[{L}].[sum:sales:qk]"),
     ]
+    # Ties at a Top N edge, and how Tableau writes a value with # or \ in a
+    # filter (the SQL it sends shows the value it means).
+    X = "federated.ties01"
+    name = column("name", "string", "dimension", "Name") + instance("name", "None", "none:name:nk", "nominal")
+    val = column("value", "real", "measure", "Value") + instance("value", "Sum", "sum:value:qk", "quantitative")
+    sheets += [
+        worksheet("T8 Top 1 with a tie", X, "Truth ties", name + val,
+                  f"[{X}].[none:name:nk]", f"[{X}].[sum:value:qk]",
+                  f"<filter class='categorical' column='[{X}].[none:name:nk]'>"
+                  f"<groupfilter count='1' end='top' function='end' units='records' user:ui-marker='end' "
+                  f"user:ui-top-by-field='true'><groupfilter direction='DESC' expression='SUM([value])' "
+                  f"function='order' user:ui-marker='order'><groupfilter function='level-members' "
+                  f"level='[none:name:nk]' /></groupfilter></groupfilter></filter>"),
+        worksheet("T9 Filter value with #", X, "Truth ties", name + val,
+                  f"[{X}].[none:name:nk]", f"[{X}].[sum:value:qk]",
+                  include(X, "none:name:nk", [f"{Q}P\\#1{Q}"])),
+        worksheet("T10 Filter value with backslash", X, "Truth ties", name + val,
+                  f"[{X}].[none:name:nk]", f"[{X}].[sum:value:qk]",
+                  include(X, "none:name:nk", [f"{Q}x\\\\y{Q}"])),
+    ]
+
     # The demo dashboard's charts, on the demo sales table.
     d = lambda c, k, r="dimension", cap=None, f=None: column(c, k, r, cap, f)
     sheets += [
@@ -251,12 +282,136 @@ def workbook(project: str) -> str:
             + f"<windows source-height='30'>{windows}</windows></workbook>\n")
 
 
+# --------------------------------------------------------------------------
+# The second workbook: relationships and table calculations. Kept apart so
+# that, if Tableau refuses its newer XML, the first workbook still opens.
+# Table calculations are worked out by Tableau itself, not by BigQuery, so
+# these sheets are small text tables whose numbers can be read off the screen.
+# --------------------------------------------------------------------------
+
+OBJ = "__tableau_internal_object_id__"
+OID_ORDERS = "orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4"
+OID_CUSTOMERS = "customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9"
+
+
+def relationship_datasource(project: str) -> str:
+    table = lambda t: f"[{project}.demo].[{t}]"
+    conn = "bigquery.rel001"
+    rel = lambda t: f"<relation connection='{conn}' name='{t}' table='{table(t)}' type='table' />"
+    records = []
+    for tbl, name, kind in ORDERS_COLS + CUSTOMER_COLS:
+        oid = OID_ORDERS if tbl == "orders" else OID_CUSTOMERS
+        records.append(
+            "<metadata-record class='column'>"
+            f"<remote-name>{name}</remote-name><remote-type>{REMOTE_TYPE[kind]}</remote-type>"
+            f"<local-name>[{name}]</local-name><parent-name>[{tbl}]</parent-name>"
+            f"<remote-alias>{name}</remote-alias><local-type>{kind}</local-type>"
+            f"<aggregation>{'Sum' if kind in ('integer', 'real') else 'Count'}</aggregation>"
+            "<contains-null>true</contains-null>"
+            f"<_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[{oid}]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>"
+            "</metadata-record>")
+    obj = lambda oid, cap, t: (f"<object caption='{cap}' id='{oid}'><properties context=''>{rel(t)}"
+                               "</properties></object>")
+    return (
+        "<datasource caption='Truth relationship' inline='true' name='federated.rel001' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection(conn, project, 'demo')}</named-connections>"
+        f"<_.fcp.ObjectModelEncapsulateLegacy.false...relation type='collection'>{rel('orders')}{rel('customers')}"
+        "</_.fcp.ObjectModelEncapsulateLegacy.false...relation>"
+        f"<_.fcp.ObjectModelEncapsulateLegacy.true...relation type='collection'>{rel('orders')}{rel('customers')}"
+        "</_.fcp.ObjectModelEncapsulateLegacy.true...relation>"
+        f"<metadata-records>{''.join(records)}</metadata-records></connection>"
+        f"<_.fcp.ObjectModelTableType.true...column caption='customers' datatype='table' "
+        f"name='[{OBJ}].[{OID_CUSTOMERS}]' role='measure' type='quantitative' />"
+        f"<_.fcp.ObjectModelTableType.true...column caption='orders' datatype='table' "
+        f"name='[{OBJ}].[{OID_ORDERS}]' role='measure' type='quantitative' />"
+        + column("sales", "real", "measure", "Sales") + column("segment", "string", "dimension", "Segment")
+        + "<_.fcp.ObjectModelEncapsulateLegacy.true...object-graph><objects>"
+        + obj(OID_ORDERS, "orders", "orders") + obj(OID_CUSTOMERS, "customers", "customers")
+        + "</objects><relationships><relationship><expression op='='>"
+          "<expression op='[customer_id]' /><expression op='[id]' /></expression>"
+        f"<first-end-point object-id='{OID_ORDERS}' /><second-end-point object-id='{OID_CUSTOMERS}' />"
+          "</relationship></relationships></_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>"
+        "</datasource>")
+
+
+def text_sheet(name: str, ds: str, caption: str, deps: str, rows: str, texts: list, cols: str = "") -> str:
+    enc = "".join(f"<text column='[{ds}].[{t}]' />" for t in texts)
+    return worksheet(name, ds, caption, deps, rows, cols, mark="Text").replace(
+        "<mark class='Text' /></pane>", f"<mark class='Text' /><encodings>{enc}</encodings></pane>")
+
+
+def worksheets_two() -> list:
+    R, T = "federated.rel001", "federated.truth01"
+    seg = column("segment", "string", "dimension", "Segment") + instance("segment", "None", "none:segment:nk", "nominal")
+    sales = column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative")
+    cust = (f"<_.fcp.ObjectModelTableType.true...column caption='customers' datatype='table' "
+            f"name='[{OBJ}].[{OID_CUSTOMERS}]' role='measure' type='quantitative' />"
+            f"<column-instance column='[{OBJ}].[{OID_CUSTOMERS}]' derivation='Count' "
+            f"name='[{OBJ}].[cnt:{OID_CUSTOMERS}:qk]' pivot='key' type='quantitative' />")
+    cat = column("category", "string", "dimension", "Category") + instance("category", "None", "none:category:nk", "nominal")
+    reg = column("region", "string", "dimension", "Region") + instance("region", "None", "none:region:nk", "nominal")
+    base_sales = column("sales", "real", "measure", "Sales")
+
+    def calc_instance(name, derivation, typ, inner):
+        return (f"<column-instance column='[sales]' derivation='Sum' name='[{name}]' pivot='key' "
+                f"type='quantitative'>{inner}</column-instance>")
+
+    pct_rows = calc_instance("pcto:sum:sales:qk", "Sum", "q", "<table-calc ordering-type='Rows' type='PctTotal' />")
+    pct_cols = calc_instance("pcto:sum:sales:qk", "Sum", "q", "<table-calc ordering-type='Columns' type='PctTotal' />")
+    running = calc_instance("cum:sum:sales:qk", "Sum", "q",
+                            "<table-calc aggregation='Sum' ordering-type='Rows' type='CumTotal' />")
+    rank = (column("Calculation_rank", "integer", "measure", "Sales rank", "RANK(SUM([sales]))")
+            + "<column-instance column='[Calculation_rank]' derivation='User' name='[usr:Calculation_rank:qk]' "
+              "pivot='key' type='quantitative'><table-calc ordering-type='Rows' /></column-instance>")
+    sum_inst = instance("sales", "Sum", "sum:sales:qk", "quantitative")
+    return [
+        text_sheet("R1 Sales by segment (relationship)", R, "Truth relationship", seg + sales,
+                   f"[{R}].[none:segment:nk]", ["sum:sales:qk"]),
+        text_sheet("R2 Customers by segment (relationship)", R, "Truth relationship", seg + cust,
+                   f"[{R}].[none:segment:nk]", [f"{OBJ}].[cnt:{OID_CUSTOMERS}:qk"]),
+        text_sheet("R3 Sales and customers by segment", R, "Truth relationship", seg + sales + cust,
+                   f"[{R}].[none:segment:nk]", ["sum:sales:qk", f"{OBJ}].[cnt:{OID_CUSTOMERS}:qk"]),
+        text_sheet("C1 Percent of total, down", T, "Truth orders", cat + base_sales + sum_inst + pct_rows,
+                   f"[{T}].[none:category:nk]", ["sum:sales:qk", "pcto:sum:sales:qk"]),
+        text_sheet("C2 Percent of total, across", T, "Truth orders", cat + base_sales + sum_inst + pct_cols,
+                   f"[{T}].[none:category:nk]", ["sum:sales:qk", "pcto:sum:sales:qk"]),
+        text_sheet("C3 Running total", T, "Truth orders", reg + base_sales + sum_inst + running,
+                   f"[{T}].[none:region:nk]", ["sum:sales:qk", "cum:sum:sales:qk"]),
+        text_sheet("C4 Rank", T, "Truth orders", reg + base_sales + sum_inst + rank,
+                   f"[{T}].[none:region:nk]", ["sum:sales:qk", "usr:Calculation_rank:qk"]),
+    ]
+
+
+def workbook_two(project: str) -> str:
+    sheets = worksheets_two()
+    names = [s.split("name=", 1)[1].split(">", 1)[0] for s in sheets]
+    windows = "".join(f"<window class='worksheet' name={n} />" for n in names)
+    truth_orders = datasources(project).split("<datasource caption='Truth orders'")[1].split("</datasource>")[0]
+    return ("<?xml version='1.0' encoding='utf-8' ?>\n"
+            "<!-- Truth workbook 2 for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
+            "<workbook original-version='18.1' source-build='2024.2.0 (20242.24.0613.1930)' "
+            "source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>"
+            "<document-format-change-manifest>"
+            "<_.fcp.ObjectModelEncapsulateLegacy.true...ObjectModelEncapsulateLegacy />"
+            "<_.fcp.ObjectModelTableType.true...ObjectModelTableType />"
+            "<_.fcp.SchemaViewerObjectModel.true...SchemaViewerObjectModel />"
+            "</document-format-change-manifest>"
+            "<preferences><preference name='ui.shelf.height' value='26' /></preferences>"
+            "<datasources>" + relationship_datasource(project)
+            + "<datasource caption='Truth orders'" + truth_orders + "</datasource></datasources>"
+            + "<worksheets>" + "".join(sheets) + "</worksheets>"
+            + f"<windows source-height='30'>{windows}</windows></workbook>\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--project", required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--second", action="store_true",
+                    help="write the second workbook: relationships and table calculations")
     args = ap.parse_args()
-    args.out.write_text(workbook(args.project), encoding="utf-8")
+    args.out.write_text(workbook_two(args.project) if args.second else workbook(args.project),
+                        encoding="utf-8")
     print(args.out)
 
 
