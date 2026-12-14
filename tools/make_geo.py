@@ -95,7 +95,7 @@ def _centre(geometry) -> list:
     polys = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
 
     def area(ring):
-        return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]))) / 2
+        return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1], strict=True))) / 2
 
     ring = max((p[0] for p in polys), key=area)
     xs, ys = [p[0] for p in ring[:-1]], [p[1] for p in ring[:-1]]
