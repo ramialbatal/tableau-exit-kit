@@ -266,13 +266,13 @@ def test_geometry_is_a_map(tmp_path):
     assert ws["blocking"] == ["TEK-F024"]
 
 
-def test_filter_that_moves_to_the_latest_value_blocks(tmp_path):
+def test_filter_that_moves_to_the_latest_value(tmp_path):
     flt = ("<filter class='categorical' column='[ds].[none:a:nk]'>"
            "<groupfilter function='member' level='[none:a:nk]' member='&quot;x&quot;' "
            "user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'/>"
            "<preset type='last-values'/></filter>")
     _, ws = book(tmp_path, view_extra=flt)
-    assert ws["blocking"] == ["TEK-F021"]
+    assert ws["parse_status"] == "ok" and ws["filters"][0]["latest"] is True
 
 
 def test_filter_values_drop_tableau_escapes():

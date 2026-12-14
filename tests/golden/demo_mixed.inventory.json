@@ -161,6 +161,7 @@
                 "value": "Consumer"
               }
             ],
+            "ranges": [],
             "ui": {}
           }
         ]
@@ -957,6 +958,7 @@
               "value": true
             }
           ],
+          "ranges": [],
           "ui": {}
         }
       ],

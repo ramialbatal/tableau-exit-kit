@@ -326,16 +326,30 @@ class Worksheet:
         where = "total" if r["role"] == "measure" else "row"
         x = r["sql"]
         if f["kind"] in ("include", "exclude"):
+            if f.get("latest"):
+                # "Latest value on open": the newest value, not the saved one.
+                if where != "row":
+                    raise NotCompiled("TEK-T103", "a latest-value filter on a total")
+                return ("__latest__", x), where
             values, null = self._members(f["members"], r["type"])
-            inside = f"{x} IN ({', '.join(values)})" if values else None
+            inside = [f"{x} IN ({', '.join(values)})"] if values else []
+            for rg in f.get("ranges", []):
+                ends = []
+                if rg.get("from"):
+                    ends.append(f"{x} >= {self._literal(rg['from'], r['type'])}")
+                if rg.get("to"):
+                    ends.append(f"{x} <= {self._literal(rg['to'], r['type'])}")
+                inside.append(" AND ".join(ends))
+            any_of = (inside[0] if len(inside) == 1 else " OR ".join(f"({c})" for c in inside)) \
+                if inside else None
             if f["kind"] == "include":
-                parts = ([inside] if inside else []) + ([f"{x} IS NULL"] if null else [])
+                parts = ([any_of] if any_of else []) + ([f"{x} IS NULL"] if null else [])
                 return (" OR ".join(parts) if parts else "FALSE"), where
             # Tableau keeps NULL rows when other values are excluded (DESIGN.md 7.3).
-            if inside and null:
-                return f"{x} IS NOT NULL AND NOT ({inside})", where
-            if inside:
-                return f"{x} IS NULL OR NOT ({inside})", where
+            if any_of and null:
+                return f"{x} IS NOT NULL AND NOT ({any_of})", where
+            if any_of:
+                return f"{x} IS NULL OR NOT ({any_of})", where
             return (f"{x} IS NOT NULL" if null else None), where
         if f["kind"] == "range":
             inc = f.get("included_values") or "in-range"
@@ -357,6 +371,28 @@ class Worksheet:
                 cond = f"{x} IS NULL OR ({cond})"
             return cond, where
         raise NotCompiled("TEK-T103", f"filter kind {f['kind']}")
+
+    def _condition(self, f: dict, origin: str) -> str | None:
+        """A Condition filter: keep the field's values for which a formula
+        holds. A formula on totals is a step like Top N; a row formula on the
+        field alone is an ordinary condition. Returns that condition, or None
+        when a step was added."""
+        if f.get("context") or origin in ("data source", "extract"):
+            raise NotCompiled("TEK-T103", "a condition filter in context or on the data source")
+        key = self.resolve(f["field"])
+        by_entry = self._entry(f["by"]["name"])
+        by_sql = self._row_sql(by_entry)
+        if key["role"] != "dimension" or "`__fx" in key["sql"] or "`__fx" in by_sql:
+            raise NotCompiled("TEK-T103", "a condition filter this version does not migrate")
+        if not by_entry["aggregate"]:
+            own = self._entry(self.instances.get((f["field"]["datasource"], f["field"]["name"]), {})
+                              .get("column") or split_instance(f["field"]["name"])[1])
+            if not set(by_entry["fields"]) <= set(own["fields"]):
+                raise NotCompiled("TEK-T103", "a condition on fields other than its own")
+            return f"COALESCE({by_sql}, FALSE)"
+        self.top_steps.append({"name": f"__top{len(self.top_steps) + 1}", "key": key["sql"],
+                               "having": by_sql})
+        return None
 
     def _top(self, f: dict, origin: str) -> None:
         """A Top N filter: worked out after context filters and before the
@@ -424,7 +460,7 @@ class Worksheet:
                             "label": r["label"]})
 
         # Filters, each at its place in Tableau's order.
-        base, rows, totals, filters = [], [], [], []
+        base, rows, totals, filters, latest = [], [], [], [], []
         sources = (
             [("data source", f) for f in self.ds["filters"]]
             + [("extract", f) for f in ((self.ds.get("extract") or {}).get("filters") or [])]
@@ -434,6 +470,15 @@ class Worksheet:
         for origin, f in sources:
             if (f.get("field") or {}).get("name") == ":Measure Names":
                 continue                # which measures to show, read above
+            if f["kind"] == "condition":
+                cond = self._condition(f, origin)
+                ref = f.get("field") or {}
+                filters.append({"field": ref.get("name"), "kind": "condition", "origin": origin,
+                                "step": "top" if cond is None else "where", "applied": True,
+                                "control": (ref.get("datasource"), ref.get("name")) in self.controls})
+                if cond is not None:
+                    rows.append(cond)
+                continue
             if f["kind"] == "top":
                 self._top(f, origin)
                 ref = f.get("field") or {}
@@ -456,6 +501,9 @@ class Worksheet:
             filters.append({"field": ref.get("name"), "kind": f["kind"], "origin": origin,
                             "step": step, "applied": cond is not None,
                             "control": (ref.get("datasource"), ref.get("name")) in self.controls})
+            if isinstance(cond, tuple):
+                latest.append((step, cond[1]))
+                continue
             if cond is not None:
                 (base if step == "base" else rows if step == "where" else totals).append(cond)
 
@@ -469,6 +517,11 @@ class Worksheet:
         def where_clause(conds: list) -> str:
             return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in conds)) if conds else ""
 
+        for step, x in latest:
+            # The newest value among the rows the earlier filters keep.
+            cond = f"{x} = (SELECT MAX({x}) FROM {src}{where_clause(base)})"
+            (base if step == "base" else rows).append(cond)
+
         ctes = []
         for step in self.fixed_steps:
             sel = [f"{d} AS `{step['name']}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
@@ -479,7 +532,12 @@ class Worksheet:
                         f"{where_clause(base)}{group}\n)")
 
         for step in self.top_steps:
-            nm, order = step["name"], "DESC" if step["desc"] else "ASC"
+            nm = step["name"]
+            if "having" in step:
+                ctes.append(f"`{nm}` AS (\nSELECT {step['key']} AS `{nm}_k`\nFROM {src}"
+                            f"{where_clause(base)}\nGROUP BY 1\nHAVING COALESCE({step['having']}, FALSE)\n)")
+                continue
+            order = "DESC" if step["desc"] else "ASC"
             ctes.append(
                 f"`{nm}` AS (\nSELECT `{nm}_k` FROM (\n"
                 f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {order} NULLS LAST, `{nm}_k`) AS `{nm}_r`\n"

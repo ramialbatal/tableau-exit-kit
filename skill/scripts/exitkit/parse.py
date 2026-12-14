@@ -726,6 +726,11 @@ class Parser:
         f = {"class": cls, "column": a.get("column"), "field": field_ref(a.get("column")),
              "context": a.get("context") == "true", "group": a.get("filter-group"),
              "ui": ui, "kind": "unsupported"}
+        if (f["field"] or {}).get("name", "").startswith("Action ("):
+            # A field Tableau made for a dashboard action: set by a click.
+            self.flag("TEK-N010", scope, p)
+            f["kind"] = "action"
+            return f
         if cls == "categorical":
             roots = []
 
@@ -733,8 +738,8 @@ class Parser:
                 kind = self.take(ps, {"type"}, scope, p + "/preset").get("type")
                 if kind == "last-values":
                     # The saved value is replaced by the latest one when the
-                    # workbook opens, so the saved value is not what users see.
-                    self.flag("TEK-F021", scope, p, "filter moves to the latest value")
+                    # workbook opens: the query keeps the latest value instead.
+                    f["latest"] = True
                 else:
                     self.flag("TEK-F002", scope, p, f"preset@type={kind}")
 
@@ -811,25 +816,44 @@ class Parser:
             m = member(a.get("member"))
             if m["type"] == "unknown":
                 self.flag("TEK-F021", scope, p, "a filter value in a form not understood")
-            return {"kind": "include", "members": [m]}
+            return {"kind": "include", "members": [m], "ranges": []}
+        if fn == "range" and not children:
+            # Values from one to another, both kept, on a discrete field.
+            lo, hi = member(a.get("from")) if "from" in a else None, member(a.get("to")) if "to" in a else None
+            if (lo and lo["type"] == "unknown") or (hi and hi["type"] == "unknown") or not (lo or hi):
+                self.flag("TEK-F021", scope, p, "a range in a form not understood")
+                return {"kind": "unsupported", "function": fn}
+            return {"kind": "include", "members": [], "ranges": [{"from": lo, "to": hi}]}
+        if fn == "empty-level" and not children:
+            # The field's Null: "exclude Null" is except(all, empty-level).
+            return {"kind": "include", "members": [member("%null%")], "ranges": []}
         if fn == "level-members" and not children:
             return {"kind": "all"}
+        if fn == "crossjoin" and children and all(
+                attrs(c).get("function") == "level-members" and not kids(c) for c in children):
+            # Every value of each field, in every combination: no limit.
+            return {"kind": "all"}
+        if fn == "filter" and a.get("expression") and len(children) == 1 \
+                and self._groupfilter(children[0], scope, p).get("kind") == "all":
+            # Keep the values for which a formula holds (the Condition tab).
+            return {"kind": "condition", "expression": a["expression"]}
         if fn == "union" and children:
-            members = []
+            members, ranges = [], []
             for c in children:
                 inner = self._groupfilter(c, scope, p)
                 if inner.get("kind") != "include":
                     return {"kind": "unsupported", "function": fn}
                 members.extend(inner["members"])
+                ranges.extend(inner.get("ranges", []))
             return {"kind": "include",
-                    "members": sorted(members, key=lambda m: m["raw"])}
+                    "members": sorted(members, key=lambda m: m["raw"]), "ranges": ranges}
         if fn == "except" and len(children) == 2 \
                 and attrs(children[0]).get("function") == "level-members":
             self.take(children[0], GROUPFILTER_ATTRS, scope, p,
                       also={k for k in attrs(children[0]) if k.startswith("user:ui-")})
             inner = self._groupfilter(children[1], scope, p)
             if inner.get("kind") == "include":
-                return {"kind": "exclude", "members": inner["members"]}
+                return {"kind": "exclude", "members": inner["members"], "ranges": inner.get("ranges", [])}
             return {"kind": "unsupported", "function": fn}
         if fn == "end" and len(children) == 1 \
                 and attrs(children[0]).get("function") == "order":
@@ -1181,14 +1205,16 @@ def build_inventory(loaded, provided=()) -> dict:
         # A Top N filter ranks by an expression: it becomes a calculated
         # field of the data source, so it is translated like any other.
         for f in view["filters"] + shared_filters:
-            if f.get("kind") != "top" or not f["field"] or "by" in f:
+            if f.get("kind") not in ("top", "condition") or not f["field"] or "by" in f:
                 continue
             ds = datasources.get(f["field"]["datasource"])
             if ds is None:
                 continue
-            name = "__top_" + hashlib.sha256(f["expression"].encode()).hexdigest()[:12]
+            top = f["kind"] == "top"
+            name = ("__top_" if top else "__cond_") + hashlib.sha256(f["expression"].encode()).hexdigest()[:12]
             if not any(c["name"] == name for c in ds["columns"]):
-                col = {"name": name, "caption": "Top N order", "datatype": "real", "role": "measure",
+                col = {"name": name, "caption": "Top N order" if top else "Filter condition",
+                       "datatype": "real" if top else "boolean", "role": "measure",
                        "type": "quantitative", "aggregation": None, "default_format": None,
                        "hidden": True, "semantic_role": None, "auto_column": None,
                        "formula": f["expression"], "functions": [], "references": [], "lod": [],
@@ -1201,7 +1227,7 @@ def build_inventory(loaded, provided=()) -> dict:
         refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
         refs += [e["field"] for pane in ws["panes"] for e in pane["encodings"] if e["field"]]
         for f in view["filters"] + shared_filters:
-            if f.get("kind") == "top":
+            if f.get("kind") in ("top", "condition"):
                 if f.get("by"):
                     refs.append(f["by"])
                 if f.get("count_parameter"):

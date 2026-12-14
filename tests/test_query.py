@@ -465,3 +465,77 @@ def test_top_n_by_a_parameter(tmp_path):
     assert w["status"] == "compiled", w["reason"]
     assert "{{parameter_1}}" in w["sql"] and w["parameters"] == ["parameter_1"]
     assert run(w["sql"].replace("{{parameter_1}}", "1")) == [("West", 105.0)]
+
+
+# --- more filter kinds ----------------------------------------------------------------
+
+def test_range_of_values(tmp_path):
+    """Regions from "East" to "Q", both kept: East and O'Neil (alphabetical). NULL is out."""
+    flt = ("<filter class='categorical' column='[ds].[none:region:nk]'>"
+           "<groupfilter from='&quot;East&quot;' function='range' level='[none:region:nk]' to='&quot;Q&quot;'/></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", filters=flt)
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == [("East", 27.0), ("O'Neil, \"x\"", 0.0)]
+
+
+def test_exclude_null(tmp_path):
+    flt = ("<filter class='categorical' column='[ds].[none:region:nk]'>"
+           "<groupfilter function='except'><groupfilter function='level-members' level='[none:region:nk]'/>"
+           "<groupfilter function='empty-level' member='[none:region:nk]'/></groupfilter></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", filters=flt)
+    assert w["status"] == "compiled", w["reason"]
+    assert None not in [r[0] for r in run(w["sql"])] and len(run(w["sql"])) == 3
+
+
+def condition(field, expression):
+    return (f"<filter class='categorical' column='[ds].[{field}]'>"
+            f"<groupfilter expression='{expression}' function='filter' user:ui-marker='filter-by'>"
+            f"<groupfilter function='level-members' level='[{field}]'/></groupfilter></filter>")
+
+
+def test_condition_on_a_total(tmp_path):
+    """Regions whose SUM(sales) > 50: West 105 and NULL 57. Worked out before
+    the other filters, like Top N: excluding West afterwards leaves NULL."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=condition("none:region:nk", "SUM([sales]) &gt; 50"))
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == [("West", 105.0), (None, 57.0)]
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=condition("none:region:nk", "SUM([sales]) &gt; 50")
+                        + categorical("none:region:nk", [f"{Q}West{Q}"], exclude=True))
+    assert run(w["sql"]) == [(None, 57.0)]
+
+
+def test_condition_on_the_field_itself(tmp_path):
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=condition("none:region:nk", "[region] = &quot;East&quot;"))
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [("East", 27.0)]
+
+
+def test_latest_value(tmp_path):
+    """The latest region in sort order is West, whatever value was saved."""
+    flt = ("<filter class='categorical' column='[ds].[none:region:nk]'>"
+           "<groupfilter function='member' level='[none:region:nk]' member='&quot;East&quot;'/>"
+           "<preset type='last-values'/></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", filters=flt)
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [("West", 105.0)]
+
+
+def test_crossjoin_of_everything_and_action_fields_do_not_filter(tmp_path):
+    flt = ("<filter class='categorical' column='[ds].[none:region:nk]'>"
+           "<groupfilter function='crossjoin'><groupfilter function='level-members' level='[none:region:nk]'/>"
+           "<groupfilter function='level-members' level='[none:category:nk]'/></groupfilter></filter>"
+           "<filter class='categorical' column='[ds].[Action (region,category)]'>"
+           "<groupfilter function='crossjoin'><groupfilter function='member' level='[region]' member='&quot;x&quot;'/>"
+           "</groupfilter></filter>")
+    group = ("<group caption='Action (region,category)' hidden='true' name='[Action (region,category)]' "
+             "name-style='unqualified' user:auto-column='sheet_link'><groupfilter function='crossjoin'>"
+             "<groupfilter function='level-members' level='[region]'/>"
+             "<groupfilter function='level-members' level='[category]'/></groupfilter></group>")
+    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
+                          filters=flt, ds_extra=group)
+    assert w["status"] == "compiled", (w["reason"], inv["worksheets"][0]["blocking"])
+    assert "TEK-N010" in inv["worksheets"][0]["notes"]
+    assert run(w["sql"]) == [("A", 114.0), ("B", 75.0)]
