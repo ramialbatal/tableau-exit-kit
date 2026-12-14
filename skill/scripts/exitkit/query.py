@@ -206,15 +206,15 @@ class Worksheet:
             f = local.get(m.group(1))
             if f is None:
                 raise BugError("TEK-B002", "a FIXED step missing from the catalogue")
-            if f.get("kind") == "top":
-                # A Top N set: in when its value is one of the top N.
-                key = ("set", f["key"], f["by"], f["n"], f["highest_first"])
+            if f.get("kind") in ("top", "condition"):
+                # A Top N set: in when its value is one of the top N. A
+                # condition set: in when the condition holds for its value.
+                key = ("set", tuple(sorted((k, str(v)) for k, v in f.items() if k != "id")))
                 step = self.fixed.get(key)
                 if step is None:
                     step = f"__set{len(self.set_steps) + 1}"
                     self.fixed[key] = step
-                    self.set_steps.append({"name": step, "key": f["key"], "by": f["by"],
-                                           "n": f["n"], "desc": f["highest_first"]})
+                    self.set_steps.append(dict(f, name=step))
                 return f"COALESCE(`{step}`.`{step}_in`, FALSE)"
             key = (tuple(f["dimensions"]), f["expression"])
             step = self.fixed.get(key)
@@ -626,6 +626,14 @@ class Worksheet:
                 continue
             expanded.append(ref)
         refs = expanded
+        if ws.get("measure_values") and not any((r or {}).get("name") == "Multiple Values" for r in refs):
+            # A Measure Names filter with the measures on the shelves: the
+            # measures it does not list are hidden in Tableau, so left out.
+            listed = {(m["datasource"], m["name"]) for m in ws["measure_values"]}
+            on_axes = {(r["datasource"], r["name"]) for r in ws["rows"]["fields"] + ws["cols"]["fields"] if r}
+            refs = [r for r in refs if not r or (r.get("datasource"), r.get("name")) not in on_axes
+                    or (r.get("datasource"), r.get("name")) in listed
+                    or self.resolve(r)["role"] != "measure"]
         seen, shown = set(), []
         for ref in refs:
             key = (ref.get("datasource"), ref.get("name")) if ref else None
@@ -746,9 +754,14 @@ class Worksheet:
 
         for step in self.set_steps:
             nm = step["name"]
+            if step["kind"] == "condition":
+                keep = base + ([f"{step['key']} IS NOT NULL"] if step["null_out"] else [])
+                ctes.append(f"`{nm}` AS (\nSELECT {step['key']} AS `{nm}_k`, TRUE AS `{nm}_in`\nFROM {src}"
+                            f"{where_clause(keep)}\nGROUP BY 1\nHAVING COALESCE({step['condition']}, FALSE)\n)")
+                continue
             ctes.append(
                 f"`{nm}` AS (\nSELECT `{nm}_k`, TRUE AS `{nm}_in` FROM (\n"
-                f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {'DESC' if step['desc'] else 'ASC'} "
+                f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {'DESC' if step['highest_first'] else 'ASC'} "
                 f"NULLS LAST, `{nm}_k`) AS `{nm}_r`\n"
                 f"FROM (\nSELECT {step['key']} AS `{nm}_k`, {step['by']} AS `{nm}_v`\nFROM {src}"
                 f"{where_clause(base)}\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")

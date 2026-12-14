@@ -640,9 +640,30 @@ class Parser:
         roots = [c for t, c in kids(g) if t == "groupfilter"]
         if len(roots) != 1 or any(t != "groupfilter" for t, _ in kids(g)):
             return None
-        levels = {attrs(e).get("level") for e in roots[0].iter() if attrs(e).get("level")}
-        fns = {attrs(e).get("function") for e in roots[0].iter()}
+        root = roots[0]
+        levels = {attrs(e).get("level") for e in root.iter() if attrs(e).get("level")}
+        fns = {attrs(e).get("function") for e in root.iter()}
         field = levels.pop() if len(levels) == 1 else None
+        top_fn = attrs(root).get("function")
+        if top_fn in ("union", "intersection", "except") and fns <= {top_fn, "reference"}:
+            # A set made of other sets: in A or B, in A and B, in A and not B.
+            refs = [attrs(c).get("field") for t, c in kids(root) if t == "groupfilter"]
+            if len(refs) < 2 or not all(r and r.startswith("[") for r in refs) \
+                    or (top_fn == "except" and len(refs) != 2):
+                return None
+            joiner = {"union": " OR ", "intersection": " AND "}.get(top_fn)
+            return joiner.join(refs) if joiner else f"{refs[0]} AND NOT {refs[1]}"
+        if top_fn == "filter" and field and attrs(root).get("expression"):
+            # A set by a condition on a total: the values for which it holds.
+            inner = [c for t, c in kids(root) if t == "groupfilter"]
+            if len(inner) != 1:
+                return None
+            rule = self._groupfilter(inner[0], scope, p)
+            null_out = rule.get("kind") == "exclude" and not rule.get("ranges") \
+                and [m["type"] for m in rule.get("members", [])] == ["null"]
+            if rule.get("kind") != "all" and not null_out:
+                return None
+            return f"__CONDSET({field}, {attrs(root)['expression']}, {1 if null_out else 0})"
         if fns <= {"end", "order", "level-members"} and field:
             # A Top N set: the top values of the field by an expression,
             # worked out after context filters, as a Top N filter is.
@@ -1476,7 +1497,9 @@ def build_inventory(loaded, provided=()) -> dict:
         # nothing to the query, unless a Measure Names filter hides some of
         # them, which this version does not migrate.
         values_used = any(r and r["name"] == "Multiple Values" for r in refs)
-        names_ok = measure_values is not None if values_used else not names_filter
+        # Without Measure Values, a Measure Names filter that lists the
+        # measures to show hides the others on the shelves (stage 4 drops them).
+        names_ok = measure_values is not None if (values_used or names_filter) else True
         fields, params = set(), set()
         for ref in refs:
             if ref["name"] in MEASURE_NAMES_FIELDS:

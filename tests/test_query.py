@@ -717,12 +717,16 @@ def test_measure_names_on_colour_with_the_measures_on_the_shelves(tmp_path):
     assert run(w["sql"]) == [(114.0, 5, "A"), (75.0, 3, "B")]
 
 
-def test_measure_names_with_a_filter_that_hides_a_measure_stays_blocked(tmp_path):
-    inv, _ = compile_book(tmp_path, rows="([ds].[sum:sales:qk] + [ds].[cnt:order_id:qk])",
+def test_a_measure_names_filter_hides_a_measure_on_the_shelves(tmp_path):
+    """Sales and the order count on rows; the Measure Names filter keeps sales only."""
+    inv, w = compile_book(tmp_path, rows="([ds].[sum:sales:qk] + [ds].[cnt:order_id:qk])",
                           cols="[ds].[none:category:nk]", instances=MV_INSTANCES,
                           filters=measure_names_filter("sum:sales:qk"),
                           pane="<mark class='Automatic'/><encodings><color column='[ds].[:Measure Names]'/></encodings>")
-    assert "TEK-F023" in inv["worksheets"][0]["blocking"]
+    assert inv["worksheets"][0]["blocking"] == []
+    assert w["status"] == "compiled", w["reason"]
+    assert [c["field"] for c in w["columns"]] == ["sum:sales:qk", "none:category:nk"]
+    assert run(w["sql"]) == [(114.0, "A"), (75.0, "B")]
 
 
 # --- Top N among a chosen list, and combinations of values --------------------------
@@ -968,3 +972,53 @@ def test_a_filter_on_a_top_n_set_keeps_its_members(tmp_path):
     assert w["status"] == "compiled", w["reason"]
     # West (100 A, 5 B) and the Null region (7 A, 50 B).
     assert run(w["sql"]) == [("A", 107.0), ("B", 55.0)]
+
+
+# --- sets by a condition, and sets made of other sets --------------------------------
+
+def cond_set_xml(name, expression, null_out=False):
+    inner = "<groupfilter function='level-members' level='[region]'/>"
+    if null_out:
+        inner = (f"<groupfilter function='except'>{inner}"
+                 "<groupfilter function='member' level='[region]' member='%null%'/></groupfilter>")
+    return (f"<group caption='{name}' name='[{name}]' name-style='unqualified' user:ui-builder='filter-group'>"
+            f"<groupfilter expression='{expression}' function='filter' user:ui-marker='filter-by'>{inner}"
+            "</groupfilter></group>")
+
+
+def io(name):
+    return f"<column-instance column='[{name}]' derivation='InOut' name='[io:{name}:nk]' pivot='key' type='nominal'/>"
+
+
+@pytest.mark.parametrize("expression,null_out,inside", [
+    # Sales of 50 or more: West (105) and the Null region (57).
+    ("SUM([sales]) &gt;= 50.", False, {"West", None}),
+    # The same with Null left out.
+    ("SUM([sales]) &gt;= 50.", True, {"West"}),
+    # Sales at or below 0: O'Neil (0).
+    ("SUM([sales]) &lt;= 0.", False, {"O'Neil, \"x\""}),
+])
+def test_a_set_by_a_condition(tmp_path, expression, null_out, inside):
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk] / [ds].[io:S:nk]", cols="[ds].[sum:sales:qk]",
+                          ds_extra=cond_set_xml("S", expression, null_out), instances=INSTANCES + io("S"))
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F025"], inv["flags"]
+    assert w["status"] == "compiled", w["reason"]
+    assert {r[0] for r in run(w["sql"]) if r[1]} == inside
+
+
+@pytest.mark.parametrize("fn,inside", [
+    ("union", {"West", None, "O'Neil, \"x\""}),
+    ("intersection", set()),
+    ("except", {"West", None}),
+])
+def test_a_set_made_of_two_sets(tmp_path, fn, inside):
+    big = cond_set_xml("Big", "SUM([sales]) &gt;= 50.")
+    small = cond_set_xml("Small", "SUM([sales]) &lt;= 0.")
+    both = (f"<group caption='Both' name='[Both]' name-style='unqualified'><groupfilter function='{fn}'>"
+            "<groupfilter field='[Big]' function='reference'/><groupfilter field='[Small]' function='reference'/>"
+            "</groupfilter></group>")
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk] / [ds].[io:Both:nk]", cols="[ds].[sum:sales:qk]",
+                          ds_extra=big + small + both, instances=INSTANCES + io("Both"))
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F025"], inv["flags"]
+    assert w["status"] == "compiled", w["reason"]
+    assert {r[0] for r in run(w["sql"]) if r[1]} == inside

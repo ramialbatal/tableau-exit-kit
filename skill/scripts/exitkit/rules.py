@@ -393,10 +393,27 @@ class Translator:
                           "highest_first": first == 1, "type": "boolean"})
         return Sql(f"`{step}`", "boolean")
 
+    def _condset(self, node, ctx: Context) -> Sql:
+        """__CONDSET(field, condition, Null left out): a set by a condition
+        on a total, written by the parser for a set. Like FIXED, only named
+        here; stage 4 builds its step."""
+        if len(node.args) != 3 or literal_int(node.args[2]) not in (0, 1):
+            raise Untranslatable("TEK-T002", "a condition set in a form not read")
+        key, cond = self.expr(node.args[0], ctx), self.expr(node.args[1], ctx)
+        if key.agg or key.const or not cond.agg:
+            raise Untranslatable("TEK-T005", "a condition set whose condition is not on a total")
+        self._need(cond, ("boolean",), "a set's condition")
+        step = f"__fixed_{len(ctx.fixed) + 1}"
+        ctx.fixed.append({"id": step, "kind": "condition", "key": key.text, "condition": cond.text,
+                          "null_out": literal_int(node.args[2]) == 1, "type": "boolean"})
+        return Sql(f"`{step}`", "boolean")
+
     def _call(self, node, ctx: Context) -> Sql:
         name = node.name
         if name == "__TOPSET":
             return self._topset(node, ctx)
+        if name == "__CONDSET":
+            return self._condset(node, ctx)
         handler = getattr(self, "_fn_" + name.lower(), None)
         if handler is None:
             raise Untranslatable("TEK-T001", name)

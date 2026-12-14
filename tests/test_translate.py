@@ -376,3 +376,9 @@ def test_a_whole_number_parameter_stays_whole(sent, expect):
     filled = "SELECT " + sql.text.replace("{{p_int}}", sent)
     duck = sqlglot.transpile(filled, read="bigquery", write="duckdb")[0]
     assert duckdb.connect().execute(duck).fetchone()[0] == expect
+
+
+def test_a_number_with_a_trailing_dot():
+    """Tableau writes "50." in a set's condition: it is 50.0."""
+    sql, _ = tr("[n] >= 50.")
+    assert sql.text == "`n` >= 50.0" and sql.kind == "boolean"

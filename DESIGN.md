@@ -742,6 +742,24 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.11 (more sets, Measure Names filters)
+
+- A set by a condition on a total ("profit at or below 0") is a step that
+  keeps the values for which the condition holds, joined back like a Top N
+  set. "Null left out" leaves the Null value out of the set.
+- A set made of two sets (union, intersection, "minus") is OR, AND, AND NOT
+  of their memberships.
+- Numbers written with a trailing dot ("50.", as Tableau writes a set's
+  condition) are read as 50.0.
+- A Measure Names filter that lists the measures to show hides the others
+  on the rows and columns, as in Tableau.
+- Checked on BigQuery: a set made of a condition set and another with Null
+  left out gives exactly the local answer.
+- The large set goes to 55.3% of worksheets (51 whole workbooks), the expert
+  set to 44%. What still blocks as sets and groups is mostly clusters
+  (Tableau's own k-means, not migratable as SQL), groups whose values hold
+  unusual characters, and sets of several fields.
+
 ### v0.10 (filter forms, dates, pages, sets)
 
 - Top N among a chosen list: the ranking step only sees the chosen values

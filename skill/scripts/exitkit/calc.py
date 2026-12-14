@@ -15,7 +15,8 @@ KEYWORDS = frozenset({
     "IF", "THEN", "ELSEIF", "ELSE", "END", "CASE", "WHEN", "AND", "OR", "NOT",
     "IN", "TRUE", "FALSE", "NULL", "FIXED", "INCLUDE", "EXCLUDE",
 })
-_NUMBER = re.compile(r"\d+(\.\d+)?|\.\d+")
+# Tableau also writes "50." (a set's condition, for one), meaning 50.0.
+_NUMBER = re.compile(r"\d+(\.\d*)?|\.\d+")
 MAX_DEPTH = 100
 
 
@@ -233,7 +234,7 @@ class _Parser:
         if t.kind == "number":
             if not _NUMBER.fullmatch(t.text):
                 raise FormulaError(f"a number in a form not read: {t.text!r}")
-            return Num(t.text)
+            return Num(t.text + "0" if t.text.endswith(".") else t.text)
         if t.kind == "string":
             q = t.text[0]
             if len(t.text) < 2 or t.text[-1] != q:

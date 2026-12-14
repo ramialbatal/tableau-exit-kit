@@ -140,12 +140,12 @@ def test_a_listed_set_is_a_formula(tmp_path):
     assert col["formula"] == 'IF ISNULL([a]) THEN FALSE ELSE [a] IN ("x") END'
 
 
-def test_a_condition_set_is_flagged_once_as_a_set(tmp_path):
+def test_a_set_of_another_form_is_flagged_once_as_a_set(tmp_path):
     inv, ws = book(
         tmp_path,
         ds_extra="<group caption='MySet' name='[MySet]' name-style='unqualified' "
                  "user:ui-builder='filter-group'><groupfilter expression='SUM([b]) &gt; 0' function='filter'>"
-                 "<groupfilter function='level-members' level='[a]'/></groupfilter></group>",
+                 "<groupfilter function='member' level='[a]' member='&quot;x&quot;'/></groupfilter></group>",
         deps="<column-instance column='[MySet]' derivation='InOut' name='[io:MySet:nk]' "
              "pivot='key' type='nominal'/>",
         rows="[ds].[io:MySet:nk]")

@@ -54,6 +54,8 @@ def _sql_of(field: dict) -> str | None:
     for fx in field.get("fixed") or []:
         if fx.get("kind") == "top":
             what = f"(in the {'top' if fx['highest_first'] else 'bottom'} {fx['n']} of {fx['key']} by {fx['by']})"
+        elif fx.get("kind") == "condition":
+            what = f"(the values of {fx['key']} where {fx['condition']})"
         else:
             dims = ", ".join(fx["dimensions"]) or "the whole table"
             what = f"({fx['expression']} per {dims})"
