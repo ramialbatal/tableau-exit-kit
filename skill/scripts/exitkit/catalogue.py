@@ -186,6 +186,20 @@ def _formula_hash(formula: str, fields: dict) -> str:
     return "sha256:" + hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
+def _filter_columns(ds: dict | None) -> list:
+    """The columns that a data source's own filters and extract filters name."""
+    if not ds:
+        return []
+    filters = ds["filters"] + ((ds.get("extract") or {}).get("filters") or [])
+    out = []
+    for f in filters:
+        name = (f.get("field") or {}).get("name")
+        if name:
+            parts = name.split(":")
+            out.append(":".join(parts[1:-1]) if len(parts) >= 3 else name)
+    return sorted(set(out))
+
+
 def build_catalogue(inv: dict, schema: dict) -> dict:
     check_inventory(inv)
     check_schema(schema)
@@ -199,6 +213,10 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
         if ws["parse_status"] == "ok":
             for f in ws["fields_used"]:
                 used.setdefault((f["datasource"], f["column"]), []).append(ws["name"])
+            # A data source's own filters apply to every worksheet that uses it.
+            for ds_name in ws["datasources"]:
+                for col in _filter_columns(datasources.get(ds_name)):
+                    used.setdefault((ds_name, col), []).append(ws["name"])
 
     translators = {}
     for name, ds in datasources.items():

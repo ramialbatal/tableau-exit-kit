@@ -8,9 +8,9 @@ description: Migrate Tableau workbooks (.twb, .twbx) to Claude Dashboards for te
 The user is usually not technical. They give you a workbook and expect a
 result in plain words. You run the scripts. They never see a command line.
 
-Status: stages 2 and 3 of 8 are built (read the workbook, translate its
-formulas). Stages 4 to 8 (build each chart's query, check it, build the
-dashboards, verify, report) are not. Do not do those stages by hand. Say
+Status: stages 2 to 4 of 8 are built (read the workbook, translate its
+formulas, build each chart's query). Stages 5 to 8 (check each query, build
+the dashboards, verify, report) are not. Do not do those stages by hand. Say
 plainly what is not built yet.
 
 The scripts need only Python. Do not install anything.
@@ -97,6 +97,21 @@ them can be out of date.
    Writes `OUT/metrics.json`: one entry per field, with its SQL, or the
    reason it was not translated.
 
+## Stage 4: build each chart's query
+
+```
+python scripts/compile.py --inventory OUT/inventory.json --metrics OUT/metrics.json --out OUT
+```
+
+Writes `OUT/queries.json` and one `OUT/queries/<worksheet>.sql` per chart
+that could be written. Each worksheet ends as `compiled`, `not_compiled`
+(with a code and a reason) or `skipped` (flagged or untranslated earlier).
+
+These queries have not been checked against BigQuery yet (stage 5 is not
+built). Do not run them, store them on a dashboard or show their numbers as
+results. Filters are written as fixed values for now. `control: true` marks
+a filter that had a control on a Tableau dashboard.
+
 ## What to tell the user
 
 In plain words, no file names unless they ask:
@@ -113,6 +128,8 @@ In plain words, no file names unless they ask:
   for the others, which field and why (the `reasons` in `metrics.json`).
 - Any field with `uses_clock: true`: it uses today's date, and BigQuery's
   clock is UTC.
+- If stage 4 ran: how many charts have a query, and for the others, the code
+  and reason from `queries.json`. Say the queries are not checked yet.
 
 Then say that building the dashboards is not implemented in this version.
 

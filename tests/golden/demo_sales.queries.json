@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "source": {
+    "file": "demo_sales.twb",
+    "packaged": false,
+    "sha256": "sha256:6eec65e532bf5c18fd1318bc244342b6de33ca3b91f4aedeb3c0bfacbbdb5e7f"
+  },
+  "summary": {
+    "compiled": 5,
+    "not_compiled": 0,
+    "skipped": 1,
+    "total": 6
+  },
+  "tool_version": "0.1.0",
+  "worksheets": [
+    {
+      "columns": [
+        {
+          "alias": "distinct_count_of_customer_id",
+          "field": "ctd:customer_id:qk",
+          "label": "Distinct count of Customer Id",
+          "role": "measure",
+          "type": "integer"
+        }
+      ],
+      "file": "Customers.sql",
+      "filters": [],
+      "name": "Customers",
+      "parameters": [],
+      "reason": null,
+      "sql": "SELECT\n  COUNT(DISTINCT `customer_id`) AS `distinct_count_of_customer_id`\nFROM `demo-project.sales.orders`\n",
+      "status": "compiled"
+    },
+    {
+      "columns": [
+        {
+          "alias": "category",
+          "field": "none:category:nk",
+          "label": "Category",
+          "role": "dimension",
+          "type": "string"
+        },
+        {
+          "alias": "avg_of_customer_sales",
+          "field": "avg:Calculation_1002:qk",
+          "label": "Avg of Customer Sales",
+          "role": "measure",
+          "type": "real"
+        }
+      ],
+      "file": "Loose Sheet.sql",
+      "filters": [],
+      "name": "Loose Sheet",
+      "parameters": [],
+      "reason": null,
+      "sql": "WITH `__fx1` AS (\nSELECT `customer_id` AS `__fx1_d1`, SUM(`sales`) AS `__fx1_v`\nFROM `demo-project.sales.orders`\nGROUP BY 1\n)\nSELECT\n  `category` AS `category`,\n  AVG(`__fx1`.`__fx1_v`) AS `avg_of_customer_sales`\nFROM `demo-project.sales.orders`\nLEFT JOIN `__fx1`\n  ON `customer_id` IS NOT DISTINCT FROM `__fx1`.`__fx1_d1`\nGROUP BY 1\nORDER BY 1\n",
+      "status": "compiled"
+    },
+    {
+      "columns": [
+        {
+          "alias": "sum_of_sales",
+          "field": "sum:sales:qk",
+          "label": "Sum of Sales",
+          "role": "measure",
+          "type": "real"
+        },
+        {
+          "alias": "month_of_order_date",
+          "field": "tmn:order_date:qk",
+          "label": "Month of Order Date",
+          "role": "dimension",
+          "type": "date"
+        }
+      ],
+      "file": "Monthly Sales.sql",
+      "filters": [
+        {
+          "applied": true,
+          "control": false,
+          "field": "none:order_date:qk",
+          "kind": "range",
+          "origin": "worksheet",
+          "step": "where"
+        },
+        {
+          "applied": true,
+          "control": false,
+          "field": "none:region:nk",
+          "kind": "exclude",
+          "origin": "worksheet",
+          "step": "base"
+        }
+      ],
+      "name": "Monthly Sales",
+      "parameters": [],
+      "reason": null,
+      "sql": "SELECT\n  SUM(`sales`) AS `sum_of_sales`,\n  DATE_TRUNC(`order_date`, MONTH) AS `month_of_order_date`\nFROM `demo-project.sales.orders`\nWHERE (`region` IS NULL OR NOT (`region` IN ('LATAM')))\n  AND (`order_date` >= DATE '2025-01-01' AND `order_date` <= DATE '2025-12-31')\nGROUP BY 2\nORDER BY 2\n",
+      "status": "compiled"
+    },
+    {
+      "columns": [
+        {
+          "alias": "order_size",
+          "field": "none:Calculation_1003:nk",
+          "label": "Order Size",
+          "role": "dimension",
+          "type": "string"
+        },
+        {
+          "alias": "profit_ratio",
+          "field": "usr:Calculation_1001:qk",
+          "label": "Profit Ratio",
+          "role": "measure",
+          "type": "real"
+        }
+      ],
+      "file": "Profit Ratio by Size.sql",
+      "filters": [],
+      "name": "Profit Ratio by Size",
+      "parameters": [
+        "Parameter 1"
+      ],
+      "reason": null,
+      "sql": "SELECT\n  CASE WHEN `sales` >= ({{parameter_1}}) THEN 'Big' ELSE 'Small' END AS `order_size`,\n  SAFE_DIVIDE(SUM(`profit`), SUM(`sales`)) AS `profit_ratio`\nFROM `demo-project.sales.orders`\nGROUP BY 1\nORDER BY 1\n",
+      "status": "compiled"
+    },
+    {
+      "columns": [],
+      "file": null,
+      "filters": [],
+      "name": "Running Total",
+      "parameters": [],
+      "reason": null,
+      "sql": null,
+      "status": "skipped"
+    },
+    {
+      "columns": [
+        {
+          "alias": "region",
+          "field": "none:region:nk",
+          "label": "Region",
+          "role": "dimension",
+          "type": "string"
+        },
+        {
+          "alias": "sum_of_sales",
+          "field": "sum:sales:qk",
+          "label": "Sum of Sales",
+          "role": "measure",
+          "type": "real"
+        }
+      ],
+      "file": "Sales by Region.sql",
+      "filters": [
+        {
+          "applied": true,
+          "control": true,
+          "field": "none:category:nk",
+          "kind": "include",
+          "origin": "worksheet",
+          "step": "where"
+        }
+      ],
+      "name": "Sales by Region",
+      "parameters": [],
+      "reason": null,
+      "sql": "SELECT\n  `region` AS `region`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `demo-project.sales.orders`\nWHERE (`category` IN ('Furniture', 'Technology'))\nGROUP BY 1\nORDER BY 1\n",
+      "status": "compiled"
+    }
+  ]
+}

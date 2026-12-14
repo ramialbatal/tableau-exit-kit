@@ -1,0 +1,499 @@
+"""Stage 4: build one BigQuery query for each worksheet (DESIGN.md section 7).
+
+A worksheet stores what is on its shelves, not a query. This module writes
+the query Tableau would run, keeping Tableau's order of operations:
+
+    base      the source, after data source, extract and context filters
+    __fxN     one grouped step per FIXED expression, over base
+    result    base joined to each __fxN, after dimension filters, grouped
+              by the worksheet's dimensions, after measure filters
+
+A FIXED value is always its own grouped step, joined back on its
+dimensions, so ordinary dimension filters never change it (section 7.1).
+
+Filters are written as constants here. Which of them have a control on a
+dashboard is recorded, so stage 6 can turn those into dashboard filters.
+
+Nothing is guessed. A worksheet this version cannot write is reported with a
+catalogue code, and no SQL is produced for it.
+"""
+
+from __future__ import annotations
+
+import re
+
+from . import rules
+from .catalogue import _relations, _table_path
+from .errors import CATALOGUE, BugError
+from . import TOOL_VERSION
+from .parse import member
+
+QUERIES_SCHEMA_VERSION = 1
+
+# Tableau's short derivation names, as written in field names like "sum:sales:qk".
+PREFIX_DERIVATIONS = {
+    "none": "None", "sum": "Sum", "avg": "Avg", "min": "Min", "max": "Max",
+    "cnt": "Count", "ctd": "CountD", "usr": "User",
+    "yr": "Year", "qr": "Quarter", "mn": "Month", "dy": "Day",
+    "tyr": "Year-Trunc", "tqr": "Quarter-Trunc", "tmn": "Month-Trunc",
+    "twk": "Week-Trunc", "tdy": "Day-Trunc",
+}
+TOTALS = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX", "Count": "COUNT"}
+DATE_PART_DERIVATIONS = {"Year": "YEAR", "Quarter": "QUARTER", "Month": "MONTH", "Day": "DAY"}
+TRUNC_DERIVATIONS = {"Year-Trunc": "YEAR", "Quarter-Trunc": "QUARTER", "Month-Trunc": "MONTH",
+                     "Week-Trunc": "WEEK", "Day-Trunc": "DAY"}
+JOIN_KINDS = {"inner": "INNER JOIN", "left": "LEFT JOIN", "right": "RIGHT JOIN", "full": "FULL JOIN"}
+JOIN_OPERATORS = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">="}
+CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", "tooltip")
+_FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
+_PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
+
+
+class NotCompiled(Exception):
+    def __init__(self, code: str, detail: str = ""):
+        super().__init__(f"{code} {detail}".strip())
+        self.code = code
+        self.detail = detail
+
+
+# --------------------------------------------------------------------------
+# Field names
+# --------------------------------------------------------------------------
+
+def split_instance(name: str) -> tuple[str | None, str]:
+    """'sum:sales:qk' -> ('Sum', 'sales'). A plain column name has no derivation."""
+    parts = (name or "").split(":")
+    if len(parts) >= 3 and parts[0] in PREFIX_DERIVATIONS:
+        return PREFIX_DERIVATIONS[parts[0]], ":".join(parts[1:-1])
+    return None, name or ""
+
+
+def alias_for(label: str, taken: set) -> str:
+    """A readable column name for the result: letters, digits and _ only."""
+    base = re.sub(r"[^0-9A-Za-z]+", "_", label or "").strip("_").lower()[:40] or "field"
+    if base[0].isdigit():
+        base = "f_" + base
+    out, n = base, 2
+    while out in taken:
+        out, n = f"{base}_{n}", n + 1
+    taken.add(out)
+    return out
+
+
+# --------------------------------------------------------------------------
+# The source: tables, custom SQL and joins
+# --------------------------------------------------------------------------
+
+def _connections(ds: dict) -> dict:
+    return {c.get("name"): c for c in ds["connection"]["connections"]}
+
+
+def _one_relation(rel: dict, conns: dict, several: bool) -> str:
+    alias = rel.get("name") or ""
+    if rel["type"] == "table":
+        path = _table_path(rel, conns.get(rel.get("connection"), {}))
+        if not path:
+            raise NotCompiled("TEK-T104", "a table with no name")
+        out = rules.quote_identifier(path)
+    elif rel["type"] == "text":
+        sql = decode_custom_sql(rel.get("sql_raw") or "")
+        out = f"(\n{sql}\n)"
+    else:
+        raise NotCompiled("TEK-T104", f"relation {rel['type']}")
+    if several or rel["type"] == "text":
+        out += f" AS {rules.quote_identifier(alias)}"
+    return out
+
+
+def decode_custom_sql(raw: str) -> str:
+    """Custom SQL as Tableau stores it -> SQL. Tableau doubles angle brackets."""
+    if _PARAM_IN_SQL.search(raw):
+        raise NotCompiled("TEK-T104", "custom SQL with parameters")
+    sql = raw.replace("<<", "<").replace(">>", ">").strip()
+    while sql.endswith(";"):
+        sql = sql[:-1].rstrip()
+    if not sql:
+        raise NotCompiled("TEK-T104", "empty custom SQL")
+    return sql
+
+
+def _join_condition(expr: dict, names: set) -> str:
+    op = expr.get("op") or ""
+    args = expr.get("args") or []
+    if not args:
+        parts = [p for p in re.findall(r"\[((?:[^\]]|\]\])*)\]", op)]
+        if len(parts) != 2 or parts[0] not in names:
+            raise NotCompiled("TEK-T104", "a join on something other than two columns")
+        return f"{rules.quote_identifier(parts[0])}.{rules.quote_identifier(parts[1])}"
+    if op in ("AND", "and") and len(args) >= 2:
+        return " AND ".join(f"({_join_condition(a, names)})" for a in args)
+    if op in JOIN_OPERATORS and len(args) == 2:
+        return f"{_join_condition(args[0], names)} {JOIN_OPERATORS[op]} {_join_condition(args[1], names)}"
+    raise NotCompiled("TEK-T104", f"a join condition with {op or 'no operator'}")
+
+
+def source_sql(ds: dict) -> str:
+    """The FROM clause of a data source."""
+    rel = ds["connection"]["relation"]
+    if not rel:
+        raise NotCompiled("TEK-T104", "no tables")
+    conns = _connections(ds)
+    if rel["type"] in ("table", "text"):
+        return _one_relation(rel, conns, False)
+    if rel["type"] != "join":
+        raise NotCompiled("TEK-T104", f"relation {rel['type']}")
+    names = {r.get("name") for r in _relations(rel)}
+    if None in names or "" in names or len(names) != len(_relations(rel)):
+        raise NotCompiled("TEK-T104", "tables without distinct names")
+
+    def walk(r: dict) -> str:
+        if r["type"] in ("table", "text"):
+            return _one_relation(r, conns, True)
+        if r["type"] != "join":
+            raise NotCompiled("TEK-T104", f"relation {r['type']}")
+        kind = JOIN_KINDS.get((r.get("join") or "").lower())
+        if kind is None or len(r.get("relations", [])) != 2 or len(r.get("clauses", [])) != 1:
+            raise NotCompiled("TEK-T104", f"join {r.get('join')}")
+        clause = r["clauses"][0]
+        if clause.get("type") != "join" or len(clause.get("expressions", [])) != 1:
+            raise NotCompiled("TEK-T104", "join clause")
+        left, right = (walk(x) for x in r["relations"])
+        on = _join_condition(clause["expressions"][0], names)
+        if r["relations"][1]["type"] == "join":
+            right = f"({right})"
+        return f"{left}\n{kind} {right}\n  ON {on}"
+
+    return walk(rel)
+
+
+# --------------------------------------------------------------------------
+# One worksheet
+# --------------------------------------------------------------------------
+
+class Worksheet:
+    def __init__(self, ws: dict, ds: dict, fields: dict, controls: set):
+        self.ws, self.ds, self.fields, self.controls = ws, ds, fields, controls
+        self.instances = {(i["datasource"], i["name"]): i for i in ws["instances"]}
+        self.fixed: dict = {}         # (dims, expression) -> step name
+        self.fixed_steps: list = []
+        self.parameters: set = set()
+
+    # -- fields ---------------------------------------------------------------
+
+    def _entry(self, column: str) -> dict:
+        e = self.fields.get((self.ds["name"], column))
+        if e is None or e["status"] != "translated":
+            raise NotCompiled("TEK-T102", column)
+        return e
+
+    def _row_sql(self, e: dict) -> str:
+        """A catalogue entry's SQL, with its FIXED steps named for this query."""
+        text = e["sql"]
+        local = {f["id"]: f for f in e["fixed"]}
+
+        def swap(m):
+            f = local.get(m.group(1))
+            if f is None:
+                raise BugError("TEK-B002", "a FIXED step missing from the catalogue")
+            key = (tuple(f["dimensions"]), f["expression"])
+            step = self.fixed.get(key)
+            if step is None:
+                step = f"__fx{len(self.fixed_steps) + 1}"
+                self.fixed[key] = step
+                self.fixed_steps.append({"name": step, "dimensions": list(f["dimensions"]),
+                                         "expression": f["expression"]})
+            return f"`{step}`.`{step}_v`"
+
+        self.parameters |= set(e["parameters"])
+        return _FIXED_TOKEN.sub(swap, text)
+
+    def resolve(self, ref: dict) -> dict:
+        """A field on a shelf, card or filter -> its SQL, role and type."""
+        if ref is None or ref.get("datasource") != self.ds["name"]:
+            raise NotCompiled("TEK-T102", "a field from another data source")
+        inst = self.instances.get((ref["datasource"], ref["name"]))
+        if inst is not None:
+            derivation, column = inst["derivation"], inst["column"]
+        else:
+            derivation, column = split_instance(ref["name"])
+        e = self._entry(column)
+        label = e["label"]
+
+        if e["type"] == "table":
+            if derivation not in ("Count", "Sum"):
+                raise NotCompiled("TEK-T102", f"{derivation} of a table")
+            if len(_relations(self.ds["connection"]["relation"])) != 1:
+                raise NotCompiled("TEK-T102", "a row count over joined tables")
+            return {"sql": "COUNT(*)", "role": "measure", "type": "integer", "label": f"Number of {label}"}
+
+        sql, kind = self._row_sql(e), e["type"]
+        if e["aggregate"]:
+            if derivation not in (None, "User", "None"):
+                raise NotCompiled("TEK-T102", f"{derivation} of a total")
+            return {"sql": sql, "role": "measure", "type": kind, "label": label}
+        if derivation in (None, "None"):
+            return {"sql": sql, "role": "dimension", "type": kind, "label": label}
+        if derivation in TOTALS:
+            if derivation in ("Sum", "Avg") and kind not in rules.NUMERIC:
+                raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
+            fn = TOTALS[derivation]
+            out = "real" if derivation == "Avg" else "integer" if derivation == "Count" else kind
+            return {"sql": f"{fn}({sql})", "role": "measure", "type": out,
+                    "label": f"{derivation} of {label}"}
+        if derivation == "CountD":
+            return {"sql": f"COUNT(DISTINCT {sql})", "role": "measure", "type": "integer",
+                    "label": f"Distinct count of {label}"}
+        if derivation in DATE_PART_DERIVATIONS:
+            if kind not in rules.TEMPORAL:
+                raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
+            return {"sql": f"EXTRACT({DATE_PART_DERIVATIONS[derivation]} FROM {sql})",
+                    "role": "dimension", "type": "integer", "label": f"{derivation} of {label}"}
+        if derivation in TRUNC_DERIVATIONS:
+            if kind not in rules.TEMPORAL:
+                raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
+            unit = TRUNC_DERIVATIONS[derivation]
+            if unit == "WEEK":
+                start = self.ds["date_options"].get("start_of_week")
+                if not start:
+                    raise NotCompiled("TEK-T102", "a week, with no week start set in the data source")
+                unit = f"WEEK({start.upper()})"
+            prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}[kind]
+            return {"sql": f"{prefix}_TRUNC({sql}, {unit})", "role": "dimension", "type": kind,
+                    "label": f"{derivation.split('-')[0]} of {label}"}
+        raise NotCompiled("TEK-T102", f"derivation {derivation}")
+
+    # -- filters --------------------------------------------------------------
+
+    def _literal(self, m: dict, kind: str) -> str:
+        t, v = m["type"], m["value"]
+        if t == "string" and kind == "string":
+            return rules.quote_string(v)
+        if t == "number" and kind in rules.NUMERIC:
+            return v
+        if t == "boolean" and kind == "boolean":
+            return "TRUE" if v else "FALSE"
+        if t in ("date", "number") and kind in rules.TEMPORAL + ("integer",):
+            text = str(v)
+            if kind == "integer" and re.fullmatch(r"-?\d+", text):
+                return text
+            date = re.fullmatch(r"(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?", text)
+            if date and kind == "date" and date.group(2) in (None, "00:00:00"):
+                return f"DATE '{date.group(1)}'"
+            if date and kind in ("datetime", "timestamp"):
+                time = date.group(2) or "00:00:00"
+                return f"{kind.upper()} '{date.group(1)} {time}'"
+        raise NotCompiled("TEK-T103", f"a {t} value on a {kind} field")
+
+    def _members(self, members: list, kind: str) -> tuple[list, bool]:
+        values = [self._literal(m, kind) for m in members if m["type"] != "null"]
+        return values, any(m["type"] == "null" for m in members)
+
+    def filter_sql(self, f: dict) -> tuple[str | None, str]:
+        """One filter -> (SQL condition or None, 'row' or 'total')."""
+        if f["kind"] in ("all", "action"):
+            return None, "row"
+        if f.get("field") is None:
+            raise NotCompiled("TEK-T103", "a filter with no field")
+        r = self.resolve(f["field"])
+        where = "total" if r["role"] == "measure" else "row"
+        x = r["sql"]
+        if f["kind"] in ("include", "exclude"):
+            values, null = self._members(f["members"], r["type"])
+            inside = f"{x} IN ({', '.join(values)})" if values else None
+            if f["kind"] == "include":
+                parts = ([inside] if inside else []) + ([f"{x} IS NULL"] if null else [])
+                return (" OR ".join(parts) if parts else "FALSE"), where
+            # Tableau keeps NULL rows when other values are excluded (DESIGN.md 7.3).
+            if inside and null:
+                return f"{x} IS NOT NULL AND NOT ({inside})", where
+            if inside:
+                return f"{x} IS NULL OR NOT ({inside})", where
+            return (f"{x} IS NOT NULL" if null else None), where
+        if f["kind"] == "range":
+            inc = f.get("included_values") or "in-range"
+            if inc == "all":
+                return None, where
+            if inc == "non-null":
+                return f"{x} IS NOT NULL", where
+            if inc == "null":
+                return f"{x} IS NULL", where
+            if inc not in ("in-range", "in-range-or-null"):
+                raise NotCompiled("TEK-T103", f"range filter {inc}")
+            bounds = []
+            for side, op in (("min", ">="), ("max", "<=")):
+                raw = f.get(side)
+                if raw not in (None, ""):
+                    bounds.append(f"{x} {op} {self._literal(member(raw), r['type'])}")
+            cond = " AND ".join(bounds) or f"{x} IS NOT NULL"
+            if inc == "in-range-or-null":
+                cond = f"{x} IS NULL OR ({cond})"
+            return cond, where
+        raise NotCompiled("TEK-T103", f"filter kind {f['kind']}")
+
+    # -- the query --------------------------------------------------------------
+
+    def build(self) -> dict:
+        ws = self.ws
+        if ws.get("aggregated") is False:
+            raise NotCompiled("TEK-T101")
+
+        # The fields the chart shows, in shelf order.
+        refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
+        for channel in CHANNEL_ORDER:
+            for pane in ws["panes"]:
+                refs += [e["field"] for e in pane["encodings"] if e["channel"] == channel]
+        seen, shown = set(), []
+        for ref in refs:
+            key = (ref.get("datasource"), ref.get("name")) if ref else None
+            if key and key not in seen:
+                seen.add(key)
+                shown.append(ref)
+        if not shown:
+            raise NotCompiled("TEK-T102", "nothing on the shelves")
+
+        columns, taken = [], set()
+        for ref in shown:
+            r = self.resolve(ref)
+            columns.append({"alias": alias_for(r["label"], taken), "field": ref["name"],
+                            "role": r["role"], "type": r["type"], "sql": r["sql"],
+                            "label": r["label"]})
+
+        # Filters, each at its place in Tableau's order.
+        base, rows, totals, filters = [], [], [], []
+        sources = (
+            [("data source", f) for f in self.ds["filters"]]
+            + [("extract", f) for f in ((self.ds.get("extract") or {}).get("filters") or [])]
+            + [("worksheet", f) for f in ws["filters"]]
+            + [("shared", f) for f in ws.get("shared_filters", [])]
+        )
+        for origin, f in sources:
+            if origin in ("data source", "extract"):
+                if f.get("field") is None:
+                    raise NotCompiled("TEK-T103", f"a {origin} filter with no field")
+                if f["field"].get("datasource") is None:
+                    # A data source's own filter names its field without the source.
+                    f = dict(f, field=dict(f["field"], datasource=self.ds["name"]))
+            cond, where = self.filter_sql(f)
+            step = "base" if origin in ("data source", "extract") or f.get("context") else \
+                ("having" if where == "total" else "where")
+            if step == "base" and where == "total":
+                raise NotCompiled("TEK-T103", f"a {origin} filter on a total")
+            ref = f.get("field") or {}
+            filters.append({"field": ref.get("name"), "kind": f["kind"], "origin": origin,
+                            "step": step, "applied": cond is not None,
+                            "control": (ref.get("datasource"), ref.get("name")) in self.controls})
+            if cond is not None:
+                (base if step == "base" else rows if step == "where" else totals).append(cond)
+
+        if any("`__fx" in c for c in base):
+            # Tableau works out FIXED after context filters, so a context
+            # filter cannot depend on one.
+            raise NotCompiled("TEK-T103", "a context or data source filter on a FIXED field")
+        src = source_sql(self.ds)
+        dims = [c for c in columns if c["role"] == "dimension"]
+
+        def where_clause(conds: list) -> str:
+            return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in conds)) if conds else ""
+
+        ctes = []
+        for step in self.fixed_steps:
+            sel = [f"{d} AS `{step['name']}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
+            sel.append(f"{step['expression']} AS `{step['name']}_v`")
+            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
+                if step["dimensions"] else ""
+            ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}"
+                        f"{where_clause(base)}{group}\n)")
+
+        joins = ""
+        for step in self.fixed_steps:
+            if step["dimensions"]:
+                on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{step['name']}`.`{step['name']}_d{i}`"
+                                  for i, d in enumerate(step["dimensions"], 1))
+                joins += f"\nLEFT JOIN `{step['name']}`\n  ON {on}"
+            else:
+                joins += f"\nCROSS JOIN `{step['name']}`"
+
+        select = ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in columns)
+        sql = ("WITH " + ",\n".join(ctes) + "\n") if ctes else ""
+        sql += f"SELECT\n  {select}\nFROM {src}{joins}{where_clause(base + rows)}"
+        if dims:
+            sql += "\nGROUP BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
+        if totals:
+            sql += "\nHAVING " + "\n  AND ".join(f"({c})" for c in totals)
+        if dims:
+            sql += "\nORDER BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
+        sql += "\n"
+
+        for c in columns:
+            del c["sql"]
+        return {"sql": sql, "columns": columns, "filters": filters,
+                "parameters": sorted(self.parameters)}
+
+
+# --------------------------------------------------------------------------
+# All worksheets
+# --------------------------------------------------------------------------
+
+def _controls(inv: dict) -> dict:
+    """Worksheet -> the fields with a filter control on a dashboard that shows it."""
+    out: dict = {}
+    for db in inv["dashboards"]:
+        fields = {(z["field"]["datasource"], z["field"]["name"]) for z in db["zones"]
+                  if z["type"] == "filter" and z.get("field")}
+        for z in db["zones"]:
+            if z["type"] == "worksheet" and z.get("name"):
+                out.setdefault(z["name"], set()).update(fields)
+    return out
+
+
+def _file_name(name: str, taken: set) -> str:
+    base = re.sub(r"[^\w\- ]+", "_", name, flags=re.UNICODE).strip(" ._") or "worksheet"
+    base = re.sub(r"\s+", " ", base)[:80]
+    out, n = base, 2
+    while out.lower() in taken:
+        out, n = f"{base} ({n})", n + 1
+    taken.add(out.lower())
+    return out + ".sql"
+
+
+def build_queries(inv: dict, cat: dict) -> dict:
+    datasources = {ds["name"]: ds for ds in inv["datasources"]}
+    fields = {(e["datasource"], e["column"]): e for e in cat["fields"]}
+    status = {w["name"]: w for w in cat["worksheets"]}
+    controls = _controls(inv)
+
+    out, taken = [], set()
+    for ws in sorted(inv["worksheets"], key=lambda w: w["name"]):
+        entry = {"name": ws["name"], "status": "not_compiled", "file": None, "sql": None,
+                 "columns": [], "filters": [], "parameters": [], "reason": None}
+        translated = status.get(ws["name"], {}).get("status") == "translated"
+        if ws["parse_status"] != "ok" or not translated:
+            entry["status"] = "skipped"
+            out.append(entry)
+            continue
+        try:
+            if len(ws["datasources"]) != 1:
+                raise NotCompiled("TEK-T102", "more than one data source")
+            ds = datasources[ws["datasources"][0]]
+            built = Worksheet(ws, ds, fields, controls.get(ws["name"], set())).build()
+            entry.update(status="compiled", file=_file_name(ws["name"], taken), **built)
+        except rules.Untranslatable as e:
+            entry["reason"] = _reason(e.code, e.detail)
+        except NotCompiled as e:
+            entry["reason"] = _reason(e.code, e.detail)
+        out.append(entry)
+
+    statuses = [w["status"] for w in out]
+    return {
+        "schema_version": QUERIES_SCHEMA_VERSION,
+        "tool_version": TOOL_VERSION,
+        "source": inv["source"],
+        "worksheets": out,
+        "summary": {k: statuses.count(k) for k in ("compiled", "not_compiled", "skipped")}
+                   | {"total": len(out)},
+    }
+
+
+def _reason(code: str, detail: str) -> dict:
+    c = CATALOGUE[code]
+    return {"code": code, "message": c.message, "action": c.action, "detail": detail}

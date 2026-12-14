@@ -713,7 +713,7 @@ Answered since v0.1:
 | M0 | Answer the open questions | Section 17 is closed, including the census |
 | M1 | Parser | A demo workbook produces a stable `inventory.json`, an unknown element flags its worksheet, and damaged files produce a stop message. **Built, and tuned on Tableau's public samples. Not yet run on a workbook that connects to BigQuery.** |
 | M2 | Translator, tier 1 | Golden tests pass for the section 8 list and its differences table. **Built. The generated SQL parses as BigQuery SQL. It has not been run on BigQuery, and no rule has been checked against numbers from Tableau yet.** |
-| M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins |
+| M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Built. The truth tests run the SQL in DuckDB on a small awkward table, with expected numbers worked out by hand from Tableau's documented order of operations. They are not yet numbers recorded from Tableau. Filters are fixed values: turning those with a dashboard control into dashboard filters is left to M4. On the 38 public BigQuery workbooks, 40 of the 43 worksheets that got this far compile, and every query parses as BigQuery SQL.** |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates |
 | M5 | Parity check and report | The demo migration reports Verified |
 | M6 | Publish | Public repository, README, one demo workbook |

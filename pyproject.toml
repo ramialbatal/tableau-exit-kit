@@ -11,7 +11,13 @@ dependencies = []
 dev = [
     "pytest>=8",
     "sqlglot>=30",   # tests only: checks that generated SQL parses
+    "duckdb>=1",     # tests only: runs generated SQL on small tables
 ]
+
+[tool.setuptools]
+# Nothing to install: the skill runs from its own folder. This only lets
+# `pip install -e ".[dev]"` fetch the test tools.
+packages = []
 
 [tool.pytest.ini_options]
 pythonpath = ["skill/scripts"]

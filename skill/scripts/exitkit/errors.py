@@ -103,6 +103,15 @@ _CODES = [
          "The detail names the construct."),
     Code("TEK-T006", "block", "A column has a type this version does not migrate.",
          "Arrays, records, bytes, time-of-day, geography and JSON columns are not migrated."),
+    # --- blocks found while building the query (stage 4) ------------------
+    Code("TEK-T101", "block", "The worksheet shows rows without totals (Aggregate Measures is off).",
+         "Not migrated in this version."),
+    Code("TEK-T102", "block", "A field on the worksheet cannot be written as part of a query.",
+         "The detail names the field or how it is totalled."),
+    Code("TEK-T103", "block", "A filter on the worksheet cannot be written as SQL.",
+         "The detail names the filter kind or value."),
+    Code("TEK-T104", "block", "The data source's tables cannot be written as SQL.",
+         "The detail names the part: a join, custom SQL with parameters, or a table with no name."),
     # --- notes -----------------------------------------------------------
     Code("TEK-N001", "note", "Phone and tablet layouts are ignored.",
          "The default layout is used."),

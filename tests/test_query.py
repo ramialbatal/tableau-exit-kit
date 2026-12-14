@@ -1,0 +1,304 @@
+"""Stage 4: one query per worksheet.
+
+The truth tests run the generated SQL on a small table with awkward values,
+in DuckDB, after sqlglot turns it from BigQuery's dialect into DuckDB's. The
+expected numbers are worked out by hand in the comments, from Tableau's
+documented order of operations. They are not yet numbers recorded from
+Tableau itself (DESIGN.md section 15): that still needs Tableau.
+"""
+
+import json
+
+import pytest
+
+from exitkit import catalogue, loader, parse, query
+
+from conftest import ROOT
+
+sqlglot = pytest.importorskip("sqlglot")
+duckdb = pytest.importorskip("duckdb")
+
+GOLDEN = ROOT / "tests" / "golden"
+NS = "xmlns:user='http://www.tableausoftware.com/xml/user'"
+
+ORDERS = [
+    # order_id, region, category, customer_id, sales
+    (1, "East", "A", 1, 10.0),
+    (2, "East", "B", 1, 20.0),
+    (3, "West", "A", 1, 100.0),
+    (4, "West", "B", 2, 5.0),
+    (5, None, "A", 2, 7.0),
+    (6, "East", "A", 3, -3.0),
+    (7, None, "B", None, 50.0),
+    (8, "O'Neil, \"x\"", "A", 3, 0.0),
+]
+CUSTOMERS = [(1, "Retail"), (2, "Corporate"), (4, "Retail")]
+
+ORDERS_SCHEMA = {"order_id": "INT64", "region": "STRING", "category": "STRING",
+                 "customer_id": "INT64", "sales": "FLOAT64"}
+CUSTOMERS_SCHEMA = {"id": "INT64", "segment": "STRING"}
+
+COLUMNS = """
+  <column name='[order_id]' datatype='integer' role='dimension' type='ordinal'/>
+  <column name='[region]' datatype='string' role='dimension' type='nominal'/>
+  <column name='[category]' datatype='string' role='dimension' type='nominal'/>
+  <column name='[customer_id]' datatype='integer' role='dimension' type='ordinal'/>
+  <column name='[sales]' datatype='real' role='measure' type='quantitative'/>
+  <column caption='Customer Sales' name='[Calc_cs]' datatype='real' role='measure' type='quantitative'>
+    <calculation class='tableau' formula='{ FIXED [customer_id] : SUM([sales]) }'/></column>
+"""
+INSTANCES = """
+  <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal'/>
+  <column-instance column='[category]' derivation='None' name='[none:category:nk]' pivot='key' type='nominal'/>
+  <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative'/>
+  <column-instance column='[Calc_cs]' derivation='Avg' name='[avg:Calc_cs:qk]' pivot='key' type='quantitative'/>
+"""
+ONE_TABLE = "<relation connection='bq' name='orders' table='[s].[orders]' type='table'/>"
+JOINED = """<relation join='{kind}' type='join'>
+    <clause type='join'><expression op='='>
+      <expression op='[orders].[customer_id]'/><expression op='[customers].[id]'/>
+    </expression></clause>
+    <relation connection='bq' name='orders' table='[s].[orders]' type='table'/>
+    <relation connection='bq' name='customers' table='[s].[customers]' type='table'/>
+  </relation>"""
+
+
+def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, columns=COLUMNS,
+                 instances=INSTANCES, tables=None, ds_extra="", view_extra=""):
+    xml = f"""<workbook {NS} version='18.1'><datasources>
+<datasource name='ds' inline='true'>
+  <connection class='federated'><named-connections><named-connection name='bq'>
+    <connection class='bigquery' CATALOG='p' schema='s' connection-dialect='google-sql'/>
+  </named-connection></named-connections>{relation}</connection>
+  {columns}{ds_extra}
+</datasource></datasources>
+<worksheets><worksheet name='W'><table><view>
+  <datasources><datasource name='ds'/></datasources>
+  <datasource-dependencies datasource='ds'>{instances}</datasource-dependencies>
+  {filters}{view_extra}
+  <aggregation value='true'/></view>
+  <panes><pane><mark class='Automatic'/></pane></panes>
+  <rows>{rows}</rows><cols>{cols}</cols>
+</table></worksheet></worksheets></workbook>"""
+    path = tmp_path / "w.twb"
+    path.write_text(xml, encoding="utf-8")
+    inv = parse.build_inventory(loader.load(path))
+    tables = tables or {"orders": {"columns": ORDERS_SCHEMA}}
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1,
+                                          "datasources": {"ds": {"tables": tables}}})
+    out = query.build_queries(inv, cat)
+    return inv, out["worksheets"][0]
+
+
+def run(sql: str) -> list:
+    """The BigQuery SQL, run in DuckDB on ORDERS and CUSTOMERS."""
+    sql = sql.replace("`p.s.orders`", "orders").replace("`p.s.customers`", "customers")
+    duck = sqlglot.transpile(sql, read="bigquery", write="duckdb")[0]
+    con = duckdb.connect()
+    con.execute("CREATE TABLE orders (order_id INT, region VARCHAR, category VARCHAR, "
+                "customer_id INT, sales DOUBLE)")
+    con.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?)", ORDERS)
+    con.execute("CREATE TABLE customers (id INT, segment VARCHAR)")
+    con.executemany("INSERT INTO customers VALUES (?, ?)", CUSTOMERS)
+    return con.execute(duck).fetchall()
+
+
+def categorical(field, members, *, exclude=False, context=False):
+    inner = "".join(f"<groupfilter function='member' level='[{field}]' member='{m}'/>" for m in members)
+    if len(members) > 1:
+        inner = f"<groupfilter function='union'>{inner}</groupfilter>"
+    if exclude:
+        inner = (f"<groupfilter function='except'><groupfilter function='level-members' "
+                 f"level='[{field}]'/>{inner}</groupfilter>")
+    ctx = " context='true'" if context else ""
+    return f"<filter class='categorical' column='[ds].[{field}]'{ctx}>{inner}</filter>"
+
+
+Q = "&quot;"
+
+
+# --- truth: the order of operations ------------------------------------------
+
+def test_fixed_ignores_a_dimension_filter(tmp_path):
+    """FIXED totals per customer over all rows: 1 -> 130, 2 -> 12, 3 -> -3,
+    NULL -> 50. Excluding West afterwards keeps rows 1, 2, 5, 6, 7, 8.
+    A: rows 1, 5, 6, 8 -> (130 + 12 - 3 - 3) / 4 = 34. B: rows 2, 7 -> (130 + 50) / 2 = 90."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[avg:Calc_cs:qk]",
+                        filters=categorical("none:region:nk", [f"{Q}West{Q}"], exclude=True))
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [("A", 34.0), ("B", 90.0)]
+
+
+def test_fixed_follows_a_context_filter(tmp_path):
+    """With West excluded as a context filter, FIXED is worked out after it:
+    1 -> 30, 2 -> 7, 3 -> -3, NULL -> 50.
+    A: (30 + 7 - 3 - 3) / 4 = 7.75. B: (30 + 50) / 2 = 40."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[avg:Calc_cs:qk]",
+                        filters=categorical("none:region:nk", [f"{Q}West{Q}"], exclude=True,
+                                            context=True))
+    assert run(w["sql"]) == [("A", 7.75), ("B", 40.0)]
+    assert w["filters"][0]["step"] == "base"
+
+
+def test_exclude_keeps_null_rows(tmp_path):
+    """Excluding East keeps rows 3, 4, 5, 7, 8, NULL regions included.
+    A: 100 + 7 + 0 = 107. B: 5 + 50 = 55."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=categorical("none:region:nk", [f"{Q}East{Q}"], exclude=True))
+    assert run(w["sql"]) == [("A", 107.0), ("B", 55.0)]
+
+
+def test_include_with_null(tmp_path):
+    """East or NULL region: A: 10 + 7 - 3 = 14. B: 20 + 50 = 70."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=categorical("none:region:nk", [f"{Q}East{Q}", "%null%"]))
+    assert run(w["sql"]) == [("A", 14.0), ("B", 70.0)]
+
+
+def test_value_with_apostrophe_and_comma(tmp_path):
+    """The SQL string must survive an apostrophe and a comma. How Tableau writes
+    a double quote inside a filter value is not confirmed, so it is not tested."""
+    global ORDERS
+    saved = ORDERS
+    ORDERS = saved[:7] + [(8, "O'Neil, x", "A", 3, 4.0)]
+    try:
+        _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
+                            filters=categorical("none:region:nk", [f"{Q}O&apos;Neil, x{Q}"]))
+        assert w["status"] == "compiled", w["reason"]
+        assert "'O\\'Neil, x'" in w["sql"]
+        assert run(w["sql"]) == [("A", 4.0)]
+    finally:
+        ORDERS = saved
+
+
+def test_measure_filter_is_applied_after_grouping(tmp_path):
+    """SUM(sales) by region: East 27, West 105, NULL 57, O'Neil 0. At least 20: three rows."""
+    flt = ("<filter class='quantitative' column='[ds].[sum:sales:qk]' included-values='in-range'>"
+           "<min>20</min></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=flt)
+    assert w["filters"][0]["step"] == "having"
+    got = sorted(run(w["sql"]), key=lambda r: (r[0] is None, r[0] or ""))
+    assert got == [("East", 27.0), ("West", 105.0), (None, 57.0)]
+
+
+# --- truth: joins ------------------------------------------------------------
+
+JOIN_COLUMNS = """
+  <column name='[customer_id]' datatype='integer' role='dimension' type='ordinal'/>
+  <column name='[sales]' datatype='real' role='measure' type='quantitative'/>
+  <column name='[id]' datatype='integer' role='dimension' type='ordinal'/>
+  <column name='[segment]' datatype='string' role='dimension' type='nominal'/>
+"""
+JOIN_INSTANCES = """
+  <column-instance column='[segment]' derivation='None' name='[none:segment:nk]' pivot='key' type='nominal'/>
+  <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative'/>
+"""
+JOIN_TABLES = {"orders": {"columns": ORDERS_SCHEMA}, "customers": {"columns": CUSTOMERS_SCHEMA}}
+
+
+@pytest.mark.parametrize("kind,expected", [
+    # Inner: customers 1 and 2 only. Retail 10 + 20 + 100, Corporate 5 + 7.
+    ("inner", [("Corporate", 12.0), ("Retail", 130.0)]),
+    # Left: also customer 3 and the order with no customer, under NULL: -3 + 0 + 50.
+    ("left", [("Corporate", 12.0), ("Retail", 130.0), (None, 47.0)]),
+])
+def test_join(tmp_path, kind, expected):
+    _, w = compile_book(tmp_path, rows="[ds].[none:segment:nk]", cols="[ds].[sum:sales:qk]",
+                        relation=JOINED.format(kind=kind), columns=JOIN_COLUMNS,
+                        instances=JOIN_INSTANCES, tables=JOIN_TABLES)
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"]), key=lambda r: (r[0] is None, r[0] or "")) == expected
+
+
+# --- what is not compiled ------------------------------------------------------
+
+def test_data_source_filter_applies_before_fixed(tmp_path):
+    """A data source filter names its field without the source, and works like
+    a context filter: West out before FIXED, so the numbers match the context case."""
+    ds_filter = ("<filter class='categorical' column='[region]'><groupfilter function='except'>"
+                 "<groupfilter function='level-members' level='[region]'/>"
+                 f"<groupfilter function='member' level='[region]' member='{Q}West{Q}'/>"
+                 "</groupfilter></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[avg:Calc_cs:qk]",
+                        ds_extra=ds_filter)
+    assert w["status"] == "compiled", w["reason"]
+    assert w["filters"][0]["origin"] == "data source" and w["filters"][0]["step"] == "base"
+    assert run(w["sql"]) == [("A", 7.75), ("B", 40.0)]
+
+
+def test_aggregate_measures_off_is_not_compiled(tmp_path):
+    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]")
+    ws = inv["worksheets"][0]
+    ws["aggregated"] = False
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {
+        "ds": {"tables": {"orders": {"columns": ORDERS_SCHEMA}}}}})
+    out = query.build_queries(inv, cat)["worksheets"][0]
+    assert out["status"] == "not_compiled" and out["reason"]["code"] == "TEK-T101"
+    assert out["sql"] is None
+
+
+def test_week_without_a_week_start_is_not_compiled(tmp_path):
+    cols = COLUMNS + "<column name='[d]' datatype='date' role='dimension' type='ordinal'/>"
+    inst = INSTANCES + ("<column-instance column='[d]' derivation='Week-Trunc' "
+                        "name='[twk:d:qk]' pivot='key' type='quantitative'/>")
+    _, w = compile_book(tmp_path, rows="[ds].[twk:d:qk]", cols="[ds].[sum:sales:qk]",
+                        columns=cols, instances=inst,
+                        tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
+    assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-T102"
+
+
+def test_custom_sql_with_a_parameter_is_not_compiled():
+    with pytest.raises(query.NotCompiled) as e:
+        query.decode_custom_sql("SELECT * FROM t WHERE a = <[Parameters].[Parameter 1]>")
+    assert e.value.code == "TEK-T104"
+
+
+def test_custom_sql_angle_brackets_are_decoded():
+    assert query.decode_custom_sql("SELECT a FROM t WHERE a >> 0 AND b << 2;") == \
+        "SELECT a FROM t WHERE a > 0 AND b < 2"
+
+
+def test_split_instance():
+    assert query.split_instance("sum:sales:qk") == ("Sum", "sales")
+    assert query.split_instance("tmn:order date:ok") == ("Month-Trunc", "order date")
+    assert query.split_instance("region") == (None, "region")
+
+
+# --- the demo workbook -----------------------------------------------------------
+
+@pytest.fixture
+def demo_queries():
+    inv = parse.build_inventory(loader.load(ROOT / "tests" / "workbooks" / "demo_sales.twb"))
+    schema = json.loads((ROOT / "tests" / "schemas" / "demo_sales.schema.json").read_text())
+    return query.build_queries(inv, catalogue.build_catalogue(inv, schema))
+
+
+def test_demo_golden(demo_queries):
+    """Regenerate with compile.py and copy queries.json to tests/golden/."""
+    from exitkit import canon
+    assert canon.to_json(demo_queries) == \
+        (GOLDEN / "demo_sales.queries.json").read_text(encoding="utf-8")
+
+
+def test_demo_queries_parse_as_bigquery(demo_queries):
+    compiled = [w for w in demo_queries["worksheets"] if w["status"] == "compiled"]
+    assert compiled
+    for w in compiled:
+        sql = w["sql"].replace("{{", "").replace("}}", "")     # blanks are filled later
+        tree = sqlglot.parse(sql, read="bigquery")
+        assert len(tree) == 1 and tree[0].key in ("select", "with")
+
+
+def test_every_worksheet_has_one_outcome(demo_queries):
+    s = demo_queries["summary"]
+    assert s["compiled"] + s["not_compiled"] + s["skipped"] == s["total"]
+    assert s["total"] == len(demo_queries["worksheets"])
+
+
+def test_same_input_same_output(demo_queries):
+    from exitkit import canon
+    inv = parse.build_inventory(loader.load(ROOT / "tests" / "workbooks" / "demo_sales.twb"))
+    schema = json.loads((ROOT / "tests" / "schemas" / "demo_sales.schema.json").read_text())
+    again = query.build_queries(inv, catalogue.build_catalogue(inv, schema))
+    assert canon.to_json(again) == canon.to_json(demo_queries)
