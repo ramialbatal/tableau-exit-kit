@@ -71,20 +71,26 @@
     return false;
   }
 
+  // A tooltip that follows the mouse, and opens on a tap on a phone: a tap
+  // shows it, and stays until the next tap elsewhere in the chart (on touch
+  // screens the pointer "leaves" as soon as the finger lifts).
   function tooltip(box) {
     const t = document.createElement('div');
     t.className = 'tek-tip';
     t.hidden = true;
     box.appendChild(t);
+    let shownBy = null;
+    box.addEventListener('pointerdown', (ev) => { if (ev !== shownBy) t.hidden = true; });
     return {
       show(ev, text) {
         const r = box.getBoundingClientRect();
+        shownBy = ev;
         t.textContent = text;
         t.hidden = false;
-        t.style.left = Math.min(ev.clientX - r.left + 12, r.width - 160) + 'px';
+        t.style.left = Math.max(0, Math.min(ev.clientX - r.left + 12, r.width - 160)) + 'px';
         t.style.top = (ev.clientY - r.top + 12) + 'px';
       },
-      hide() { t.hidden = true; },
+      hide(ev) { if (!ev || ev.pointerType !== 'touch') t.hidden = true; },
     };
   }
 
@@ -168,8 +174,8 @@
         .attr('d', d3.line().x((p) => x(p.x)).y((p) => y(p.y)));
       g.selectAll('circle').data(pts).join('circle').attr('r', 3).attr('cx', (p) => x(p.x))
         .attr('cy', (p) => y(p.y)).style('fill', color)
-        .on('pointermove', (ev, p) => tip.show(ev, `${fmt(p.x, s.xType)}: ${fmt(p.y, 'number')}`))
-        .on('pointerleave', () => tip.hide());
+        .on('pointermove pointerdown', (ev, p) => tip.show(ev, `${fmt(p.x, s.xType)}: ${fmt(p.y, 'number')}`))
+        .on('pointerleave', (ev) => tip.hide(ev));
     } else {
       const band = d3.scaleBand().domain(d3.range(rows.length)).padding(0.2);
       const named = (axis) => axis.tickFormat((i) => labels[i]);
@@ -197,9 +203,9 @@
         .attr(horizontal ? 'height' : 'width', band.bandwidth())
         .attr(horizontal ? 'x' : 'y', (r) => (horizontal ? lin(Math.min(0, r[val] ?? 0)) : lin(Math.max(0, r[val] ?? 0))))
         .attr(horizontal ? 'width' : 'height', (r) => Math.abs(lin(r[val] ?? 0) - lin(0)))
-        .on('pointermove', (ev, r) => tip.show(ev, `${fmt(r[cat], 'text')}: ${fmt(r[val], 'number')}`))
+        .on('pointermove pointerdown', (ev, r) => tip.show(ev, `${fmt(r[cat], 'text')}: ${fmt(r[val], 'number')}`))
         .attr('aria-label', (r) => `${fmt(r[cat], 'text')}: ${fmt(r[val], 'number')}`)
-        .on('pointerleave', () => tip.hide());
+        .on('pointerleave', (ev) => tip.hide(ev));
     }
     box.prepend(svg.node());
     el.replaceChildren(box);
@@ -359,7 +365,7 @@
         .attr('d', (m) => path(m.shape)).style('fill', paint).style('fill-opacity', shade)
         .style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5)
         .attr('aria-label', describe)
-        .on('pointermove', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', () => tip.hide());
+        .on('pointermove pointerdown', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', (ev) => tip.hide(ev));
     }
     // Points: every place in a point map, and the places too small for an
     // outline in a filled one.
@@ -374,7 +380,7 @@
       .style('fill', paint).style('fill-opacity', (m) => (s.color && s.colorType === 'number' ? shade(m) : 0.75))
       .style('stroke', 'var(--color-panel)').attr('stroke-width', 1)
       .attr('aria-label', describe)
-      .on('pointermove', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', () => tip.hide());
+      .on('pointermove pointerdown', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', (ev) => tip.hide(ev));
     // Labels where an outline has room for one.
     if (s.text) {
       const room = marks.filter((m) => pos(m) && (filled && m.shape ? path.area(m.shape) > 900 : !filled));

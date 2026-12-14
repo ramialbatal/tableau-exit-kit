@@ -123,7 +123,9 @@ def map_spec(ws_inv: dict, q: dict) -> dict:
         # Tableau's "Automatic": filled when colour shows a measure, as it
         # draws a filled map then; points otherwise.
         style = "filled" if color and color["role"] == "measure" and not size else "points"
-    shown = {m.get("lat"), m.get("lon")} | {g["alias"] for g in m["geo"][:1]}
+    # The place is the tooltip's title; its other place columns (the country
+    # of a US state) say nothing more, so they are left out.
+    shown = {m.get("lat"), m.get("lon")} | {g["alias"] for g in m["geo"]}
     return {"kind": "map", "level": m["level"], "style": style,
             "geo": m["geo"][0]["alias"] if m["geo"] else None, "lat": m.get("lat"), "lon": m.get("lon"),
             "color": color["alias"] if color else None, "colorType": _kind(color["type"]) if color else None,
