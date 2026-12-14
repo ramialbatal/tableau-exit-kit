@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage 6: write the documents of the Claude dashboard for a workbook.
 
-    build_dashboard.py --inventory DIR/inventory.json --queries DIR/queries.json
+    build_dashboard.py --inventory DIR/inventory.json --metrics DIR/metrics.json --queries DIR/queries.json
                        --checks DIR/checks.json --project PROJECT --out DIR
         Writes DIR/dashboard/: one JSON file per document, and writes.json,
         the list to give the Artifact tool's db_write_files call as it is.
@@ -39,7 +39,8 @@ def run(args) -> dict:
     inv = cli.read_json(args.inventory, "inventory.json")
     catalogue.check_inventory(inv)
     plan = build.build(inv, cli.read_json(args.queries, "queries.json"),
-                       cli.read_json(args.checks, "checks.json"), args.project)
+                       cli.read_json(args.checks, "checks.json"), args.project,
+                       cli.read_json(args.metrics, "metrics.json"))
     ddir = out / "dashboard"
     writes = []
     for path, body in sorted(plan["documents"].items()):
@@ -52,6 +53,7 @@ def run(args) -> dict:
     canon.write_json(ddir / "plan.json", {k: v for k, v in plan.items() if k != "documents"})
     canon.write_json(ddir / "writes.json", writes)
     return {"status": "ok", "title": plan["title"], "writes": str(ddir / "writes.json"),
+            "filters": plan["filters"], "kept_at_saved_value": plan["kept_at_saved_value"],
             "existing_dashboard": previous["url"] if previous else None,
             "changed": changed, "summary": plan["summary"]}
 
@@ -61,12 +63,13 @@ def main(argv=None) -> int:
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--url")
     ap.add_argument("--inventory", type=Path)
+    ap.add_argument("--metrics", type=Path)
     ap.add_argument("--queries", type=Path)
     ap.add_argument("--checks", type=Path)
     ap.add_argument("--project")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
-    need = ("url",) if args.record else ("inventory", "queries", "checks", "project")
+    need = ("url",) if args.record else ("inventory", "metrics", "queries", "checks", "project")
     missing = [n for n in need if getattr(args, n) is None]
     if missing:
         ap.error("missing: " + ", ".join("--" + m for m in missing))

@@ -144,3 +144,52 @@ def test_build_is_deterministic(demo):
     a = build.build(inv, q, judged, "demo-billing")
     b = build.build(inv, q, judged, "demo-billing")
     assert a == b
+
+
+# --- parameters as dashboard filters -----------------------------------------------
+
+from exitkit import params  # noqa: E402
+
+
+def test_parameter_becomes_a_filter(demo):
+    inv, cat, q, plan = demo
+    results = {w["name"]: answer(w["columns"]) for w in plan["worksheets"] if w["status"] == "to_check"}
+    out = build.build(inv, q, checks.judge(plan, results), "demo-billing", cat)
+    ds = next(d for p, d in out["documents"].items() if p.startswith("datasets/") and d["title"] == "Profit Ratio by Size")
+    assert "{{parameter_1}}" in ds["source"]["args"]["query"]
+    assert ds["source"]["rules"] == {"parameter_1": {"type": "number", "minimum": 100, "maximum": 1000}}
+    assert out["documents"]["dash/params"] == {"parameter_1": 500}
+    page = out["documents"]["files/index.html"]["text"]
+    assert 'data-param="parameter_1"' in page and '<option value="500">500</option>' in page
+    # A query without parameters gets no rules.
+    other = next(d for p, d in out["documents"].items() if p.startswith("datasets/") and d["title"] == "Sales by Region")
+    assert "rules" not in other["source"]
+
+
+@pytest.mark.parametrize("saved,kind,expect", [
+    ({"domain": "list", "value": '"USD"', "members": [{"value": {"type": "string", "value": "USD"}},
+                                                      {"value": {"type": "string", "value": "EUR"}}]},
+     "string", {"enum": ["USD", "EUR"]}),
+    ({"domain": "any", "value": '"x"'}, "string", {"pattern": params.FREE_TEXT, "description": "Any short text"}),
+    ({"domain": "any", "value": "#2025-01-01#"}, "date", {"pattern": params.DATE, "description": "Any date"}),
+    ({"domain": "range", "value": "5", "range": {"min": "1", "max": "1000", "granularity": "1"}},
+     "integer", {"type": "number", "minimum": 1, "maximum": 1000}),
+])
+def test_rules(saved, kind, expect):
+    f = params.filter_for({"blank": "p", "name": "P", "type": kind}, saved)
+    assert f["rule"] == expect
+
+
+def test_a_value_with_a_quote_is_never_a_filter():
+    with pytest.raises(params.NotAFilter):
+        params.filter_for({"blank": "p", "name": "P", "type": "string"},
+                          {"domain": "list", "value": "\"O'Neil\"",
+                           "members": [{"value": {"type": "string", "value": "O'Neil"}}]})
+
+
+def test_free_text_rule_refuses_quotes():
+    import re
+    rx = re.compile(params.FREE_TEXT.replace(r"\p{L}", "a-zA-Z").replace(r"\p{M}", "").replace(r"\p{N}", "0-9"))
+    assert rx.match("North East (2025)")
+    for bad in ("a'b", 'a"b', "a`b", "a\\b"):
+        assert not rx.match(bad)

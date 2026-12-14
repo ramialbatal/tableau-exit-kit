@@ -24,8 +24,9 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION
+from . import TOOL_VERSION, params as params_mod
 from .errors import CATALOGUE
+from .sqlcheck import fill_blanks
 
 CONNECTOR = "Google Cloud BigQuery"
 TOOL = "execute_sql_readonly"
@@ -148,11 +149,81 @@ CSS = """
 .tek-missing p { color: var(--color-fg-muted); margin: 0; }
 .tek-code { font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs) !important; }
 .tek-msg { color: var(--color-bad); margin: 0; }
+.tek-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; margin: 0 0 var(--cds-gap-md); }
+.tek-filter { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.tek-input { font: inherit; color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
+.tek-reset { font: inherit; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); cursor: pointer; }
 """
 
 
-def build(inv: dict, queries: dict, checks: dict, project: str) -> dict:
+BLANK = re.compile(r"\{\{([A-Za-z0-9_]+)\}\}")
+
+
+def _js_value(v) -> str:
+    return "true" if v is True else "false" if v is False else str(v)
+
+
+def _controls(filters: list) -> str:
+    """The page's filter bar: every choice known now is in the HTML."""
+    if not filters:
+        return ""
+    out = []
+    for f in filters:
+        c, cap = f["control"], html.escape(f["caption"])
+        typ = "number" if f["type"] in NUMBER_TYPES else f["type"]
+        attrs = f'data-param="{f["blank"]}" data-type="{typ}" aria-label="{cap}"'
+        if c["kind"] == "list":
+            opts = "".join(f'<option value="{html.escape(_js_value(v))}">{html.escape(str(lab))}</option>'
+                           for v, lab in zip(c["values"], c["labels"]))
+            el = f'<select class="dash-select" {attrs}>{opts}</select>'
+        elif c["kind"] == "number":
+            lim = "".join(f' {k}="{c[k]}"' for k in ("min", "max", "step") if c.get(k) is not None)
+            el = f'<input type="number" class="tek-input" {attrs}{lim}>'
+        elif c["kind"] == "date":
+            el = f'<input type="date" class="tek-input" {attrs}>'
+        else:
+            el = (f'<input type="text" class="tek-input" maxlength="100" {attrs} '
+                  f'data-pattern="{html.escape(params_mod.FREE_TEXT)}">')
+        out.append(f'<label class="tek-filter"><span>{cap}</span>{el}</label>')
+    return ('<div class="tek-filters" id="filters">' + "".join(out)
+            + '<button type="button" class="tek-reset">Reset</button></div>')
+
+
+CONTROLS_JS = """
+(function () {
+  const controls = () => document.querySelectorAll('[data-param]');
+  const show = () => controls().forEach((el) => {
+    const v = dash.params()[el.dataset.param];
+    if (v !== undefined && v !== null && document.activeElement !== el) el.value = String(v);
+  });
+  controls().forEach((el) => {
+    el.addEventListener('change', () => {
+      const t = el.dataset.type;
+      let v = el.value;
+      if (!v || (el.validity && !el.validity.valid)) return;
+      if (t === 'number') v = Number(v);
+      else if (t === 'boolean') v = v === 'true';
+      else if (el.dataset.pattern && !new RegExp(el.dataset.pattern, 'u').test(v)) return;
+      dash.setParams({ [el.dataset.param]: v });
+    });
+    el.addEventListener('blur', show);
+  });
+  document.querySelectorAll('.tek-reset').forEach((b) => b.addEventListener('click', () => {
+    dash.resetParams();
+    show();
+  }));
+  show();
+})();
+"""
+
+
+def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None = None) -> dict:
     """One plan per Claude dashboard: its title and its documents."""
+    filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
+    plan_defaults = {}
+    if cat:
+        from .checks import default_values
+        plan_defaults = default_values(inv, cat)
     ws_inv = {w["name"]: w for w in inv["worksheets"]}
     q_by = {w["name"]: w for w in queries["worksheets"]}
     c_by = {w["name"]: w for w in checks["worksheets"]}
@@ -173,6 +244,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str) -> dict:
 
     title = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook").replace("_", " ")
     taken, datasets, sections, used = set(), {}, [], {}
+    used_filters: set = set()
     draw_n = 0
     for gname, names in groups:
         cards = []
@@ -181,9 +253,17 @@ def build(inv: dict, queries: dict, checks: dict, project: str) -> dict:
                 if n not in used:
                     ds_id = dataset_id(n, taken)
                     q = q_by[n]
-                    # The SQL as checked in stage 5. Parameters are at their
-                    # saved values in this version, not dashboard filters yet.
-                    run_sql = c_by[n]["run_sql"]
+                    # The SQL as compiled. Stage 5 ran it with every blank at
+                    # its saved value, which is what the page sends first. A
+                    # parameter that cannot be a dashboard filter is written
+                    # in at that value; the others keep their blank and rule.
+                    q = q_by[n]
+                    blanks = sorted(set(BLANK.findall(q["sql"])))
+                    fixed = {b: plan_defaults[b] for b in blanks if b not in filters and b in plan_defaults}
+                    run_sql = fill_blanks(q["sql"], fixed) if fixed else q["sql"]
+                    if BLANK.search(run_sql) and not all(b in filters for b in BLANK.findall(run_sql)):
+                        run_sql = c_by[n]["run_sql"]
+                    live = sorted(set(BLANK.findall(run_sql)))
                     datasets[ds_id] = {
                         "title": n,
                         "description": f"The query for the Tableau worksheet “{n}”, migrated by Tableau Exit Kit.",
@@ -191,6 +271,9 @@ def build(inv: dict, queries: dict, checks: dict, project: str) -> dict:
                                    "args": {"projectId": project, "query": run_sql}},
                         "langs": {"query": "sql"},
                     }
+                    if live:
+                        datasets[ds_id]["source"]["rules"] = {b: filters[b]["rule"] for b in live}
+                        used_filters.update(live)
                     used[n] = (ds_id, q)
                 ds_id, q = used[n]
                 draw_n += 1
@@ -209,17 +292,21 @@ def build(inv: dict, queries: dict, checks: dict, project: str) -> dict:
 
     loaders = "".join(_loader(ds_id, q["columns"])
                       for ds_id, q in sorted(used.values(), key=lambda v: v[0]))
+    bar = [filters[b] for b in sorted(used_filters, key=lambda b: filters[b]["caption"].lower())]
     page = (
         '<meta name="dash-one-writer">\n<meta name="dash-form" content="dashboard">\n'
         f"<style>{CSS}</style>\n"
         f'<header class="tek-head"><h1>{html.escape(title)}</h1>'
         f"<p>Migrated from the Tableau workbook {html.escape(inv['source'].get('file') or '')}. "
         "Each chart runs live on BigQuery, with each viewer’s own access.</p></header>\n"
+        + _controls(bar) + "\n"
         + "\n".join(sections)
         + f"\n<script>\n{loaders}</script>\n<script src=\"charts.js\"></script>\n"
+        + (f"<script>{CONTROLS_JS}</script>\n" if bar else "")
     )
 
     docs = {"dash/meta": {"title": title}, "files/index.html": {"text": page},
+            **({"dash/params": {b: filters[b]["default"] for b in sorted(used_filters)}} if used_filters else {}),
             "files/charts.js": {"text": CHARTS_JS.read_text(encoding="utf-8")}}
     for ds_id, body in datasets.items():
         docs[f"datasets/{ds_id}"] = body
@@ -230,5 +317,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str) -> dict:
                for n in ws_inv}
     return {"tool_version": TOOL_VERSION, "title": title, "documents": docs, "hashes": hashes,
             "outcomes": outcome,
+            "filters": [{"caption": filters[b]["caption"], "blank": b, "rule": filters[b]["rule"]}
+                        for b in sorted(used_filters)],
+            "kept_at_saved_value": kept,
             "summary": {k: list(outcome.values()).count(k) for k in ("migrated", "placeholder", "skipped")}
                        | {"total": len(outcome)}}

@@ -1,0 +1,129 @@
+"""Workbook parameters as dashboard filters (DESIGN.md section 7.3).
+
+A parameter is a blank in the stored query. The page fills it with the
+viewer's choice. The blank's rule is the security boundary: anyone who can
+open the dashboard can send any value the rule allows, so each rule is the
+narrowest one that still does the parameter's job, and no rule may let in a
+quote, backslash or backtick.
+
+For each parameter a query uses:
+
+    rule      what the blank may hold
+    default   the value the workbook saved
+    control   how the page offers it: a list, a number or a date
+"""
+
+from __future__ import annotations
+
+import re
+
+from .parse import member
+
+# Text a viewer may type into a free-text parameter: letters, marks, digits,
+# spaces and a few safe signs. Never a quote, backslash or backtick.
+FREE_TEXT = r"^[\p{L}\p{M}\p{N} .,&/_()+:-]{0,100}$"
+DATE = r"^[0-9]{4}-[01][0-9]-[0-3][0-9]$"
+DATETIME = r"^[0-9]{4}-[01][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]:[0-5][0-9]$"
+UNSAFE = re.compile(r"['\"`\\]")
+MAX_STEPS_IN_A_LIST = 50
+
+
+class NotAFilter(Exception):
+    """A parameter this version keeps at its saved value."""
+
+
+def _number(text):
+    if text is None or not re.fullmatch(r"-?\d+(\.\d+)?", str(text)):
+        return None
+    f = float(text)
+    return int(f) if f.is_integer() else f
+
+
+def _value(m: dict, kind: str):
+    """A saved value as the page sends it, or NotAFilter."""
+    if m["type"] == "string" and kind == "string":
+        if UNSAFE.search(m["value"]):
+            raise NotAFilter("a value with a quote or backslash")
+        return m["value"]
+    if m["type"] == "number" and kind in ("integer", "real"):
+        n = _number(m["value"])
+        if n is None:
+            raise NotAFilter("a number in a form not understood")
+        return n
+    if m["type"] == "boolean" and kind == "boolean":
+        return bool(m["value"])
+    if m["type"] == "date" and kind in ("date", "datetime"):
+        text = str(m["value"])
+        if kind == "date" and re.fullmatch(r"\d{4}-\d{2}-\d{2}( 00:00:00)?", text):
+            return text[:10]
+        if kind == "datetime" and re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", text):
+            return text
+    raise NotAFilter(f"a {m['type']} value for a {kind} parameter")
+
+
+def filter_for(par: dict, saved: dict) -> dict:
+    """One parameter -> {blank, caption, rule, default, control}.
+    `par` is the catalogue's entry, `saved` the inventory's parameter."""
+    kind, domain = par["type"], saved.get("domain")
+    default = _value(member(saved.get("value")), kind)
+    out = {"blank": par["blank"], "name": par["name"], "caption": par.get("caption") or par["name"],
+           "type": kind, "default": default}
+
+    if domain == "list":
+        values = [_value(m["value"], kind) for m in saved.get("members") or []]
+        labels = [m.get("alias") or str(v) for m, v in zip(saved["members"], values)]
+        if not values or default not in values:
+            raise NotAFilter("a list that does not hold its saved value")
+        rule = {"enum": values}
+        if kind in ("integer", "real"):
+            rule = {"type": "number", "enum": values}
+        return out | {"rule": rule, "control": {"kind": "list", "values": values, "labels": labels}}
+
+    if domain == "range" and kind in ("integer", "real"):
+        r = saved.get("range") or {}
+        lo, hi, step = _number(r.get("min")), _number(r.get("max")), _number(r.get("granularity"))
+        rule = {"type": "number"}
+        if lo is not None:
+            rule["minimum"] = lo
+        if hi is not None:
+            rule["maximum"] = hi
+        if kind == "integer":
+            pass                                # the type rule stays "number"
+        if lo is not None and hi is not None and step and step > 0 \
+                and (hi - lo) / step + 1 <= MAX_STEPS_IN_A_LIST:
+            n = int(round((hi - lo) / step))
+            values = [lo + i * step for i in range(n + 1)]
+            values = [int(v) if float(v).is_integer() else round(v, 10) for v in values]
+            if default not in values:
+                values = sorted(set(values) | {default})
+            return out | {"rule": rule, "control": {"kind": "list", "values": values,
+                                                    "labels": [f"{v:,}" for v in values]}}
+        return out | {"rule": rule, "control": {"kind": "number", "min": lo, "max": hi, "step": step}}
+
+    if domain in ("any", None):
+        if kind in ("integer", "real"):
+            return out | {"rule": {"type": "number"},
+                          "control": {"kind": "number", "min": None, "max": None, "step": None}}
+        if kind == "string":
+            return out | {"rule": {"pattern": FREE_TEXT, "description": "Any short text"},
+                          "control": {"kind": "text"}}
+        if kind == "date":
+            return out | {"rule": {"pattern": DATE, "description": "Any date"},
+                          "control": {"kind": "date"}}
+        if kind == "boolean":
+            return out | {"rule": {"type": "boolean"},
+                          "control": {"kind": "list", "values": [True, False], "labels": ["True", "False"]}}
+    raise NotAFilter(f"a {domain} parameter of type {kind}")
+
+
+def filters(inv: dict, cat: dict) -> tuple[dict, dict]:
+    """blank -> filter for each parameter that can be one, and
+    blank -> reason for each that stays at its saved value."""
+    saved = {p["name"]: p for p in inv["parameters"]}
+    ok, kept = {}, {}
+    for par in cat["parameters"]:
+        try:
+            ok[par["blank"]] = filter_for(par, saved.get(par["name"]) or {})
+        except NotAFilter as e:
+            kept[par["blank"]] = str(e)
+    return ok, kept

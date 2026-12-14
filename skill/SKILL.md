@@ -146,7 +146,7 @@ bill in (`PROJECT`). Usually it is their own project, not the workbook's.
 ## Stage 6: build the dashboard
 
 ```
-python scripts/build_dashboard.py --inventory OUT/inventory.json --queries OUT/queries.json --checks OUT/checks.json --project PROJECT --out OUT
+python scripts/build_dashboard.py --inventory OUT/inventory.json --metrics OUT/metrics.json --queries OUT/queries.json --checks OUT/checks.json --project PROJECT --out OUT
 ```
 
 If `existing_dashboard` is set, write into that dashboard. Otherwise create
@@ -161,9 +161,13 @@ Then record it:
 python scripts/build_dashboard.py --record --out OUT --url DASHBOARD_URL
 ```
 
-Each query runs with every viewer's own BigQuery access. Tell the user so,
-and that parameters are fixed at the values saved in the workbook in this
-version.
+Each query runs with every viewer's own BigQuery access. Tell the user so.
+
+Workbook parameters become filters on the dashboard, listed in `filters`
+with the rule that limits what a viewer can send: tell the user, in words,
+what each rule lets a viewer ask for. Parameters in `kept_at_saved_value`
+stay at the value saved in the workbook; say which and why. Tableau's own
+filters stay at their saved selection in this version.
 
 ## What to tell the user
 
