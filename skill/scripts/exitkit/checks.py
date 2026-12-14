@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 
-from . import TOOL_VERSION, rules
+from . import TOOL_VERSION, geo, rules
 from .params import MAX_CHOICES, safe_choice
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
@@ -110,6 +110,14 @@ def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None 
                 if check(run_sql, allowed) != entry["tables"]:
                     raise Refused("TEK-T201", "a saved parameter value changes what the query reads")
                 entry["run_sql"] = run_sql
+                # A map: the names it will draw, read to check they are places.
+                for c in (w.get("map") or {}).get("checks", []):
+                    sql = fill_blanks(c["sql"], defaults)
+                    check(sql, allowed)
+                    cards[f"map:{w['name']}:{c['alias']}"] = {
+                        "blank": f"map:{w['name']}:{c['alias']}", "label": f"{w['name']}: {c['alias']}",
+                        "map": {"worksheet": w["name"], "alias": c["alias"], "level": c["level"]},
+                        "values_sql": sql}
                 for c in w.get("controls") or []:
                     # One read of the values per card, from the first
                     # worksheet (by name) that has it.
@@ -172,12 +180,63 @@ def _values(answer) -> tuple[list | None, str | None]:
     return out, None
 
 
+def _place_names(answer) -> tuple[list | None, str | None]:
+    """The names a map's check read: any text, in full, or (None, why)."""
+    err = _error_of(answer)
+    if err:
+        return None, err
+    rows = answer.get("rows")
+    if answer.get("jobComplete") is not True or not isinstance(rows, list) \
+            or str(answer.get("totalRows")) != str(len(rows)):
+        return None, "the names were not read in full"
+    try:
+        return [r["f"][0]["v"] for r in rows if r["f"][0]["v"] is not None], None
+    except (KeyError, IndexError, TypeError):
+        return None, "an answer of an unexpected shape"
+
+
+def judge_maps(plan_doc: dict, values: dict) -> dict:
+    """Worksheet -> {"unmatched": [...]} for a map whose places are on the
+    map (enough of them), or {"reason": ...} for one that is not drawn."""
+    out: dict = {}
+    for c in plan_doc.get("controls") or []:
+        m = c.get("map")
+        if not m:
+            continue
+        mine = out.setdefault(m["worksheet"], {"unmatched": []})
+        if "reason" in mine:
+            continue
+        names, why = _place_names((values or {}).get(c["blank"]))
+        if names is None:
+            out[m["worksheet"]] = {"reason": _reason("TEK-T208", f"the names were not read: {why}")}
+            continue
+        if len(names) > 5000:
+            out[m["worksheet"]] = {"reason": _reason("TEK-T208", "more than 5,000 places")}
+            continue
+        if m["level"] == "country_usa":
+            found, missing = geo.match("country", names)
+            others = sorted({str(v) for v in missing} | {v for v, k in found.items() if k != "USA"})
+            if others:
+                out[m["worksheet"]] = {"reason": _reason(
+                    "TEK-T208", "states of a country other than the US: " + ", ".join(others[:10]))}
+            continue
+        found, missing = geo.match(m["level"], names)
+        if names and len(found) < geo.MIN_MATCHED * len(names):
+            out[m["worksheet"]] = {"reason": _reason(
+                "TEK-T208", f"{len(missing)} of {len(names)} names: " + ", ".join(map(str, missing[:10])))}
+            continue
+        mine["unmatched"] = sorted(map(str, missing))[:50]
+    return out
+
+
 def judge_controls(plan_doc: dict, values: dict) -> dict:
     """values: filter blank -> the connector's answer to its values query.
     Returns blank -> {"values": [...]} or {"reason": ...}: a card with no
     values stays at its saved picks."""
     out = {}
     for c in plan_doc.get("controls") or []:
+        if c.get("map"):
+            continue
         got, why = _values((values or {}).get(c["blank"]))
         if got is not None:
             saved = [c["default"]] if isinstance(c["default"], str) else c["default"]
@@ -194,6 +253,7 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
     each the connector's answer as it came, or its error text. values:
     filter blank -> the answer to its values query, the same way."""
     lim = plan_doc["limits"]
+    maps = judge_maps(plan_doc, values)
     out = []
     for w in plan_doc["worksheets"]:
         entry = {"name": w["name"], "status": w["status"], "reason": w["reason"],
@@ -234,6 +294,12 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             entry.update(status="failed", reason=_reason("TEK-T205", f"{entry['rows']} rows"))
             out.append(entry)
             continue
+        if w["name"] in maps and "reason" in maps[w["name"]]:
+            entry.update(status="failed", reason=maps[w["name"]]["reason"])
+            out.append(entry)
+            continue
+        if w["name"] in maps:
+            entry["map_unmatched"] = maps[w["name"]]["unmatched"]
         entry["status"] = "passed"
         out.append(entry)
     statuses = [w["status"] for w in out]

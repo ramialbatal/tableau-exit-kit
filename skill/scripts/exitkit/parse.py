@@ -50,6 +50,12 @@ GENERATED_GEO_FIELDS = frozenset({
     "Latitude (generated)", "Longitude (generated)", "Geometry (generated)",
 })
 MAP_MARKS = frozenset({"Multipolygon"})
+# Geographic roles drawn on a map, by the kind of place they name.
+COUNTRY_ROLES = frozenset({"[Country].[ISO3166_2]", "[Country].[Name]"})
+STATE_ROLES = frozenset({"[State].[Name]"})
+LATITUDE_ROLES = frozenset({"[Geographical].[Latitude]"})
+LONGITUDE_ROLES = frozenset({"[Geographical].[Longitude]"})
+POINT_MARKS = frozenset({"Circle", "Shape", "Square"})
 ENCODING_CHANNELS = frozenset({
     "color", "size", "text", "lod", "tooltip", "shape", "path",
     "wedge-size",       # the measure that sizes a pie's slices
@@ -259,6 +265,68 @@ def member(raw: str | None) -> dict:
     if _MEMBER_NUMBER.fullmatch(raw):
         return {"raw": raw, "type": "number", "value": raw}
     return {"raw": raw, "type": "unknown", "value": raw}
+
+
+def _map_of(ws: dict, refs: list, instances: dict, datasources: dict) -> tuple[dict | None, str | None]:
+    """A worksheet drawn as a map -> ({kind, level, geo, mark}, None); a map
+    this version cannot draw -> (None, why); not a map -> (None, None).
+
+    Tableau draws a map when its generated Latitude and Longitude are on the
+    rows and columns, with the places on Detail (or colour, or labels), and
+    from real latitude and longitude columns in the same way."""
+    def role(ref):
+        inst = instances.get((ref["datasource"], ref["name"]))
+        ds = datasources.get(ref["datasource"]) or {}
+        name = inst["column"] if inst else ref["name"]
+        col = next((c for c in ds.get("columns", []) if c["name"] == name), None)
+        return (col or {}).get("semantic_role"), (inst or {}).get("derivation")
+
+    shelves = [r for r in ws["rows"]["fields"] + ws["cols"]["fields"] if r]
+    generated = {r["name"] for r in refs if r and r["name"] in GENERATED_GEO_FIELDS}
+    # Tableau 2020 and later keep a filled map's outlines as a geometry
+    # encoding of "Geometry (generated)": a filled map, whatever the mark.
+    outlines = any(pane.get("geometry") for pane in ws["panes"])
+    marks = {"Multipolygon" if pane.get("geometry") else pane["mark"] for pane in ws["panes"]}
+    on_shelves = [role(r)[0] for r in shelves]
+    real = set(on_shelves) & (LATITUDE_ROLES | LONGITUDE_ROLES)
+    if not generated and not real and not marks & MAP_MARKS and not outlines:
+        return None, None
+    generated.discard("Geometry (generated)")
+    if len(ws["panes"]) > 1 and len(marks) > 1:
+        return None, "a map with layers of different marks"
+    mark = marks.pop() if len(marks) == 1 else None
+    if mark not in MAP_MARKS | POINT_MARKS | {"Automatic"}:
+        return None, f"a map with {(mark or 'mixed').lower()} marks"
+    if real:
+        # Real latitude and longitude: points where the data says.
+        lat = [r for r, ro in zip(shelves, on_shelves) if ro in LATITUDE_ROLES]
+        lon = [r for r, ro in zip(shelves, on_shelves) if ro in LONGITUDE_ROLES]
+        if len(lat) != 1 or len(lon) != 1 or len(shelves) != 2 or generated:
+            return None, "a map with other fields on rows or columns"
+        return {"kind": "points", "level": "xy", "geo": [], "lat": lat[0], "lon": lon[0], "mark": mark}, None
+    if {r["name"] for r in shelves} != {"Latitude (generated)", "Longitude (generated)"}:
+        return None, "a map with other fields on rows or columns"
+    if any(r and (r["name"].startswith("clct:") or role(r)[1] == "Collect") for r in refs):
+        return None, "a map of shapes from a spatial file"
+    geo, other = [], set()
+    for r in refs:
+        if not r or r["name"] in GENERATED_GEO_FIELDS:
+            continue
+        ro, derivation = role(r)
+        if ro in COUNTRY_ROLES | STATE_ROLES and derivation in (None, "None"):
+            if r not in geo:
+                geo.append(r)
+        elif ro and ro.startswith("[") and ro not in LATITUDE_ROLES | LONGITUDE_ROLES:
+            other.add(ro.split("]")[0].strip("["))
+    if other:
+        return None, f"a map of places of kind {', '.join(sorted(other))}"
+    states = [r for r in geo if role(r)[0] in STATE_ROLES]
+    countries = [r for r in geo if role(r)[0] in COUNTRY_ROLES]
+    if len(states) > 1 or len(countries) > 1 or not geo:
+        return None, ("a map with several countries or states fields" if geo
+                      else "a map whose places have no geographic role (country or state)")
+    level = "us_state" if states else "country"
+    return {"kind": "places", "level": level, "geo": states + countries, "mark": mark}, None
 
 
 def _formula_text(value: str) -> str | None:
@@ -1222,7 +1290,7 @@ class Parser:
             ws["panes"].append(self._pane(pane, scope, p + "/pane"))
 
     def _pane(self, el, scope, p: str) -> dict:
-        out = {"mark": None, "encodings": []}
+        out = {"mark": None, "encodings": [], "geometry": None}
 
         def mark(m):
             out["mark"] = self.take(m, {"class"}, scope, p + "/mark").get("class")
@@ -1230,7 +1298,14 @@ class Parser:
         def encodings(e):
             for t, c in kids(e):
                 if t == "geometry":
-                    self.flag("TEK-F024", scope, p + "/encodings", "geometry")
+                    # A filled map: Tableau's own outlines ("Geometry
+                    # (generated)", read in _map_of), or shapes from a
+                    # spatial file, which this version does not draw.
+                    ref = field_ref(self.take(c, {"column"}, scope, p + "/encodings").get("column"))
+                    if ref and ref["name"] == "Geometry (generated)":
+                        out["geometry"] = ref
+                    else:
+                        self.flag("TEK-F024", scope, p + "/encodings", "a map of shapes from a spatial file")
                     continue
                 if t not in ENCODING_CHANNELS:
                     self.flag("TEK-F001", scope, p + "/encodings", t)
@@ -1507,8 +1582,7 @@ def build_inventory(loaded, provided=()) -> dict:
                     parser.flag("TEK-F023", scope, path, ref["name"])
                 continue
             if ref["name"] in GENERATED_GEO_FIELDS:
-                parser.flag("TEK-F024", scope, path, ref["name"])
-                continue
+                continue        # a map: read below
             if ref["datasource"] == "Parameters":
                 params.add(ref["name"])
                 continue
@@ -1517,8 +1591,9 @@ def build_inventory(loaded, provided=()) -> dict:
                 continue        # a dashboard action's link, left out (TEK-N010)
             inst = instances.get((ref["datasource"], ref["name"]))
             fields.add((ref["datasource"], inst["column"] if inst else ref["name"]))
-        if any(pane["mark"] in MAP_MARKS for pane in ws["panes"]):
-            parser.flag("TEK-F024", scope, path, "map marks")
+        the_map, why = _map_of(ws, refs, instances, datasources)
+        if why:
+            parser.flag("TEK-F024", scope, path, why)
 
         # Follow calculated fields to the fields they use. A field that is
         # neither defined in the data source nor a column of its tables is
@@ -1559,6 +1634,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "parameters_used": sorted(params),
             "measure_values": measure_values,
             "page": page,
+            "map": the_map,
             "dashboards": sorted(shown_on.get(ws["name"], ())),
             "hidden": ws["name"] in st["hidden_sheets"],
         })

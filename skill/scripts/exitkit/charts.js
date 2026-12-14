@@ -205,12 +205,233 @@
     el.replaceChildren(box);
   }
 
+  // --- maps ------------------------------------------------------------------
+  // Outlines come from the geo files the builder adds (geo-world.js, geo-us.js):
+  // {topology, object, places: {key: {name, shape, c}}, aliases: {name: key}}.
+
+  // The same as normalize() in the skill's geo.py, so a name matches here as
+  // it did when the migration checked it.
+  const normalize = (t) => {
+    const s = String(t).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+      .replace(/&/g, ' and ').replace(/[^0-9a-z]+/g, ' ').trim();
+    return s.startsWith('the ') ? s.slice(4) : s;
+  };
+
+  // TopoJSON -> GeoJSON features, in the outlines' order (as topojson-client).
+  const SHAPES = new Map();
+  function shapes(level) {
+    if (SHAPES.has(level)) return SHAPES.get(level);
+    const g = (window.TEK_GEO || {})[level];
+    if (!g) return null;
+    const topo = g.topology;
+    const t = topo.transform;
+    const arcs = topo.arcs.map((arc) => {
+      let x = 0, y = 0;
+      return arc.map((p) => {
+        if (!t) return p;
+        x += p[0]; y += p[1];
+        return [x * t.scale[0] + t.translate[0], y * t.scale[1] + t.translate[1]];
+      });
+    });
+    const ring = (ids) => {
+      const pts = [];
+      ids.forEach((i, k) => {
+        const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i];
+        pts.push(...(k ? a.slice(1) : a));
+      });
+      return pts;
+    };
+    const features = topo.objects[g.object].geometries.map((geom) => ({
+      type: 'Feature', properties: {},
+      geometry: geom.type === 'Polygon' ? { type: 'Polygon', coordinates: geom.arcs.map(ring) }
+        : geom.type === 'MultiPolygon' ? { type: 'MultiPolygon', coordinates: geom.arcs.map((p) => p.map(ring)) }
+          : null,
+    })).filter((f) => f.geometry);
+    const out = { g, features };
+    SHAPES.set(level, out);
+    return out;
+  }
+
+  function map(el, s, rows) {
+    const w = Math.max(el.clientWidth || 600, 240);
+    const xy = s.level === 'xy';
+    const geo = shapes(xy ? 'country' : s.level);
+    const box = document.createElement('div');
+    box.className = 'tek-chart-box tek-map';
+    if (!geo && !xy) {
+      const p = document.createElement('p');
+      p.className = 'tek-msg';
+      p.textContent = 'The map outlines did not load.';
+      el.replaceChildren(p);
+      return;
+    }
+
+    // Each row's place: an outline, or a dot where the place is too small.
+    const marks = [];
+    const unknown = new Set();
+    rows.forEach((r) => {
+      if (xy) {
+        const lat = +r[s.lat], lon = +r[s.lon];
+        if (Number.isFinite(lat) && Number.isFinite(lon) && r[s.lat] !== null && r[s.lon] !== null) {
+          marks.push({ r, lonlat: [lon, lat], name: '' });
+        }
+        return;
+      }
+      const v = r[s.geo];
+      if (v === null || v === undefined || v === '') return;
+      const key = geo.g.aliases[normalize(v)];
+      const place = key && geo.g.places[key];
+      if (!place) { unknown.add(String(v)); return; }
+      const shape = place.shape === null ? null : geo.features[place.shape];
+      marks.push({ r, key, shape, lonlat: place.c, name: String(v) });
+    });
+
+    // Zoom to the data, as Tableau does; the US keeps its usual frame.
+    const projection = s.level === 'us_state' ? d3.geoAlbersUsa() : d3.geoNaturalEarth1();
+    // Each place's largest piece of land, so France frames France and not
+    // French Guiana too.
+    const mainland = (f) => (f.geometry.type !== 'MultiPolygon' ? f : {
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: d3.greatest(f.geometry.coordinates,
+        (c) => d3.geoArea({ type: 'Polygon', coordinates: c })) },
+    });
+    const focus = s.level === 'us_state' ? geo.features
+      : marks.map((m) => (m.shape ? mainland(m.shape) : { type: 'Feature', geometry: { type: 'Point', coordinates: m.lonlat } }));
+    const fc = { type: 'FeatureCollection', features: focus.length ? focus : (geo ? geo.features : []) };
+    if (s.level !== 'us_state' && focus.length) {
+      // Some country around nearby places, as Tableau keeps: at least 30
+      // degrees across and 15 high.
+      const [[x0, b0], [x1, b1]] = d3.geoBounds(fc);
+      const cx = (x0 + x1) / 2, cy = (b0 + b1) / 2;
+      const dx = Math.max(15, (x1 - x0) / 2), dy = Math.max(7.5, (b1 - b0) / 2);
+      if (x1 - x0 < 30 || b1 - b0 < 15) {
+        fc.features = fc.features.concat([{ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: [
+          [cx - dx, Math.max(-85, cy - dy)], [cx + dx, Math.min(85, cy + dy)]] } }]);
+      }
+    }
+    const pad = 8;
+    projection.fitWidth(w - 2 * pad, fc);
+    const path = d3.geoPath(projection);
+    const [[, y0], [, y1]] = path.bounds(fc);
+    const h = Math.min(520, Math.max(180, Math.ceil(y1 - y0) + 2 * pad));
+    projection.fitExtent([[pad, pad], [w - pad, h - pad]], fc);
+
+    // Where a place's point or label goes: the centre of its largest piece
+    // of land (France's mainland, not French Guiana), else the point stored
+    // for a place too small for an outline. Null when off the map.
+    const pos = (m) => {
+      const p = projection(m.shape ? d3.geoCentroid(mainland(m.shape)) : m.lonlat);
+      return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? p : null;
+    };
+    const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
+      .attr('aria-label', s.label);
+    const tip = tooltip(box);
+    const describe = (m) => [m.name, ...s.tips.map((c) => `${c.label}: ${fmt(m.r[c.name], c.type)}`)]
+      .filter(Boolean).join(' · ');
+
+    // Colour: shades of one colour for a number (a second for negatives),
+    // the series colours for a category; the same colour without one.
+    const colVals = s.color ? marks.map((m) => m.r[s.color]) : [];
+    let paint = () => dash.colors[0];
+    let shade = () => 0.85;
+    let legend = null;
+    if (s.color && s.colorType === 'number') {
+      const nums = colVals.filter((v) => typeof v === 'number');
+      const lo = d3.min(nums) ?? 0, hi = d3.max(nums) ?? 0;
+      const top = Math.max(Math.abs(lo), Math.abs(hi)) || 1;
+      const neg = lo < 0;
+      paint = (m) => ((m.r[s.color] ?? 0) < 0 ? dash.colors[1] : dash.colors[0]);
+      shade = (m) => (typeof m.r[s.color] === 'number' ? 0.15 + 0.85 * Math.abs(m.r[s.color]) / (neg ? top : (hi || 1)) : 0.08);
+      legend = { kind: 'range', lo, hi, label: s.colorLabel };
+    } else if (s.color) {
+      const cats = [...new Set(colVals.map((v) => fmt(v, 'text')))];
+      const pick = new Map(cats.map((c, i) => [c, dash.colors[i % dash.colors.length]]));
+      paint = (m) => pick.get(fmt(m.r[s.color], 'text'));
+      legend = { kind: 'cats', cats, pick };
+    }
+
+    // Every outline, faint, for the setting; then the data.
+    svg.append('g').selectAll('path').data(geo ? geo.features : []).join('path').attr('d', path)
+      .style('fill', 'var(--color-panel)').style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5);
+    const filled = s.style === 'filled' && !xy;
+    if (filled) {
+      svg.append('g').selectAll('path').data(marks.filter((m) => m.shape)).join('path')
+        .attr('d', (m) => path(m.shape)).style('fill', paint).style('fill-opacity', shade)
+        .style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5)
+        .attr('aria-label', describe)
+        .on('pointermove', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', () => tip.hide());
+    }
+    // Points: every place in a point map, and the places too small for an
+    // outline in a filled one.
+    const dots = marks.filter((m) => (!filled || !m.shape) && pos(m));
+    const sizes = s.size ? dots.map((m) => Math.abs(+m.r[s.size] || 0)) : [];
+    const radius = s.size ? d3.scaleSqrt().domain([0, d3.max(sizes) || 1]).range([2, Math.max(8, Math.min(28, w / 30))])
+      : () => (filled ? 4 : 6);
+    svg.append('g').selectAll('circle').data(dots.sort((a, b) => (s.size ? Math.abs(+b.r[s.size] || 0) - Math.abs(+a.r[s.size] || 0) : 0)))
+      .join('circle')
+      .attr('cx', (m) => pos(m)[0]).attr('cy', (m) => pos(m)[1])
+      .attr('r', (m) => (s.size ? radius(Math.abs(+m.r[s.size] || 0)) : radius()))
+      .style('fill', paint).style('fill-opacity', (m) => (s.color && s.colorType === 'number' ? shade(m) : 0.75))
+      .style('stroke', 'var(--color-panel)').attr('stroke-width', 1)
+      .attr('aria-label', describe)
+      .on('pointermove', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', () => tip.hide());
+    // Labels where an outline has room for one.
+    if (s.text) {
+      const room = marks.filter((m) => pos(m) && (filled && m.shape ? path.area(m.shape) > 900 : !filled));
+      svg.append('g').selectAll('text').data(room).join('text')
+        .attr('x', (m) => pos(m)[0])
+        .attr('y', (m) => pos(m)[1] - (filled ? 0 : 10))
+        .attr('text-anchor', 'middle').attr('dy', '0.35em').style('pointer-events', 'none')
+        .style('font-size', 'var(--cds-font-size-caption)').style('fill', 'var(--color-fg)')
+        .text((m) => fmt(m.r[s.text], s.textType));
+    }
+    box.prepend(svg.node());
+
+    if (legend) {
+      const lg = document.createElement('div');
+      lg.className = 'tek-legend';
+      if (legend.kind === 'range') {
+        const span = document.createElement('span');
+        span.textContent = `${legend.label}: ${fmt(legend.lo, 'number')} to ${fmt(legend.hi, 'number')}, `
+          + (legend.lo < 0 ? 'darker is further from 0, the second colour below 0' : 'darker is more');
+        lg.appendChild(span);
+      } else {
+        legend.cats.forEach((c) => {
+          const item = document.createElement('span');
+          const sw = document.createElement('i');
+          sw.style.background = legend.pick.get(c);
+          item.append(sw, document.createTextNode(c));
+          lg.appendChild(item);
+        });
+      }
+      box.appendChild(lg);
+    }
+    // Places this projection has no room for (the usual US map shows the 50
+    // states and DC, not Puerto Rico or Guam), named rather than dropped.
+    const off = marks.filter((m) => !pos(m) && !(filled && m.shape && path(m.shape)));
+    if (off.length) {
+      const note = document.createElement('p');
+      note.className = 'tek-note';
+      note.textContent = `Not shown on this map (${off.length}): ${off.map((m) => m.name).sort().join(', ')}`;
+      box.appendChild(note);
+    }
+    if (unknown.size) {
+      const note = document.createElement('p');
+      note.className = 'tek-note';
+      const list = [...unknown].sort();
+      note.textContent = `Not on the map (${list.length}): ${list.slice(0, 12).join(', ')}${list.length > 12 ? ', …' : ''}`;
+      box.appendChild(note);
+    }
+    el.replaceChildren(box);
+  }
+
   SPECS.forEach((s, name) => {
     dash.draw(name, (el) => {
       const d = dash.data(s.source);
       if (!state(el, d)) return;
       if (s.kind === 'kpi') kpi(el, s, d.data);
       else if (s.kind === 'table') table(el, s, d.data);
+      else if (s.kind === 'map') map(el, s, d.data);
       else chart(el, s, d.data);
     });
   });

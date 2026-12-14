@@ -28,7 +28,7 @@ from . import rules
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
-from .parse import member
+from .parse import GENERATED_GEO_FIELDS, member
 
 QUERIES_SCHEMA_VERSION = 1
 
@@ -51,6 +51,8 @@ JOIN_OPERATORS = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">
 CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", "tooltip")
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
 _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
+# The most places one map sheet's check reads; more is not a map to draw.
+MAX_PLACES = 5000
 # Tableau's filter cards that pick one value. Every other card picks several.
 ONE_VALUE_MODES = ("dropdown", "radiolist", "slider")
 
@@ -522,6 +524,33 @@ class Worksheet:
         match = " OR ".join(f"({b})" for b in boxes) if len(boxes) > 1 else boxes[0]
         return match if f["mode"] == "include" else f"NOT ({match})"
 
+    def _map(self, columns: list, sql: str) -> dict | None:
+        """A map sheet: which columns hold its places (or its latitude and
+        longitude), and, for each place column, a query for the names it
+        will draw, so stage 5 can check they are places on the map."""
+        m = self.ws.get("map")
+        if not m:
+            return None
+        alias = {c["field"]: c["alias"] for c in columns}
+        if m["kind"] == "points" and m["level"] == "xy":
+            lat, lon = alias.get(m["lat"]["name"]), alias.get(m["lon"]["name"])
+            if not lat or not lon:
+                raise NotCompiled("TEK-T102", "a map whose latitude or longitude is not in the query")
+            return {"kind": "points", "level": "xy", "lat": lat, "lon": lon, "mark": m["mark"], "geo": [],
+                    "checks": []}
+        geo = []
+        for i, ref in enumerate(m["geo"]):
+            a = alias.get(ref["name"])
+            if a is None:
+                raise NotCompiled("TEK-T102", "a map whose places are not in the query")
+            # A US state map may also hold the country: it must be the US.
+            level = m["level"] if i == 0 else "country_usa"
+            geo.append({"alias": a, "level": level})
+        checks = [{"alias": g["alias"], "level": g["level"],
+                   "sql": f"SELECT DISTINCT CAST(`{g['alias']}` AS STRING) AS `value`\nFROM (\n{sql})\n"
+                          f"LIMIT {MAX_PLACES + 1}\n"} for g in geo]
+        return {"kind": "places", "level": m["level"], "geo": geo, "mark": m["mark"], "checks": checks}
+
     def _relative_date(self, f: dict, r: dict) -> str:
         """A relative date filter ("last 3 months"): whole periods counted
         from the one today falls in, on BigQuery's clock (UTC). Without
@@ -617,8 +646,8 @@ class Worksheet:
         expanded = []
         for ref in refs:
             name = (ref or {}).get("name")
-            if name == ":Measure Names":
-                continue
+            if name == ":Measure Names" or name in GENERATED_GEO_FIELDS:
+                continue        # which measure a value is; a map's own position
             if name == "Multiple Values":
                 if not ws.get("measure_values"):
                     raise NotCompiled("TEK-T102", "Measure Values with no list of measures")
@@ -805,10 +834,11 @@ class Worksheet:
         if dims:
             sql += "\nORDER BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
         sql += "\n"
+        the_map = self._map(columns, sql)
 
         for c in columns:
             del c["sql"]
-        return {"sql": sql, "columns": columns, "filters": filters,
+        return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
                 "parameters": sorted(self.parameters),
                 "controls": sorted(controls, key=lambda c: c["blank"])}
 
@@ -852,7 +882,8 @@ def build_queries(inv: dict, cat: dict) -> dict:
     out, taken = [], set()
     for ws in sorted(inv["worksheets"], key=lambda w: w["name"]):
         entry = {"name": ws["name"], "status": "not_compiled", "file": None, "sql": None,
-                 "columns": [], "filters": [], "parameters": [], "controls": [], "reason": None}
+                 "columns": [], "filters": [], "parameters": [], "controls": [], "map": None,
+                 "reason": None}
         translated = status.get(ws["name"], {}).get("status") == "translated"
         if ws["parse_status"] != "ok" or not translated:
             entry["status"] = "skipped"

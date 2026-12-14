@@ -624,6 +624,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Customers",
       "notes": [],
@@ -639,6 +640,7 @@
               }
             }
           ],
+          "geometry": null,
           "mark": "Text"
         }
       ],
@@ -710,6 +712,7 @@
           "type": "nominal"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Loose Sheet",
       "notes": [],
@@ -717,6 +720,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Automatic"
         }
       ],
@@ -843,6 +847,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Monthly Sales",
       "notes": [],
@@ -850,6 +855,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Line"
         }
       ],
@@ -937,6 +943,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Profit Ratio by Size",
       "notes": [],
@@ -944,6 +951,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Bar"
         }
       ],
@@ -1022,6 +1030,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Running Total",
       "notes": [],
@@ -1029,6 +1038,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Line"
         }
       ],
@@ -1137,6 +1147,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Sales by Region",
       "notes": [],
@@ -1144,6 +1155,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Automatic"
         }
       ],

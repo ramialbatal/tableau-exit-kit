@@ -135,11 +135,13 @@ bill in (`PROJECT`). Usually it is their own project, not the workbook's.
    the rows if they are long: the judge reads the schema, the byte count and
    `totalRows`.
 
-4. For each filter card in `controls` of `OUT/checks-plan.json`, call
+4. For each entry in `controls` of `OUT/checks-plan.json`, call
    `execute_sql_readonly` once with its `values_sql` exactly as written, and
    write `OUT/values.json`: `{"<blank>": <answer>}`, each answer exactly as it
-   came, rows included. These are the only values a viewer will be able to
-   pick. Skip this step if `controls` is empty.
+   came, rows included. For a filter card these are the only values a viewer
+   will be able to pick; for a map (a blank starting `map:`) they are the
+   place names it will draw, checked against the map. Skip this step if
+   `controls` is empty.
 
 5. Judge:
 
@@ -225,6 +227,16 @@ python scripts/report.py --out OUT
 ```
 
 Send `OUT/migration-report.md` to the user. Do not rewrite it.
+
+## Maps
+
+Maps of countries and of US states are migrated: filled or as points, as
+Tableau draws them, with colour, size, labels and tooltips. Maps of cities,
+ZIP codes, counties or other regions, and maps of shapes from a spatial file,
+are not. A map whose place names are not at least 90% countries or US states
+fails stage 5 with TEK-T208, so it is a placeholder rather than a map that
+leaves places out; for the others, the report and the map itself name the
+places that are not on it. Tell the user which maps those are.
 
 ## What to tell the user
 

@@ -728,6 +728,7 @@
       "filters": [],
       "hidden": false,
       "instances": [],
+      "map": null,
       "measure_values": null,
       "name": "Blank",
       "notes": [
@@ -800,6 +801,7 @@
           "type": "nominal"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Blend",
       "notes": [
@@ -809,6 +811,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Bar"
         }
       ],
@@ -879,6 +882,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "By Country",
       "notes": [
@@ -889,6 +893,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Bar"
         }
       ],
@@ -984,6 +989,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "My Rows",
       "notes": [
@@ -993,6 +999,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Text"
         }
       ],
@@ -1060,6 +1067,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Mystery",
       "notes": [
@@ -1069,6 +1077,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Bar"
         }
       ],
@@ -1139,6 +1148,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Published",
       "notes": [
@@ -1148,6 +1158,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Bar"
         }
       ],
@@ -1218,6 +1229,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Related",
       "notes": [
@@ -1229,6 +1241,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Bar"
         }
       ],
@@ -1326,6 +1339,7 @@
           "type": "quantitative"
         }
       ],
+      "map": null,
       "measure_values": null,
       "name": "Top Countries",
       "notes": [
@@ -1335,6 +1349,7 @@
       "panes": [
         {
           "encodings": [],
+          "geometry": null,
           "mark": "Bar"
         }
       ],

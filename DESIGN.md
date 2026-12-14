@@ -742,6 +742,43 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.12 (maps)
+
+- A survey of the 234 map sheets in the large set came first: about 70% map
+  countries, US states or both, with Tableau's generated latitude and
+  longitude. Most use the Automatic mark; 211 colour, 132 label and 45 size.
+- Maps of countries and of US states are migrated, filled or as points as
+  Tableau draws them: the "Map" mark, or Tableau 2020's generated geometry,
+  is filled; Automatic is filled when colour shows a measure, points
+  otherwise; circles, shapes and squares are points. Real latitude and
+  longitude columns are points too.
+- Outlines: Natural Earth 1:110m countries and US Census states (both public
+  domain), as world-atlas and us-atlas TopoJSON (ISC). Each fits in one
+  dashboard file (142 KB and 117 KB). Countries too small for an outline at
+  1:110m (Singapore, Malta) are dots, at a centre worked out from Natural
+  Earth 1:50m. tools/make_geo.py rebuilds the files and checks every outline
+  has a place and every extra name a place.
+- Names: every name and code Natural Earth gives a country (1,025 in all,
+  ambiguous ones dropped), a checked list of others Tableau users type
+  ("Ivory Coast", "DR Congo", "Türkiye"), and US state names and postal
+  codes. Python and the page normalize names the same way; a test runs both.
+- Quality guard in stage 5: the place names a map will draw are read from
+  its own result and matched. Below 90%, or states of a country other than
+  the US, the sheet fails with TEK-T208 and stays a placeholder. Otherwise
+  the map, and the report, name what is not on it; the US map names the
+  territories its projection has no room for.
+- Drawing: the frame fits each place's largest piece of land (France, not
+  French Guiana), with at least 30 by 15 degrees around nearby places; shades
+  of the series colour for a measure, a second for negatives; labels only
+  where an outline has room. Checked by drawing every style in a simulated
+  page and looking at the result.
+- First reading wrong, caught by the survey: a geometry encoding of
+  "Geometry (generated)" is Tableau's own filled map, not a spatial file.
+- The large set goes from 55% to 58% of worksheets (whole workbooks 51 to
+  73), the expert set from 44% to 54%. Still blocked: maps of shapes from a
+  spatial file, cities, ZIP codes, counties and other regions, map layers,
+  pie and heatmap marks.
+
 ### v0.11 (more sets, Measure Names filters)
 
 - A set by a condition on a total ("profit at or below 0") is a step that

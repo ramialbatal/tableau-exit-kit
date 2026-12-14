@@ -34,6 +34,8 @@ NUMBER_TYPES = ("integer", "real", "decimal")
 DATE_TYPES = ("date", "datetime", "timestamp")
 CONTINUOUS = ("qk",)                    # Tableau's suffix for a continuous field
 CHARTS_JS = Path(__file__).with_name("charts.js")
+# The map files a page loads, by the kind of place: name in the dashboard -> source.
+GEO_FILES = {"country": "geo-world.js", "us_state": "geo-us.js"}
 OTHER_SHEETS = "Other sheets"
 
 
@@ -62,6 +64,8 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
     spec = {"source": source, "label": ws_inv["title"] or ws_inv["name"],
             "columns": [{"name": c["alias"], "label": c["label"], "type": _kind(c["type"])} for c in cols]}
 
+    if q.get("map"):
+        return spec | map_spec(ws_inv, q)
     if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
         return spec | {"kind": "kpi", "y": meas[0]["alias"], "yType": "number"}
     if not dims and len(meas) > 1 and mark in ("Automatic", "Text", None):
@@ -95,6 +99,50 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
             return spec | {"kind": "bar", "x": d["alias"], "y": m["alias"],
                            "xType": "text", "yType": "number"}
     return spec | {"kind": "table"}
+
+
+def map_spec(ws_inv: dict, q: dict) -> dict:
+    """A map: its places (or latitude and longitude), what colour, size and
+    labels show, and whether Tableau fills the places or draws points."""
+    m = q["map"]
+    by_field = {c["field"]: c for c in q["columns"]}
+
+    def channel(name):
+        for pane in ws_inv["panes"]:
+            for e in pane["encodings"]:
+                if e["channel"] == name and e["field"] and e["field"]["name"] in by_field:
+                    return by_field[e["field"]["name"]]
+        return None
+
+    color, size, text = channel("color"), channel("size"), channel("text")
+    if m["level"] == "xy" or m["mark"] in ("Circle", "Shape", "Square"):
+        style = "points"
+    elif m["mark"] == "Multipolygon":
+        style = "filled"
+    else:
+        # Tableau's "Automatic": filled when colour shows a measure, as it
+        # draws a filled map then; points otherwise.
+        style = "filled" if color and color["role"] == "measure" and not size else "points"
+    shown = {m.get("lat"), m.get("lon")} | {g["alias"] for g in m["geo"][:1]}
+    return {"kind": "map", "level": m["level"], "style": style,
+            "geo": m["geo"][0]["alias"] if m["geo"] else None, "lat": m.get("lat"), "lon": m.get("lon"),
+            "color": color["alias"] if color else None, "colorType": _kind(color["type"]) if color else None,
+            "colorLabel": color["label"] if color else None,
+            "size": size["alias"] if size else None,
+            "text": text["alias"] if text else None, "textType": _kind(text["type"]) if text else None,
+            "tips": [{"name": c["alias"], "label": c["label"], "type": _kind(c["type"])}
+                     for c in q["columns"] if c["alias"] not in shown]}
+
+
+def geo_file(level: str) -> str:
+    """The map file a page loads: the outlines and names as a script."""
+    from . import geo
+    data = geo.load(level)
+    return ("// Map outlines and place names for Tableau Exit Kit. Natural Earth (public domain)\n"
+            "// and US Census Bureau (public domain), as TopoJSON from world-atlas and us-atlas\n"
+            "// (ISC licence, Mike Bostock).\n"
+            f"window.TEK_GEO = window.TEK_GEO || {{}};\nwindow.TEK_GEO[{json.dumps(level)}] = "
+            + json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + ";\n")
 
 
 def _loader(ds_id: str, cols: list) -> str:
@@ -189,6 +237,10 @@ CSS = """
 .tek-checks-list { position: absolute; z-index: 5; max-height: 18rem; overflow-y: auto; min-width: 100%; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
 .tek-check { display: flex; gap: var(--cds-gap-xs); align-items: center; color: var(--color-fg); white-space: nowrap; padding: 2px 0; }
 .tek-head .tek-status { color: var(--color-fg); border-left: 3px solid var(--color-border-line); padding-left: var(--cds-pad-sm); }
+.tek-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
+.tek-legend span { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); }
+.tek-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.tek-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 0; }
 .tek-reset { font: inherit; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); cursor: pointer; }
 """
 
@@ -401,6 +453,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
     taken, datasets, sections, used = set(), {}, [], {}
     used_filters: set = set()
     draw_n = 0
+    levels: set = set()
     for gname, names in groups:
         cards = []
         for n in names:
@@ -432,6 +485,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                 ds_id, q = used[n]
                 draw_n += 1
                 spec = chart_spec(ws_inv[n], q, ds_id)
+                if spec["kind"] == "map":
+                    levels.add("country" if spec["level"] == "xy" else spec["level"])
                 cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
@@ -458,13 +513,16 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
         + "</header>\n"
         + _controls(bar) + "\n"
         + "\n".join(sections)
-        + f"\n<script>\n{loaders}</script>\n<script src=\"charts.js\"></script>\n"
+        + f"\n<script>\n{loaders}</script>\n"
+        + "".join(f'<script src="{GEO_FILES[lv]}"></script>\n' for lv in sorted(levels))
+        + "<script src=\"charts.js\"></script>\n"
         + (f"<script>{CONTROLS_JS}</script>\n" if bar else "")
     )
 
     docs = {"dash/meta": {"title": title}, "files/index.html": {"text": page},
             **({"dash/params": {b: filters[b]["default"] for b in sorted(used_filters)}} if used_filters else {}),
-            "files/charts.js": {"text": CHARTS_JS.read_text(encoding="utf-8")}}
+            "files/charts.js": {"text": CHARTS_JS.read_text(encoding="utf-8")},
+            **{f"files/{GEO_FILES[lv]}": {"text": geo_file(lv)} for lv in sorted(levels)}}
     for ds_id, body in datasets.items():
         docs[f"datasets/{ds_id}"] = body
     hashes = {p: "sha256:" + hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()

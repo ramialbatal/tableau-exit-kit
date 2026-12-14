@@ -151,6 +151,10 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             w = vws.get(name) or {}
             if w.get("runs") == "no":
                 why = "Did not run in the check: " + w.get("run_error", "")
+            missing = next((c.get("map_unmatched") for c in checks["worksheets"] if c["name"] == name), None)
+            if missing:
+                why = (why + " " if why else "") + "Not on the map: " + ", ".join(missing[:10]) \
+                    + (", …" if len(missing) > 10 else "") + "."
         out.append(f"| {_cell(name)} | {OUTCOME_WORDS[o]} | {PARITY_WORDS.get(par, '') if par else ''} | {_cell(why)} |")
     out += [""]
 

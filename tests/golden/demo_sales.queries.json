@@ -26,6 +26,7 @@
       "controls": [],
       "file": "Customers.sql",
       "filters": [],
+      "map": null,
       "name": "Customers",
       "parameters": [],
       "reason": null,
@@ -52,6 +53,7 @@
       "controls": [],
       "file": "Loose Sheet.sql",
       "filters": [],
+      "map": null,
       "name": "Loose Sheet",
       "parameters": [],
       "reason": null,
@@ -95,6 +97,7 @@
           "step": "base"
         }
       ],
+      "map": null,
       "name": "Monthly Sales",
       "parameters": [],
       "reason": null,
@@ -121,6 +124,7 @@
       "controls": [],
       "file": "Profit Ratio by Size.sql",
       "filters": [],
+      "map": null,
       "name": "Profit Ratio by Size",
       "parameters": [
         "Parameter 1"
@@ -134,6 +138,7 @@
       "controls": [],
       "file": null,
       "filters": [],
+      "map": null,
       "name": "Running Total",
       "parameters": [],
       "reason": null,
@@ -182,6 +187,7 @@
           "step": "where"
         }
       ],
+      "map": null,
       "name": "Sales by Region",
       "parameters": [],
       "reason": null,

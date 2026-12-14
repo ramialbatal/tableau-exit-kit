@@ -1022,3 +1022,76 @@ def test_a_set_made_of_two_sets(tmp_path, fn, inside):
     assert not [f for f in inv["flags"] if f["code"] == "TEK-F025"], inv["flags"]
     assert w["status"] == "compiled", w["reason"]
     assert {r[0] for r in run(w["sql"]) if r[1]} == inside
+
+
+# --- maps ---------------------------------------------------------------------------
+
+GEO = "[ds].[Latitude (generated)]", "[ds].[Longitude (generated)]"
+
+
+def geo_columns(role="[State].[Name]"):
+    return COLUMNS.replace("<column name='[region]' datatype='string' role='dimension' type='nominal'/>",
+                           f"<column name='[region]' datatype='string' role='dimension' type='nominal' "
+                           f"semantic-role='{role}'/>")
+
+
+def map_book(tmp_path, mark="Multipolygon", encodings="<lod column='[ds].[none:region:nk]'/>"
+             "<color column='[ds].[sum:sales:qk]'/>", role="[State].[Name]", rows=GEO[0], cols=GEO[1]):
+    return compile_book(tmp_path, rows=rows, cols=cols, columns=geo_columns(role),
+                        pane=f"<mark class='{mark}'/><encodings>{encodings}</encodings>")
+
+
+def test_a_filled_map_of_states(tmp_path):
+    inv, w = map_book(tmp_path)
+    assert inv["worksheets"][0]["blocking"] == [], inv["flags"]
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["kind"] == "places" and w["map"]["level"] == "us_state"
+    assert w["map"]["geo"] == [{"alias": "region", "level": "us_state"}]
+    assert sorted(c["alias"] for c in w["columns"]) == ["region", "sum_of_sales"]
+    got = {r[1]: r[0] for r in run(w["sql"])}           # colour (sales), then detail (region)
+    assert got == {"East": 27.0, "O'Neil, \"x\"": 0.0, "West": 105.0, None: 57.0}
+    # The check reads the names the map will draw.
+    assert sorted(v for (v,) in run(w["map"]["checks"][0]["sql"]) if v) == ["East", "O'Neil, \"x\"", "West"]
+
+
+@pytest.mark.parametrize("role,why", [
+    ("[City].[Name]", "a map of places of kind City"),
+    ("[ZipCode].[Name]", "a map of places of kind ZipCode"),
+])
+def test_maps_of_other_places_stay_blocked(tmp_path, role, why):
+    inv, _ = map_book(tmp_path, role=role)
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == [why]
+
+
+@pytest.mark.parametrize("mark,why", [("Pie", "a map with pie marks"), ("Heatmap", "a map with heatmap marks")])
+def test_maps_with_other_marks_stay_blocked(tmp_path, mark, why):
+    inv, _ = map_book(tmp_path, mark=mark)
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == [why]
+
+
+def test_a_map_with_another_field_on_rows_stays_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, rows=f"{GEO[0]} [ds].[none:category:nk]")
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == \
+        ["a map with other fields on rows or columns"]
+
+
+def test_a_point_map_of_countries(tmp_path):
+    inv, w = map_book(tmp_path, mark="Automatic", role="[Country].[ISO3166_2]",
+                      encodings="<lod column='[ds].[none:region:nk]'/><size column='[ds].[sum:sales:qk]'/>")
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["level"] == "country" and w["map"]["mark"] == "Automatic"
+
+
+def test_tableau_2020_filled_map_with_generated_outlines(tmp_path):
+    """Newer Tableau keeps a filled map's outlines as a geometry encoding."""
+    inv, w = map_book(tmp_path, mark="Automatic",
+                      encodings="<lod column='[ds].[none:region:nk]'/><color column='[ds].[none:category:nk]'/>"
+                                "<geometry column='[ds].[Geometry (generated)]'/>")
+    assert inv["worksheets"][0]["blocking"] == [], inv["flags"]
+    assert w["map"]["mark"] == "Multipolygon" and w["status"] == "compiled", w["reason"]
+
+
+def test_a_map_of_shapes_from_a_spatial_file_stays_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, encodings="<lod column='[ds].[none:region:nk]'/>"
+                                          "<geometry column='[ds].[clct:Geometry:nk]'/>")
+    assert "a map of shapes from a spatial file" in [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"]

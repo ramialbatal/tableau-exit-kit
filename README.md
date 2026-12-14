@@ -116,3 +116,12 @@ logo are trademarks of Anthropic. They appear here only to say which products th
 tool works with. This project is not affiliated with, or endorsed by, either company.
 
 Licence: [MIT](LICENSE).
+
+## Map data
+
+Maps of countries and US states draw outlines from
+[Natural Earth](https://www.naturalearthdata.com/) (public domain) and the US
+Census Bureau's cartographic boundaries (public domain), as packaged in
+TopoJSON by [world-atlas](https://github.com/topojson/world-atlas) and
+[us-atlas](https://github.com/topojson/us-atlas) (ISC licence, Mike Bostock).
+`tools/make_geo.py` rebuilds `skill/assets/geo` from those sources.
