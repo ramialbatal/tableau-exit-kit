@@ -57,6 +57,12 @@ The worksheet that owns the item is not migrated.
 | TEK-T102 | A field on the worksheet cannot be written as part of a query. | The detail names the field or how it is totalled. |
 | TEK-T103 | A filter on the worksheet cannot be written as SQL. | The detail names the filter kind or value. |
 | TEK-T104 | The data source's tables cannot be written as SQL. | The detail names the part: a join, custom SQL with parameters, or a table with no name. |
+| TEK-T201 | The query is not a single read-only SELECT. | Custom SQL must be one SELECT. The detail names what was found. |
+| TEK-T202 | The query reads a table outside the datasets the workbook names. | The detail names the dataset. Check the workbook's connection, or the custom SQL. |
+| TEK-T203 | BigQuery rejected the query in a dry run. | The detail gives BigQuery's message. A column or table may have changed since the workbook was saved. |
+| TEK-T204 | The query would scan more data than the limit allows. | Every viewer runs it on each load. Narrow it in Tableau with a filter, or raise the limit on purpose. |
+| TEK-T205 | The query failed, or returned too many rows, when it was run once. | The detail gives BigQuery's message or the row count. |
+| TEK-T206 | BigQuery's answer does not have the columns the query names. | This is a bug in the skill if it ever happens. Report it. |
 
 ## Notes
 

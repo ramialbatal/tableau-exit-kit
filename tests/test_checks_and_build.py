@@ -1,0 +1,146 @@
+"""Stage 5 (the code checks and the judge) and stage 6 (the dashboard's documents)."""
+
+import json
+
+import pytest
+
+from exitkit import build, catalogue, checks, loader, parse, query, sqlcheck
+
+from conftest import ROOT
+
+ALLOWED = {("p", "d"), ("publicdata", "samples")}
+
+
+# --- stage 5: one read-only SELECT on allowed datasets ---------------------------
+
+@pytest.mark.parametrize("sql", [
+    "SELECT a FROM `p.d.t`",
+    "SELECT a FROM `p`.d.t",
+    "WITH c AS (SELECT 1 AS x) SELECT * FROM c",
+    "SELECT * FROM `p.d.t` AS t, UNNEST(t.arr) AS x",
+    "SELECT EXTRACT(YEAR FROM d) FROM `p.d.t`",
+    "SELECT * FROM `p.d.t` a LEFT JOIN b ON a.x IS NOT DISTINCT FROM b.y".replace("JOIN b", "JOIN `p.d.u` b"),
+    "SELECT 'DELETE FROM x' AS s FROM `p.d.t` -- DROP TABLE x",
+    "SELECT AVG(mean_temp) FROM `publicdata.samples.gsod`;",
+])
+def test_accepted(sql):
+    sqlcheck.check(sql, ALLOWED)
+
+
+@pytest.mark.parametrize("sql,code", [
+    ("SELECT 1; DROP TABLE `p.d.t`", "TEK-T201"),
+    ("DELETE FROM `p.d.t` WHERE TRUE", "TEK-T201"),
+    ("SELECT * FROM `p.d.t` WHERE x IN (SELECT 1) AND 1 = 1 UNION ALL SELECT * FROM `x.y.z`", "TEK-T202"),
+    ("SELECT * FROM `p.d.t` a, `x.y.z` b", "TEK-T202"),
+    ("SELECT * FROM `p.e.t`", "TEK-T202"),
+    ("SELECT * FROM t", "TEK-T202"),
+    ("SELECT * FROM d.t", "TEK-T202"),
+    ("SELECT * FROM ML.PREDICT(MODEL `p.d.m`, TABLE `p.d.t`)", "TEK-T202"),
+    ("SELECT 'not closed FROM `p.d.t`", "TEK-T201"),
+    ("CALL `p.d.proc`()", "TEK-T201"),
+])
+def test_refused(sql, code):
+    with pytest.raises(sqlcheck.Refused) as e:
+        sqlcheck.check(sql, ALLOWED)
+    assert e.value.code == code
+
+
+def test_blanks_are_filled_or_refused():
+    assert sqlcheck.fill_blanks("x >= ({{p_1}})", {"p_1": "500"}) == "x >= (500)"
+    with pytest.raises(sqlcheck.Refused):
+        sqlcheck.fill_blanks("x = {{nope}}", {})
+
+
+# --- stage 5: the judge ----------------------------------------------------------
+
+@pytest.fixture
+def demo():
+    inv = parse.build_inventory(loader.load(ROOT / "tests" / "workbooks" / "demo_sales.twb"))
+    schema = json.loads((ROOT / "tests" / "schemas" / "demo_sales.schema.json").read_text())
+    cat = catalogue.build_catalogue(inv, schema)
+    q = query.build_queries(inv, cat)
+    return inv, cat, q, checks.plan(inv, cat, q, "demo-billing")
+
+
+def answer(cols, rows=1, total=1000):
+    fields = [{"name": c, "type": "STRING"} for c in cols]
+    return {"dry_run": {"schema": {"fields": fields}, "jobComplete": True,
+                        "totalBytesProcessed": str(total)},
+            "trial_run": {"schema": {"fields": fields}, "jobComplete": True, "totalRows": str(rows)}}
+
+
+def test_plan_fills_parameters_with_saved_values(demo):
+    _, _, _, plan = demo
+    w = next(w for w in plan["worksheets"] if w["name"] == "Profit Ratio by Size")
+    assert w["status"] == "to_check"
+    assert "{{" not in w["run_sql"] and ">= (500)" in w["run_sql"]
+    assert w["tables"] == ["demo-project.sales.orders"]
+
+
+def test_judge(demo):
+    _, _, _, plan = demo
+    todo = {w["name"]: w["columns"] for w in plan["worksheets"] if w["status"] == "to_check"}
+    names = sorted(todo)
+    results = {n: answer(todo[n]) for n in names}
+    results[names[0]] = {"dry_run": {"error": "Unrecognized name: x"}}
+    results[names[1]] = answer(todo[names[1]], total=10**12)
+    results[names[2]] = answer(todo[names[2]], rows=50_000)
+    results[names[3]] = answer(["wrong"])
+    out = checks.judge(plan, results)
+    by = {w["name"]: w for w in out["worksheets"]}
+    assert by[names[0]]["reason"]["code"] == "TEK-T203"
+    assert by[names[1]]["reason"]["code"] == "TEK-T204"
+    assert by[names[2]]["reason"]["code"] == "TEK-T205"
+    assert by[names[3]]["reason"]["code"] == "TEK-T206"
+    assert by[names[4]]["status"] == "passed"
+    s = out["summary"]
+    assert s["passed"] + s["failed"] + s["refused"] + s["skipped"] == s["total"] == len(out["worksheets"])
+
+
+def test_missing_answer_fails(demo):
+    _, _, _, plan = demo
+    out = checks.judge(plan, {})
+    assert all(w["status"] != "passed" for w in out["worksheets"])
+
+
+# --- stage 6: the dashboard's documents -------------------------------------------
+
+def test_build(demo):
+    inv, _, q, plan = demo
+    results = {w["name"]: answer(w["columns"]) for w in plan["worksheets"] if w["status"] == "to_check"}
+    judged = checks.judge(plan, results)
+    out = build.build(inv, q, judged, "demo-billing")
+    docs = out["documents"]
+    page = docs["files/index.html"]["text"]
+    assert page.startswith('<meta name="dash-one-writer">')
+
+    # Every worksheet has exactly one outcome.
+    assert set(out["outcomes"]) == {w["name"] for w in inv["worksheets"]}
+    assert out["outcomes"]["Running Total"] == "placeholder"
+    assert "TEK-F020" in page
+
+    # The stored query is exactly the one that passed stage 5.
+    passed = {w["name"]: w["run_sql"] for w in judged["worksheets"] if w["status"] == "passed"}
+    stored = {d["title"]: d["source"]["args"]["query"] for p, d in docs.items() if p.startswith("datasets/")}
+    assert stored == passed
+    for p, d in docs.items():
+        if p.startswith("datasets/"):
+            assert d["source"]["connector"] == "Google Cloud BigQuery"
+            assert d["source"]["tool"] == "execute_sql_readonly"
+            assert d["source"]["args"]["projectId"] == "demo-billing"
+
+    kinds = {}
+    for m in __import__("re").finditer(r'data-chart="([^"]+)"', page):
+        spec = json.loads(__import__("html").unescape(m.group(1)))
+        kinds[spec["label"]] = spec["kind"]
+    assert kinds == {"Sales by region": "hbar", "Monthly Sales": "line", "Customers": "kpi",
+                     "Profit Ratio by Size": "hbar", "Loose Sheet": "hbar"}
+
+
+def test_build_is_deterministic(demo):
+    inv, _, q, plan = demo
+    results = {w["name"]: answer(w["columns"]) for w in plan["worksheets"] if w["status"] == "to_check"}
+    judged = checks.judge(plan, results)
+    a = build.build(inv, q, judged, "demo-billing")
+    b = build.build(inv, q, judged, "demo-billing")
+    assert a == b

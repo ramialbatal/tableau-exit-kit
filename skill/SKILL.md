@@ -8,9 +8,10 @@ description: Migrate Tableau workbooks (.twb, .twbx) to Claude Dashboards for te
 The user is usually not technical. They give you a workbook and expect a
 result in plain words. You run the scripts. They never see a command line.
 
-Status: stages 2 to 4 of 8 are built (read the workbook, translate its
-formulas, build each chart's query). Stages 5 to 8 (check each query, build
-the dashboards, verify, report) are not. Do not do those stages by hand. Say
+Status: stages 2 to 6 of 8 are built (read the workbook, translate its
+formulas, build each chart's query, check each query on BigQuery, build the
+dashboard). Stages 7 and 8 (verify against Tableau's numbers, report) are
+not. Do not do those stages by hand. Say
 plainly what is not built yet.
 
 The scripts need only Python. Do not install anything.
@@ -107,10 +108,62 @@ Writes `OUT/queries.json` and one `OUT/queries/<worksheet>.sql` per chart
 that could be written. Each worksheet ends as `compiled`, `not_compiled`
 (with a code and a reason) or `skipped` (flagged or untranslated earlier).
 
-These queries have not been checked against BigQuery yet (stage 5 is not
-built). Do not run them, store them on a dashboard or show their numbers as
-results. Filters are written as fixed values for now. `control: true` marks
-a filter that had a control on a Tableau dashboard.
+Filters are written as fixed values for now. `control: true` marks a
+filter that had a control on a Tableau dashboard.
+
+## Stage 5: check each query on BigQuery
+
+Ask the user which BigQuery project the dashboard's queries should run and
+bill in (`PROJECT`). Usually it is their own project, not the workbook's.
+
+1. Plan:
+
+   ```
+   python scripts/check_sql.py --plan --inventory OUT/inventory.json --metrics OUT/metrics.json --queries OUT/queries.json --project PROJECT --out OUT
+   ```
+
+2. For each worksheet in `to_check`, take its `run_sql` from
+   `OUT/checks-plan.json` exactly as written and call the BigQuery
+   connector's `execute_sql_readonly` with `projectId` PROJECT:
+   first with `dryRun: true`, then, only if the dry run gave no error,
+   without it. Never change the SQL. Never use `execute_sql`.
+
+3. Write `OUT/results.json`: for each worksheet, the connector's two answers
+   exactly as they came, `{"<worksheet>": {"dry_run": <answer>, "trial_run":
+   <answer>}}`. Where a call failed, its error text as the answer. Leave out
+   the rows if they are long: the judge reads the schema, the byte count and
+   `totalRows`.
+
+4. Judge:
+
+   ```
+   python scripts/check_sql.py --judge --plan-file OUT/checks-plan.json --results OUT/results.json --out OUT
+   ```
+
+   `OUT/checks.json` says passed, failed, refused or skipped for each
+   worksheet. Only passed queries are stored. Do not decide this yourself.
+
+## Stage 6: build the dashboard
+
+```
+python scripts/build_dashboard.py --inventory OUT/inventory.json --queries OUT/queries.json --checks OUT/checks.json --project PROJECT --out OUT
+```
+
+If `existing_dashboard` is set, write into that dashboard. Otherwise create
+a new Data dashboard (the Data artifact type) with the `title` given. Then
+write every entry of `OUT/dashboard/writes.json` into it with the Artifact
+tool's `db_write_files`, exactly as listed, so the files go in unchanged.
+Never write these documents by hand, and never change a query in them.
+
+Then record it:
+
+```
+python scripts/build_dashboard.py --record --out OUT --url DASHBOARD_URL
+```
+
+Each query runs with every viewer's own BigQuery access. Tell the user so,
+and that parameters are fixed at the values saved in the workbook in this
+version.
 
 ## What to tell the user
 
@@ -129,9 +182,15 @@ In plain words, no file names unless they ask:
 - Any field with `uses_clock: true`: it uses today's date, and BigQuery's
   clock is UTC.
 - If stage 4 ran: how many charts have a query, and for the others, the code
-  and reason from `queries.json`. Say the queries are not checked yet.
+  and reason from `queries.json`.
+- If stage 5 ran: how many queries passed, and for the others, the code and
+  reason from `checks.json`.
+- If stage 6 ran: that the dashboard shows each migrated chart, and a card
+  for each one that was not migrated, with the reason. The numbers are not
+  yet checked against Tableau's own (stage 7 is not built).
 
-Then say that building the dashboards is not implemented in this version.
+Then say that checking the numbers against Tableau is not implemented in
+this version.
 
 ## Census (for maintainers)
 

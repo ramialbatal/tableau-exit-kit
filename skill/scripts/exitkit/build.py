@@ -1,0 +1,234 @@
+"""Stage 6: the documents of one Claude dashboard per Tableau dashboard
+(DESIGN.md section 5, stage 6).
+
+A Claude dashboard (the Data artifact type) is a store of documents:
+
+    dash/meta            the title
+    datasets/<id>        one live BigQuery query each, run with every viewer's
+                         own access through Claude's BigQuery connector
+    files/index.html     the page
+    files/charts.js      the one drawing every chart uses
+
+This module writes those documents as files. Claude writes them into the
+dashboard unchanged, from the files, so the SQL never passes through Claude.
+
+Only worksheets that passed stage 5 get a query. Each one that did not is a
+card that says why, so nothing vanishes (DESIGN.md section 15).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+import re
+from pathlib import Path
+
+from . import TOOL_VERSION
+from .errors import CATALOGUE
+
+CONNECTOR = "Google Cloud BigQuery"
+TOOL = "execute_sql_readonly"
+NUMBER_TYPES = ("integer", "real", "decimal")
+DATE_TYPES = ("date", "datetime", "timestamp")
+CONTINUOUS = ("qk",)                    # Tableau's suffix for a continuous field
+CHARTS_JS = Path(__file__).with_name("charts.js")
+OTHER_SHEETS = "Other sheets"
+
+
+def dataset_id(name: str, taken: set) -> str:
+    base = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-").lower()[:48] or "sheet"
+    out, n = base, 2
+    while out in taken:
+        out, n = f"{base}-{n}", n + 1
+    taken.add(out)
+    return out
+
+
+def _kind(t: str) -> str:
+    return "number" if t in NUMBER_TYPES else "date" if t in DATE_TYPES else "text"
+
+
+def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
+    """Which chart: Tableau's own choice for the shelves, for the kinds this
+    version draws (DESIGN.md section 12). Anything else is a table."""
+    cols = q["columns"]
+    dims = [c for c in cols if c["role"] == "dimension"]
+    meas = [c for c in cols if c["role"] == "measure"]
+    marks = {p["mark"] for p in ws_inv["panes"]}
+    mark = marks.pop() if len(marks) == 1 else None
+    on_rows = {f["name"] for f in ws_inv["rows"]["fields"] if f}
+    spec = {"source": source, "label": ws_inv["title"] or ws_inv["name"],
+            "columns": [{"name": c["alias"], "label": c["label"], "type": _kind(c["type"])} for c in cols]}
+
+    if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
+        return spec | {"kind": "kpi", "y": meas[0]["alias"], "yType": "number"}
+    if len(dims) == 1 and len(meas) == 1 and mark != "Text":
+        d, m = dims[0], meas[0]
+        continuous = d["field"].rsplit(":", 1)[-1] in CONTINUOUS
+        dkind = _kind(d["type"])
+        if mark in ("Line", "Area") or (mark == "Automatic" and continuous and dkind in ("date", "number")):
+            if dkind in ("date", "number"):
+                return spec | {"kind": "line", "x": d["alias"], "y": m["alias"],
+                               "xType": dkind, "yType": "number"}
+        if mark in ("Bar", "Automatic"):
+            if d["field"] in on_rows:
+                return spec | {"kind": "hbar", "x": m["alias"], "y": d["alias"],
+                               "xType": "number", "yType": "text"}
+            return spec | {"kind": "bar", "x": d["alias"], "y": m["alias"],
+                           "xType": "text", "yType": "number"}
+    return spec | {"kind": "table"}
+
+
+def _loader(ds_id: str, cols: list) -> str:
+    """Turn BigQuery's answer into rows, numbers as numbers where no digit is lost."""
+    nums = [c["alias"] for c in cols if c["type"] in NUMBER_TYPES]
+    return (f"dash.loader({json.dumps(ds_id)}, {{\n"
+            f"  description: 'Reads BigQuery\\'s answer into rows. Numbers become numbers unless a digit would be lost.',\n"
+            f"  fn: async ({{answer, read}}) => {{\n"
+            f"    const r = await read.bigquery(answer);\n"
+            f"    const nums = {json.dumps(nums)};\n"
+            f"    const data = r.data.map((row) => {{\n"
+            f"      const o = {{...row}};\n"
+            f"      for (const c of nums) {{\n"
+            f"        const v = o[c];\n"
+            f"        if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v)\n"
+            f"            && (!/^-?\\d+$/.test(v) || Number.isSafeInteger(+v))) o[c] = +v;\n"
+            f"      }}\n"
+            f"      return o;\n"
+            f"    }});\n"
+            f"    return {{...r, data}};\n"
+            f"  }},\n"
+            f"}});\n")
+
+
+def _card(spec: dict, draw: str, title: str) -> str:
+    t = html.escape(title)
+    attr = html.escape(json.dumps(spec, sort_keys=True), quote=True)
+    src = html.escape(spec["source"])
+    if spec["kind"] == "kpi":
+        body = (f'<div class="tek-kpi dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
+                f'data-source="{src}" data-field="{html.escape(spec["y"])}" data-row="0">—</div>')
+    elif spec["kind"] == "table":
+        ths = "".join(f'<th data-field="{html.escape(c["name"])}">{html.escape(c["label"])}</th>'
+                      for c in spec["columns"])
+        body = (f'<div class="tek-table-wrap"><table class="tek-table" data-source="{src}">'
+                f'<thead><tr>{ths}</tr></thead>'
+                f'<tbody class="dash-skeleton" data-draw="{draw}" data-chart="{attr}"></tbody></table></div>')
+    else:
+        body = (f'<div class="tek-chart dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
+                f'data-source="{src}"></div>')
+    return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
+            f'<h3>{t}</h3>{body}</article>')
+
+
+def _placeholder(name: str, reason: dict | None) -> str:
+    why = html.escape(reason["message"]) if reason else "It was not migrated in this version."
+    act = html.escape(reason["action"]) if reason else ""
+    code = html.escape(reason["code"]) if reason else ""
+    return (f'<article class="tek-card tek-missing"><h3>{html.escape(name)}</h3>'
+            f'<p>Not migrated. {why} {act}</p><p class="tek-code">{code}</p></article>')
+
+
+CSS = """
+.tek-head p { color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-lg); }
+.tek-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; margin: 0 0 var(--cds-gap-xs); }
+.tek-section h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-lg) 0 var(--cds-gap-md); }
+.tek-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--cds-gap-md); }
+.tek-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.tek-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+.tek-chart { min-height: 260px; }
+.tek-chart-box { position: relative; }
+.tek-kpi { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.6rem; font-variant-numeric: tabular-nums; min-height: 3rem; }
+.tek-table-wrap { overflow-x: auto; }
+.tek-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.tek-table th, .tek-table td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
+.tek-table .tek-num { text-align: right; }
+.tek-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+.tek-missing p { color: var(--color-fg-muted); margin: 0; }
+.tek-code { font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs) !important; }
+.tek-msg { color: var(--color-bad); margin: 0; }
+"""
+
+
+def build(inv: dict, queries: dict, checks: dict, project: str) -> dict:
+    """One plan per Claude dashboard: its title and its documents."""
+    ws_inv = {w["name"]: w for w in inv["worksheets"]}
+    q_by = {w["name"]: w for w in queries["worksheets"]}
+    c_by = {w["name"]: w for w in checks["worksheets"]}
+    passed = {n for n, c in c_by.items() if c["status"] == "passed"}
+
+    groups = []
+    on_a_dashboard = set()
+    for db in sorted(inv["dashboards"], key=lambda d: d["name"]):
+        names = []
+        for z in db["zones"]:
+            if z["type"] == "worksheet" and z.get("name") and z["name"] not in names:
+                names.append(z["name"])
+        on_a_dashboard |= set(names)
+        groups.append((db["name"], names))
+    loose = sorted(n for n, w in ws_inv.items() if n not in on_a_dashboard and not w["hidden"])
+    if loose:
+        groups.append((OTHER_SHEETS if groups else inv["source"].get("file", "Workbook"), loose))
+
+    title = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook").replace("_", " ")
+    taken, datasets, sections, used = set(), {}, [], {}
+    draw_n = 0
+    for gname, names in groups:
+        cards = []
+        for n in names:
+            if n in passed:
+                if n not in used:
+                    ds_id = dataset_id(n, taken)
+                    q = q_by[n]
+                    # The SQL as checked in stage 5. Parameters are at their
+                    # saved values in this version, not dashboard filters yet.
+                    run_sql = c_by[n]["run_sql"]
+                    datasets[ds_id] = {
+                        "title": n,
+                        "description": f"The query for the Tableau worksheet “{n}”, migrated by Tableau Exit Kit.",
+                        "source": {"kind": "call", "connector": CONNECTOR, "tool": TOOL,
+                                   "args": {"projectId": project, "query": run_sql}},
+                        "langs": {"query": "sql"},
+                    }
+                    used[n] = (ds_id, q)
+                ds_id, q = used[n]
+                draw_n += 1
+                spec = chart_spec(ws_inv[n], q, ds_id)
+                cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n))
+            else:
+                reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
+                if reason is None and n in ws_inv and ws_inv[n]["blocking"]:
+                    code = ws_inv[n]["blocking"][0]
+                    reason = {"code": code, "message": CATALOGUE[code].message,
+                              "action": CATALOGUE[code].action}
+                cards.append(_placeholder(n, reason))
+        sid = "s-" + dataset_id(gname, set())
+        sections.append(f'<section class="tek-section" id="{sid}"><h2>{html.escape(gname)}</h2>'
+                        f'<div class="tek-grid">{"".join(cards)}</div></section>')
+
+    loaders = "".join(_loader(ds_id, q["columns"])
+                      for ds_id, q in sorted(used.values(), key=lambda v: v[0]))
+    page = (
+        '<meta name="dash-one-writer">\n<meta name="dash-form" content="dashboard">\n'
+        f"<style>{CSS}</style>\n"
+        f'<header class="tek-head"><h1>{html.escape(title)}</h1>'
+        f"<p>Migrated from the Tableau workbook {html.escape(inv['source'].get('file') or '')}. "
+        "Each chart runs live on BigQuery, with each viewer’s own access.</p></header>\n"
+        + "\n".join(sections)
+        + f"\n<script>\n{loaders}</script>\n<script src=\"charts.js\"></script>\n"
+    )
+
+    docs = {"dash/meta": {"title": title}, "files/index.html": {"text": page},
+            "files/charts.js": {"text": CHARTS_JS.read_text(encoding="utf-8")}}
+    for ds_id, body in datasets.items():
+        docs[f"datasets/{ds_id}"] = body
+    hashes = {p: "sha256:" + hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
+              for p, d in docs.items()}
+    outcome = {n: ("migrated" if n in passed and any(n in names for _, names in groups)
+                   else "placeholder" if any(n in names for _, names in groups) else "skipped")
+               for n in ws_inv}
+    return {"tool_version": TOOL_VERSION, "title": title, "documents": docs, "hashes": hashes,
+            "outcomes": outcome,
+            "summary": {k: list(outcome.values()).count(k) for k in ("migrated", "placeholder", "skipped")}
+                       | {"total": len(outcome)}}
