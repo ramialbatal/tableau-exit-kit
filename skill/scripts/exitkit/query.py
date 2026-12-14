@@ -1011,7 +1011,9 @@ class Worksheet:
         for t in built:
             # One value per grain row, then the total of those for each mark.
             nm, g = t["name"], t["grain"]
-            inner = (f"SELECT {', '.join([f'{d} AS `{nm}_g{i}`' for i, d in enumerate(g, 1)] + [f'ANY_VALUE({t['arg']}) AS `{nm}_v`'])}\n"
+            picks = [f"{d} AS `{nm}_g{i}`" for i, d in enumerate(g, 1)]
+            picks.append(f"ANY_VALUE({t['arg']}) AS `{nm}_v`")
+            inner = (f"SELECT {', '.join(picks)}\n"
                      f"FROM {src}{joins}{lod_joins}{where_clause(keep)}"
                      + (f"\nGROUP BY {', '.join(str(i) for i in range(1, len(g) + 1))}" if g else ""))
             outer = [f"`{nm}_g{g.index(v) + 1}` AS `{nm}_d{i}`" for i, v in enumerate(view, 1)]
