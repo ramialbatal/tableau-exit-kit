@@ -182,9 +182,12 @@ def source_sql(ds: dict) -> str:
 # --------------------------------------------------------------------------
 
 class Worksheet:
-    def __init__(self, ws: dict, ds: dict, fields: dict, controls: dict, blanks: dict | None = None):
-        # controls: (datasource, field) -> the mode of its card on a dashboard
+    def __init__(self, ws: dict, ds: dict, fields: dict, controls: dict, blanks: dict | None = None,
+                 shared: dict | None = None):
+        # controls: (datasource, field) -> the mode of this sheet's own card;
+        # shared: the same for cards of filters several sheets share
         self.ws, self.ds, self.fields, self.controls = ws, ds, fields, controls
+        self.shared = shared or {}
         self.blanks = blanks or {}          # parameter name -> filter blank
         self.top_steps: list = []
         self.instances = {(i["datasource"], i["name"]): i for i in ws["instances"]}
@@ -412,6 +415,10 @@ class Worksheet:
             return cond, where
         raise NotCompiled("TEK-T103", f"filter kind {f['kind']}")
 
+    def _has_card(self, ref: dict, origin: str) -> bool:
+        key = (ref.get("datasource"), ref.get("name"))
+        return key in (self.shared if origin == "shared" else self.controls)
+
     def _control(self, f: dict, origin: str) -> dict | None:
         """A filter with a card on a dashboard: blanks the page fills with the
         viewer's choice. A filter this cannot do stays at its saved values.
@@ -422,13 +429,18 @@ class Worksheet:
                     means no limit on that side
         """
         ref = f.get("field") or {}
-        mode = "page" if origin == "page" else self.controls.get((ref.get("datasource"), ref.get("name")), False)
+        key = (ref.get("datasource"), ref.get("name"))
+        mode = "page" if origin == "page" else \
+            (self.shared if origin == "shared" else self.controls).get(key, False)
         if mode is False or origin not in ("worksheet", "shared", "page") or f.get("latest"):
             return None
         r = self.resolve(ref)
         if _uses_a_step(r["sql"]):
             return None
-        tag = hashlib.sha256(f"{self.ds['name']}|{ref['name']}".encode()).hexdigest()[:6]
+        # A sheet's own filter has a blank of its own; a shared filter or a
+        # page, one blank wherever it is.
+        own = self.ws["name"] if origin == "worksheet" else ""
+        tag = hashlib.sha256(f"{self.ds['name']}|{ref['name']}|{own}".encode()).hexdigest()[:6]
         blank = f"f_{alias_for(r['label'], set())[:30]}_{tag}"
         if f["kind"] == "range":
             return self._range_control(f, r, blank)
@@ -708,7 +720,7 @@ class Worksheet:
                 ref = f.get("field") or {}
                 filters.append({"field": ref.get("name"), "kind": "condition", "origin": origin,
                                 "step": "top" if cond is None else "where", "applied": True,
-                                "control": (ref.get("datasource"), ref.get("name")) in self.controls})
+                                "control": self._has_card(ref, origin)})
                 if cond is not None:
                     rows.append(cond)
                 if f.get("within"):
@@ -741,7 +753,7 @@ class Worksheet:
                 ref = f.get("field") or {}
                 filters.append({"field": ref.get("name"), "kind": "top", "origin": origin,
                                 "step": "top", "applied": True,
-                                "control": (ref.get("datasource"), ref.get("name")) in self.controls})
+                                "control": self._has_card(ref, origin)})
                 continue
             if origin in ("data source", "extract"):
                 if f.get("field") is None:
@@ -767,7 +779,7 @@ class Worksheet:
             ref = f.get("field") or {}
             filters.append({"field": ref.get("name"), "kind": f["kind"], "origin": origin,
                             "step": step, "applied": cond is not None,
-                            "control": (ref.get("datasource"), ref.get("name")) in self.controls})
+                            "control": self._has_card(ref, origin)})
             if isinstance(cond, tuple):
                 latest.append((step, cond[1]))
                 continue
@@ -875,18 +887,27 @@ class Worksheet:
 # All worksheets
 # --------------------------------------------------------------------------
 
+SHARED = "\x00shared"
+
+
 def _controls(inv: dict) -> dict:
-    """Worksheet -> {field: card mode} for each filter card on a dashboard
-    that shows the worksheet."""
-    out: dict = {}
+    """Worksheet -> {field: card mode}: the cards that change its filters.
+
+    A card is one worksheet's filter (the zone names it), as in Tableau, so
+    it changes that sheet alone. A filter shared by several sheets has one
+    state, so its card, on any dashboard, changes every sheet that shares it:
+    those are under the key SHARED. A card that names no sheet (an old
+    workbook) is taken for each sheet on its dashboard."""
+    out: dict = {SHARED: {}}
     for db in sorted(inv["dashboards"], key=lambda d: d["name"]):
-        cards = {(z["field"]["datasource"], z["field"]["name"]): z.get("mode") or ""
-                 for z in db["zones"] if z["type"] == "filter" and z.get("field")}
+        shown = [z["name"] for z in db["zones"] if z["type"] == "worksheet" and z.get("name")]
         for z in db["zones"]:
-            if z["type"] == "worksheet" and z.get("name"):
-                mine = out.setdefault(z["name"], {})
-                for k, mode in cards.items():
-                    mine.setdefault(k, mode)
+            if z["type"] != "filter" or not z.get("field"):
+                continue
+            k, mode = (z["field"]["datasource"], z["field"]["name"]), z.get("mode") or ""
+            out[SHARED].setdefault(k, mode)
+            for name in ([z["name"]] if z.get("name") else shown):
+                out.setdefault(name, {}).setdefault(k, mode)
     return out
 
 
@@ -921,7 +942,8 @@ def build_queries(inv: dict, cat: dict) -> dict:
             if len(ws["datasources"]) != 1:
                 raise NotCompiled("TEK-T102", "more than one data source")
             ds = datasources[ws["datasources"][0]]
-            built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks).build()
+            built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
+                              controls[SHARED]).build()
             entry.update(status="compiled", file=_file_name(ws["name"], taken), **built)
         except rules.Untranslatable as e:
             entry["reason"] = _reason(e.code, e.detail)

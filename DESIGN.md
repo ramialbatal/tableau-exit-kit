@@ -742,6 +742,18 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.14 (code review)
+
+- A filter card belongs to one worksheet (its zone names it), as in Tableau.
+  Before, a card changed every sheet on its dashboard that filtered the same
+  field, so a sheet with its own filter on that field moved with another
+  sheet's card. Now a card changes its own sheet; a card on a shared filter
+  ("all using this data source") changes every sheet that shares it, on any
+  dashboard, as that filter has one state. A sheet's own card has a blank of
+  its own, so the blank names of existing builds change once.
+- A card's values and a map's place names are read by one strict reader: an
+  answer with more than one column is refused.
+
 ### v0.13 (small leftovers)
 
 - Week numbers (the "Week" date part, and DATEPART('week')): Tableau's week 1

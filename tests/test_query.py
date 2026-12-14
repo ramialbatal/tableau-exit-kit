@@ -1139,3 +1139,38 @@ def test_a_filter_with_no_rule_on_another_field_is_not_compiled(tmp_path):
     _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
                         filters="<filter class='categorical' column='[ds].[none:category:nk]'/>")
     assert w["status"] == "not_compiled" and "not a set" in w["reason"]["detail"]
+
+
+def test_a_card_changes_only_the_sheet_it_belongs_to(tmp_path):
+    # The card is sheet X's filter: W's own filter on the same field stays
+    # at its saved picks, as in Tableau.
+    other = card("none:category:nk").replace("mode='checkdropdown' name='W'", "mode='checkdropdown' name='X'")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=categorical("none:category:nk", ['"A"']), dashboards=other)
+    assert w["status"] == "compiled", w["reason"]
+    assert w["controls"] == [] and "{{" not in w["sql"]
+
+
+def test_cards_of_two_sheets_have_blanks_of_their_own():
+    zones = [{"type": "worksheet", "name": "A"}, {"type": "worksheet", "name": "B"},
+             {"type": "filter", "name": "A", "field": {"datasource": "ds", "name": "f"}, "mode": "checkdropdown"},
+             {"type": "filter", "name": None, "field": {"datasource": "ds", "name": "g"}, "mode": ""}]
+    got = query._controls({"dashboards": [{"name": "D", "zones": zones}]})
+    assert got["A"] == {("ds", "f"): "checkdropdown", ("ds", "g"): ""}
+    assert got["B"] == {("ds", "g"): ""}          # a card that names no sheet: every sheet shown
+    assert got[query.SHARED] == {("ds", "f"): "checkdropdown", ("ds", "g"): ""}
+
+
+def test_a_card_on_a_shared_filter_changes_the_sheets_that_share_it(tmp_path):
+    # "All using this data source": one filter state, so the card of any
+    # sheet changes this one too, even though it names another sheet.
+    shared = ("<shared-views><shared-view name='ds'><datasources><datasource name='ds'/></datasources>"
+              f"<datasource-dependencies datasource='ds'>{INSTANCES}</datasource-dependencies>"
+              f"{categorical('none:category:nk', ['\"A\"'])}</shared-view></shared-views>")
+    other = card("none:category:nk").replace("mode='checkdropdown' name='W'", "mode='checkdropdown' name='X'")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        dashboards=shared + other)
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert [f["origin"] for f in w["filters"]] == ["shared"] and w["filters"][0]["control"]
+    assert by_region(run(fill(w["sql"], "B"))) == by_region([("East", 20.0), ("West", 5.0), (None, 50.0)])

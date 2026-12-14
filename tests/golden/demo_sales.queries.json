@@ -164,7 +164,7 @@
       ],
       "controls": [
         {
-          "blank": "f_category_44e624",
+          "blank": "f_category_2e5a5f",
           "default": [
             "Furniture",
             "Technology"
@@ -179,7 +179,7 @@
       "filters": [
         {
           "applied": true,
-          "blank": "f_category_44e624",
+          "blank": "f_category_2e5a5f",
           "control": true,
           "field": "none:category:nk",
           "kind": "include",
@@ -191,7 +191,7 @@
       "name": "Sales by Region",
       "parameters": [],
       "reason": null,
-      "sql": "SELECT\n  `region` AS `region`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `demo-project.sales.orders`\nWHERE (('{{f_category_44e624}}' = '' OR `category` IN UNNEST(SPLIT('{{f_category_44e624}}', ','))))\nGROUP BY 1\nORDER BY 1\n",
+      "sql": "SELECT\n  `region` AS `region`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `demo-project.sales.orders`\nWHERE (('{{f_category_2e5a5f}}' = '' OR `category` IN UNNEST(SPLIT('{{f_category_2e5a5f}}', ','))))\nGROUP BY 1\nORDER BY 1\n",
       "status": "compiled"
     }
   ]

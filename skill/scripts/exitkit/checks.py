@@ -152,25 +152,36 @@ def _error_of(answer) -> str | None:
     return str(err)
 
 
-def _values(answer) -> tuple[list | None, str | None]:
-    """The values a card offers, from the connector's answer to its values
-    query: (values, None), or (None, why not)."""
+def _one_column(answer) -> tuple[list | None, str | None]:
+    """The non-empty values of a one-column answer, read in full, or (None,
+    why not). Shared by a card's values and a map's place names."""
     err = _error_of(answer)
     if err:
         return None, err
     rows = answer.get("rows")
-    if answer.get("jobComplete") is not True or not isinstance(rows, list):
-        return None, "the values were not read in full"
-    if str(answer.get("totalRows")) != str(len(rows)):
+    if answer.get("jobComplete") is not True or not isinstance(rows, list) \
+            or str(answer.get("totalRows")) != str(len(rows)):
         return None, "the values were not read in full"
     out = []
     for row in rows:
         try:
-            v = row["f"][0]["v"]
+            cells = row["f"]
+            if len(cells) != 1:
+                raise TypeError
+            v = cells[0]["v"]
         except (KeyError, IndexError, TypeError):
             return None, "an answer of an unexpected shape"
         if v is not None:
             out.append(v)
+    return out, None
+
+
+def _values(answer) -> tuple[list | None, str | None]:
+    """The values a card offers, from the connector's answer to its values
+    query: (values, None), or (None, why not)."""
+    out, why = _one_column(answer)
+    if out is None:
+        return None, why
     if len(out) > MAX_CHOICES:
         return None, f"more than {MAX_CHOICES} values"
     if not out:
@@ -178,21 +189,6 @@ def _values(answer) -> tuple[list | None, str | None]:
     if not all(safe_choice(v) for v in out):
         return None, "a value with a comma, a quote or a sign a list cannot hold"
     return out, None
-
-
-def _place_names(answer) -> tuple[list | None, str | None]:
-    """The names a map's check read: any text, in full, or (None, why)."""
-    err = _error_of(answer)
-    if err:
-        return None, err
-    rows = answer.get("rows")
-    if answer.get("jobComplete") is not True or not isinstance(rows, list) \
-            or str(answer.get("totalRows")) != str(len(rows)):
-        return None, "the names were not read in full"
-    try:
-        return [r["f"][0]["v"] for r in rows if r["f"][0]["v"] is not None], None
-    except (KeyError, IndexError, TypeError):
-        return None, "an answer of an unexpected shape"
 
 
 def judge_maps(plan_doc: dict, values: dict) -> dict:
@@ -206,7 +202,7 @@ def judge_maps(plan_doc: dict, values: dict) -> dict:
         mine = out.setdefault(m["worksheet"], {"unmatched": []})
         if "reason" in mine:
             continue
-        names, why = _place_names((values or {}).get(c["blank"]))
+        names, why = _one_column((values or {}).get(c["blank"]))
         if names is None:
             out[m["worksheet"]] = {"reason": _reason("TEK-T208", f"the names were not read: {why}")}
             continue
