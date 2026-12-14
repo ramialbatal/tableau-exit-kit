@@ -35,6 +35,7 @@ def run(args) -> dict:
         inv = cli.read_json(args.inventory, "inventory.json")
         catalogue.check_inventory(inv)
         cat = cli.read_json(args.metrics, "metrics.json")
+        catalogue.check_catalogue(cat)
         queries = cli.read_json(args.queries, "queries.json")
         doc = checks.plan(inv, cat, queries, args.project)
         path = args.out / "checks-plan.json"

@@ -24,6 +24,7 @@ def run(args) -> dict:
     inv = cli.read_json(args.inventory, "inventory.json")
     catalogue.check_inventory(inv)
     cat = cli.read_json(args.metrics, "metrics.json")
+    catalogue.check_catalogue(cat)
     built = query.build_queries(inv, cat)
     qdir = args.out / "queries"
     for w in built["worksheets"]:

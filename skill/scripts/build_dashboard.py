@@ -41,9 +41,10 @@ def run(args) -> dict:
 
     inv = cli.read_json(args.inventory, "inventory.json")
     catalogue.check_inventory(inv)
+    cat = cli.read_json(args.metrics, "metrics.json")
+    catalogue.check_catalogue(cat)
     plan = build.build(inv, cli.read_json(args.queries, "queries.json"),
-                       cli.read_json(args.checks, "checks.json"), args.project,
-                       cli.read_json(args.metrics, "metrics.json"),
+                       cli.read_json(args.checks, "checks.json"), args.project, cat,
                        cli.read_json(args.verify, "verify.json")["status"] if args.verify else None)
     ddir = out / "dashboard"
     writes = []

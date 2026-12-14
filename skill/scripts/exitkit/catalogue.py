@@ -14,7 +14,7 @@ import re
 from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, canon, parse, rules
 from .errors import CATALOGUE, BugError, StopError
 
-CATALOGUE_SCHEMA_VERSION = 1
+CATALOGUE_SCHEMA_VERSION = 2       # 2: row_level, and INCLUDE, EXCLUDE and totals as steps
 WAREHOUSE_SCHEMA_VERSION = 1
 
 
@@ -31,6 +31,14 @@ def check_inventory(inv) -> None:
         parse.validate_inventory(inv)
     except BugError as e:
         raise StopError("TEK-S010", f"inventory.json: {e.detail}") from None
+
+
+def check_catalogue(cat) -> None:
+    """metrics.json is written by stage 3. One from another version of the
+    skill is refused: its entries may lack what this version reads."""
+    if not isinstance(cat, dict) or cat.get("schema_version") != CATALOGUE_SCHEMA_VERSION \
+            or not isinstance(cat.get("fields"), list):
+        raise StopError("TEK-S010", "metrics.json is not from this version of the skill: run stage 3 again")
 
 
 def check_schema(schema) -> None:

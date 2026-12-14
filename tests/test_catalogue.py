@@ -276,3 +276,10 @@ def test_cli_stops_on_missing_or_damaged_files(demo_sales, tmp_path, capsys, arg
     argv = [a.replace("{tmp}", str(tmp_path)) for a in args] + ["--out", str(tmp_path / "o")]
     assert cli.main(argv) == cli.cli.EXIT_STOP
     assert json.loads(capsys.readouterr().out)["code"] == "TEK-S010"
+
+
+def test_a_metrics_file_from_another_version_is_refused():
+    from exitkit.errors import StopError
+    with pytest.raises(StopError) as e:
+        catalogue.check_catalogue({"schema_version": 1, "fields": []})
+    assert e.value.code == "TEK-S010"
