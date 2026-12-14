@@ -1,0 +1,1745 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20242.24.0613.1930                               -->
+<workbook source-build='2024.2.0 (20242.24.0613.1930)' source-platform='win' upgrade-extracts='false' version='18.1' xml:base='https://public.tableau.com' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <_.fcp.AnimationOnByDefault.true...AnimationOnByDefault />
+    <AutoCreateAndUpdateDSDPhoneLayouts />
+    <_.fcp.MarkAnimation.true...MarkAnimation />
+    <_.fcp.ObjectModelEncapsulateLegacy.true...ObjectModelEncapsulateLegacy />
+    <_.fcp.ObjectModelExtractV2.true...ObjectModelExtractV2 />
+    <_.fcp.ObjectModelTableType.true...ObjectModelTableType />
+    <_.fcp.SchemaViewerObjectModel.true...SchemaViewerObjectModel />
+    <SetMembershipControl />
+    <SheetIdentifierTracking />
+    <_.fcp.VConnDownstreamExtractsWithWarnings.true...VConnDownstreamExtractsWithWarnings />
+    <WindowsPersistSimpleIdentifiers />
+  </document-format-change-manifest>
+  <repository-location id='Chapter10Complete' path='/workbooks' revision='1.0' />
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <style>
+    <_.fcp.MarkAnimation.true...style-rule element='animation'>
+      <format attr='animation-on' value='ao-off' />
+    </_.fcp.MarkAnimation.true...style-rule>
+  </style>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Time Threshold' datatype='integer' name='[Parameter 1 1]' param-domain-type='range' role='measure' type='quantitative' value='-16'>
+        <calculation class='tableau' formula='-16' />
+        <range granularity='1' max='0' min='-100' />
+      </column>
+      <column caption='Show Sheet' datatype='string' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Map&quot;'>
+        <calculation class='tableau' formula='&quot;Map&quot;' />
+        <members>
+          <member value='&quot;Bar Chart&quot;' />
+          <member value='&quot;Map&quot;' />
+        </members>
+      </column>
+    </datasource>
+    <datasource caption='Apollo 13' inline='true' name='Apollo 13 Data (Apollo 13a.xlsx) (copy)' version='18.1'>
+      <connection class='federated' prefer-ind-semantics='true'>
+        <named-connections>
+          <named-connection caption='AP13 II' name='Apollo 13 Data (Apollo 13a.xlsx) (copy)leaf'>
+            <connection auto-extract='yes' class='excel-direct' cleaning='no' compat='no' dataRefreshTime='' filename='C:/Users/JMILLI~1/AppData/Local/Temp/TableauTemp/3887875501/Data/Datasources 1/Apollo 13a.xlsx' interpretationMode='0' validate='no' />
+          </named-connection>
+        </named-connections>
+        <_.fcp.ObjectModelEncapsulateLegacy.false...relation connection='Apollo 13 Data (Apollo 13a.xlsx) (copy)leaf' name='&apos;Apollo 13 Data$&apos;' table='[&apos;Apollo 13 Data$&apos;]' type='table'>
+          <columns gridOrigin='A1:L2094:no:A1:L2094:0' header='yes' outcome='2'>
+            <column datatype='string' name='Category' ordinal='0' />
+            <column datatype='string' name='Tank' ordinal='1' />
+            <column datatype='real' name='Time' ordinal='2' />
+            <column datatype='real' name='Coordinate' ordinal='3' />
+            <column datatype='real' name='Pressure' ordinal='4' />
+            <column datatype='datetime' name='MeasurementTime' ordinal='5' />
+            <column datatype='string' name='F7' ordinal='6' />
+            <column datatype='string' name='F8' ordinal='7' />
+            <column datatype='string' name='F9' ordinal='8' />
+            <column datatype='string' name='F10' ordinal='9' />
+            <column datatype='string' name='F11' ordinal='10' />
+            <column datatype='string' name='F12' ordinal='11' />
+          </columns>
+        </_.fcp.ObjectModelEncapsulateLegacy.false...relation>
+        <_.fcp.ObjectModelEncapsulateLegacy.true...relation connection='Apollo 13 Data (Apollo 13a.xlsx) (copy)leaf' name='&apos;Apollo 13 Data$&apos;' table='[&apos;Apollo 13 Data$&apos;]' type='table'>
+          <columns gridOrigin='A1:L2094:no:A1:L2094:0' header='yes' outcome='2'>
+            <column datatype='string' name='Category' ordinal='0' />
+            <column datatype='string' name='Tank' ordinal='1' />
+            <column datatype='real' name='Time' ordinal='2' />
+            <column datatype='real' name='Coordinate' ordinal='3' />
+            <column datatype='real' name='Pressure' ordinal='4' />
+            <column datatype='datetime' name='MeasurementTime' ordinal='5' />
+            <column datatype='string' name='F7' ordinal='6' />
+            <column datatype='string' name='F8' ordinal='7' />
+            <column datatype='string' name='F9' ordinal='8' />
+            <column datatype='string' name='F10' ordinal='9' />
+            <column datatype='string' name='F11' ordinal='10' />
+            <column datatype='string' name='F12' ordinal='11' />
+          </columns>
+        </_.fcp.ObjectModelEncapsulateLegacy.true...relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='integer' name='context'>1</attribute>
+              <attribute datatype='string' name='gridOrigin'>&quot;A1:L2094:no:A1:L2094:0&quot;</attribute>
+              <attribute datatype='boolean' name='header'>true</attribute>
+              <attribute datatype='integer' name='outcome'>2</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Category</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Category]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>Category</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Tank</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Tank]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>Tank</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Time</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Time]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>Time</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <precision>15</precision>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;R8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Coordinate</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Coordinate]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>Coordinate</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <precision>15</precision>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;R8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Pressure</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Pressure]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>Pressure</remote-alias>
+            <ordinal>4</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <precision>15</precision>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;R8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>MeasurementTime</remote-name>
+            <remote-type>7</remote-type>
+            <local-name>[MeasurementTime]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>MeasurementTime</remote-alias>
+            <ordinal>5</ordinal>
+            <local-type>datetime</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;DATE&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>F7</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[F7]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>F7</remote-alias>
+            <ordinal>6</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>F8</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[F8]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>F8</remote-alias>
+            <ordinal>7</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>F9</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[F9]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>F9</remote-alias>
+            <ordinal>8</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>F10</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[F10]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>F10</remote-alias>
+            <ordinal>9</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>F11</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[F11]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>F11</remote-alias>
+            <ordinal>10</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>F12</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[F12]</local-name>
+            <parent-name>[&apos;Apollo 13 Data$&apos;]</parent-name>
+            <remote-alias>F12</remote-alias>
+            <ordinal>11</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Pct Change over Time' datatype='real' default-format='p0.00%' name='[Calculation1]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='(ZN(SUM([Pressure])) - LOOKUP(ZN(SUM([Pressure])),[Parameters].[Parameter 1 1])) /&#13;&#10; ABS(LOOKUP(ZN(SUM([Pressure])), [Parameters].[Parameter 1 1]))'>
+          <table-calc ordering-type='Rows' />
+        </calculation>
+      </column>
+      <column aggregation='Sum' datatype='real' name='[Coordinate]' role='dimension' type='ordinal' />
+      <column datatype='string' hidden='true' name='[F10]' role='dimension' type='nominal' />
+      <column datatype='string' hidden='true' name='[F11]' role='dimension' type='nominal' />
+      <column datatype='string' hidden='true' name='[F12]' role='dimension' type='nominal' />
+      <column datatype='string' hidden='true' name='[F6]' role='dimension' type='nominal' />
+      <column datatype='string' hidden='true' name='[F7]' role='dimension' type='nominal' />
+      <column datatype='string' hidden='true' name='[F8]' role='dimension' type='nominal' />
+      <column datatype='string' hidden='true' name='[F9]' role='dimension' type='nominal' />
+      <column datatype='datetime' name='[MeasurementTime]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Number of Records]' role='measure' type='quantitative' user:auto-column='numrec'>
+        <calculation class='tableau' formula='1' />
+      </column>
+      <column caption='Measurement' datatype='real' name='[Pressure]' role='measure' type='quantitative' />
+      <column caption='Object' datatype='string' name='[Tank]' role='dimension' type='nominal'>
+        <aliases>
+          <alias key='&quot;O2 - 1 Pressure&quot;' value='Tank 1' />
+          <alias key='&quot;O2 - 2 Pressure&quot;' value='Tank 2' />
+        </aliases>
+      </column>
+      <column aggregation='Sum' datatype='real' name='[Time]' role='dimension' type='ordinal' />
+      <_.fcp.ObjectModelTableType.true...column caption='&apos;Apollo 13 Data$&apos;' datatype='table' name='[__tableau_internal_object_id__].[&apos;Apollo 13 Data$&apos;]' role='measure' type='quantitative' />
+      <column-instance column='[MeasurementTime]' derivation='None' name='[none:MeasurementTime:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Tank]' derivation='None' name='[none:Tank:nk]' pivot='key' type='nominal' />
+      <group hidden='true' name='[Action (Object)]' name-style='unqualified' user:auto-column='sheet_link'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[Tank]' />
+        </groupfilter>
+      </group>
+      <group hidden='true' name='[Exclusions (MeasurementTime,Object)]' name-style='unqualified' user:auto-column='exclude'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[none:MeasurementTime:qk]' />
+          <groupfilter function='level-members' level='[none:Tank:nk]' />
+        </groupfilter>
+      </group>
+      <extract _.fcp.ObjectModelExtractV2.true...object-id='' _.fcp.VConnDownstreamExtractsWithWarnings.true...user-specific='false' count='-1' enabled='true' units='records'>
+        <connection access_mode='readonly' authentication='auth-none' author-locale='en_US' class='hyper' dbname='Data/Chapter 10 Starter.twb Files/Apollo 13 Data (Apollo 13a.hyper' default-settings='yes' schema='Extract' sslmode='' tablename='Extract' update-time='06/25/2020 09:57:09 PM' username='tableau_internal_user'>
+          <_.fcp.ObjectModelEncapsulateLegacy.false...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <_.fcp.ObjectModelEncapsulateLegacy.true...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <refresh>
+            <refresh-event add-from-file-path='Apollo 13' increment-value='%null%' refresh-type='create' rows-inserted='2093' timestamp-start='2020-06-25 21:57:09.695' />
+          </refresh>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Category</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Category]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Category</remote-alias>
+              <ordinal>0</ordinal>
+              <family>&apos;Apollo 13 Data$&apos;</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Tank</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Tank]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Tank</remote-alias>
+              <ordinal>1</ordinal>
+              <family>&apos;Apollo 13 Data$&apos;</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>12</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Time</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Time]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Time</remote-alias>
+              <ordinal>2</ordinal>
+              <family>&apos;Apollo 13 Data$&apos;</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>337</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Coordinate</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Coordinate]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Coordinate</remote-alias>
+              <ordinal>3</ordinal>
+              <family>&apos;Apollo 13 Data$&apos;</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>26</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Pressure</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Pressure]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Pressure</remote-alias>
+              <ordinal>4</ordinal>
+              <family>&apos;Apollo 13 Data$&apos;</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>300</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>MeasurementTime</remote-name>
+              <remote-type>135</remote-type>
+              <local-name>[MeasurementTime]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>MeasurementTime</remote-alias>
+              <ordinal>5</ordinal>
+              <family>&apos;Apollo 13 Data$&apos;</family>
+              <local-type>datetime</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>161</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[&apos;Apollo 13 Data$&apos;]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout _.fcp.SchemaViewerObjectModel.false...dim-percentage='0.5' _.fcp.SchemaViewerObjectModel.false...measure-percentage='0.4' dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <style>
+        <style-rule element='mark'>
+          <encoding attr='color' field='[none:Tank:nk]' palette='tableau-20' type='palette'>
+            <map to='#1f77b4'>
+              <bucket>&quot;Cabin Press&quot;</bucket>
+            </map>
+            <map to='#2ca02c'>
+              <bucket>&quot;H2 - 2 Pressure&quot;</bucket>
+            </map>
+            <map to='#4f6980'>
+              <bucket>&quot;O2 - 2 Pressure&quot;</bucket>
+            </map>
+            <map to='#8c564b'>
+              <bucket>&quot;Suit Pressure&quot;</bucket>
+            </map>
+            <map to='#9467bd'>
+              <bucket>&quot;RAD Input Temp&quot;</bucket>
+            </map>
+            <map to='#aec7e8'>
+              <bucket>&quot;Cabin Temp&quot;</bucket>
+            </map>
+            <map to='#b9aa97'>
+              <bucket>&quot;O2 - 1 Pressure&quot;</bucket>
+            </map>
+            <map to='#c49c94'>
+              <bucket>&quot;Suit Temp&quot;</bucket>
+            </map>
+            <map to='#c5b0d5'>
+              <bucket>&quot;RAD Output Temp&quot;</bucket>
+            </map>
+            <map to='#e377c2'>
+              <bucket>&quot;Evaporator Output Temp&quot;</bucket>
+            </map>
+            <map to='#ff7f0e'>
+              <bucket>&quot;Evaporator Input T&quot;</bucket>
+            </map>
+            <map to='#ff9896'>
+              <bucket>&quot;Pump Press PSID&quot;</bucket>
+            </map>
+            <map to='#ffbb78'>
+              <bucket>&quot;H2 - 1 Pressure&quot;</bucket>
+            </map>
+          </encoding>
+        </style-rule>
+      </style>
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
+      </semantic-values>
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='Time Threshold' datatype='integer' name='[Parameter 1 1]' param-domain-type='range' role='measure' type='quantitative' value='-16'>
+          <calculation class='tableau' formula='-16' />
+          <range granularity='1' max='0' min='-100' />
+        </column>
+      </datasource-dependencies>
+      <_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+        <objects>
+          <object caption='&apos;Apollo 13 Data$&apos;' id='&apos;Apollo 13 Data$&apos;'>
+            <properties context=''>
+              <relation connection='Apollo 13 Data (Apollo 13a.xlsx) (copy)leaf' name='&apos;Apollo 13 Data$&apos;' table='[&apos;Apollo 13 Data$&apos;]' type='table'>
+                <columns gridOrigin='A1:L2094:no:A1:L2094:0' header='yes' outcome='2'>
+                  <column datatype='string' name='Category' ordinal='0' />
+                  <column datatype='string' name='Tank' ordinal='1' />
+                  <column datatype='real' name='Time' ordinal='2' />
+                  <column datatype='real' name='Coordinate' ordinal='3' />
+                  <column datatype='real' name='Pressure' ordinal='4' />
+                  <column datatype='datetime' name='MeasurementTime' ordinal='5' />
+                  <column datatype='string' name='F7' ordinal='6' />
+                  <column datatype='string' name='F8' ordinal='7' />
+                  <column datatype='string' name='F9' ordinal='8' />
+                  <column datatype='string' name='F10' ordinal='9' />
+                  <column datatype='string' name='F11' ordinal='10' />
+                  <column datatype='string' name='F12' ordinal='11' />
+                </columns>
+              </relation>
+            </properties>
+            <properties context='extract'>
+              <relation name='Extract' table='[Extract].[Extract]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+    </datasource>
+    <datasource caption='Superstore' inline='true' name='federated.06t5y861aq69gh1bufs380wyzxep' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='Superstore' name='textscan.0imqjo40nbhrb31bo20li0qjgttz'>
+            <connection class='textscan' directory='C:/Users/Joshua Milligan/OneDrive/Desktop/Learning Tableau 2024/Learning Tableau/Chapter 10' filename='Superstore.csv' password='' server='' />
+          </named-connection>
+        </named-connections>
+        <_.fcp.ObjectModelEncapsulateLegacy.false...relation connection='textscan.0imqjo40nbhrb31bo20li0qjgttz' name='Superstore.csv' table='[Superstore#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+            <column datatype='string' name='Category' ordinal='0' />
+            <column datatype='string' name='City' ordinal='1' />
+            <column datatype='string' name='Container' ordinal='2' />
+            <column datatype='integer' name='Customer ID' ordinal='3' />
+            <column datatype='string' name='Customer Name' ordinal='4' />
+            <column datatype='string' name='Customer Segment' ordinal='5' />
+            <column datatype='string' name='Department' ordinal='6' />
+            <column datatype='real' name='Discount' ordinal='7' />
+            <column datatype='integer' name='Item ID' ordinal='8' />
+            <column datatype='string' name='Item' ordinal='9' />
+            <column datatype='integer' name='Number of Records' ordinal='10' />
+            <column datatype='date' name='Order Date' ordinal='11' />
+            <column datatype='integer' name='Order ID' ordinal='12' />
+            <column datatype='string' name='Order Priority' ordinal='13' />
+            <column datatype='integer' name='Order Quantity' ordinal='14' />
+            <column datatype='integer' name='Postal Code' ordinal='15' />
+            <column datatype='real' name='Product Base Margin' ordinal='16' />
+            <column datatype='integer' name='Profit' ordinal='17' />
+            <column datatype='string' name='Region' ordinal='18' />
+            <column datatype='date' name='Row ID' ordinal='19' />
+            <column datatype='integer' name='Sales' ordinal='20' />
+            <column datatype='date' name='Ship Date' ordinal='21' />
+            <column datatype='string' name='Ship Mode' ordinal='22' />
+            <column datatype='integer' name='Shipping Cost' ordinal='23' />
+            <column datatype='string' name='State' ordinal='24' />
+            <column datatype='integer' name='Unit Price' ordinal='25' />
+          </columns>
+        </_.fcp.ObjectModelEncapsulateLegacy.false...relation>
+        <_.fcp.ObjectModelEncapsulateLegacy.true...relation connection='textscan.0imqjo40nbhrb31bo20li0qjgttz' name='Superstore.csv' table='[Superstore#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+            <column datatype='string' name='Category' ordinal='0' />
+            <column datatype='string' name='City' ordinal='1' />
+            <column datatype='string' name='Container' ordinal='2' />
+            <column datatype='integer' name='Customer ID' ordinal='3' />
+            <column datatype='string' name='Customer Name' ordinal='4' />
+            <column datatype='string' name='Customer Segment' ordinal='5' />
+            <column datatype='string' name='Department' ordinal='6' />
+            <column datatype='real' name='Discount' ordinal='7' />
+            <column datatype='integer' name='Item ID' ordinal='8' />
+            <column datatype='string' name='Item' ordinal='9' />
+            <column datatype='integer' name='Number of Records' ordinal='10' />
+            <column datatype='date' name='Order Date' ordinal='11' />
+            <column datatype='integer' name='Order ID' ordinal='12' />
+            <column datatype='string' name='Order Priority' ordinal='13' />
+            <column datatype='integer' name='Order Quantity' ordinal='14' />
+            <column datatype='integer' name='Postal Code' ordinal='15' />
+            <column datatype='real' name='Product Base Margin' ordinal='16' />
+            <column datatype='integer' name='Profit' ordinal='17' />
+            <column datatype='string' name='Region' ordinal='18' />
+            <column datatype='date' name='Row ID' ordinal='19' />
+            <column datatype='integer' name='Sales' ordinal='20' />
+            <column datatype='date' name='Ship Date' ordinal='21' />
+            <column datatype='string' name='Ship Mode' ordinal='22' />
+            <column datatype='integer' name='Shipping Cost' ordinal='23' />
+            <column datatype='string' name='State' ordinal='24' />
+            <column datatype='integer' name='Unit Price' ordinal='25' />
+          </columns>
+        </_.fcp.ObjectModelEncapsulateLegacy.true...relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Category</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Category]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Category</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>City</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[City]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>City</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Container</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Container]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Container</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Customer ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Customer ID]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Customer ID</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Customer Name</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Customer Name]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Customer Name</remote-alias>
+            <ordinal>4</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Customer Segment</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Customer Segment]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Customer Segment</remote-alias>
+            <ordinal>5</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Department</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Department]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Department</remote-alias>
+            <ordinal>6</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Discount</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Discount]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Discount</remote-alias>
+            <ordinal>7</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Item ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Item ID]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Item ID</remote-alias>
+            <ordinal>8</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Item</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Item]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Item</remote-alias>
+            <ordinal>9</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Number of Records</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Number of Records]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Number of Records</remote-alias>
+            <ordinal>10</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order Date</remote-name>
+            <remote-type>133</remote-type>
+            <local-name>[Order Date]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Order Date</remote-alias>
+            <ordinal>11</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Order ID]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Order ID</remote-alias>
+            <ordinal>12</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order Priority</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Order Priority]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Order Priority</remote-alias>
+            <ordinal>13</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order Quantity</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Order Quantity]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Order Quantity</remote-alias>
+            <ordinal>14</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Postal Code</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Postal Code]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Postal Code</remote-alias>
+            <ordinal>15</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Product Base Margin</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Product Base Margin]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Product Base Margin</remote-alias>
+            <ordinal>16</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Profit</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Profit]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Profit</remote-alias>
+            <ordinal>17</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Region</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Region]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Region</remote-alias>
+            <ordinal>18</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Row ID</remote-name>
+            <remote-type>133</remote-type>
+            <local-name>[Row ID]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Row ID</remote-alias>
+            <ordinal>19</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Sales</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Sales]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Sales</remote-alias>
+            <ordinal>20</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Ship Date</remote-name>
+            <remote-type>133</remote-type>
+            <local-name>[Ship Date]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Ship Date</remote-alias>
+            <ordinal>21</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Ship Mode</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Ship Mode]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Ship Mode</remote-alias>
+            <ordinal>22</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Shipping Cost</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Shipping Cost]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Shipping Cost</remote-alias>
+            <ordinal>23</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>State</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[State]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>State</remote-alias>
+            <ordinal>24</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Unit Price</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Unit Price]</local-name>
+            <parent-name>[Superstore.csv]</parent-name>
+            <remote-alias>Unit Price</remote-alias>
+            <ordinal>25</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Department Image URL' datatype='string' name='[Calculation_23081007273734144]' role='dimension' semantic-role='[URL]' type='nominal'>
+        <calculation class='tableau' formula='CASE [Department]&#13;&#10;WHEN &quot;Furniture&quot; THEN &quot;https://vizpainter.com/wp-content/uploads/Furniture.png&quot;&#13;&#10;WHEN &quot;Office Supplies&quot; THEN &quot;https://vizpainter.com/wp-content/uploads/Office-Supplies.png&quot;&#13;&#10;WHEN &quot;Technology&quot; THEN &quot;https://vizpainter.com/wp-content/uploads/Technology.png&quot;&#13;&#10;END' />
+      </column>
+      <column datatype='string' name='[City]' role='dimension' semantic-role='[City].[Name]' type='nominal' />
+      <column datatype='integer' name='[Customer ID]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Item ID]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Order ID]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='integer' default-format='*00000' name='[Postal Code]' role='dimension' semantic-role='[ZipCode].[Name]' type='ordinal' />
+      <column datatype='string' name='[State]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+      <_.fcp.ObjectModelTableType.true...column caption='Superstore.csv' datatype='table' name='[__tableau_internal_object_id__].[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]' role='measure' type='quantitative' />
+      <extract _.fcp.ObjectModelExtractV2.true...object-id='' _.fcp.VConnDownstreamExtractsWithWarnings.true...user-specific='false' count='-1' enabled='true' units='records'>
+        <connection access_mode='readonly' authentication='auth-none' author-locale='en_US' class='hyper' dbname='Data/Chapter 10 Starter 1.twb files/federated.hyper' default-settings='yes' schema='Extract' sslmode='' update-time='09/07/2024 05:18:14 PM' username='tableau_internal_user'>
+          <_.fcp.ObjectModelEncapsulateLegacy.false...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <_.fcp.ObjectModelEncapsulateLegacy.true...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <refresh>
+            <refresh-event add-from-file-path='Superstore' increment-value='%null%' refresh-type='create' rows-inserted='9426' timestamp-start='2024-09-07 17:18:12.792' />
+          </refresh>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Category</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Category]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Category</remote-alias>
+              <ordinal>0</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>17</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>City</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[City]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>City</remote-alias>
+              <ordinal>1</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>1409</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Container</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Container]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Container</remote-alias>
+              <ordinal>2</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>7</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer ID</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Customer ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Customer ID</remote-alias>
+              <ordinal>3</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>2443</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer Name</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Customer Name]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Customer Name</remote-alias>
+              <ordinal>4</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>2443</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer Segment</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Customer Segment]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Customer Segment</remote-alias>
+              <ordinal>5</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>4</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Department</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Department]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Department</remote-alias>
+              <ordinal>6</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Discount</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Discount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Discount</remote-alias>
+              <ordinal>7</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>11</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Item ID</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Item ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Item ID</remote-alias>
+              <ordinal>8</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1519</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Item</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Item]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Item</remote-alias>
+              <ordinal>9</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>1519</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Number of Records</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Number of Records]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Number of Records</remote-alias>
+              <ordinal>10</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order Date</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[Order Date]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order Date</remote-alias>
+              <ordinal>11</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>894</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order ID</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Order ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order ID</remote-alias>
+              <ordinal>12</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>4287</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order Priority</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Order Priority]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order Priority</remote-alias>
+              <ordinal>13</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>5</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order Quantity</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Order Quantity]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order Quantity</remote-alias>
+              <ordinal>14</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>94</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Postal Code</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Postal Code]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Postal Code</remote-alias>
+              <ordinal>15</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1641</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Product Base Margin</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Product Base Margin]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Product Base Margin</remote-alias>
+              <ordinal>16</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>54</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Profit</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Profit]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Profit</remote-alias>
+              <ordinal>17</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1422</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Region</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Region]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Region</remote-alias>
+              <ordinal>18</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>4</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Row ID</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[Row ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Row ID</remote-alias>
+              <ordinal>19</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>9426</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sales</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Sales]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Sales</remote-alias>
+              <ordinal>20</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1474</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Ship Date</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[Ship Date]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Ship Date</remote-alias>
+              <ordinal>21</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>648</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Ship Mode</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Ship Mode]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Ship Mode</remote-alias>
+              <ordinal>22</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Shipping Cost</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Shipping Cost]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Shipping Cost</remote-alias>
+              <ordinal>23</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>77</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>State</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[State]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>State</remote-alias>
+              <ordinal>24</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>51</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Unit Price</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Unit Price]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Unit Price</remote-alias>
+              <ordinal>25</ordinal>
+              <family>Superstore.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>241</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Superstore.csv_7377F43D769B46EDA58B1F4A776D4342]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout _.fcp.SchemaViewerObjectModel.false...dim-percentage='0.5' _.fcp.SchemaViewerObjectModel.false...measure-percentage='0.4' dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
+      </semantic-values>
+      <_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+        <objects>
+          <object caption='Superstore.csv' id='Superstore.csv_7377F43D769B46EDA58B1F4A776D4342'>
+            <properties context=''>
+              <relation connection='textscan.0imqjo40nbhrb31bo20li0qjgttz' name='Superstore.csv' table='[Superstore#csv]' type='table'>
+                <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+                  <column datatype='string' name='Category' ordinal='0' />
+                  <column datatype='string' name='City' ordinal='1' />
+                  <column datatype='string' name='Container' ordinal='2' />
+                  <column datatype='integer' name='Customer ID' ordinal='3' />
+                  <column datatype='string' name='Customer Name' ordinal='4' />
+                  <column datatype='string' name='Customer Segment' ordinal='5' />
+                  <column datatype='string' name='Department' ordinal='6' />
+                  <column datatype='real' name='Discount' ordinal='7' />
+                  <column datatype='integer' name='Item ID' ordinal='8' />
+                  <column datatype='string' name='Item' ordinal='9' />
+                  <column datatype='integer' name='Number of Records' ordinal='10' />
+                  <column datatype='date' name='Order Date' ordinal='11' />
+                  <column datatype='integer' name='Order ID' ordinal='12' />
+                  <column datatype='string' name='Order Priority' ordinal='13' />
+                  <column datatype='integer' name='Order Quantity' ordinal='14' />
+                  <column datatype='integer' name='Postal Code' ordinal='15' />
+                  <column datatype='real' name='Product Base Margin' ordinal='16' />
+                  <column datatype='integer' name='Profit' ordinal='17' />
+                  <column datatype='string' name='Region' ordinal='18' />
+                  <column datatype='date' name='Row ID' ordinal='19' />
+                  <column datatype='integer' name='Sales' ordinal='20' />
+                  <column datatype='date' name='Ship Date' ordinal='21' />
+                  <column datatype='string' name='Ship Mode' ordinal='22' />
+                  <column datatype='integer' name='Shipping Cost' ordinal='23' />
+                  <column datatype='string' name='State' ordinal='24' />
+                  <column datatype='integer' name='Unit Price' ordinal='25' />
+                </columns>
+              </relation>
+            </properties>
+            <properties context='extract'>
+              <relation name='Extract' table='[Extract].[Extract]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+    </datasource>
+  </datasources>
+  <dashboards>
+    <dashboard name='Workbook Introduction'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='4' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='5' param='horz' type-v2='layout-flow' w='98400' x='800' y='1000'>
+            <zone fixed-size='92' h='98000' id='6' is-fixed='true' type-v2='empty' w='10000' x='800' y='1000'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+            <zone h='98000' id='8' param='vert' type-v2='layout-flow' w='78400' x='10800' y='1000'>
+              <zone h='27250' id='9' type-v2='empty' w='78400' x='10800' y='1000'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone forceUpdate='true' h='31875' id='3' type-v2='text' w='78400' x='10800' y='28250'>
+                <formatted-text>
+                  <run bold='true' fontalignment='1' fontcolor='#333333' fontsize='36'>Learning Tableau 2025</run>
+                  <run fontalignment='1'>Æ&#10;&#10;</run>
+                  <run fontalignment='1' fontcolor='#333333' fontsize='26'>Chapter 10: Advanced Visualizations</run>
+                  <run fontalignment='1'>Æ&#10;&#10;</run>
+                  <run>Æ&#10;</run>
+                  <run fontcolor='#333333' fontsize='14'>This is the </run>
+                  <run bold='true' fontcolor='#333333' fontsize='14'>STARTER </run>
+                  <run fontcolor='#333333' fontsize='14'>workbook.  Use this workbook to work through examples on your own.   Use the complete workbook to check your work and see the end-results of examples in the book.</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone h='7750' id='58' type-v2='text' w='78400' x='10800' y='60125'>
+                <formatted-text>
+                  <run fontcolor='#ff0000' fontsize='14'>Follow the examples in Chapter 10 to build out the advanced visualizations from scratch.</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone h='27250' id='10' type-v2='empty' w='78400' x='10800' y='67875'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone forceUpdate='true' h='3875' id='11' type-v2='text' w='78400' x='10800' y='95125'>
+                <formatted-text>
+                  <run fontcolor='#ff0000' fontsize='12'>↓ Navigate to the examples using the tabs below</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+            </zone>
+            <zone fixed-size='92' h='98000' id='7' is-fixed='true' type-v2='empty' w='10000' x='89200' y='1000'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+          </zone>
+          <zone-style>
+            <format attr='border-color' value='#000000' />
+            <format attr='border-style' value='none' />
+            <format attr='border-width' value='0' />
+            <format attr='margin' value='8' />
+          </zone-style>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone'>
+          <size maxheight='700' minheight='700' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='78' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='98000' id='77' param='vert' type-v2='layout-flow' w='98400' x='800' y='1000'>
+                <zone forceUpdate='true' h='31875' id='3' type-v2='text' w='78400' x='10800' y='28250'>
+                  <formatted-text>
+                    <run bold='true' fontalignment='1' fontcolor='#333333' fontsize='36'>Learning Tableau 2025</run>
+                    <run fontalignment='1'>Æ&#10;&#10;</run>
+                    <run fontalignment='1' fontcolor='#333333' fontsize='26'>Chapter 10: Advanced Visualizations</run>
+                    <run fontalignment='1'>Æ&#10;&#10;</run>
+                    <run>Æ&#10;</run>
+                    <run fontcolor='#333333' fontsize='14'>This is the </run>
+                    <run bold='true' fontcolor='#333333' fontsize='14'>STARTER </run>
+                    <run fontcolor='#333333' fontsize='14'>workbook.  Use this workbook to work through examples on your own.   Use the complete workbook to check your work and see the end-results of examples in the book.</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone h='7750' id='58' type-v2='text' w='78400' x='10800' y='60125'>
+                  <formatted-text>
+                    <run fontcolor='#ff0000' fontsize='14'>Follow the examples in Chapter 10 to build out the advanced visualizations from scratch.</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone forceUpdate='true' h='3875' id='11' type-v2='text' w='78400' x='10800' y='95125'>
+                  <formatted-text>
+                    <run fontcolor='#ff0000' fontsize='12'>↓ Navigate to the examples using the tabs below</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='8' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{531DA351-000F-4B45-A774-B16395886291}' />
+    </dashboard>
+  </dashboards>
+  <windows film-mode='true' source-height='51'>
+    <window class='dashboard' maximized='true' name='Workbook Introduction'>
+      <viewpoints />
+      <active id='-1' />
+      <simple-id uuid='{3AEBB32F-0FD2-43B0-8B0E-AB91F639FDEC}' />
+    </window>
+  </windows>
+  <thumbnails>
+    <thumbnail height='192' name='Workbook Introduction' width='192'>
+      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
+    </thumbnail>
+  </thumbnails>
+</workbook>

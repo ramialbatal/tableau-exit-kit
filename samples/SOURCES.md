@@ -4,8 +4,8 @@ Workbooks and data sources downloaded on 13 December 2026 from Tableau's own
 public repositories on GitHub, all under the MIT licence. They are used to
 tune the parser on files that Tableau really wrote.
 
-This folder is in `.gitignore`. The files are not part of this project and
-are not redistributed with it.
+This folder is in `.gitignore`. Copies of the workbooks, pinned to a commit
+and with their licences, are now in `evaluation/` (set `tableau`).
 
 | Folder | Repository | Branch |
 |---|---|---|

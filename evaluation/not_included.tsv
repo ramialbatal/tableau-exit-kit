@@ -1,0 +1,356 @@
+set	source	licence found
+bigquery	https://github.com/AnshShah-18/scorewatch/blob/HEAD/dashboard/ScoreWatch.twb	none
+bigquery	https://github.com/ChithmiDilaksha/Data-Warehouse/blob/HEAD/mock_fashion_data_uk_us.csv/Book1.twb	none
+bigquery	https://github.com/DeveloperLiberationFront/UsageDataCollectorOnBigData/blob/HEAD/TableauExampleUsingUDC.twb	none
+bigquery	https://github.com/Johnstake1/DI-Bootcamp/blob/HEAD/Week10/Day5/Initial_EDA.twb	none
+bigquery	https://github.com/Manoj-2040/Analyzing-High-Budget-Tamil-Film-Underperformance-2024-2025-/blob/HEAD/Tableau File/Tamil_Cinema_High_Budget_Underperformance_Analysis.twb	none
+bigquery	https://github.com/Mo2070/Flights/blob/HEAD/Tablaeue_flights.twb	none
+bigquery	https://github.com/NathanielQuisel/DS594-interactive-map/blob/HEAD/visualizations/sample.twb	none
+bigquery	https://github.com/Sebas102507/ETL_MONGO_BIG_QUERY/blob/HEAD/dashboard_big_query.twb	none
+bigquery	https://github.com/Subhashpandala/Portfolio/blob/HEAD/Healthcare-Claims-Analysis/Dashboard.twb	none
+bigquery	https://github.com/SushmitKar/NYC-Taxi-Analytics-Dashboards/blob/HEAD/NYC Taxi Business Analytics.twb	none
+bigquery	https://github.com/Virat1315/zumiq/blob/HEAD/tableau/ZUMIQ_Executive_Overview.twb	none
+bigquery	https://github.com/agcorrea/fiap-techchallenge-grupo41/blob/HEAD/fase-3/tableau/fase3-tech-challenge.twb	none
+bigquery	https://github.com/ahmedmohamedwagdy88/HR_Case_Study/blob/HEAD/tableau/case.twb	none
+bigquery	https://github.com/akaboshi900306/automation/blob/HEAD/Groovy example/HDE_BOW_Schedule_Report.twb	none
+bigquery	https://github.com/alyamutiara/DataFellowship12/blob/HEAD/Assignment_7/Bank Amanah Indonesia.twb	none
+bigquery	https://github.com/amberwalker-ds/customer_segmentation_project/blob/HEAD/ml-model/data/ecommerce-workbook.twb	none
+bigquery	https://github.com/berkmancenter/transparency_hub_bu_spark/blob/HEAD/visualizations/sample.twb	none
+bigquery	https://github.com/brlopez-clgx/GCP_Anomaly_Detection/blob/HEAD/Agg_Model_Results.twb	none
+bigquery	https://github.com/cyphou/TableauToPowerBI/blob/HEAD/examples/tableau_samples/BigQuery_Analytics.twb	none
+bigquery	https://github.com/deekshithgadi1203/Job_Analytics_ETL_Pipeline/blob/HEAD/Dashboard.twb	none
+bigquery	https://github.com/fakhriyalfians/Dashboard_Status_Gizi/blob/HEAD/Dashboard Status Gizi Puskesmas Sukanagalih copy.twb	none
+bigquery	https://github.com/georgewfraser/covid-mortality/blob/HEAD/Charts.twb	none
+bigquery	https://github.com/insightzbyhussain/RetailIQ-Supply-Chain-Analytics/blob/HEAD/RetailIQ_Dashboard.twb	none
+bigquery	https://github.com/irfaaaaanpathan/PowerBi-To-Tableau/blob/HEAD/examples/tableau_samples/BigQuery_Analytics.twb	none
+bigquery	https://github.com/itsalamhere/drug-reviews/blob/HEAD/DrugReviews-bigquery.twb	none
+bigquery	https://github.com/jessewaweru/SQL_PROJECT_POSTGRES/blob/HEAD/project_sql/Book1.twb	none
+bigquery	https://github.com/kamathprasad9/indian-food-recipes-analysis/blob/HEAD/Final_BDA_Mini_Project.twb	none
+bigquery	https://github.com/kbetts/ISMWW-Tableau/blob/HEAD/Example3/Example3_Complete.twb	none
+bigquery	https://github.com/larry-deee/CrewAI/blob/HEAD/Book2.twb	none
+bigquery	https://github.com/lingyundai/daen-alumni-research/blob/HEAD/tableau-script/alumni-career-technologies.twb	none
+bigquery	https://github.com/ljs7463/DashBoardForEveryBody/blob/HEAD/부동산 흐름 분석 프로젝트/대시보드twb.twb	none
+bigquery	https://github.com/ljs7463/DashBoardForEveryBody/blob/HEAD/부동산 흐름 분석 프로젝트/대표값 대시보드.twb	none
+bigquery	https://github.com/ljs7463/DashBoardForEveryBody/blob/HEAD/시각화연구/단지순위/아파트 단지 가격순위 변동 시각화.twb	none
+bigquery	https://github.com/ljs7463/DashBoardForEveryBody/blob/HEAD/시각화연구/투자대시보드/대시보드_1단계.twb	none
+bigquery	https://github.com/mohanvamsikrishna-y/GCP-Real-Time-Orders-Pipeline-And-Analytics/blob/HEAD/Tableau/Sample_Viz.twb	none
+bigquery	https://github.com/nitinbothe/tableau_to_pbi/blob/HEAD/examples/tableau_samples/BigQuery_Analytics.twb	none
+bigquery	https://github.com/pilanpra/DE-Projects/blob/HEAD/Bootcamp2024Project/Tableau Workbook/BART_2023.twb	none
+bigquery	https://github.com/ronsiralak/VAST-Challenge2022/blob/HEAD/Tableau/Desktop/BusinessIncome.twb	none
+bigquery	https://github.com/ronsiralak/VAST-Challenge2022/blob/HEAD/Tableau/Desktop/IncomeExpenses.twb	none
+bigquery	https://github.com/ronsiralak/VAST-Challenge2022/blob/HEAD/Tableau/Perp/profile.twb	none
+bigquery	https://github.com/sumitkumarbarnwal/Retail-supply-chain-analytics/blob/HEAD/RetailIQ_Dashboard.twb	none
+bigquery	https://github.com/vigneshv1cky/Data-Visualization-Tableau-Course/blob/HEAD/Workbooks/Murugan_HW7.twb	none
+bigquery	https://github.com/wojoe-444/KumoSQL/blob/HEAD/tests/fixtures/bi_workbooks/sales_overview.twb	none
+bigquery	https://github.com/wojoe-444/KumoSQL-Rust/blob/HEAD/crates/kumosql-assets/tests/fixtures/sales_overview.twb	none
+bigquery	https://github.com/wojoe-444/KumoSQL-Rust/blob/HEAD/crates/kumosql-cli/tests/fixtures/local/sales.twb	none
+bigquery	https://github.com/youfoundmee/Real-Time-Data-Analytics-Engine-GCP-/blob/HEAD/tabelau/customer insights.twb	none
+github	https://github.com/7458-Qamar/tableau-stock-performance-dashboard/blob/HEAD/Stock_Dashboard_final.twb	none
+github	https://github.com/Abhinav1525/Coffee-Chain-Dashboard/blob/HEAD/Coffee-Chain Dashboard.twb	none
+github	https://github.com/Affbhai/Retail-Sales-Analysis-for-an-E-Commerce-Company/blob/HEAD/Sales Data.twb	none
+github	https://github.com/Ahmedkhattab97/Covid-analysis/blob/HEAD/Covid.twb	none
+github	https://github.com/Aj22122003/TABLEAU_HR-ANALYTICS-DASHBOARD_AJINKYA.K/blob/HEAD/HR Analytics Dashboard_Ajinkya.twb	none
+github	https://github.com/Ajay0108/009-NetFlix-Tableau-Project/blob/HEAD/new dashboard 2.00.twb	none
+github	https://github.com/Albert-Shaju/King-Crab-Dataset-Analysis/blob/HEAD/q123.twb	none
+github	https://github.com/Amanavi75/HR-analytics-dashboard/blob/HEAD/dashboard.twb	none
+github	https://github.com/Amirosimani/Cognitive_Analysis-presidential_debate/blob/HEAD/img/Book1.twb	none
+github	https://github.com/Ammar9044/Beyond-the-Unsubscribe-Button/blob/HEAD/Workbook.twb	none
+github	https://github.com/Amna1922/Global-Disaster-Resilience-Impact-Analysis-/blob/HEAD/Tableau dashboard.twb	none
+github	https://github.com/AndrewBonici/LondonBikes-Dashboard/blob/HEAD/London_Bike_Dashboard.twb	none
+github	https://github.com/Andy-Pham-72/Creating-a-KPI-Dashboard-with-Tableau/blob/HEAD/KPI_SUPERSTORE_DASHBOARD.twb	none
+github	https://github.com/AreebaTahir10/HR-Analytics-Dashboard/blob/HEAD/HR_Analytics_Dashboard.twb	none
+github	https://github.com/Ashok-59/Anime_Dashboard/blob/HEAD/Anime dashboard.twb	none
+github	https://github.com/Atharvak19/Superstore-Time-Series-Prediction/blob/HEAD/Big Data Project Tableau.twb	none
+github	https://github.com/Atharvkamble09/HR_DATA_ANALYSIS_TABLEAU/blob/HEAD/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/Axsta/Inventory-Analysis/blob/HEAD/Product_profit.twb	none
+github	https://github.com/B33-byte/Electric-Vehicle-Dashboard/blob/HEAD/EV.twb	none
+github	https://github.com/BINAYATOSH007/DATA-ANALYSIS/blob/HEAD/HR.twb	none
+github	https://github.com/BalaSaiKoundinya5/Credit-Card-Complaints-Analysis-Dashboard/blob/HEAD/Credit Card Complaints Analysis Dashboard.twb	none
+github	https://github.com/BayAreaMetro/pems-typical-weekday/blob/HEAD/notebooks/RouteDailyVolDiffs_from2019.twb	none
+github	https://github.com/BayAreaMetro/pems-typical-weekday/blob/HEAD/notebooks/Traffic Volume Trends.twb	none
+github	https://github.com/BayAreaMetro/transit-passenger-surveys/blob/HEAD/summaries/AgeMediumCategory.twb	none
+github	https://github.com/BayAreaMetro/transit-passenger-surveys/blob/HEAD/summaries/AutoWorkStudent.twb	none
+github	https://github.com/BayAreaMetro/transit-passenger-surveys/blob/HEAD/summaries/Language.twb	none
+github	https://github.com/BayAreaMetro/travel-model-one/blob/HEAD/utilities/RTP/metrics/Cobra Tableau.twb	none
+github	https://github.com/BayAreaMetro/travel-model-one/blob/HEAD/utilities/prepare-validation-data/AutoOwnership.twb	none
+github	https://github.com/BayAreaMetro/travel-model-one/blob/HEAD/utilities/transit-recovery/BART-hourly-ridership.twb	none
+github	https://github.com/BayAreaMetro/travel-model-two-networks/blob/HEAD/notebooks/transit-assignment-outcomes.twb	none
+github	https://github.com/BennerLukas/takeawaste/blob/HEAD/visualization/Takeawaste.twb	GPL-3.0
+github	https://github.com/BigDataHeroes/airbnbProcess/blob/HEAD/Airbnb/Airbnb.twb	none
+github	https://github.com/BilalBoudjema/HR_Analytics_Dashboard/blob/HEAD/HR Dashboard.twb	none
+github	https://github.com/CSE512-16S/a3-dennis418szsy-xdu2peter-ryansmcgee/blob/HEAD/storyboard/storyboard.twb	none
+github	https://github.com/Carolina-Data-Challenge/pack-hackers/blob/HEAD/CDC.twb	none
+github	https://github.com/Chandan-Shakya/Employee-Summary/blob/HEAD/Dashboard.twb	none
+github	https://github.com/ChristinRaj/Covid-19-Dashboard/blob/HEAD/Covid 19 Dashboard.twb	none
+github	https://github.com/DEVAnanda-Reddy/hr-analytics-mysql-tableau/blob/HEAD/hr_analytics_dashboard.twb	none
+github	https://github.com/DanielHuynh611/Sales-Performance-Analysis/blob/HEAD/Dashboard.twb	none
+github	https://github.com/DanielHuynh611/Telecom-Customer-Churn/blob/HEAD/Dashboard.twb	none
+github	https://github.com/DataBySwapna/Spotify-Data-Analysis/blob/HEAD/Spotify tableau dashboard.twb	none
+github	https://github.com/Dazai-kun/MoMo-DA-project/blob/HEAD/Momo-Topup Dashboard.twb	none
+github	https://github.com/DeepthiSudharsan/Stock-Prediction-using-Deep-Learning/blob/HEAD/Tableau_Visualize.twb	none
+github	https://github.com/DishaDevalia123/CodingGeeks_End-to-End_DataScienceProject/blob/HEAD/Tableau Dashboard/Dashboard.twb	none
+github	https://github.com/Eric-Williams-Data-Science/WGU_Portfolio/blob/HEAD/D601/Task 1/Task1.twb	none
+github	https://github.com/Examsbro/DW/blob/HEAD/Book2.twb	none
+github	https://github.com/Examsbro/DW/blob/HEAD/DAsh.twb	none
+github	https://github.com/Farhanaroseni/SampleSalesDataPythonEDA/blob/HEAD/Sample Sales Data Dashboard.twb	none
+github	https://github.com/Frenz86/FISTIC2024/blob/HEAD/Less02/Superstore_ragazzi.twb	none
+github	https://github.com/GoswamiSagarD/NYC-DoT-Traffic-Speeds-Big-Data-Analysis-Prediction/blob/HEAD/Ewin/Link Points.twb	none
+github	https://github.com/GyaneshSamanta/DAVM/blob/HEAD/Workbooks/Session 10.twb	GPL-3.0
+github	https://github.com/HARDIKPAL7787/TABLEAU/blob/HEAD/SEGEMENTATION DASHBOARD.twb	none
+github	https://github.com/Hansel05/Customer-Complaint-Dashboard/blob/HEAD/Customer Complaints Dashboard.twb	none
+github	https://github.com/Harsh-vardhan17/Tableau-Dashboard/blob/HEAD/Superstore Dashboard.twb	none
+github	https://github.com/Harshch42/HR-Dashboard/blob/HEAD/HR_Dashboard_Final.twb	none
+github	https://github.com/HenryJohnson14/Data-Visualization--Tableau/blob/HEAD/5 - final dashboard.twb	none
+github	https://github.com/HighnessAtharva/CRIF-Hackathon-2023/blob/HEAD/CSVs/FINAL_ANALYSIS.twb	none
+github	https://github.com/Himanshu-sketch-design/HR-Data-Analytics/blob/HEAD/Dashboard.twb	none
+github	https://github.com/Ifiokcharles/Attrition-level-of-Employees/blob/HEAD/tableau.twb	none
+github	https://github.com/JCATHoney/tableau/blob/HEAD/课程/课程13.twb	none
+github	https://github.com/JCATHoney/tableau/blob/HEAD/课程/课程7.twb	none
+github	https://github.com/JCATHoney/tableau/blob/HEAD/课程/课程8.twb	none
+github	https://github.com/JCATHoney/tableau/blob/HEAD/课程/课程9.twb	none
+github	https://github.com/JSTyler/is201/blob/HEAD/Top.twb	none
+github	https://github.com/JacobMaldonado/google_course_analysis_bike_case_study/blob/HEAD/Viz.twb	none
+github	https://github.com/Jesubots/JesuScout/blob/HEAD/DB/Heartland-Analysis.twb	other, not checked
+github	https://github.com/Jobair2020/Business-Data-Analytics/blob/HEAD/Superstore Dashboard/analyzing superstore dataset byMe.twb	none
+github	https://github.com/JohannesDeml/SerializationBenchmarkDotNet/blob/HEAD/Results.twb	none
+github	https://github.com/Kashishchander2127/Tableau-Dashboards/blob/HEAD/Retail Sales Dashboard.twb	none
+github	https://github.com/Kasuba-phani/Basic_Tableau-Dashboards/blob/HEAD/SF_Dashboard.twb	none
+github	https://github.com/KeerthiShivapur/Tabulae/blob/HEAD/Tabulae/Filter.twb	none
+github	https://github.com/KunalAnand7222/Sample_superstore_Tableau/blob/HEAD/sample_super.twb	none
+github	https://github.com/Kwesisbits/Tableau-Projects/blob/HEAD/hr-analytics-dashboard/HR_Analytics_Dashboard.twb	none
+github	https://github.com/Laraib-Memon3/IBM-Employee-Demographics-Dashboard/blob/HEAD/IBM.twb	none
+github	https://github.com/LauriKuresoo/WaterQuality/blob/HEAD/Book1.twb	none
+github	https://github.com/LeslieHoff/Data_projects_TripleTen/blob/HEAD/sprint 5 project.twb	none
+github	https://github.com/LeslieHoff/LeslieHoff/blob/HEAD/sprint 5 project.twb	none
+github	https://github.com/Lonewolf0502/Learnflow/blob/HEAD/Dashboard for Key Performance Indicators (KPIs)/KPI_SUPERSTORE_DASHBOARD.twb	none
+github	https://github.com/Madhavidixit31/Retail_Sales_Analysis_Tableau/blob/HEAD/Sales_Dashboard.twb	none
+github	https://github.com/Madhu843/spike-analysis-superstore/blob/HEAD/Supermarket Sales Dashboard.twb	none
+github	https://github.com/Mahalakshmi-Iyer/British-Airways-Dashboard/blob/HEAD/Final Dashboard.twb	none
+github	https://github.com/Mahesh3121/tableau/blob/HEAD/Workbooks/DashBoard.twb	none
+github	https://github.com/Mahesh3121/tableau/blob/HEAD/Workbooks/calc 2 module 7.twb	none
+github	https://github.com/Mahi-Repalle/DW_12TH_PROGRAM/blob/HEAD/COLORS.twb	none
+github	https://github.com/Mahi-Repalle/DW_12TH_PROGRAM/blob/HEAD/SIZE.twb	none
+github	https://github.com/MannPatel250205/PrimeViz/blob/HEAD/davpro.twb	none
+github	https://github.com/ManthanPatel39/HR-Analytics-Predicting-Employee-Attrition-Project--INTERNSHIP/blob/HEAD/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/Mechanical-Advantage/ScoutingCode2019/blob/HEAD/2019CoachesSheet_v2.twb	none
+github	https://github.com/Mechanical-Advantage/ScoutingCode2022/blob/HEAD/2022_density_map.twb	none
+github	https://github.com/Mechanical-Advantage/ScoutingCode2022/blob/HEAD/Event_Data_V5.twb	none
+github	https://github.com/Mechanical-Advantage/ScoutingCode2022/blob/HEAD/ZoneMaps.twb	none
+github	https://github.com/Mike578/lab-tableau-mqc/blob/HEAD/lab day 3.twb	none
+github	https://github.com/MitchellGleason/F1-Data-Analysis--Wet-Races/blob/HEAD/wet_races.twb	none
+github	https://github.com/Mrunalini01/LeetCodeAnalysis-Dashboard/blob/HEAD/dashboard.twb	none
+github	https://github.com/Mulababs/3mtt-Deeptech/blob/HEAD/TechForAll Dashboard.twb	none
+github	https://github.com/Mustansir-Hariyanawala/Covid-Dashboard/blob/HEAD/Book1.twb	none
+github	https://github.com/NamkhangNLe/Data-Analysis-for-Global-Temperatures-vs-GDP/blob/HEAD/Nueda2.twb	none
+github	https://github.com/Natasji/GovHackDataDiggers/blob/HEAD/govhack.twb	none
+github	https://github.com/Nicholasglim/tableau_project/blob/HEAD/Global Superstore Visuals.twb	none
+github	https://github.com/Nilesh091/Tableau/blob/HEAD/Week3.twb	none
+github	https://github.com/NkiroteHeda/HRAttritionDashboard/blob/HEAD/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/Osdhanave/Employee-Retension-analystics-project/blob/HEAD/hr.twb	none
+github	https://github.com/Oviya-Mathiazhagan/Tableau/blob/HEAD/Data Analytics Tableau - 1.twb	none
+github	https://github.com/Oviya-Mathiazhagan/Tableau/blob/HEAD/Data Analytics Tableau -2.twb	none
+github	https://github.com/Oviya-Mathiazhagan/Tableau/blob/HEAD/Data Analytics Tableau.twb	none
+github	https://github.com/Parinita-Jain/ITvedant/blob/HEAD/Tableau/Charts.twb	none
+github	https://github.com/Parpaing777/Lego-Dashboard/blob/HEAD/Lego.twb	none
+github	https://github.com/PedrooFelix/E-commerce-DataVisualization-Recommendation/blob/HEAD/Book1.twb	none
+github	https://github.com/PedrooFelix/E-commerce-DataVisualization-Recommendation/blob/HEAD/Visualizacao.twb	none
+github	https://github.com/PradipKadam2308/Tableau-Hr-Dashboard/blob/HEAD/Tableau HR Dashboard.twb	none
+github	https://github.com/PrajwalAI/Superstore_Sales_Analysis/blob/HEAD/superstore_dashboard.twb	none
+github	https://github.com/PrasannaJung/tableau_work/blob/HEAD/AdvanceBankData.twb	none
+github	https://github.com/Prernatayal30/HR-Analytics-Tableau/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/Pritamb14/HR-analytics-Dashboard-Tableau/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/PrithuVerma/Data-Visualisation/blob/HEAD/Dashboard 1.twb	none
+github	https://github.com/Pritosh4/Climate-Clash/blob/HEAD/Climate Clash.twb	none
+github	https://github.com/Pritosh4/ToyStop/blob/HEAD/ToyStop.twb	none
+github	https://github.com/Priyanshuu-u/proj1/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/Pushpa31052001/Tableau-operations/blob/HEAD/charts.twb	none
+github	https://github.com/RCChan5/Visualization_showcase/blob/HEAD/Basic Charts in Tableau.twb	none
+github	https://github.com/RDC28/da-notes/blob/HEAD/Tableau/assignment.twb	none
+github	https://github.com/RaajKumar01/Amazon-Prime-Video_Dashboard-Tableau/blob/HEAD/prime.twb	none
+github	https://github.com/Rafal-Dabek/Tableau/blob/HEAD/Book1.twb	none
+github	https://github.com/Rafsan7238/GEOM90007_Labs/blob/HEAD/Lab 2/Lab 2.twb	none
+github	https://github.com/Rakshitha2909/BikeStore/blob/HEAD/Dashboards/Tableau Dashboard.twb	none
+github	https://github.com/Rana23122/Superstore-Tableau-Visualization/blob/HEAD/Superstore.twb	none
+github	https://github.com/Raven-D3v/ProjectData/blob/HEAD/Phase_2/Tableau/Workbooks/PD-Day7-47.twb	none
+github	https://github.com/Ravikant2003/tabs/blob/HEAD/dvl hw.twb	none
+github	https://github.com/RichardR714/covid-data/blob/HEAD/VideoGame Sales Dashboard.twb	none
+github	https://github.com/RishithChundru/Tableau/blob/HEAD/practice_endterm_2.twb	none
+github	https://github.com/RupeshSharan/customer-churn-prediction/blob/HEAD/bank.twb	none
+github	https://github.com/SSK-189/SaiKiran/blob/HEAD/Tableau/Day5.twb	none
+github	https://github.com/SSK-189/SaiKiran/blob/HEAD/Tableau/Project.twb	none
+github	https://github.com/SamuelZhaoY/CS5346-Project/blob/HEAD/merged/map-jiangs.twb	none
+github	https://github.com/SanzidaParvin/DataBase-Design/blob/HEAD/Tableau works/Tableau_Map_Superstore/sales_map.twb	none
+github	https://github.com/Shaik-Kashifa-Misba-05/Task-2---vg-sales-dashboard/blob/HEAD/vg_sales_dashboard.twb	none
+github	https://github.com/ShubhamVashishtha666/shubham-vashishtha/blob/HEAD/UPF.twb	none
+github	https://github.com/Shubhranshu331/Data-Analytics/blob/HEAD/EV dashboard/Washington EV Dashboard.twb	none
+github	https://github.com/Shyamala17/SamLab/blob/HEAD/DA.twb	none
+github	https://github.com/Solaireis/Data-Analytics-Project/blob/HEAD/Drafts/assignment 2 DAV.twb	none
+github	https://github.com/SonamSingh88/Data-Analyst-Project-Series/blob/HEAD/Iris.twb	none
+github	https://github.com/Srilakshmiprasanna/21NN5A0508-Sri-Lakshmi-Prasanna-Singam/blob/HEAD/ASSIGNMENT 3.twb	none
+github	https://github.com/Streets-Data-Collaborative/osc-tools/blob/HEAD/osc-parse/osc-parsed-tableau.twb	none
+github	https://github.com/Sushants26/Data-Science-/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/SwethaG-29/Tableau/blob/HEAD/HR Analytics dashboard.twb	none
+github	https://github.com/Syedmukarram951/Spark--Assignment-8/blob/HEAD/Covid19 India.twb	none
+github	https://github.com/TZstatsADS/Spr2016-Proj5-Grp2/blob/HEAD/lib/Genres.twb	none
+github	https://github.com/TammyPhysique/Tableau-Story/blob/HEAD/Story.twb	none
+github	https://github.com/Tanmay-Dalvi/Electric_vehicle_analysis_tableau/blob/HEAD/EV_data_analysis.twb	none
+github	https://github.com/TanushreeSarkar/EventEase/blob/HEAD/Event-Ease.twb	none
+github	https://github.com/TiyashaNeogi/Projects/blob/HEAD/HR DASHBOARD.twb	none
+github	https://github.com/Uruj-Choudhari/Documenting_Workforce_Insights_Hub_DA_Project/blob/HEAD/HR_dashboard_tableau.twb	none
+github	https://github.com/VaibhavTechie/IBM-Tableau/blob/HEAD/Lab2.twb	none
+github	https://github.com/VivekSinghNegi19/Airbnb_2016_Visualization_Tableau/blob/HEAD/AirBnB2016.twb	none
+github	https://github.com/aaysush/Sales-Analysis-using-PostgreSQL-and-Tableau-/blob/HEAD/Sales Dashboard.twb	none
+github	https://github.com/abhavsrivastava/Sectoral-Credit-Concentration-Risk-Early-Warning/blob/HEAD/rbi_tableau.twb	none
+github	https://github.com/adhithyan46/tableau/blob/HEAD/tableau/map-dash.twb	none
+github	https://github.com/aditikhatri/-Indian-water-quality-analysis-and-prediction/blob/HEAD/Water Quality Analysis.twb	none
+github	https://github.com/afovo/2023-VAST-CHALLENGE/blob/HEAD/vast_2023_mc1/MC1.twb	none
+github	https://github.com/afshan5225/Sales-Dashboard/blob/HEAD/Book1.twb	none
+github	https://github.com/alifradi/Data-Engineering-track-with-Zachary/blob/HEAD/Book1.twb	none
+github	https://github.com/allentsunny/Tabulea/blob/HEAD/sales_dasbord.twb	none
+github	https://github.com/amankumarkaushik271612w-ops/HR-Analyst-Dashboard-Project/blob/HEAD/First HR Dashboard.twb	none
+github	https://github.com/ammarshaikh123/Projects-on-Data-Cleaning-and-Manipulation/blob/HEAD/Story 1.twb	none
+github	https://github.com/amutebe/alexmutebe.github.io/blob/HEAD/visualisation/TABLEAU/i-vac.twb	CC-BY
+github	https://github.com/amutebe/alexmutebe.github.io/blob/HEAD/visualisation/TABLEAU/i-vac17072023.twb	CC-BY
+github	https://github.com/amutebe/alexmutebe.github.io/blob/HEAD/visualisation/TABLEAU/i-vac19072023_AM.twb	CC-BY
+github	https://github.com/anikolengyel/Udacity-Data-Analyst-Nanodegree/blob/HEAD/Term II Projects/Project 7/Titanic_Final.twb	none
+github	https://github.com/anushakatighar/HR-Dashboard-Tableau/blob/HEAD/HR Dashboard.twb	none
+github	https://github.com/ayknes/football_academy_analytics/blob/HEAD/Book2.twb	none
+github	https://github.com/ayushjha427/tablue/blob/HEAD/dashbord.twb	none
+github	https://github.com/ayushribhuyan/HR-ANALYTICS-DASHBOARD/blob/HEAD/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/beabiancalopez/Applied_Stats_2/blob/HEAD/assessment 2.twb	none
+github	https://github.com/bhuvan-hgf/DASHBOARD-DEVELOPMENT/blob/HEAD/TASK 3.twb	none
+github	https://github.com/bilal-ozgur/my-Data-Analysis-studies/blob/HEAD/Tableau/Labs/Lab-04/lab-04-Selfstudy.twb	none
+github	https://github.com/bodias/visualizacao-info/blob/HEAD/aula_4/01-demo.twb	none
+github	https://github.com/bunyaminkeles/01_DataAnalysis/blob/HEAD/Tableau/24.18Agu21.twb	none
+github	https://github.com/bunyaminkeles/01_DataAnalysis/blob/HEAD/Tableau/24.InClass26Agu21.twb	none
+github	https://github.com/bunyaminkeles/01_DataAnalysis/blob/HEAD/Tableau/24.InClass30Agu21_2.twb	none
+github	https://github.com/cchummer/earningswhispers/blob/HEAD/4-19-23_viz.twb	none
+github	https://github.com/cmgiler/Udacity-Business-Analyst-Nanodegree/blob/HEAD/project2-3/Database Analysis.twb	none
+github	https://github.com/colbyford/SARS-CoV-2_B.1.1.529_Spike-RBD_Predictions/blob/HEAD/docking/Figures.twb	GPL-3.0
+github	https://github.com/colbyford/zebrafish_mecp2_expression/blob/HEAD/figures/Figures.twb	GPL-3.0
+github	https://github.com/debugtony/Splendour-Hotel-group-Analysis/blob/HEAD/Shg dashboard.twb	none
+github	https://github.com/decide-project-eu/cattle-use-case-barometer/blob/HEAD/Visuals/Version3.twb	none
+github	https://github.com/drewhibbard/satellite-deforestation/blob/HEAD/visuals/eda.twb	none
+github	https://github.com/drivedudu/vanguard-ab-test/blob/HEAD/graphics/vanguard.twb	AGPL
+github	https://github.com/dscoool/mysql/blob/HEAD/speed_camera.twb	none
+github	https://github.com/dscoool/mysql/blob/HEAD/tourism.twb	none
+github	https://github.com/dscoool/mysql/blob/HEAD/상권.twb	none
+github	https://github.com/ekram-hossain/dataAnalyticsPortfolio/blob/HEAD/tableau/Superstore 2/Book1.twb	none
+github	https://github.com/faizlzm/product_and_customer_analytics/blob/HEAD/Book1.twb	none
+github	https://github.com/faransad/HR_Analytics_Dashboard/blob/HEAD/HR_Analytics_Dashboard.twb	none
+github	https://github.com/fay421/Business_Intelligence/blob/HEAD/Tableau/HR Dashboard.twb	none
+github	https://github.com/felicitimilne/bluefall2hwteam17/blob/HEAD/Radar_Example.twb	none
+github	https://github.com/gagan2113/HR-Analytics-Dashboard/blob/HEAD/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/glepore70/pronom-research/blob/HEAD/sample_files/t/twb/callcenteravg.twb	none
+github	https://github.com/gtwallon/DB-Course/blob/HEAD/Tableau/Tableau_practice_DW.twb	none
+github	https://github.com/hdadvisors/chesterfield-market-analysis/blob/HEAD/data/noah.twb	none
+github	https://github.com/hetanshee/DataScience/blob/HEAD/DS_2.twb	none
+github	https://github.com/hetvi-cpu/Hackathon-2024_Tech-Army/blob/HEAD/Tablaeu/Dashboard.twb	none
+github	https://github.com/hiranvjoseph/Tableau-Dashboard-Repository/blob/HEAD/Amazon_Prime/Prime Dashboard.twb	none
+github	https://github.com/hiranvjoseph/Tableau-Dashboard-Repository/blob/HEAD/Covid_Data_Analysis/DASHBORD 3.twb	none
+github	https://github.com/hiranvjoseph/Tableau-Dashboard-Repository/blob/HEAD/HR_Analytics/HR Analytics Dashboard.twb	none
+github	https://github.com/hiranvjoseph/Tableau-Dashboard-Repository/blob/HEAD/Women_Violence/Women Violence Dashboard.twb	none
+github	https://github.com/hopebii/tableau-study_euron/blob/HEAD/권지수/Week1/chap5.twb	none
+github	https://github.com/iamrachit/Amazon-Sales-Data-Analysis/blob/HEAD/tablue dashboard.twb	none
+github	https://github.com/ib-hussain/disaster-recovery-analysis/blob/HEAD/RRS/Book1.twb	GPL-3.0
+github	https://github.com/imAltear/superstore-tableau-dashboard/blob/HEAD/superstore_dashboard.twb	none
+github	https://github.com/itskritibhardwaj/HEART-DISEASE-PREDICTION-PROJECT/blob/HEAD/EDA HEART DISEASE.twb	none
+github	https://github.com/j-kashlan/magist-eniac-expansion-analysis/blob/HEAD/Magist E-Commerce Analysis.twb	none
+github	https://github.com/jatinsethi28/Electric-Vehicle-Dashboard/blob/HEAD/Electric Vehicle Dashboard.twb	none
+github	https://github.com/jessica-villar/PDA_Arquivei/blob/HEAD/Dashboard.twb	none
+github	https://github.com/jestill/hashtag-norovirus/blob/HEAD/Twitter.Streams.twb	none
+github	https://github.com/jfvksvns/tableau/blob/HEAD/DAY2-4-5-2026.twb	none
+github	https://github.com/jigyasarai/Retail-Profitability-Analysis/blob/HEAD/analysis dashboard.twb	none
+github	https://github.com/joaquinvillarmaldonado/ONLINE_DS_THEBRIDGE_JOAQUINVILLAR/blob/HEAD/2. Team Challenge/Masterclass/Tableau/Ejemplo_Superstore/Ejemplo_Superstore_SOL.twb	none
+github	https://github.com/josecsotomorales/edudw/blob/HEAD/OLAP/IDEB.twb	none
+github	https://github.com/karentu/cs1951a-vaccines/blob/HEAD/TableauMaps.twb	none
+github	https://github.com/karlarao/run_awr-quickextract/blob/HEAD/topsql_obj.twb	none
+github	https://github.com/karloboros/PI/blob/HEAD/dz4.twb	none
+github	https://github.com/kexin516/Supermarket-Sales-Dashboard-Tableau-Project/blob/HEAD/Supermarket-Sales-Dashboard.twb	none
+github	https://github.com/kk7985/College-Marketing-Campaign-using-SQL-Tableau/blob/HEAD/Book1.twb	none
+github	https://github.com/kmeanskaran/customer-segmentation-rfm/blob/HEAD/visulization.twb	none
+github	https://github.com/kushagra1711/Future-of-Jobs/blob/HEAD/A/Week123.twb	none
+github	https://github.com/kyleiwaniec/w241Project/blob/HEAD/map.twb	none
+github	https://github.com/lari98/powerbi-financial-dashboard/blob/HEAD/HR Analytics DashBoard.twb	none
+github	https://github.com/lherrera0720/portfolio/blob/HEAD/projects/Book1.twb	CC-BY
+github	https://github.com/lijojosef/TableuBaseAnalyticsProject/blob/HEAD/Superstore.twb	none
+github	https://github.com/maheshghorpade/Tableau/blob/HEAD/Superstore final.twb	none
+github	https://github.com/malikee00/Data-Analysis-Project/blob/HEAD/Tableau/Sales Superstore Dashboard/Superstore Sales.twb	none
+github	https://github.com/maxwel651/Introduction-to-data-analytics-with-python/blob/HEAD/tableu dashboard.twb	none
+github	https://github.com/mcdisc/UF-Election-Sciences/blob/HEAD/Voter Files/NC/NCRaceEthnicitybyParty.twb	none
+github	https://github.com/mdshahriarafridi/British-Airway-Review-Dashboard-using-Tableau/blob/HEAD/British Airway Review Dashboard.twb	none
+github	https://github.com/mo-sahil/study/blob/HEAD/int233/Book1.twb	none
+github	https://github.com/mohannishant6/Detecting-Frauds-in-Healthcare/blob/HEAD/Dashboard_v1.twb	none
+github	https://github.com/mohsseha/DSI-BOS-students/blob/HEAD/gmaclenn/Capstone/nhl-workboo.twb	none
+github	https://github.com/mt467/w241-finalproject/blob/HEAD/PilotEDA.twb	none
+github	https://github.com/muskann08/EV-Data-Analysis--Dashboard/blob/HEAD/EV Dashboard.twb	none
+github	https://github.com/mustafasdata/odev/blob/HEAD/dvs.twb	none
+github	https://github.com/nambph/global-superstore-data-pipeline/blob/HEAD/dashboards/global_superstore.twb	none
+github	https://github.com/narz0001/Clustering-Bank-Customer-In-Tableau/blob/HEAD/Book1.twb	GPL-3.0
+github	https://github.com/nickshri09/HR-Analytics-Dashboard/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/pannaladamodharreddy/CostLens-ExpenseShowBack/blob/HEAD/Shared_Service_Showback_Costs_Final_Dashboard.twb	none
+github	https://github.com/pavithraraj22/HR-Analytics-Dashboard-in-Tableau/blob/HEAD/HR Analyst Dashboard.twb	none
+github	https://github.com/pdevyani069-ui/Data_Analysis_projects/blob/HEAD/HR Analysis/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/peddishiva/dw-experiments/blob/HEAD/BOOK 14.twb	none
+github	https://github.com/piyushdeoree/India-Census-2011-Tableau-Dashboard/blob/HEAD/Tableau/Census_2011_Dashboard.twb	none
+github	https://github.com/prakashkathait/Tableau-Project1-/blob/HEAD/HRDB.twb	none
+github	https://github.com/rajkunwar23/Tableau-Projects/blob/HEAD/HR dashboard.twb	none
+github	https://github.com/rakesh-rathod/tableau/blob/HEAD/Tableau Dashboard.twb	none
+github	https://github.com/ramashish786/Project/blob/HEAD/pract_01.twb	none
+github	https://github.com/rasikapantawane/Supply_chain_Da_project/blob/HEAD/SCM.twb	none
+github	https://github.com/rdkworld/portfolio/blob/HEAD/data/tableau/Superstore Sales in Tableau.twb	none
+github	https://github.com/rezashokrzad/DataAnalysisProjects/blob/HEAD/Tableau/SalesDashboard.twb	none
+github	https://github.com/rezashokrzad/DataAnalysisProjects/blob/HEAD/Tableau/Tableau_HR.twb	none
+github	https://github.com/robo-codes/Projects/blob/HEAD/dashboard.twb	none
+github	https://github.com/robo-codes/Projects/blob/HEAD/pareto_graph.twb	none
+github	https://github.com/rohan2107/visual-analytics-labs/blob/HEAD/Lab2.twb	none
+github	https://github.com/romulomanzano/NYC-311-Data-Analytics/blob/HEAD/src/Daily Stats Dashboard.twb	none
+github	https://github.com/rosh799/Excel-Dashboard-Projects/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/ryankarlos/House-Prices-Advanced-Regression/blob/HEAD/Houseprices_2015.twb	none
+github	https://github.com/sahana-github/HR-Analytics-Dashboard/blob/HEAD/Dashboard1.twb	none
+github	https://github.com/sahana-github/HR-Analytics-Dashboard/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/sahidshaikh23/Tableau_Project/blob/HEAD/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/sahil1476/Tablue_works/blob/HEAD/Book1.twb	none
+github	https://github.com/sakshichavan4/HR-Dashboard/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/salimmalikksrm/Comparison-of-Region-Based-on-Sales-Tableau-/blob/HEAD/Comparison of Region Based on Sales.twb	none
+github	https://github.com/santhiyar2/HR-Analytics-Dashboard-using-Tableau/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/santhoshmurali/Greatlakes-Workings/blob/HEAD/GreatLakes/Tableau/Sales_WB1.twb	none
+github	https://github.com/sapirschmidt/Tableau_KPI_Dashboard/blob/HEAD/KPI Dashboard.twb	none
+github	https://github.com/saransh21122112/TABLEAU_PROJECTS_DASHBOARDS/blob/HEAD/schneider/dashboard_1.twb	none
+github	https://github.com/sarincr/Business-Analytics-with-Tableau/blob/HEAD/Base/Day 1/Book1.twb	GPL-3.0
+github	https://github.com/sasanklakimsetti/Learning-Tableau/blob/HEAD/tableau files/Dual axis charts.twb	none
+github	https://github.com/sasanklakimsetti/Learning-Tableau/blob/HEAD/tableau files/LOD expressions.twb	none
+github	https://github.com/sebastianmarines/reto-capybaras/blob/HEAD/heybanco.twb	none
+github	https://github.com/shahzor35/Tableau-Practice/blob/HEAD/Day 2.twb	none
+github	https://github.com/shahzor35/Tableau-Practice/blob/HEAD/Day 4.twb	none
+github	https://github.com/shaikarif333/python-daily-task/blob/HEAD/Book2.twb	none
+github	https://github.com/shaikayesha-sk/HR-ANALYTICS-DASHBOARD/blob/HEAD/DASHBOARD/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/shehancode/Tableau-Portfolio/blob/HEAD/Learnings/lod.twb	none
+github	https://github.com/shiyasmt/tableau/blob/HEAD/text funtions in tableau.twb	none
+github	https://github.com/shubhambirari3/Full-Stack/blob/HEAD/tableau/superstore_Book1.twb	none
+github	https://github.com/shyame700/Projects/blob/HEAD/HR ANALYTICS/HR ANALYTICS DASHBOARD.twb	none
+github	https://github.com/siddhantborse/Medical-Machine-Learning/blob/HEAD/Book1.twb	none
+github	https://github.com/singhvic1/Mr.V-Projects/blob/HEAD/Super Stores Project- Vicky Singh.twb	none
+github	https://github.com/sivamsinghsh/Dashboards-Development-Using-Tableau-And-PowerBI/blob/HEAD/indian trade data.twb	none
+github	https://github.com/skynet-datagrid-labs/Kenya-Product-Sales/blob/HEAD/workbook/KenyaSaleskpi.twb	none
+github	https://github.com/smartinternz02/SPS-9416-Insurance/blob/HEAD/AA.twb	none
+github	https://github.com/sp201004/HR-Analytics-Dashboard/blob/HEAD/HR Analystics Dashboard.twb	none
+github	https://github.com/stevenpollack/docker-rserve/blob/HEAD/workbooks/btug_meetup.twb	none
+github	https://github.com/sur771/1-/blob/HEAD/1234.twb	none
+github	https://github.com/surajrajput84/DVST/blob/HEAD/Book1.twb	none
+github	https://github.com/sushree01/HR_Analytics/blob/HEAD/hr_dashboard.twb	none
+github	https://github.com/suyashi29/Tableau/blob/HEAD/Car Dashboard.twb	none
+github	https://github.com/tejas-0905/hr-analytics-dashboard-using-Tableau/blob/HEAD/HR Analytics Dashboard.twb	none
+github	https://github.com/thahu0/Data-Science-Jobs-salaries-dashboard-with-Tableau/blob/HEAD/Book1.twb	none
+github	https://github.com/tkushwaha47/Tableau-Dashboards-on-Video-Game-Sales-and-Superstore-Sales/blob/HEAD/SuperStore Sales.twb	none
+github	https://github.com/treselle-systems/CDR_analysis_using_K_means_in_Tableau/blob/HEAD/CDR_analysis.twb	none
+github	https://github.com/tuplexyz/PD-1_Fab_Diffusion/blob/HEAD/analysis/figures.twb	none
+github	https://github.com/twlim1/VulnerWatch/blob/HEAD/src/tableau/VulnerWatch.twb	none
+github	https://github.com/varunbw/de-mp/blob/HEAD/main.twb	none
+github	https://github.com/vj220803/HR_Data_Analysis-Tableau-/blob/HEAD/HR DATA ANALYTICS DASHBOARD_final.twb	none
+github	https://github.com/wanjuson/tableau/blob/HEAD/vizlab_ch03.twb	none
+github	https://github.com/xiangerx/Bike-Sharing-Demand-Analysis/blob/HEAD/bike.twb	none
+github	https://github.com/yohannishshanka/Global-Population-Insights-Data-Scraping-and-Tableau-Visualization/blob/HEAD/population dashboard.twb	none
+github	https://github.com/yuliang0225/wow/blob/HEAD/wow2025week18.twb	none
+github	https://github.com/zbremmer/TableauSamples/blob/HEAD/Sales Dashboard - Sample.twb	none
+github	https://github.com/zion2912/tableau-responsive-dashboards/blob/HEAD/tactical dashboard.twb	none

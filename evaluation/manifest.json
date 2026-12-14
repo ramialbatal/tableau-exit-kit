@@ -1,0 +1,2142 @@
+[
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-001.twb",
+  "id": "bigquery-001",
+  "licence": "MIT",
+  "licence_file": "licences/SayaliBhagat__Final-Project--Stitch-Fix-Data-Pipeline.txt",
+  "set": "bigquery",
+  "sha256": "5e6b4b00bd25d6b600060e6b1214e5ddea07c76da3b381c39bfb3c448176e73e",
+  "source": "https://github.com/SayaliBhagat/Final-Project--Stitch-Fix-Data-Pipeline/blob/5042bdf71ced2345dd7fdad19498e739ae85714c/Profit_Month.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-002.twb",
+  "id": "bigquery-002",
+  "licence": "MIT",
+  "licence_file": "licences/SayaliBhagat__Final-Project--Stitch-Fix-Data-Pipeline.txt",
+  "set": "bigquery",
+  "sha256": "2b5ef579705fc665f606c58b006cd1f1c51f082c38d716df22acb4aa27377e00",
+  "source": "https://github.com/SayaliBhagat/Final-Project--Stitch-Fix-Data-Pipeline/blob/5042bdf71ced2345dd7fdad19498e739ae85714c/Statewise Promotions and sales.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-003.twb",
+  "id": "bigquery-003",
+  "licence": "MIT",
+  "licence_file": "licences/SayaliBhagat__Final-Project--Stitch-Fix-Data-Pipeline.txt",
+  "set": "bigquery",
+  "sha256": "950d02b9b6a67e3b1102e3db12b3f876fec07dc5e4bb5e49a3f07c8a75201d69",
+  "source": "https://github.com/SayaliBhagat/Final-Project--Stitch-Fix-Data-Pipeline/blob/5042bdf71ced2345dd7fdad19498e739ae85714c/recommendation based on reviews.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-004.twb",
+  "id": "bigquery-004",
+  "licence": "MIT",
+  "licence_file": "licences/SayaliBhagat__Final-Project--Stitch-Fix-Data-Pipeline.txt",
+  "set": "bigquery",
+  "sha256": "5659d11ad4d0040fc0467e2e160f4c5ebeaed1e28e2a1073de44fda41b7aa629",
+  "source": "https://github.com/SayaliBhagat/Final-Project--Stitch-Fix-Data-Pipeline/blob/5042bdf71ced2345dd7fdad19498e739ae85714c/reviews.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-005.twb",
+  "id": "bigquery-005",
+  "licence": "MIT",
+  "licence_file": "licences/goldentalent626__ecommerce-marketing-bi.txt",
+  "set": "bigquery",
+  "sha256": "b8f03d516b8a7d3cfbde88c488b9be4ee3d4fedb3128cebd77e83dcd29793767",
+  "source": "https://github.com/goldentalent626/ecommerce-marketing-bi/blob/77159653298a4cc5735a8ba61f53ffca38fbcabb/tableau/Ecommerce_Marketing_Executive_Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-006.twb",
+  "id": "bigquery-006",
+  "licence": "MIT",
+  "licence_file": "licences/jorgedom5__edem_tfm_roquette.txt",
+  "set": "bigquery",
+  "sha256": "a3fcb9766b8a97da6b412f3f84d8bfe196d50cd71b2304b35b1d31d4772027e9",
+  "source": "https://github.com/jorgedom5/edem_tfm_roquette/blob/1bb3d6f9433d6d2552f9187a276426b93ccbec68/VISUALIZATION/dashboard_final.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-007.twb",
+  "id": "bigquery-007",
+  "licence": "MIT",
+  "licence_file": "licences/nachoreyesv__TFM-Ignacio-Reyes-Vazquez.txt",
+  "set": "bigquery",
+  "sha256": "a3fcb9766b8a97da6b412f3f84d8bfe196d50cd71b2304b35b1d31d4772027e9",
+  "source": "https://github.com/nachoreyesv/TFM-Ignacio-Reyes-Vazquez/blob/d8681da6f8ecdb67c306a7c08b0ea59bbd737777/VISUALIZATION/dashboard_final.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-008.twb",
+  "id": "bigquery-008",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-extension.txt",
+  "set": "bigquery",
+  "sha256": "44b0da4e7425cb35419d18f3a072628b9c3f385e702e29ef1728d35e5106ed83",
+  "source": "https://github.com/rittmananalytics/wire-extension/blob/76f0f54ebc1ca983a44102c305953e5904e12ba6/bi_pairs/tableau_to_looker/examples/01_single_table_sheet/before/Sales.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-009.twb",
+  "id": "bigquery-009",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-extension.txt",
+  "set": "bigquery",
+  "sha256": "7d1cdd033a3e303e4082d3215e73902baee409fc8adca6b0eb2145ff85fe67ad",
+  "source": "https://github.com/rittmananalytics/wire-extension/blob/76f0f54ebc1ca983a44102c305953e5904e12ba6/bi_pairs/tableau_to_looker/examples/02_joined_datasource/before/Customers.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-010.twb",
+  "id": "bigquery-010",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-extension.txt",
+  "set": "bigquery",
+  "sha256": "dfe3420031d6ef3803e9edabc07bbbd03e8be3df1b28f89b729d71a165f407e8",
+  "source": "https://github.com/rittmananalytics/wire-extension/blob/76f0f54ebc1ca983a44102c305953e5904e12ba6/bi_pairs/tableau_to_looker/examples/03_calculated_fields/before/Calcs.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-011.twb",
+  "id": "bigquery-011",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-extension.txt",
+  "set": "bigquery",
+  "sha256": "d090790c409b53d330a954c5d267a3ac99defb4d48e4c1192c5c923febc0cefc",
+  "source": "https://github.com/rittmananalytics/wire-extension/blob/76f0f54ebc1ca983a44102c305953e5904e12ba6/bi_pairs/tableau_to_looker/examples/04_lod_redesign/before/Share.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-012.twb",
+  "id": "bigquery-012",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-extension.txt",
+  "set": "bigquery",
+  "sha256": "df1caace99016bc4890fc35b31d92af6e7c3fbe221c5379f63b0a87a9f0f1905",
+  "source": "https://github.com/rittmananalytics/wire-extension/blob/76f0f54ebc1ca983a44102c305953e5904e12ba6/bi_pairs/tableau_to_looker/examples/05_parameter_and_actions/before/Drill.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-013.twb",
+  "id": "bigquery-013",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-extension.txt",
+  "set": "bigquery",
+  "sha256": "9cfd10e679e8052aef146151ad7da3cbe74cdbe6b15d879df764164f8a19ea53",
+  "source": "https://github.com/rittmananalytics/wire-extension/blob/76f0f54ebc1ca983a44102c305953e5904e12ba6/bi_pairs/tableau_to_looker/examples/06_dashboard_layout/before/Exec.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-014.twb",
+  "id": "bigquery-014",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-grok-plugin.txt",
+  "set": "bigquery",
+  "sha256": "44b0da4e7425cb35419d18f3a072628b9c3f385e702e29ef1728d35e5106ed83",
+  "source": "https://github.com/rittmananalytics/wire-grok-plugin/blob/fbc9e7020948abc2b6fe1e3f0526bc5672694b4b/wire/bi_pairs/tableau_to_looker/examples/01_single_table_sheet/before/Sales.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-015.twb",
+  "id": "bigquery-015",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-grok-plugin.txt",
+  "set": "bigquery",
+  "sha256": "7d1cdd033a3e303e4082d3215e73902baee409fc8adca6b0eb2145ff85fe67ad",
+  "source": "https://github.com/rittmananalytics/wire-grok-plugin/blob/fbc9e7020948abc2b6fe1e3f0526bc5672694b4b/wire/bi_pairs/tableau_to_looker/examples/02_joined_datasource/before/Customers.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-016.twb",
+  "id": "bigquery-016",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-grok-plugin.txt",
+  "set": "bigquery",
+  "sha256": "dfe3420031d6ef3803e9edabc07bbbd03e8be3df1b28f89b729d71a165f407e8",
+  "source": "https://github.com/rittmananalytics/wire-grok-plugin/blob/fbc9e7020948abc2b6fe1e3f0526bc5672694b4b/wire/bi_pairs/tableau_to_looker/examples/03_calculated_fields/before/Calcs.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-017.twb",
+  "id": "bigquery-017",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-grok-plugin.txt",
+  "set": "bigquery",
+  "sha256": "d090790c409b53d330a954c5d267a3ac99defb4d48e4c1192c5c923febc0cefc",
+  "source": "https://github.com/rittmananalytics/wire-grok-plugin/blob/fbc9e7020948abc2b6fe1e3f0526bc5672694b4b/wire/bi_pairs/tableau_to_looker/examples/04_lod_redesign/before/Share.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-018.twb",
+  "id": "bigquery-018",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-grok-plugin.txt",
+  "set": "bigquery",
+  "sha256": "df1caace99016bc4890fc35b31d92af6e7c3fbe221c5379f63b0a87a9f0f1905",
+  "source": "https://github.com/rittmananalytics/wire-grok-plugin/blob/fbc9e7020948abc2b6fe1e3f0526bc5672694b4b/wire/bi_pairs/tableau_to_looker/examples/05_parameter_and_actions/before/Drill.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-019.twb",
+  "id": "bigquery-019",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-grok-plugin.txt",
+  "set": "bigquery",
+  "sha256": "9cfd10e679e8052aef146151ad7da3cbe74cdbe6b15d879df764164f8a19ea53",
+  "source": "https://github.com/rittmananalytics/wire-grok-plugin/blob/fbc9e7020948abc2b6fe1e3f0526bc5672694b4b/wire/bi_pairs/tableau_to_looker/examples/06_dashboard_layout/before/Exec.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-020.twb",
+  "id": "bigquery-020",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-plugin.txt",
+  "set": "bigquery",
+  "sha256": "44b0da4e7425cb35419d18f3a072628b9c3f385e702e29ef1728d35e5106ed83",
+  "source": "https://github.com/rittmananalytics/wire-plugin/blob/4b2fbc40a53bd85decb7af40b8d7dd4ac0589b71/bi_pairs/tableau_to_looker/examples/01_single_table_sheet/before/Sales.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-021.twb",
+  "id": "bigquery-021",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-plugin.txt",
+  "set": "bigquery",
+  "sha256": "7d1cdd033a3e303e4082d3215e73902baee409fc8adca6b0eb2145ff85fe67ad",
+  "source": "https://github.com/rittmananalytics/wire-plugin/blob/4b2fbc40a53bd85decb7af40b8d7dd4ac0589b71/bi_pairs/tableau_to_looker/examples/02_joined_datasource/before/Customers.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-022.twb",
+  "id": "bigquery-022",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-plugin.txt",
+  "set": "bigquery",
+  "sha256": "dfe3420031d6ef3803e9edabc07bbbd03e8be3df1b28f89b729d71a165f407e8",
+  "source": "https://github.com/rittmananalytics/wire-plugin/blob/4b2fbc40a53bd85decb7af40b8d7dd4ac0589b71/bi_pairs/tableau_to_looker/examples/03_calculated_fields/before/Calcs.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-023.twb",
+  "id": "bigquery-023",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-plugin.txt",
+  "set": "bigquery",
+  "sha256": "d090790c409b53d330a954c5d267a3ac99defb4d48e4c1192c5c923febc0cefc",
+  "source": "https://github.com/rittmananalytics/wire-plugin/blob/4b2fbc40a53bd85decb7af40b8d7dd4ac0589b71/bi_pairs/tableau_to_looker/examples/04_lod_redesign/before/Share.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-024.twb",
+  "id": "bigquery-024",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-plugin.txt",
+  "set": "bigquery",
+  "sha256": "df1caace99016bc4890fc35b31d92af6e7c3fbe221c5379f63b0a87a9f0f1905",
+  "source": "https://github.com/rittmananalytics/wire-plugin/blob/4b2fbc40a53bd85decb7af40b8d7dd4ac0589b71/bi_pairs/tableau_to_looker/examples/05_parameter_and_actions/before/Drill.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/bigquery/bigquery-025.twb",
+  "id": "bigquery-025",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/rittmananalytics__wire-plugin.txt",
+  "set": "bigquery",
+  "sha256": "9cfd10e679e8052aef146151ad7da3cbe74cdbe6b15d879df764164f8a19ea53",
+  "source": "https://github.com/rittmananalytics/wire-plugin/blob/4b2fbc40a53bd85decb7af40b8d7dd4ac0589b71/bi_pairs/tableau_to_looker/examples/06_dashboard_layout/before/Exec.twb"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-001.twb",
+  "id": "expert-001",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "b7e1545d2d766220a7b54c091b4a22a79ff312fc4bc052b49bd46e1f9696fc40",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_01/Chapter 01 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-002.twb",
+  "id": "expert-002",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "f64afd77693d362781f7e0ee76d3c00b2e3b70f9dab667feee20273ef7a781ea",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_01/Chapter 01 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-003.twb",
+  "id": "expert-003",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "ff08efc9ceb67aa110030271bd4a52398f586fed26c701717c07a6ad103d61c6",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_02/Chapter 02 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-004.twb",
+  "id": "expert-004",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "af1951aea364bddb4056c6e0978626604268827d791673dfd0f3632b24e57a3f",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_02/Chapter 02 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-005.twb",
+  "id": "expert-005",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "7d744a9b9a7a68dc752dcfe888033fd30d791e76390ba606e6191677aaff395f",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_03/Chapter 03 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-006.twb",
+  "id": "expert-006",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "45e450fe54a2617c7acf291d85b05a8bfe9ea9c78af54fdfc69499ed2dba87ae",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_03/Chapter 03 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-007.twb",
+  "id": "expert-007",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "8d21568c832044cb796cb31cf8d01bc42078e65ceac87f5a3ddc8df3aa158203",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_04/Chapter 04 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-008.twb",
+  "id": "expert-008",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "44cc1f6c9d475b4f2c81ab6b4de87d0d2a7ea8a7fbdae1bc92044455dcbf9734",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_04/Chapter 04 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-009.twb",
+  "id": "expert-009",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "bdcc8c563d44cd48cf6ee276afa9ea98d27c568c8c7054c1cd9b258dcfef4b3d",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_05/Chapter 05 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-010.twb",
+  "id": "expert-010",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "850359f8379140d3e5d9792e8808f02c5ac40313acc799dfa7792660c1c9cd42",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_05/Chapter 05 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-011.twb",
+  "id": "expert-011",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "8b1e9c5a678535d9d7f482160610c07406359a19604c2bc81846b065f01569ff",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_06/Chapter 06 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-012.twb",
+  "id": "expert-012",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "d7e4ee8538168c61eb8c49f0414a0d3510afa8d56bf138a2afc90f95e89c4dd1",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_06/Chapter 06 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-013.twb",
+  "id": "expert-013",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "7a0e79f40ed24d88d3077f8aac14bb1f67260d58c08640d1a3de93a7745166a3",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_07/Chapter 07 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-014.twb",
+  "id": "expert-014",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "b95745169d2c2090c4e9017678907cb6f6ce5e68903e9755b83c55269c909fd0",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_07/Chapter 07 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-015.twb",
+  "id": "expert-015",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "a5637d4113d8f5f165d19a07f63307855c8a4b58bfd97b1c1ca67bc77fb3d086",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_08/Chapter 08 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-016.twb",
+  "id": "expert-016",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "9982df215422962ad347dd7f4843b645594624cc4e14627c6be509f93ef9e5a5",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_08/Chapter 08 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-017.twb",
+  "id": "expert-017",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "37eab48c1670aabf004eb224dc715caaa43b97cad3a0cb614dd503a68fad1971",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_09/Chapter 09 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-018.twb",
+  "id": "expert-018",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "1127dc7ea4ad9352da0d6f571e57c45746037ce109a54604db3c7c78274a9c98",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_09/Chapter 09 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-019.twb",
+  "id": "expert-019",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "09b26517a3e846e0a88f648ade66919949255619f1063b91f7cd44ee2c32d6ed",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_10/Chapter 10 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-020.twb",
+  "id": "expert-020",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "fe02e95d97cf88fa02db92c7fafdda7fbfaa14ec25aa64c9eab072eb580c1fc8",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_10/Chapter 10 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-021.twb",
+  "id": "expert-021",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "ca26a78d8f1a76a50293dcf00396105ca0ee6774332dc5876cef9069ce3f5b23",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_11/Chapter 11 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-022.twb",
+  "id": "expert-022",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "569e68b302e945c51502eb6ff9effa5cca5b719334abad97286b2925c6b05cf0",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_11/Chapter 11 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-023.twb",
+  "id": "expert-023",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "7db97921f229df55d3bb8ad35d0399283f24850506436b995b3d4f5610f482c4",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_12/Chapter 12 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-024.twb",
+  "id": "expert-024",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "98bb4dfbd887669d90295f5ba61980a1ba40680cf4d1bfc4bcaa3a0951b2bd69",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_12/Chapter 12 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-025.twb",
+  "id": "expert-025",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "2e3a3f8e75f538777df3c76d446deac0c6d920f16f6c1c828edd9b6dcfda2413",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_13/Chapter 13 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-026.twb",
+  "id": "expert-026",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "ec6d83f0456cdec6c709d4555ecc49ba85ffa04bd71ac5ec4bde01a0f7a15679",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_13/Chapter 13 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-027.twb",
+  "id": "expert-027",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "809e53641c293c83046ed2754a4d17d43fb97db2ee2621e1851a7ced6520e5f3",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_14/Chapter 14 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-028.twb",
+  "id": "expert-028",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "a48fe0180abbbc650b7cb80ec7ff109234f624a2f9e1d156a8df3cebce3295d3",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_14/Chapter 14 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-029.twb",
+  "id": "expert-029",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "8db1ab650b1d873e42b8695a0e1b1ecc8e99e9d4477c2c4fe5b83ee18b2e7b75",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_15/Airline Travel.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-030.twb",
+  "id": "expert-030",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "8c139c59a47812df00447e62e7217dbf5b6947a02e7930febc90339f22e65c75",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_16/Chapter 16 Complete.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-031.twb",
+  "id": "expert-031",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2025-6E.txt",
+  "set": "expert",
+  "sha256": "79e17b819cea8f865d3ba6ba7acc91a0bff9120a2f1554bcb817975a1efc394e",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2025-6E/blob/a0005e6cdde4092f0a63ed34c49dc216efc1d150/Chapter_16/Chapter 16 Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-032.twb",
+  "id": "expert-032",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "283120b8604274dc03a8cfe389d4e03406f495063be9665d9d7dc38f49562a5d",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter01/Chapter1_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-033.twb",
+  "id": "expert-033",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "8cb844adf49dd051aa70f66918c148a4f8094248fc0cf9d7c3976e1732a321c4",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter01/Chapter1_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-034.twb",
+  "id": "expert-034",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "f3f93e5a87f883472d28dded71c82099ad85f19064d803cc9e436ecdae43d996",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter02/Chapter2_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-035.twb",
+  "id": "expert-035",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "e90db51a9b8b981306daa781aa86b7ecc4c9e741ed4f5cb211da4f7b8cc6f8e7",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter02/Chapter2_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-036.twb",
+  "id": "expert-036",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "52fc21e1471c7d35d7e92e213dfd5fb243749b862065613ce2763c3cd33ed847",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter03/Chapter3_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-037.twb",
+  "id": "expert-037",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "8305c041bde8c8e0801da95677cc0a159c82cc3722ce9a73dceacf868e5d0646",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter03/Chapter3_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-038.twb",
+  "id": "expert-038",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "6ffce6bb974960663dcf8cc5740d340e70b97ed5bf436f9459e42e96f9d2ba2a",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter04/Chapter4_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-039.twb",
+  "id": "expert-039",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "07da9ca96ed74beaa8367903baeee6b2ba427d370b787a35dae81fe2db5426cf",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter04/Chapter4_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-040.twb",
+  "id": "expert-040",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "8a614fcc02e2aae2db71d0d1472c9f87e74fa90e435f80f2f616e03c74195da9",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter05/Chapter5_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-041.twb",
+  "id": "expert-041",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "e5baf69f8b370052f3685accbb1829bdbe50cef2127056a773b03bf23529a267",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter05/Chapter5_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-042.twb",
+  "id": "expert-042",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "ecbac4c7c51dab0cd5243c7a6a24d9f5cc68316afd9d78f3b582fec89749bc06",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter06/Chapter6_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-043.twb",
+  "id": "expert-043",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "6498a3d6b82338e8fd48a2437419e892f82dd2c5635a28ab23ae168b28562bb8",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter06/Chapter6_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-044.twb",
+  "id": "expert-044",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "6d8a1ef33bd7256ee7f8a6c8f9632a9b8e7e1b9e7c2eb58aab83fd17677b0f7a",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter07/Chapter7_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-045.twb",
+  "id": "expert-045",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "fb8597c888680ee889eaa074c0b22dcbae54072cfd7a0d3ea1c3081fe949bbbf",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter07/Chapter7_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-046.twb",
+  "id": "expert-046",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "073a8e57d2664950c0e47d281945d136246edd4e2f8c1dce61a7264ca213b65c",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter08/Chapter8_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-047.twb",
+  "id": "expert-047",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "e643cdbd348eb90dba2987710c06cfa95e0d8e42025b16648d7c836aeb8f3d47",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter08/Chapter8_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-048.twb",
+  "id": "expert-048",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "37633a222a942078604390cba4d53a9e76839ce92c983c937ea05696f1b57bd6",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter09/Chapter9_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-049.twb",
+  "id": "expert-049",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "bf618d832f791a46fa3ad60dec871b20abf81bc9cd994913f63751932fa6eb02",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter09/Chapter9_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-050.twb",
+  "id": "expert-050",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "b3c8a1af2e7521956de11eebe8d19a75d49a4d3f2f6fa6bb9ccdece378f4d4ed",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter10/Chapter10_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-051.twb",
+  "id": "expert-051",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "1150c49a8ae2ee45a1fda629ebf9d9fd5ead3aaeee68bdfe3271d78feca8a40e",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter10/Chapter10_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-052.twb",
+  "id": "expert-052",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "7b49010714b9fa2f46e7b571c2089bfe4f3a985552148312820183613cb3245f",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter11/Chapter11_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-053.twb",
+  "id": "expert-053",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "162788df49ae9d4113408f4e5caa4f19d847cdcfa806104af28cf77e42195753",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter11/Chapter11_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-054.twb",
+  "id": "expert-054",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "7311ebfbdc1f6058db2ee134c225d3c626ec0385aea7b731f300c1b780b07119",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter12/Chapter12_Use_Case_II_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-055.twb",
+  "id": "expert-055",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "61b737b7021ab404f72088144092da100959b0c50862eca232488b9c9f534a70",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter12/Chapter12_Use_Case_II_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-056.twb",
+  "id": "expert-056",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "26ff5c51accde573793bd71c61b7cd851cf04fe2c4e4b711b36eeae513a15950",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter12/Chapter12_Use_Case_I_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-057.twb",
+  "id": "expert-057",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "45c342d3b865ce58014ff7343633365f77ef142af87eb81ca41c3974eca3727b",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter12/Chapter12_Use_Case_I_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-058.twb",
+  "id": "expert-058",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "3d632b8511c9dcad824de7d331cf7e712ea62b21c2e14cbc0a24f8a3d229f643",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter13/Chapter13_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-059.twb",
+  "id": "expert-059",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "400c76023a08ac7913bb3aba007f9f6888536c5254aee71844cf0212e6df077a",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter13/Chapter13_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-060.twb",
+  "id": "expert-060",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "74387c8bca7a4d95c1a7011b0549536b572552dcd9e28aee008eba72c08ab741",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter14/Chapter14_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-061.twb",
+  "id": "expert-061",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "5a57bc32a7015754cfd9d3b21132140eea0b8e68f13231e193013e88d1d2a1a0",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter14/Chapter14_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-062.twb",
+  "id": "expert-062",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "11fae860a58f5bf02f059c77a16357e4cfa383a52def88ce71d4022755439857",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter15/Chapter15_Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-063.twb",
+  "id": "expert-063",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Mastering-Tableau-2023-Fourth-Edition.txt",
+  "set": "expert",
+  "sha256": "6fa3486291d92c75d52077b54733631f49438c0d435ba9ced309a078bb5eea08",
+  "source": "https://github.com/PacktPublishing/Mastering-Tableau-2023-Fourth-Edition/blob/c3d15bfaae061f8bf3483cf55514534f0ccd3328/Chapter15/Chapter_15_Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-064.twb",
+  "id": "expert-064",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "20c276daea04c0807a6ba2ae6c62f562339fc2d13e6e3db488b04521c7b65708",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_06/Chapter 6 - Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-065.twb",
+  "id": "expert-065",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "0ec5a12da4d22ccd4820c831b5f0ce6e07615b9beea5f538f8e628cf9a0b479b",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_06/Chapter 6 - Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-066.twb",
+  "id": "expert-066",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "db91b46bf86b91f35304da285c6e42d56af3f769d9539feae1a1400d66f10b43",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_07/Chapter 7.1 - Showing and hiding content based on a Boolean parameter using DZV - Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-067.twb",
+  "id": "expert-067",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "daba9808dfa1b2de4864d9b891daf48838dd25b55a774f1c5aab3204e64a059b",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_07/Chapter 7.1 - Showing and hiding content based on a Boolean parameter using DZV - Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-068.twb",
+  "id": "expert-068",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "cf94be0cb2eb5a427f218c5fbce1c21459e28f95a0e6a8ff5820b89824b343c0",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_07/Chapter 7.2 - Showing content only to specific users - Solution.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-069.twb",
+  "id": "expert-069",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "38a66efb8a2fd1fe40d835e078f285c469a2e5bd6ca44ca64f2b81f504113c69",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_07/Chapter 7.2 - Showing content only to specific users - Starter.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-070.twb",
+  "id": "expert-070",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "03450f148650c72dcfeb0eb15cd9fdf1fc3b1c709410b0b583a5341ed2990ff8",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_08/Chapter 8. Find potential store locations with clustering.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/expert/expert-071.twb",
+  "id": "expert-071",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-Cookbook-for-Experienced-Professionals.txt",
+  "set": "expert",
+  "sha256": "17ee995e8ef6e83d385d96861a5823cb5212e3677ed2689ac7a3fa5af480c3ef",
+  "source": "https://github.com/PacktPublishing/Tableau-Cookbook-for-Experienced-Professionals/blob/639e19773e51f4d7cf6b91bc2e01c5bf8a807860/Chapter_08/Chapter 8. Store and Customer Analysis.twbx"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-001.twb",
+  "id": "github-001",
+  "licence": "MIT",
+  "licence_file": "licences/1230harry__TeamOne_MSc_Group_Project.txt",
+  "set": "github",
+  "sha256": "5ad4007675db3fee7682e2331d7083eb74cd093ec8204aba68b2dae04f53d8e2",
+  "source": "https://github.com/1230harry/TeamOne_MSc_Group_Project/blob/5362224a629b8ab620b02b9fbc1b7c561c9182ef/Brushing_Superstore_Sales_Map.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-002.twb",
+  "id": "github-002",
+  "licence": "MIT",
+  "licence_file": "licences/1230harry__TeamOne_MSc_Group_Project.txt",
+  "set": "github",
+  "sha256": "21628e95ddd0c76aa5fbb6ce34de2a454b4c3bc4e854138d6c519328ab764356",
+  "source": "https://github.com/1230harry/TeamOne_MSc_Group_Project/blob/5362224a629b8ab620b02b9fbc1b7c561c9182ef/Dumbbell.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-003.twb",
+  "id": "github-003",
+  "licence": "MIT",
+  "licence_file": "licences/1230harry__TeamOne_MSc_Group_Project.txt",
+  "set": "github",
+  "sha256": "d600780ab876d10271076c6744640da555976abffa5ec99d23c862917d8042f5",
+  "source": "https://github.com/1230harry/TeamOne_MSc_Group_Project/blob/5362224a629b8ab620b02b9fbc1b7c561c9182ef/Forcasting of sales.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-004.twb",
+  "id": "github-004",
+  "licence": "MIT",
+  "licence_file": "licences/9thcirclegames__bgg-analysis.txt",
+  "set": "github",
+  "sha256": "7d7595ee3cce29388b2f2c800f0071f8367b059765de8e5d89cfd41870699127",
+  "source": "https://github.com/9thcirclegames/bgg-analysis/blob/cef8a5b82ca09babd78bbada10a0c20669d6c026/inst/tableau/Book2.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-005.twb",
+  "id": "github-005",
+  "licence": "MIT",
+  "licence_file": "licences/AEP50__chandra-bot.txt",
+  "set": "github",
+  "sha256": "54fc2f531e63fa5b9d318a757763bef0bbaebc116de0a045d49e90d54b8e33c8",
+  "source": "https://github.com/AEP50/chandra-bot/blob/3507c533225b7271fb7294bbbaf265e45a49b993/notebooks/fake-paper-summaries.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-006.twb",
+  "id": "github-006",
+  "licence": "MIT",
+  "licence_file": "licences/AEP50__chandra-bot.txt",
+  "set": "github",
+  "sha256": "081c477b34f04396956d809b86da49f05414f93fc50f9e16a0bdb900cef7f254",
+  "source": "https://github.com/AEP50/chandra-bot/blob/3507c533225b7271fb7294bbbaf265e45a49b993/notebooks/fake-reviewer-summaries.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-007.twb",
+  "id": "github-007",
+  "licence": "MIT",
+  "licence_file": "licences/AbhinandanThatikonda__covid19-analysis-dashboard.txt",
+  "set": "github",
+  "sha256": "2235e6da197b88ab1819e72dcd34cfbe71d2de4af3236f1ffeaf1031dc0ec838",
+  "source": "https://github.com/AbhinandanThatikonda/covid19-analysis-dashboard/blob/3a26bf014cf49e2a9a809612ed8cf818d1cd43d7/Covid19-Tableau_dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-008.twb",
+  "id": "github-008",
+  "licence": "BSD",
+  "licence_file": "licences/ActivitySim__asim_eet_viz.txt",
+  "set": "github",
+  "sha256": "f7bc87e33c9267eb45e642deb26c56d324124e3d4924b36b4ba54511b6fdf661",
+  "source": "https://github.com/ActivitySim/asim_eet_viz/blob/897f25088d2ae0b5426d1b038931704efa213b9a/notebooks/sameness-investigations.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-009.twb",
+  "id": "github-009",
+  "licence": "MIT",
+  "licence_file": "licences/ApurveshNawale__HR-Analytics-Dashboard.txt",
+  "set": "github",
+  "sha256": "71a1bb9dea2d83ec07e3f7feac7c1764abd6be4808825f45475adff237a9d37f",
+  "source": "https://github.com/ApurveshNawale/HR-Analytics-Dashboard/blob/4e48dfc310a847959db1ca380ea1ca7d7fac8709/Book2.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-010.twb",
+  "id": "github-010",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/BayAreaMetro__tm2py-utils.txt",
+  "set": "github",
+  "sha256": "1e5a73e20fcdd57cfd4b473abe9965ca804c1e0df43569451ef0e4149d103ba0",
+  "source": "https://github.com/BayAreaMetro/tm2py-utils/blob/101b7569e36c88c0362a8d42fa6b769d7aebecef/tm2py_utils/misc/perf-mon/perfomance-log.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-011.twb",
+  "id": "github-011",
+  "licence": "MIT",
+  "licence_file": "licences/BhavaniPrasad11__Learn_Data_Science_Here.txt",
+  "set": "github",
+  "sha256": "af39d0eb0655888d93662fdaa6d3a3d61560705c460ace7bd70dc4efa9c62149",
+  "source": "https://github.com/BhavaniPrasad11/Learn_Data_Science_Here/blob/520dc3cbadf3f198da732fb79c0670c5f2ae44fe/Tableau/Day - 56 Tableau.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-012.twb",
+  "id": "github-012",
+  "licence": "MIT",
+  "licence_file": "licences/Calm-Engineer__tableau-portfolio.txt",
+  "set": "github",
+  "sha256": "562b112e8cbc84a7911ee1ea8f245e3083d2f7729dc5ffb35122bf38bd806cb2",
+  "source": "https://github.com/Calm-Engineer/tableau-portfolio/blob/b0819734855d256b76c0d376aed2f07c98c8ae30/class-examples/Tableau_Superstore_Example.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-013.twb",
+  "id": "github-013",
+  "licence": "MIT",
+  "licence_file": "licences/ChintanL07__Airbnb-NYC-Case-Analysis-and-Visualization-using-Tableau-Salesforce-main.txt",
+  "set": "github",
+  "sha256": "d61b982532eeac8186f4cd09a9eb4104f9291b20ba47a390b0d37fb740443494",
+  "source": "https://github.com/ChintanL07/Airbnb-NYC-Case-Analysis-and-Visualization-using-Tableau-Salesforce-main/blob/6673b987b63f6ac738d6d4a4779c83dcd4ba1d06/Assignment 02.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-014.twb",
+  "id": "github-014",
+  "licence": "MIT",
+  "licence_file": "licences/ChuanxinZhai__WM9A9-Big-Data-Analytics-Optimisation.txt",
+  "set": "github",
+  "sha256": "615b6f7293b3c0161c16d7cc90348f6170430a24395b416a4257a726bf94e401",
+  "source": "https://github.com/ChuanxinZhai/WM9A9-Big-Data-Analytics-Optimisation/blob/0b6fddc989be15f7f2788d52ffda2e99b6aa9a90/PMA/Hotel.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-015.twb",
+  "id": "github-015",
+  "licence": "MIT",
+  "licence_file": "licences/CristianZB-dev__MIS_PRACTICAS.txt",
+  "set": "github",
+  "sha256": "b8be3ec6362e6882b7094f93f23507103d7180495fd27313dd882d78f78b77e0",
+  "source": "https://github.com/CristianZB-dev/MIS_PRACTICAS/blob/e58d574bc628cff47f287fdd8b66e27092d8f69f/Masterclass/Tableau/Ejemplo_Superstore/Ejemplo_Superstore_SOL.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-016.twb",
+  "id": "github-016",
+  "licence": "MIT",
+  "licence_file": "licences/DevanshSrajput__Mood-Meter-Dashboard-SkillNexus.txt",
+  "set": "github",
+  "sha256": "28b67da28ee11f4c58a52244c3ecd96da65eb0d54a6bcf231de92cac18022104",
+  "source": "https://github.com/DevanshSrajput/Mood-Meter-Dashboard-SkillNexus/blob/94476c8eb79c7cb005b123603f9b312838b6a49d/SkillNexus.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-017.twb",
+  "id": "github-017",
+  "licence": "MIT",
+  "licence_file": "licences/DewduSendanayake__Video-Games-Sales-Dashboard.txt",
+  "set": "github",
+  "sha256": "92c944a230748a4fbc1c6f9bb1338111d59f79a2cbe415b37b2f27ecb4c6ce6d",
+  "source": "https://github.com/DewduSendanayake/Video-Games-Sales-Dashboard/blob/9968ce896c0e07da4f8aa79dfe2a3421a6db92e8/Video Games Sales Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-018.twb",
+  "id": "github-018",
+  "licence": "MIT",
+  "licence_file": "licences/Druvithakumar__Climate-vote-data-analysis.txt",
+  "set": "github",
+  "sha256": "d5f9e0be9c3bb5d290301298f9ece3a1948971b7d2fad8b79096202b2ee06179",
+  "source": "https://github.com/Druvithakumar/Climate-vote-data-analysis/blob/17e5298eddb01ff21000263fcf20823382f51f3e/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-019.twb",
+  "id": "github-019",
+  "licence": "MIT",
+  "licence_file": "licences/Druvithakumar__Climate-vote-data-analysis.txt",
+  "set": "github",
+  "sha256": "e50a81cb627d44caa982a970237848e7897bb62d43876c930fe9072b8bde37f9",
+  "source": "https://github.com/Druvithakumar/Climate-vote-data-analysis/blob/17e5298eddb01ff21000263fcf20823382f51f3e/New.1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-020.twb",
+  "id": "github-020",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/Fast-Trips__fast-trips.txt",
+  "set": "github",
+  "sha256": "6d0957c0eb115f05219972e6eda863ad7487eb986505d0b28bf983f6a9eac21f",
+  "source": "https://github.com/Fast-Trips/fast-trips/blob/25e0285bc6f4934e76c01f64efe9f8f04ea27e45/tableau/Performance.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-021.twb",
+  "id": "github-021",
+  "licence": "MIT",
+  "licence_file": "licences/HariomSharma2644__Tsunmai-Prediction-System-and-Dashboard.txt",
+  "set": "github",
+  "sha256": "643e18a692dd576b0a764c82d7c52042fb5158fa809ce455c0af3aa0dc66c804",
+  "source": "https://github.com/HariomSharma2644/Tsunmai-Prediction-System-and-Dashboard/blob/c8bc0a41459dd379faf4e71e873b3fd0fd51070a/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-022.twb",
+  "id": "github-022",
+  "licence": "MIT",
+  "licence_file": "licences/HaveTimeDrinkTea__global_tea_trade_analysis.txt",
+  "set": "github",
+  "sha256": "4dd516dd099c8596e55397f974f3a9e0bfa1e77fe7ce31cad60e1f4b199efd2d",
+  "source": "https://github.com/HaveTimeDrinkTea/global_tea_trade_analysis/blob/b8475f787fce27c7a473a4c55a665fb55c4731cf/dashboard/Global_Tea_Trade_Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-023.twb",
+  "id": "github-023",
+  "licence": "MIT",
+  "licence_file": "licences/Jiya873__Credit-Card-Default-Prediction.txt",
+  "set": "github",
+  "sha256": "3905ac558e2f8198de6a7b73ac6ba7842e8ed1e6c1582f5feb22bd072016fc97",
+  "source": "https://github.com/Jiya873/Credit-Card-Default-Prediction/blob/f99da2695e6fb51424964c728ab1abf4a9a0f4e4/data/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-024.twb",
+  "id": "github-024",
+  "licence": "MIT",
+  "licence_file": "licences/JoshuaOlubori__Adventure-works.txt",
+  "set": "github",
+  "sha256": "b27cdbaa816b583fca045902fd157a5776f5ec24da39fc48e1848c3e00fe04a6",
+  "source": "https://github.com/JoshuaOlubori/Adventure-works/blob/8cdaebf6f0ba3f6ef5beaae7a981ff9ab47a03d3/dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-025.twb",
+  "id": "github-025",
+  "licence": "MIT",
+  "licence_file": "licences/KhushiBajpai2003__Covid--19-India-Analysis.txt",
+  "set": "github",
+  "sha256": "4a3140e3829a25b7960297737681718ae920cc922eeb1a9e36e8a75aaeb226db",
+  "source": "https://github.com/KhushiBajpai2003/Covid--19-India-Analysis/blob/ff00b33bc9cca4ee0ae09aaad8989b5925dc7d71/Covid19(Dashboard).twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-026.twb",
+  "id": "github-026",
+  "licence": "MIT",
+  "licence_file": "licences/Kishorekannann82__Capstone-Power-Bi-Tableau.txt",
+  "set": "github",
+  "sha256": "0dc772e4477e2d7c92ef584bb4697e0a385edd8928f52531122b0770ca1c4dbe",
+  "source": "https://github.com/Kishorekannann82/Capstone-Power-Bi-Tableau/blob/da089ed679576bb93296623de147e33af3c895f1/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-027.twb",
+  "id": "github-027",
+  "licence": "MIT",
+  "licence_file": "licences/MohammedSardarSaajit4488__Covid-19-India-Analysis.txt",
+  "set": "github",
+  "sha256": "3050b91e9c8fc947db13c2a494e81e85b1c24c03ffc02e5d9cd17afbb9a1a294",
+  "source": "https://github.com/MohammedSardarSaajit4488/Covid-19-India-Analysis/blob/dff90ae10e35b8e8cc1a135c8ba2f8cec8bd364e/Covid-19 DV project/ProjectFile.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-028.twb",
+  "id": "github-028",
+  "licence": "MIT",
+  "licence_file": "licences/Mr-PeterMaina__Phase-2---Movie-Production-Analysis-.txt",
+  "set": "github",
+  "sha256": "1f0827a88d36305505ac2678caee269d960bdc7bdd7d400945807a4b6a7f9d22",
+  "source": "https://github.com/Mr-PeterMaina/Phase-2---Movie-Production-Analysis-/blob/5e75f6a55315a6821300246818f24958d5984b97/Movie_success.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-029.twb",
+  "id": "github-029",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Learning-Tableau-2019.txt",
+  "set": "github",
+  "sha256": "d7ac06c89ebc9d27e503e3b69442c260a020928432ee3fa6aac43d83acc37e1e",
+  "source": "https://github.com/PacktPublishing/Learning-Tableau-2019/blob/f605f05e4d8c2e20c35b8d22bd1df64c55768935/Chapter11/Chapter 11 Complete.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-030.twb",
+  "id": "github-030",
+  "licence": "MIT",
+  "licence_file": "licences/PacktPublishing__Tableau-10-Business-Intelligence-Solutions.txt",
+  "set": "github",
+  "sha256": "dff54440ed171b4a80b7d0389b5edaeba731a64f572afdd74c26bc6acb9215dd",
+  "source": "https://github.com/PacktPublishing/Tableau-10-Business-Intelligence-Solutions/blob/4d0a8338e63237ae41496eff45d27df4f96d8ab2/Volume 1/Section 1/Section 7.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-031.twb",
+  "id": "github-031",
+  "licence": "MIT",
+  "licence_file": "licences/PrasadPandit04__Power_Consumption.txt",
+  "set": "github",
+  "sha256": "d1438bf53d132b6001718cacd5c5a97714a77f4ce4534d7487c01f3f705fc9bb",
+  "source": "https://github.com/PrasadPandit04/Power_Consumption/blob/bb87185213caa4205fef8e5363f22ab3151b6187/tableau/Power Consumption Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-032.twb",
+  "id": "github-032",
+  "licence": "MIT",
+  "licence_file": "licences/PrasadPandit04__Power_Consumption.txt",
+  "set": "github",
+  "sha256": "3bd61fbf6d488230d633fa4aa7fdad0faa8cf952a8ce430154a608403008f115",
+  "source": "https://github.com/PrasadPandit04/Power_Consumption/blob/bb87185213caa4205fef8e5363f22ab3151b6187/tableau/Power Consumption Dashboard_bk.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-033.twb",
+  "id": "github-033",
+  "licence": "MIT",
+  "licence_file": "licences/PrisDen__GDP360-Analytics.txt",
+  "set": "github",
+  "sha256": "20f083a424e2b2c38b2afdb76e07898f2658500f043f24646ac193528c46de78",
+  "source": "https://github.com/PrisDen/GDP360-Analytics/blob/2c11d5dabfc8ebe326236e57f82286131a264c58/tableau/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-034.twb",
+  "id": "github-034",
+  "licence": "MIT",
+  "licence_file": "licences/QKData__data-video-game-sales.txt",
+  "set": "github",
+  "sha256": "a78eebe8c37eb8a08d39aea40f2045bba058e2212a3b89c4f9fbe2a22cf5aa23",
+  "source": "https://github.com/QKData/data-video-game-sales/blob/cd7f4b6e930e4d1dc101e7667bd2ab908a12c426/data/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-035.twb",
+  "id": "github-035",
+  "licence": "MIT",
+  "licence_file": "licences/Raviteja-ongithub__ev-sales-india-analysis.txt",
+  "set": "github",
+  "sha256": "10b717e687ba67ed2a387088c0d3852c6e077a88cf4c2f293441b47468db909e",
+  "source": "https://github.com/Raviteja-ongithub/ev-sales-india-analysis/blob/0e3f448253ffe880da8421c7f34ff9ca6ce342a7/EV PROJECT.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-036.twb",
+  "id": "github-036",
+  "licence": "MIT",
+  "licence_file": "licences/Ria2810__Recipe-Analysis.txt",
+  "set": "github",
+  "sha256": "0259aacfdaa01a94d1818e27893f3d09bc5dafce6af3af262e1c959e857196f6",
+  "source": "https://github.com/Ria2810/Recipe-Analysis/blob/7864fb49a2af33b30306c95dd66b737e1309905a/Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-037.twb",
+  "id": "github-037",
+  "licence": "MIT",
+  "licence_file": "licences/SadabAli__Netflix-Dashboard-With-Tableau.txt",
+  "set": "github",
+  "sha256": "d131a71dc39ca3736e33c975f82b587e24570bd00918931a3804d83dfd0838ac",
+  "source": "https://github.com/SadabAli/Netflix-Dashboard-With-Tableau/blob/b1c58b0e0efe4e0d6f69a1ef0d87655ef84c2999/Social Media Analytics.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-038.twb",
+  "id": "github-038",
+  "licence": "MIT",
+  "licence_file": "licences/SadabAli__Tweeter-Dashboard-With-Tableau.txt",
+  "set": "github",
+  "sha256": "fc89963c1990bcc410fa62bc20025a78ad3ed52a191e755ffb0c0478218d8a77",
+  "source": "https://github.com/SadabAli/Tweeter-Dashboard-With-Tableau/blob/956631c9362eac5a89ad53b919a5026b89225373/Social Media Analytics.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-039.twb",
+  "id": "github-039",
+  "licence": "MIT",
+  "licence_file": "licences/Shiva3434__Analysis-of-time-spent-by-the-yongsters-on-social-media.txt",
+  "set": "github",
+  "sha256": "cdc2df094faf6373627f32fff62dc46da90712553dbe1b6a155ac22fd40d995d",
+  "source": "https://github.com/Shiva3434/Analysis-of-time-spent-by-the-yongsters-on-social-media/blob/bdd7b5cb68999c77e8ee441d55f1c088867dcb2f/new.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-040.twb",
+  "id": "github-040",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/ShreyaMotay__HR-Dashboard-data-Analysis.txt",
+  "set": "github",
+  "sha256": "94ada6f4ffa4b45d7e73536425eba984126aaed70dc6b9a3d0bdba7a302d0311",
+  "source": "https://github.com/ShreyaMotay/HR-Dashboard-data-Analysis/blob/8ac4a1dd25a345225af6bf82413bffb290ed5d47/HR DashBoard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-041.twb",
+  "id": "github-041",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/Som-III__Company_marketing_dashboard.txt",
+  "set": "github",
+  "sha256": "4dbd4ab68a775ee4afe425ba7307deb22d795b30fba8babfa4c9772bc4e0c0c5",
+  "source": "https://github.com/Som-III/Company_marketing_dashboard/blob/758619fc8985b1b907c66375e724221541a0ebe1/marketing.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-042.twb",
+  "id": "github-042",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/Som-III__Crime_EDA.txt",
+  "set": "github",
+  "sha256": "3783b82f9ccca0b64ea58808ba59da0204c548942b9ffa131834ba9c233d7a64",
+  "source": "https://github.com/Som-III/Crime_EDA/blob/587e640c4b5a5ab67a4cfa92b142ea66cedf9ac5/crime.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-043.twb",
+  "id": "github-043",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/Som-III__Hospital_data_science_project.txt",
+  "set": "github",
+  "sha256": "cf0bb9f34e78ed63ccfde9831050764cf72d6872a8c02348b0473b1927e8fa9a",
+  "source": "https://github.com/Som-III/Hospital_data_science_project/blob/1ac0fa02c2e4ae1503721a52ca6cafffa7aecb7f/int_proj.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-044.twb",
+  "id": "github-044",
+  "licence": "MIT",
+  "licence_file": "licences/SriramR02__Sales_Datanalytics_with_Tableau.txt",
+  "set": "github",
+  "sha256": "e0fd63e9cdcdd13fbde94bf3668d0b14b20abba8727a40a5f92543cecc075043",
+  "source": "https://github.com/SriramR02/Sales_Datanalytics_with_Tableau/blob/4b75ce3a9f14a7f61a29d92461facd4882d9e1da/dashboard/Sales & Customers Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-045.twb",
+  "id": "github-045",
+  "licence": "MIT",
+  "licence_file": "licences/Subhamkumar19__Data_Analytics.txt",
+  "set": "github",
+  "sha256": "48bb6983213de1c7d2a89be05ee5f251af889d449397f95147887385a96dea94",
+  "source": "https://github.com/Subhamkumar19/Data_Analytics/blob/55974eaf37f9cd555e4bbd850868fe647bd763f1/Sales Proj.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-046.twb",
+  "id": "github-046",
+  "licence": "MIT",
+  "licence_file": "licences/TuomoKareoja__iot-domain-exploration.txt",
+  "set": "github",
+  "sha256": "2b7576b0a40a469dbc0678d51813794155a0aaca57a6ea35dce527654910203f",
+  "source": "https://github.com/TuomoKareoja/iot-domain-exploration/blob/1ddb0b64a983546c04825e9f7d952895e64f346c/Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-047.twb",
+  "id": "github-047",
+  "licence": "MIT",
+  "licence_file": "licences/VIVEK-MARRI__data-mart-credit-rating-reporting.txt",
+  "set": "github",
+  "sha256": "e73f9523fa0cf5d4365bf5d0545d9e550419791a71096cf0c689be9204128d44",
+  "source": "https://github.com/VIVEK-MARRI/data-mart-credit-rating-reporting/blob/8af743f3b4c23188311b732a20a97b033c40b853/visualizations.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-048.twb",
+  "id": "github-048",
+  "licence": "MIT",
+  "licence_file": "licences/VardhanYadav__Student-Finance-Management-System.txt",
+  "set": "github",
+  "sha256": "d191f891326ff67857b3557739d905eb904b50722f5c91b58925cc1bb9a342b7",
+  "source": "https://github.com/VardhanYadav/Student-Finance-Management-System/blob/e926519f3cca974173fc7e8215a220703e2e353b/Final1_IV.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-049.twb",
+  "id": "github-049",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/aa-ctf-hackathon__ctf-analytics.txt",
+  "set": "github",
+  "sha256": "72618a230006ee016b577a5f663d63b8368d56cbb6e9b0d9977fefedca6ca77e",
+  "source": "https://github.com/aa-ctf-hackathon/ctf-analytics/blob/fa7fe3be86f081e0a181ebc34d280f7dc44af00e/reports/Childrens Tumor Foundation - Team 7 Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-050.twb",
+  "id": "github-050",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/aa-ctf-hackathon__ctf-analytics.txt",
+  "set": "github",
+  "sha256": "4f71395aa052a7ce0c3be1b0eaab4a9fa64b230bd182fcc0e608104f9cc858cd",
+  "source": "https://github.com/aa-ctf-hackathon/ctf-analytics/blob/fa7fe3be86f081e0a181ebc34d280f7dc44af00e/usecases/Childrens Tumor Foundation - Team 7 Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-051.twb",
+  "id": "github-051",
+  "licence": "MIT",
+  "licence_file": "licences/ankush491__HR-Data-Analytics-using-Tableau.txt",
+  "set": "github",
+  "sha256": "068b9f54a61cb1417a5cd894ad5313c1f1f563edf77e0df4c759d04b40ca87af",
+  "source": "https://github.com/ankush491/HR-Data-Analytics-using-Tableau/blob/ed011aec93833245feabe6fa57e721b441e94f64/HR analytics.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-052.twb",
+  "id": "github-052",
+  "licence": "MIT",
+  "licence_file": "licences/b-o-r-i__BrasilianEcommerceAnalysis.txt",
+  "set": "github",
+  "sha256": "88949f9d600b588d113aac9bc80e530ca641bfc8e2c453f29ddf955224a6a4b3",
+  "source": "https://github.com/b-o-r-i/BrasilianEcommerceAnalysis/blob/2491cfd62daf6bca3e783189d08e4e4a07083597/Book3.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-053.twb",
+  "id": "github-053",
+  "licence": "MIT",
+  "licence_file": "licences/benyaminemp__Data-Analytics.txt",
+  "set": "github",
+  "sha256": "42000b880af036248d1cc48d8a443c9851fb60634770734fac73b1631afd4774",
+  "source": "https://github.com/benyaminemp/Data-Analytics/blob/577046b529286128d24a0d36faacc650c489ee7e/Tableau-Dashboard/Washignton EV Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-054.twb",
+  "id": "github-054",
+  "licence": "MIT",
+  "licence_file": "licences/boc410__Credit-Card-Churn-Prediction.txt",
+  "set": "github",
+  "sha256": "c0de1f17585b371e440096f9490bde6b382184df17af670258e834c2e84523ee",
+  "source": "https://github.com/boc410/Credit-Card-Churn-Prediction/blob/552dc152f3c2c1e30e907cfac6ebcf931f1edfab/Notebooks/EDA.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-055.twb",
+  "id": "github-055",
+  "licence": "MIT",
+  "licence_file": "licences/bpbpublications__Mastering-Data-Visualization-with-Tableau.txt",
+  "set": "github",
+  "sha256": "b26461c7e83cc3cb9bd7d0f59e24f9afbd895ab9805335e2fe240cec19089e24",
+  "source": "https://github.com/bpbpublications/Mastering-Data-Visualization-with-Tableau/blob/a0b75bdd4081e2b7890fda2e06d190c73f08960e/Chapter 08/Tableau LOD.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-056.twb",
+  "id": "github-056",
+  "licence": "MIT",
+  "licence_file": "licences/capstone-AEJS__capstone-project-AEJS.txt",
+  "set": "github",
+  "sha256": "daf82cc283aef408f54abbe55e6b74695302f92af7c3955965446d257101920c",
+  "source": "https://github.com/capstone-AEJS/capstone-project-AEJS/blob/19ae653c741575d5fa73117e3e02805195fc2370/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-057.twb",
+  "id": "github-057",
+  "licence": "MIT",
+  "licence_file": "licences/capstone-AEJS__capstone-project-AEJS.txt",
+  "set": "github",
+  "sha256": "d1f319367566f54837fb9f61d629ec5723fe7b81a1576988910788fd468dcdb8",
+  "source": "https://github.com/capstone-AEJS/capstone-project-AEJS/blob/19ae653c741575d5fa73117e3e02805195fc2370/Capstone-Ella.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-058.twb",
+  "id": "github-058",
+  "licence": "MIT",
+  "licence_file": "licences/dharm18__stock-datawarehouse.txt",
+  "set": "github",
+  "sha256": "26365867a50017fcd907614600d0249466c8ed217d6ef4f55ddd1a50bcde14f5",
+  "source": "https://github.com/dharm18/stock-datawarehouse/blob/698ab9929b9b4d25f739cc41d4b58bc4b322300f/stockvssentiments.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-059.twb",
+  "id": "github-059",
+  "licence": "MIT",
+  "licence_file": "licences/errajeshcs-pixel__DS4Earth.txt",
+  "set": "github",
+  "sha256": "830102c5f3f6471709ac5d5371bd72c2be99b1cd8593903a61a086fdb480436f",
+  "source": "https://github.com/errajeshcs-pixel/DS4Earth/blob/620a7c8259924ed06b04e54d2f75e74c9a78be37/Dashboard/DS4Earth.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-060.twb",
+  "id": "github-060",
+  "licence": "MIT",
+  "licence_file": "licences/exasol__tableau-connector.txt",
+  "set": "github",
+  "sha256": "2a80abd5aadede79493a5d664cbc2a5842c161ac188ecd967416a6ce50f91558",
+  "source": "https://github.com/exasol/tableau-connector/blob/91bc0691186e5d57d7db8dff131df8c51290d210/tdvt_jdbc/TDVT Results.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-061.twb",
+  "id": "github-061",
+  "licence": "MIT",
+  "licence_file": "licences/exasol__tableau-connector.txt",
+  "set": "github",
+  "sha256": "19f4cc8a799a77e3d967777c4ab86a4853ea3a4020cc6b07c818e08d9e6c84d6",
+  "source": "https://github.com/exasol/tableau-connector/blob/91bc0691186e5d57d7db8dff131df8c51290d210/tdvt_odbc/TDVT Results.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-062.twb",
+  "id": "github-062",
+  "licence": "MIT",
+  "licence_file": "licences/harshakalluri1403__Tableau-Dashboards.txt",
+  "set": "github",
+  "sha256": "4d32dd882d4ef893a80375b75901af4075e5a6cb37b737045cfa5c4645e49e41",
+  "source": "https://github.com/harshakalluri1403/Tableau-Dashboards/blob/62e66d7361ea6ed4b76b70d051e3c59c111e666c/Prime/Prime.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-063.twb",
+  "id": "github-063",
+  "licence": "MIT",
+  "licence_file": "licences/hcho22__Covid_Data_EDA.txt",
+  "set": "github",
+  "sha256": "f1439f00ef9e11c726da60d533be5e2a53086000639dcf601fd5bd866568ccd1",
+  "source": "https://github.com/hcho22/Covid_Data_EDA/blob/e8d3fe013d1bef80ec5ffb641e813880b76b812f/Covid_tableau.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-064.twb",
+  "id": "github-064",
+  "licence": "MIT",
+  "licence_file": "licences/imsanjoykb__Dashboard-Data-Insight-Explore.txt",
+  "set": "github",
+  "sha256": "9ab507fbbe30c4c84a083aa0f63e1f037048ef0070da4b644c676ea4ee6e1a04",
+  "source": "https://github.com/imsanjoykb/Dashboard-Data-Insight-Explore/blob/dcc7a4ad1d5e0b47acd539ab90720193cc3e84ce/UK Bank Customer Dashboard/uk bank.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-065.twb",
+  "id": "github-065",
+  "licence": "MIT",
+  "licence_file": "licences/itssahilwhat__Bellabeat-Case-Study.txt",
+  "set": "github",
+  "sha256": "a7ef5160523b54aef134dc118c28972c41727fdfd357287135aa726e00a2e353",
+  "source": "https://github.com/itssahilwhat/Bellabeat-Case-Study/blob/ff8461168e2933d6ffc54d1db957a5d011e858ce/Bellabeat.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-066.twb",
+  "id": "github-066",
+  "licence": "MIT",
+  "licence_file": "licences/jamiet1__aviation_safety.txt",
+  "set": "github",
+  "sha256": "ccce7e2053eeb42dc7892c6000731ac7c514c842b82fec15e638348eb0739ecd",
+  "source": "https://github.com/jamiet1/aviation_safety/blob/e72bbf2aaebb5c7445d6eb24451a059b350876a8/dashboards.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-067.twb",
+  "id": "github-067",
+  "licence": "MIT",
+  "licence_file": "licences/johnnychiuchiu__Machine-Learning.txt",
+  "set": "github",
+  "sha256": "825d523882ac2910776e2ee8d764e843efbf92b642ea94059452d3a0d9dc86c9",
+  "source": "https://github.com/johnnychiuchiu/Machine-Learning/blob/0fd6fd2c08025134cf7d20b245c39f82d5453e14/Projects/titanic/src/titanic.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-068.twb",
+  "id": "github-068",
+  "licence": "MIT",
+  "licence_file": "licences/johnnynunez__DataScienceUB.txt",
+  "set": "github",
+  "sha256": "9003435834df6ca6a0b6a030df08cc8144b5f713b3f7c392cc96e0ea3db8fd1f",
+  "source": "https://github.com/johnnynunez/DataScienceUB/blob/d22b21652f39617d9ae6a49871d8486bc9f6ac68/VIS/Book1_1 copia.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-069.twb",
+  "id": "github-069",
+  "licence": "MIT",
+  "licence_file": "licences/keshav-khandelwal__covid19-vaccination-dashboard.txt",
+  "set": "github",
+  "sha256": "26d0eed3c52ce63d46bc1149848fa159e8091b2132012cfe60d76a9d4f9a61aa",
+  "source": "https://github.com/keshav-khandelwal/covid19-vaccination-dashboard/blob/e460d62a0b3f3c078f7ec0cc078f877f8608ef47/project .twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-070.twb",
+  "id": "github-070",
+  "licence": "MIT",
+  "licence_file": "licences/kritika-srivastava__The-Sparks-Foundation-Tasks.txt",
+  "set": "github",
+  "sha256": "64003b362adf6a28c59c7b8366c183b725f2c168e8e5fc58dd6fd51cf278dca4",
+  "source": "https://github.com/kritika-srivastava/The-Sparks-Foundation-Tasks/blob/0cd366ee43906198685fd7783e3b8da8341df36e/Task-6_Covid19.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-071.twb",
+  "id": "github-071",
+  "licence": "MIT",
+  "licence_file": "licences/lara-rium__stat-112-project.txt",
+  "set": "github",
+  "sha256": "0961730dee5613792bfd52cced67dbf4de66fbd766b2e32969c0ca007ec906c2",
+  "source": "https://github.com/lara-rium/stat-112-project/blob/b1218c38469b3fd51a0c15a8c04ce07cf42f868c/Book.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-072.twb",
+  "id": "github-072",
+  "licence": "MIT",
+  "licence_file": "licences/lopeselio__COVID-19-dashboard-Tableau.txt",
+  "set": "github",
+  "sha256": "fb7ad1c871e8e58b85673b1093f63b30ec7d1a2cfa82d58de50de07a20a6a9a3",
+  "source": "https://github.com/lopeselio/COVID-19-dashboard-Tableau/blob/e1efe01568813b7722623bd014481384692f8213/trump.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-073.twb",
+  "id": "github-073",
+  "licence": "MIT",
+  "licence_file": "licences/markledwich2__Recfluence.txt",
+  "set": "github",
+  "sha256": "a4bb29012603646c43048fe8159caec81dc9d2f24989d996ed3acd89b41a9f0a",
+  "source": "https://github.com/markledwich2/Recfluence/blob/d64c2790ebba8389a017b63fcdd139eba2a7a07b/Analysis/Public.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-074.twb",
+  "id": "github-074",
+  "licence": "MIT",
+  "licence_file": "licences/methmal1997__Cluster-new.txt",
+  "set": "github",
+  "sha256": "924f869d30728055b05d87ad9cda3f573c595fd08ba0dc8bf9e6a9f58ce4ae40",
+  "source": "https://github.com/methmal1997/Cluster-new/blob/e685fb7e9e4e3669b9ba11cbd123080b39d69500/Book1.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-075.twb",
+  "id": "github-075",
+  "licence": "MIT",
+  "licence_file": "licences/mukul-bhele__vehicletelematics.txt",
+  "set": "github",
+  "sha256": "8084521866cd78fbb7b3324925a3cb3092826a3b585908825c0704488e55ef32",
+  "source": "https://github.com/mukul-bhele/vehicletelematics/blob/508333cf545f531e9a0dbdcf561f50114bd8ef16/Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-076.twb",
+  "id": "github-076",
+  "licence": "MIT",
+  "licence_file": "licences/oarisur__tableau-projects.txt",
+  "set": "github",
+  "sha256": "588f51eb6a8fc972d97b724885029b9d23348d85eda1e65cc09197c7091e8ca6",
+  "source": "https://github.com/oarisur/tableau-projects/blob/8e42d87b8279455e0bfc8e94650fa5d1ac0953a1/Sales_Analysis/Sales Analysis.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-077.twb",
+  "id": "github-077",
+  "licence": "MIT",
+  "licence_file": "licences/prabhakarmishra757__sales_tableau.txt",
+  "set": "github",
+  "sha256": "ba2bac90b07212eab78f1c935087b1ac29661c3495aea93e69ad25dbbbda433e",
+  "source": "https://github.com/prabhakarmishra757/sales_tableau/blob/2a8c478f5ffcb7254fb6da5895777957dd7eaa9b/Project.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-078.twb",
+  "id": "github-078",
+  "licence": "MIT",
+  "licence_file": "licences/reshma-merin__CNC-machine.txt",
+  "set": "github",
+  "sha256": "d996a4bd9e4cff10d385e4f197bf79c2fc31e3398e8dcb6a756fcd7ab41e8e6c",
+  "source": "https://github.com/reshma-merin/CNC-machine/blob/2647d6c1e85ec9141cf8dc99905ce34d183181c0/CNC_machine.3.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-079.twb",
+  "id": "github-079",
+  "licence": "MIT",
+  "licence_file": "licences/sauravhathi__lpu-cse.txt",
+  "set": "github",
+  "sha256": "c418e3cf8e89abb0a134f352e5a3215908f79c1b537433e967217b4a0473dc18",
+  "source": "https://github.com/sauravhathi/lpu-cse/blob/37a0183af3741d9755eb06f4367eff232e26206b/Subjects/INT233 - DATA VISUALIZATION/Filters.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-080.twb",
+  "id": "github-080",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/shivam1750__FIFA-19-Analysis.txt",
+  "set": "github",
+  "sha256": "6dd9f111204a10f2257a587e3ca1e8db989f210306470ed313ce737b622cd2e7",
+  "source": "https://github.com/shivam1750/FIFA-19-Analysis/blob/1f57222e126cf73994b74f3ae26b14541822928f/FIFA_solution.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-081.twb",
+  "id": "github-081",
+  "licence": "MIT",
+  "licence_file": "licences/shreyamalogi__Predictive-HR-Intelligence-Analytics.txt",
+  "set": "github",
+  "sha256": "2ff50de19de8aa28b5d2585d7763fbe7ba61b282b2559b0a6cbaa9f3778598ae",
+  "source": "https://github.com/shreyamalogi/Predictive-HR-Intelligence-Analytics/blob/8a1ed6e2056694b9adf93d03447dab1adac33cd0/hr.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-082.twb",
+  "id": "github-082",
+  "licence": "MIT",
+  "licence_file": "licences/shubhammandhare10__Fundamental-Stock-Analysis-and-Tableau-Visualization.txt",
+  "set": "github",
+  "sha256": "40c3cd04edaea33e25ea728d067a6bac42e490e403042793d53c390f12836615",
+  "source": "https://github.com/shubhammandhare10/Fundamental-Stock-Analysis-and-Tableau-Visualization/blob/f65adf192289b9b45dbec6a715d6f4be6ceb6944/Tableau Analysis/Analysis.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-083.twb",
+  "id": "github-083",
+  "licence": "MIT",
+  "licence_file": "licences/soham-parundekar__DataAnalyst-Portfolio.txt",
+  "set": "github",
+  "sha256": "2037abafb38da02dfd292f2a1d1a7255cddb2fa3b6d551ff730194bf2321f167",
+  "source": "https://github.com/soham-parundekar/DataAnalyst-Portfolio/blob/5c6626d19c16bb2404d06a02c8eddadc26e365c1/HRAnalytics-Tableau/hr_dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-084.twb",
+  "id": "github-084",
+  "licence": "MIT",
+  "licence_file": "licences/sonam-chuskit__Retail-Revenue-Dashboard.txt",
+  "set": "github",
+  "sha256": "a3d8196d10982cf93e2b47db448150623de2d052510b17199effc10b2f856897",
+  "source": "https://github.com/sonam-chuskit/Retail-Revenue-Dashboard/blob/96523e12858993b1edb3b39e5dd5a6d323d79b9e/Superstore_Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-085.twb",
+  "id": "github-085",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/suyash-2003__airbnb-dashboard.txt",
+  "set": "github",
+  "sha256": "2fcd28475f59a06df6ec69b6edaa4c0e90ef596cf50e1b8d24f4573abc605eb1",
+  "source": "https://github.com/suyash-2003/airbnb-dashboard/blob/92cf9cc828a434e3b0121ca328d81d4985556729/dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-086.twb",
+  "id": "github-086",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/swaroop-2007__BikeRidesAnalytics.txt",
+  "set": "github",
+  "sha256": "d435c6a47c261031045f1219a800267c828923377eacff30a0c30360adeccc51",
+  "source": "https://github.com/swaroop-2007/BikeRidesAnalytics/blob/76e7692e79504463b76556bf83bc2b2d1ba8320f/Bike Rides Dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-087.twb",
+  "id": "github-087",
+  "licence": "MIT",
+  "licence_file": "licences/syin3__cs224w-traffic.txt",
+  "set": "github",
+  "sha256": "5412e323a86ff57add5a150118c4a3b09618c3a2bb80c40c51671c2255385d6c",
+  "source": "https://github.com/syin3/cs224w-traffic/blob/284836b49404bfd38ae23b31f89f8e617548e286/figures/sensor map.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-088.twb",
+  "id": "github-088",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__connector-plugin-sdk.txt",
+  "set": "github",
+  "sha256": "7018bd00127ebfedf4df68f822651b48fc1632b5484fd7a9e9d1b6644060b3b2",
+  "source": "https://github.com/tableau/connector-plugin-sdk/blob/1f9571b2503c19e685b957da9b489d923c5fbb8a/tdvt/TDVT Results.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-089.twb",
+  "id": "github-089",
+  "licence": "Apache-2.0",
+  "licence_file": "licences/tableau__tableau-log-viewer.txt",
+  "set": "github",
+  "sha256": "9f452b7c8cc491d067749de43cde7a7745a7589bbde03dfd4385c791489fcbd7",
+  "source": "https://github.com/tableau/tableau-log-viewer/blob/0996ddb9e2ad7e8588d2d315783b03d2116901fb/resources/workbooks/QueryInfo.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-090.twb",
+  "id": "github-090",
+  "licence": "MIT",
+  "licence_file": "licences/tamistry30__Dubai-Emirates-Visual-Analytics.txt",
+  "set": "github",
+  "sha256": "440b1b0c47139ae784c8ac1c58ed1b4db8da0dd8dcccad880557b93b38ae4b88",
+  "source": "https://github.com/tamistry30/Dubai-Emirates-Visual-Analytics/blob/f3ca1467094060a36ddff5817c48eaabe568a6a7/DXB Emirates.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-091.twb",
+  "id": "github-091",
+  "licence": "MIT",
+  "licence_file": "licences/uniandes-data-wizards__laboratory-01.txt",
+  "set": "github",
+  "sha256": "fa0961e8a71395f2b00242226f8f852209908ebea73aad867f91128290547228",
+  "source": "https://github.com/uniandes-data-wizards/laboratory-01/blob/e7daaf526cb71009bc9559991dbf134c3bdc45da/dashboard.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-092.twb",
+  "id": "github-092",
+  "licence": "MIT",
+  "licence_file": "licences/vinzi0812__Advanced-Data-Visualisation-Lab.txt",
+  "set": "github",
+  "sha256": "bb73ebdadd964b18651cebf4428436cc8cd17659a03eee5a923f5bb21238ee6f",
+  "source": "https://github.com/vinzi0812/Advanced-Data-Visualisation-Lab/blob/19d923b9211f4eb9a0414c077824f24bbbf18bbb/Exp9/exp9.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-093.twb",
+  "id": "github-093",
+  "licence": "MIT",
+  "licence_file": "licences/vishnunair042004__-Global-Layoffs-Analysis-Automated-ETL-Pipeline-SQL-Python-Tableau-.txt",
+  "set": "github",
+  "sha256": "625f4aa55278ea9925630c5b15536a5facc9a8d3ba279a8765376d8435e4fca7",
+  "source": "https://github.com/vishnunair042004/-Global-Layoffs-Analysis-Automated-ETL-Pipeline-SQL-Python-Tableau-/blob/76dc5cce986f0b278f04f19900fa57167ca061cd/tableau/dashboard_layoffs.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-094.twb",
+  "id": "github-094",
+  "licence": "MIT",
+  "licence_file": "licences/wbea101__Periods-Worldwide.txt",
+  "set": "github",
+  "sha256": "99ddadd126c6af10917b0a9b6eb1c84ff0cafca066ee5abbe8d10ef864c7b0ef",
+  "source": "https://github.com/wbea101/Periods-Worldwide/blob/f212f5163adf9389f3369298ebf47418b1079c3e/Data_visuals.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-095.twb",
+  "id": "github-095",
+  "licence": "MIT",
+  "licence_file": "licences/xrigueira__calhealth.txt",
+  "set": "github",
+  "sha256": "b34a232dd79b726241f73bd886832b2242f27b01482340fac8250cadc039c639",
+  "source": "https://github.com/xrigueira/calhealth/blob/3795ac627bf2df6862f367a3632063d207a6076b/deaths_dash_2.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/github/github-096.twb",
+  "id": "github-096",
+  "licence": "MIT",
+  "licence_file": "licences/youming-qiu__BA888-Team3.txt",
+  "set": "github",
+  "sha256": "f766e08da0238129256848d801f2bd7c3d85a1610eaa72a74cba3ca856e72e25",
+  "source": "https://github.com/youming-qiu/BA888-Team3/blob/9983441fa10747c2345dfdb1cdf7331d750e63d5/tableau charts.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-001.twb",
+  "id": "tableau-001",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__connector-plugin-sdk.txt",
+  "set": "tableau",
+  "sha256": "7018bd00127ebfedf4df68f822651b48fc1632b5484fd7a9e9d1b6644060b3b2",
+  "source": "https://github.com/tableau/connector-plugin-sdk/blob/1f9571b2503c19e685b957da9b489d923c5fbb8a/tdvt/TDVT Results.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-002.twb",
+  "id": "tableau-002",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "22e5cd153ec0333d2e631b9e10d213bed60c7f8e923f9a028e6312391164b7b0",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/samples/preserve-namespaces/TABLEAU_10_TWB.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-003.twb",
+  "id": "tableau-003",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "69e5bbc501832d9f0d18049d5a93017e779219a307762d6eadcdeaea5bb0b124",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/samples/preserve-namespaces/filtering.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-004.twb",
+  "id": "tableau-004",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "cff746cad9c72e6f25285d9960e85e0543c9e482fc51587c30e8be118a924206",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/samples/replicate-workbook/sample-superstore.twb"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/tableau/tableau-005.twb",
+  "id": "tableau-005",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "8176d710fe7aa7c4bd6ef190b013441bff6783e4fd0a4cd0e070ea33decb7828",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/Cache.twbx"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-006.twb",
+  "id": "tableau-006",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "22e5cd153ec0333d2e631b9e10d213bed60c7f8e923f9a028e6312391164b7b0",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/TABLEAU_10_TWB.twb"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/tableau/tableau-007.twb",
+  "id": "tableau-007",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "c14a365869308780c828c255fc20ac283462c51c419b9fa6b83c968ce1766859",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/TABLEAU_10_TWBX.twbx"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-008.twb",
+  "id": "tableau-008",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "d07029114c311467a424b27a488bb9a5cd9331e0ba9ec7137e95851f6a761f84",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/TABLEAU_82_TWB.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-009.twb",
+  "id": "tableau-009",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "df9f77e70ce6b7d0d46c3d67b31dc1cb353669addd80bf67008e5ff04fe5ec2c",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/TABLEAU_93_TWB.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-010.twb",
+  "id": "tableau-010",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "0a72ceeda6e945bb6c09ba0093de899935fa4ba6afca8bd3752cf07d7f3bb080",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/datasource_test.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-011.twb",
+  "id": "tableau-011",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "79181216b670dd5864638e356fae42f05ca690dce17c3134014d765b52779a69",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/empty_workbook.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-012.twb",
+  "id": "tableau-012",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "c11bf454b91fca0114b4d57eb79c30fbfc374b4d447d3f7d5298afe6d748fd42",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/ephemeral_field.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-013.twb",
+  "id": "tableau-013",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "788baf87944a96038d9b7a3bcf275fa126cb2811b1022e548dbe6fc8cae7dfd3",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/filtering.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-014.twb",
+  "id": "tableau-014",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "1c985c5024dd17ce68e48d682a28ae15b71a3947adf51deccffbc84864151a9f",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/multiple_connections.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-015.twb",
+  "id": "tableau-015",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__document-api-python.txt",
+  "set": "tableau",
+  "sha256": "065df0b6852cbe5c7459b9a15693f52c10b301e49e4e196b71e5773ccb49888d",
+  "source": "https://github.com/tableau/document-api-python/blob/447357fc1ad21945b31c0ed20d69593c13cc7921/test/assets/shapes_test.twb"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-016.twb",
+  "id": "tableau-016",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__server-client-python.txt",
+  "set": "tableau",
+  "sha256": "2a493d9a28a1497a02007f6ac16ed5731c64bd37d9a6738e91aaeb347a5a347e",
+  "source": "https://github.com/tableau/server-client-python/blob/093100bc9640249d71fd688f4c09d295e6aae21c/test/assets/RESTAPISample.twb"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/tableau/tableau-017.twb",
+  "id": "tableau-017",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__server-client-python.txt",
+  "set": "tableau",
+  "sha256": "2a493d9a28a1497a02007f6ac16ed5731c64bd37d9a6738e91aaeb347a5a347e",
+  "source": "https://github.com/tableau/server-client-python/blob/093100bc9640249d71fd688f4c09d295e6aae21c/test/assets/SampleWB.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/tableau/tableau-018.twb",
+  "id": "tableau-018",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__server-client-python.txt",
+  "set": "tableau",
+  "sha256": "976092b5f8e25b7cfb431cebecc25d83cdf4fe37cca4cbe863ffc5910f8f7529",
+  "source": "https://github.com/tableau/server-client-python/blob/093100bc9640249d71fd688f4c09d295e6aae21c/test_e2e/assets/WorkbookWithExcelExtract.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/tableau/tableau-019.twb",
+  "id": "tableau-019",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__server-client-python.txt",
+  "set": "tableau",
+  "sha256": "de5fedc96f3be16e3ea574975fe4317a419fb1ece28a73ca2979c48ad7bb39e8",
+  "source": "https://github.com/tableau/server-client-python/blob/093100bc9640249d71fd688f4c09d295e6aae21c/test_e2e/assets/WorkbookWithoutExtract.twbx"
+ },
+ {
+  "copy": "unchanged",
+  "file": "workbooks/tableau/tableau-020.twb",
+  "id": "tableau-020",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__tabcmd.txt",
+  "set": "tableau",
+  "sha256": "25d278cd38203b8850b1cdef9e415e22e405d2335900a6fd29b694b56882610d",
+  "source": "https://github.com/tableau/tabcmd/blob/e01028d02e726b18625efc89f6f168a6254ec430/tests/assets/EmbeddedCredentials.twb"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/tableau/tableau-021.twb",
+  "id": "tableau-021",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__tabcmd.txt",
+  "set": "tableau",
+  "sha256": "f419330d578cc433a73a320904aeab6da3ea8a14e7fe337c0874d8ec43baef96",
+  "source": "https://github.com/tableau/tabcmd/blob/e01028d02e726b18625efc89f6f168a6254ec430/tests/assets/WorkbookWithExtract.twbx"
+ },
+ {
+  "copy": "the .twb inside the .twbx, without its data extract or images",
+  "file": "workbooks/tableau/tableau-022.twb",
+  "id": "tableau-022",
+  "licence": "MIT",
+  "licence_file": "licences/tableau__tabcmd.txt",
+  "set": "tableau",
+  "sha256": "de5fedc96f3be16e3ea574975fe4317a419fb1ece28a73ca2979c48ad7bb39e8",
+  "source": "https://github.com/tableau/tabcmd/blob/e01028d02e726b18625efc89f6f168a6254ec430/tests/assets/WorkbookWithoutExtract.twbx"
+ }
+]

@@ -1,0 +1,2688 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20242.24.0910.0334                               -->
+<workbook original-version='18.1' source-build='2024.2.3 (20242.24.0910.0334)' source-platform='win' version='18.1' xml:base='https://localhost' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <_.fcp.AccessibleZoneTabOrder.true...AccessibleZoneTabOrder />
+    <_.fcp.AnimationOnByDefault.true...AnimationOnByDefault />
+    <AutoCreateAndUpdateDSDPhoneLayouts />
+    <CustomReferenceLineTooltips />
+    <ISO8601DefaultCalendarPref />
+    <_.fcp.MarkAnimation.true...MarkAnimation />
+    <_.fcp.ObjectModelEncapsulateLegacy.true...ObjectModelEncapsulateLegacy />
+    <_.fcp.ObjectModelExtractV2.true...ObjectModelExtractV2 />
+    <_.fcp.ObjectModelTableType.true...ObjectModelTableType />
+    <_.fcp.PatternedLineMarks.true...PatternedLineMarks />
+    <_.fcp.SchemaViewerObjectModel.true...SchemaViewerObjectModel />
+    <SetMembershipControl />
+    <SheetIdentifierTracking />
+    <SortTagCleanup />
+    <_.fcp.VConnDownstreamExtractsWithWarnings.true...VConnDownstreamExtractsWithWarnings />
+    <WindowsPersistSimpleIdentifiers />
+    <WorksheetBackgroundTransparency />
+    <ZoneFriendlyName />
+  </document-format-change-manifest>
+  <repository-location derived-from='https://vizhub/workbooks/AguaembalsadaenEspaa?rev=2.0' id='AguaembalsadaenEspaa' path='/workbooks' revision='2.0' />
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <style>
+    <style-rule element='axis'>
+      <format attr='stroke-color' value='#0f5e9c' />
+    </style-rule>
+    <style-rule element='gridline'>
+      <format attr='line-visibility' value='off' />
+    </style-rule>
+    <style-rule element='all'>
+      <format attr='font-family' value='Tableau Light' />
+    </style-rule>
+    <_.fcp.MarkAnimation.true...style-rule element='animation'>
+      <format attr='animation-duration' value='1' />
+      <format attr='animation-on' value='ao-off' />
+    </_.fcp.MarkAnimation.true...style-rule>
+  </style>
+  <datasources>
+    <datasource caption='T_Datos Embalses 1988-2023 (BD-Embalses)' inline='true' name='federated.1fld4pp1eofmkz1cj7s281jijdce' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='BD-Embalses' name='msaccess.0ngx6lr0a05gy71g8dwr71fxn3ly'>
+            <connection authentication='no' class='msaccess' driver='' mdwpath='' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <_.fcp.ObjectModelEncapsulateLegacy.false...relation connection='msaccess.0ngx6lr0a05gy71g8dwr71fxn3ly' name='T_Datos Embalses 1988-2024' table='[T_Datos Embalses 1988-2024]' type='table' />
+        <_.fcp.ObjectModelEncapsulateLegacy.true...relation connection='msaccess.0ngx6lr0a05gy71g8dwr71fxn3ly' name='T_Datos Embalses 1988-2024' table='[T_Datos Embalses 1988-2024]' type='table' />
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>AGUA_ACTUAL</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[AGUA_ACTUAL]</local-name>
+            <parent-name>[T_Datos Embalses 1988-2024]</parent-name>
+            <remote-alias>AGUA_ACTUAL</remote-alias>
+            <ordinal>5</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>25</width>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LES_RES_S2_WO' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>AGUA_TOTAL</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[AGUA_TOTAL]</local-name>
+            <parent-name>[T_Datos Embalses 1988-2024]</parent-name>
+            <remote-alias>AGUA_TOTAL</remote-alias>
+            <ordinal>4</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>25</width>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LES_RES_S2_WO' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>AMBITO_NOMBRE</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[AMBITO_NOMBRE]</local-name>
+            <parent-name>[T_Datos Embalses 1988-2024]</parent-name>
+            <remote-alias>AMBITO_NOMBRE</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>50</width>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LES_RES_S2_WO' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>ELECTRICO_FLAG</remote-name>
+            <remote-type>131</remote-type>
+            <local-name>[ELECTRICO_FLAG]</local-name>
+            <parent-name>[T_Datos Embalses 1988-2024]</parent-name>
+            <remote-alias>ELECTRICO_FLAG</remote-alias>
+            <ordinal>6</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <precision>18</precision>
+            <scale>0</scale>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;NUMERIC&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>EMBALSE_NOMBRE</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[EMBALSE_NOMBRE]</local-name>
+            <parent-name>[T_Datos Embalses 1988-2024]</parent-name>
+            <remote-alias>EMBALSE_NOMBRE</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <width>50</width>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LES_RES_S2_WO' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>FECHA</remote-name>
+            <remote-type>7</remote-type>
+            <local-name>[FECHA]</local-name>
+            <parent-name>[T_Datos Embalses 1988-2024]</parent-name>
+            <remote-alias>FECHA</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>datetime</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;DATE&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Water Actual' datatype='string' hidden='true' name='[AGUA_ACTUAL]' role='dimension' type='nominal' />
+      <column caption='Total Water' datatype='string' hidden='true' name='[AGUA_TOTAL]' role='dimension' type='nominal' />
+      <column caption='Region Name' datatype='string' name='[AMBITO_NOMBRE]' role='dimension' type='nominal' />
+      <column caption='Water_Total' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Agua_Actual (copy)_1111263223748780033]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_TOTAL],&quot;,&quot;,&quot;.&quot;))' />
+      </column>
+      <column caption='Water_Actual' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Calculation_1111263223747035136]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_ACTUAL],&quot;,&quot;,&quot;.&quot;))' />
+      </column>
+      <column caption='Reservoir Water' datatype='real' default-format='p0.0%' name='[Calculation_1111263223748919298]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Calculation_1111263223747035136])/SUM([Agua_Actual (copy)_1111263223748780033])' />
+      </column>
+      <column caption='Week' datatype='date' datatype-customized='true' name='[Calculation_1111263223751471108]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='DATE(DATETRUNC(&quot;week&quot;,[FECHA]))' />
+      </column>
+      <column caption='Current Week' datatype='date' name='[Calculation_1111263223755952134]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='{max(iif([Ultima semana],[Calculation_1111263223751471108],null))}' />
+      </column>
+      <column caption='No Reservoir Water' datatype='real' name='[Calculation_2075315019217444866]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='1-[Calculation_1111263223748919298]' />
+      </column>
+      <column caption='Week #' datatype='integer' name='[Calculation_2075315019253723139]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='INT(DATEPART(&apos;week&apos;, [FECHA]))' />
+      </column>
+      <column caption='Electrico Flag' datatype='integer' hidden='true' name='[ELECTRICO_FLAG]' role='measure' type='quantitative' />
+      <column caption='Embalse Nombre' datatype='string' hidden='true' name='[EMBALSE_NOMBRE]' role='dimension' type='nominal' />
+      <column caption='Date' datatype='date' datatype-customized='true' name='[FECHA]' role='dimension' type='ordinal' />
+      <column caption='Max Date' datatype='boolean' name='[Max Semana (copy)_1111263223752265733]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[FECHA]={MAX([FECHA])}' />
+      </column>
+      <column caption='Week Last Year' datatype='date' name='[Semana actual (copy)_1111263223756095495]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='{max(iif([Ultima semana año anterior],[Calculation_1111263223751471108],null))}' />
+      </column>
+      <column caption='Last 10 years' datatype='boolean' name='[Ultimos 5 años (copy)_1111263223760842762]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[Ultima semana]&#13;&#10;or [Ultima semana año anterior]&#13;&#10;or [Ultima semana año anterior (copy)]&#13;&#10;or [Ultima semana 2 años anteriores (copy)]&#13;&#10;or [Ultima semana 3 años anteriores (copy)]&#13;&#10;or [Ultima semana 4 años anteriores (copy)]&#13;&#10;or [Ultima semana 5 años anteriores (copy)]&#13;&#10;or [Ultima semana 6 años antes (copy)]&#13;&#10;or [Ultima semana 7 años antes (copy)]&#13;&#10;or [Ultima semana 8 años antes (copy)]&#13;&#10;or [Ultima semana 9 años antes (copy)]' />
+      </column>
+      <_.fcp.ObjectModelTableType.true...column caption='T_Datos Embalses 1988-2023' datatype='table' hidden='true' name='[__tableau_internal_object_id__].[T_Datos Embalses 1988-2023_E5D695863A8A467592582C184D84C57E]' role='measure' type='quantitative' />
+      <_.fcp.ObjectModelTableType.true...column caption='T_Datos Embalses 1988-2024' datatype='table' name='[__tableau_internal_object_id__].[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]' role='measure' type='quantitative' />
+      <column-instance column='[Conjunto Año actual]' derivation='InOut' name='[io:Conjunto Año actual:nk]' pivot='key' type='nominal' />
+      <column-instance column='[Agua_Actual (copy)_1111263223748780033]' derivation='Sum' name='[sum:Agua_Actual (copy)_1111263223748780033:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Calculation_1111263223747035136]' derivation='Sum' name='[sum:Calculation_1111263223747035136:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Calculation_1111263223748919298]' derivation='User' name='[usr:Calculation_1111263223748919298:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Calculation_2075315019217444866]' derivation='User' name='[usr:Calculation_2075315019217444866:qk]' pivot='key' type='quantitative' />
+      <group caption='Action (Ambito Nombre)' hidden='true' name='[Action (Ambito Nombre)]' name-style='unqualified' user:auto-column='sheet_link'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[AMBITO_NOMBRE]' />
+        </groupfilter>
+      </group>
+      <group caption='Action (Ambito Nombre,Semana actual)' hidden='true' name='[Action (Ambito Nombre,Semana actual)]' name-style='unqualified' user:auto-column='sheet_link'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[AMBITO_NOMBRE]' />
+          <groupfilter function='level-members' level='[Calculation_1111263223755952134]' />
+        </groupfilter>
+      </group>
+      <group caption='Current Year Set' name='[Conjunto Año actual]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='YEAR([FECHA])={MAX(YEAR([FECHA]))}' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[FECHA]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Date Set' hidden='true' name='[Fecha Set]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='YEAR({MAX([FECHA])})-YEAR([FECHA])&lt;=10' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[FECHA]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 3 years before' name='[Ultima semana 2 años anteriores (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-3,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 4 years before' name='[Ultima semana 3 años anteriores (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-4,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 5 years before' name='[Ultima semana 4 años anteriores (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-5,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 6 years before' name='[Ultima semana 5 años anteriores (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-6,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 7 years before' name='[Ultima semana 6 años antes (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-7,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 8 years before' name='[Ultima semana 7 años antes (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-8,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 9 years before' name='[Ultima semana 8 años antes (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-9,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 10 years before' name='[Ultima semana 9 años antes (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-10,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week 2 years before' name='[Ultima semana año anterior (copy)]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-2,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last week previous year' name='[Ultima semana año anterior]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]=&#13;&#10;DATETRUNC(&quot;week&quot;,&#13;&#10;DATEADD(&quot;year&quot;,-1,{MAX([FECHA])}))' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <group caption='Last Week' name='[Ultima semana]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter expression='[Calculation_1111263223751471108]={MAX([Calculation_1111263223751471108])}' function='filter' user:ui-marker='filter-by'>
+          <groupfilter function='level-members' level='[Calculation_1111263223751471108]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+        </groupfilter>
+      </group>
+      <_.fcp.SchemaViewerObjectModel.false...folder name='Date Sets' role='groups'>
+        <folder-item name='[Conjunto Año actual]' type='field' />
+        <folder-item name='[Ultima semana 2 años anteriores (copy)]' type='field' />
+        <folder-item name='[Ultima semana 3 años anteriores (copy)]' type='field' />
+        <folder-item name='[Ultima semana 4 años anteriores (copy)]' type='field' />
+        <folder-item name='[Ultima semana 5 años anteriores (copy)]' type='field' />
+        <folder-item name='[Ultima semana 6 años antes (copy)]' type='field' />
+        <folder-item name='[Ultima semana 7 años antes (copy)]' type='field' />
+        <folder-item name='[Ultima semana 8 años antes (copy)]' type='field' />
+        <folder-item name='[Ultima semana 9 años antes (copy)]' type='field' />
+        <folder-item name='[Ultima semana año anterior (copy)]' type='field' />
+        <folder-item name='[Ultima semana año anterior]' type='field' />
+        <folder-item name='[Ultima semana]' type='field' />
+      </_.fcp.SchemaViewerObjectModel.false...folder>
+      <_.fcp.SchemaViewerObjectModel.true...folders-common>
+        <folder name='Date Sets'>
+          <folder-item name='[Conjunto Año actual]' type='field' />
+          <folder-item name='[Ultima semana 2 años anteriores (copy)]' type='field' />
+          <folder-item name='[Ultima semana 3 años anteriores (copy)]' type='field' />
+          <folder-item name='[Ultima semana 4 años anteriores (copy)]' type='field' />
+          <folder-item name='[Ultima semana 5 años anteriores (copy)]' type='field' />
+          <folder-item name='[Ultima semana 6 años antes (copy)]' type='field' />
+          <folder-item name='[Ultima semana 7 años antes (copy)]' type='field' />
+          <folder-item name='[Ultima semana 8 años antes (copy)]' type='field' />
+          <folder-item name='[Ultima semana 9 años antes (copy)]' type='field' />
+          <folder-item name='[Ultima semana año anterior (copy)]' type='field' />
+          <folder-item name='[Ultima semana año anterior]' type='field' />
+          <folder-item name='[Ultima semana]' type='field' />
+        </folder>
+      </_.fcp.SchemaViewerObjectModel.true...folders-common>
+      <extract _.fcp.ObjectModelExtractV2.true...object-id='' _.fcp.VConnDownstreamExtractsWithWarnings.true...user-specific='false' count='-1' enabled='true' units='records'>
+        <connection access_mode='readonly' author-locale='en_US' class='hyper' dbname='Data/TableauTemp/#TableauTemp_1ykm5qu1voy2v311g3lxz1vsbotf.hyper' default-settings='hyper' schema='Extract' sslmode='' tablename='Extract' update-time='05/18/2024 06:24:16 PM' username=''>
+          <_.fcp.ObjectModelEncapsulateLegacy.false...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <_.fcp.ObjectModelEncapsulateLegacy.true...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>AMBITO_NOMBRE</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[AMBITO_NOMBRE]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>AMBITO_NOMBRE</remote-alias>
+              <ordinal>0</ordinal>
+              <family>T_Datos Embalses 1988-2024</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>16</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LES_RES' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>FECHA</remote-name>
+              <remote-type>135</remote-type>
+              <local-name>[FECHA]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>FECHA</remote-alias>
+              <ordinal>1</ordinal>
+              <family>T_Datos Embalses 1988-2024</family>
+              <local-type>datetime</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>8514</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>AGUA_TOTAL</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[AGUA_TOTAL]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>AGUA_TOTAL</remote-alias>
+              <ordinal>2</ordinal>
+              <family>T_Datos Embalses 1988-2024</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>473</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LES_RES' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>AGUA_ACTUAL</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[AGUA_ACTUAL]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>AGUA_ACTUAL</remote-alias>
+              <ordinal>3</ordinal>
+              <family>T_Datos Embalses 1988-2024</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3033</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LES_RES' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout _.fcp.SchemaViewerObjectModel.false...dim-percentage='0.5' _.fcp.SchemaViewerObjectModel.false...measure-percentage='0.4' dim-ordering='alphabetic' measure-ordering='alphabetic' show-hidden-fields='true' show-structure='false' />
+      <style>
+        <style-rule element='mark'>
+          <encoding attr='color' field='[:Measure Names]' type='palette'>
+            <map to='#0f5e9c'>
+              <bucket>&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[sum:Calculation_1111263223762632716:qk]&quot;</bucket>
+            </map>
+            <map to='#59a14f'>
+              <bucket>&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[sum:Agua_Actual (copy)_1111263223748780033:qk]&quot;</bucket>
+            </map>
+            <map to='#76b7b2'>
+              <bucket>&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[sum:Calculation_1111263223747035136:qk]&quot;</bucket>
+            </map>
+            <map to='#e15759'>
+              <bucket>&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[sum:Año anterior (copy)_1111263223764172814:qk]&quot;</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[sum:Año actual (copy)_1111263223763132429:qk]&quot;</bucket>
+            </map>
+            <map to='#ffffff'>
+              <bucket>&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_2075315019217444866:qk]&quot;</bucket>
+            </map>
+          </encoding>
+          <encoding attr='color' field='[io:Conjunto Año actual:nk]' type='palette'>
+            <map to='#0f5e9c'>
+              <bucket>true</bucket>
+            </map>
+            <map to='#d6d6d6'>
+              <bucket>false</bucket>
+            </map>
+          </encoding>
+        </style-rule>
+      </style>
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;USA&quot;' />
+      </semantic-values>
+      <date-options start-of-week='monday' />
+      <_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+        <objects>
+          <object caption='T_Datos Embalses 1988-2024' id='T_Datos Embalses 1988-2024_55A915CE9DE44F0EB8F0E3D9E5D3D8BA'>
+            <properties context=''>
+              <relation connection='msaccess.0ngx6lr0a05gy71g8dwr71fxn3ly' name='T_Datos Embalses 1988-2024' table='[T_Datos Embalses 1988-2024]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Extract' table='[Extract].[Extract]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+      <default-calendar-type>ISO8601</default-calendar-type>
+    </datasource>
+  </datasources>
+  <actions>
+    <action caption='Filter 1 (generated)' name='[Action2_88769254A20D49FB9BA883B7F86D7E2A]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Water reservoirs in Spain' type='sheet' worksheet='Water reservoirs by hydrological area' />
+      <command command='tsc:tsl-filter'>
+        <param name='special-fields' value='all' />
+        <param name='target' value='Water reservoirs in Spain' />
+      </command>
+    </action>
+  </actions>
+  <worksheets>
+    <worksheet name='Data update date'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='T_Datos Embalses 1988-2023 (BD-Embalses)' name='federated.1fld4pp1eofmkz1cj7s281jijdce' />
+          </datasources>
+          <datasource-dependencies datasource='federated.1fld4pp1eofmkz1cj7s281jijdce'>
+            <column caption='Region Name' datatype='string' name='[AMBITO_NOMBRE]' role='dimension' type='nominal' />
+            <column caption='Week' datatype='date' datatype-customized='true' name='[Calculation_1111263223751471108]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='DATE(DATETRUNC(&quot;week&quot;,[FECHA]))' />
+            </column>
+            <column caption='Current Week' datatype='date' name='[Calculation_1111263223755952134]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='{max(iif([Ultima semana],[Calculation_1111263223751471108],null))}' />
+            </column>
+            <column caption='Date' datatype='date' datatype-customized='true' name='[FECHA]' role='dimension' type='ordinal' />
+            <column caption='Max Date' datatype='boolean' name='[Max Semana (copy)_1111263223752265733]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='[FECHA]={MAX([FECHA])}' />
+            </column>
+            <column-instance column='[FECHA]' derivation='None' name='[none:FECHA:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Max Semana (copy)_1111263223752265733]' derivation='None' name='[none:Max Semana (copy)_1111263223752265733:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]'>
+            <groupfilter function='crossjoin' user:ui-action-filter='[Action2_88769254A20D49FB9BA883B7F86D7E2A]' user:ui-enumeration='all' user:ui-marker='enumerate'>
+              <groupfilter function='level-members' level='[AMBITO_NOMBRE]' />
+              <groupfilter function='level-members' level='[Calculation_1111263223755952134]' />
+            </groupfilter>
+          </filter>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]'>
+            <groupfilter function='member' level='[none:Max Semana (copy)_1111263223752265733:nk]' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]</column>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='cell'>
+            <format attr='height' value='19' />
+          </style-rule>
+          <style-rule element='table'>
+            <format attr='background-color' value='#00000000' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane id='5' selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <text column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]' />
+            </encodings>
+            <customized-tooltip show-buttons='false'>
+              <formatted-text />
+            </customized-tooltip>
+            <customized-label>
+              <formatted-text>
+                <run fontalignment='0' fontcolor='#0f5e9c'>Last update: </run>
+                <run fontalignment='0' fontcolor='#0f5e9c'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]>]]></run>
+              </formatted-text>
+            </customized-label>
+            <style>
+              <style-rule element='cell'>
+                <format attr='text-align' value='center' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-labels-mode' value='line-ends' />
+                <format attr='mark-labels-line-first' value='false' />
+                <format attr='mark-labels-show' value='true' />
+              </style-rule>
+              <style-rule element='pane'>
+                <format attr='minheight' value='-1' />
+                <format attr='maxheight' value='-1' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+        <tooltip-style tooltip-mode='none' />
+      </table>
+      <simple-id uuid='{9ABFDE82-2166-461F-9C19-34785AE20AD2}' />
+    </worksheet>
+    <worksheet name='Status Water Reservoirs'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run fontcolor='#555555' fontsize='12'>Status of </run>
+            <run bold='true' fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='12'>water reservoirs</run>
+            <run>Æ&#10;</run>
+            <run fontcolor='#555555' fontsize='8'><![CDATA[As <[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]>]]></run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='T_Datos Embalses 1988-2023 (BD-Embalses)' name='federated.1fld4pp1eofmkz1cj7s281jijdce' />
+          </datasources>
+          <datasource-dependencies datasource='federated.1fld4pp1eofmkz1cj7s281jijdce'>
+            <column caption='Water Actual' datatype='string' hidden='true' name='[AGUA_ACTUAL]' role='dimension' type='nominal' />
+            <column caption='Total Water' datatype='string' hidden='true' name='[AGUA_TOTAL]' role='dimension' type='nominal' />
+            <column caption='Region Name' datatype='string' name='[AMBITO_NOMBRE]' role='dimension' type='nominal' />
+            <column caption='Water_Total' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Agua_Actual (copy)_1111263223748780033]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_TOTAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Water_Actual' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Calculation_1111263223747035136]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_ACTUAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Reservoir Water' datatype='real' default-format='p0.0%' name='[Calculation_1111263223748919298]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Calculation_1111263223747035136])/SUM([Agua_Actual (copy)_1111263223748780033])' />
+            </column>
+            <column caption='Week' datatype='date' datatype-customized='true' name='[Calculation_1111263223751471108]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='DATE(DATETRUNC(&quot;week&quot;,[FECHA]))' />
+            </column>
+            <column caption='Current Week' datatype='date' name='[Calculation_1111263223755952134]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='{max(iif([Ultima semana],[Calculation_1111263223751471108],null))}' />
+            </column>
+            <column caption='0' datatype='integer' name='[Calculation_2075315019217416193]' role='measure' type='quantitative' user:unnamed='KPI Agua Embalsada vs año anterior (6)'>
+              <calculation class='tableau' formula='0' />
+            </column>
+            <column caption='No Reservoir Water' datatype='real' name='[Calculation_2075315019217444866]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='1-[Calculation_1111263223748919298]' />
+            </column>
+            <column caption='Date' datatype='date' datatype-customized='true' name='[FECHA]' role='dimension' type='ordinal' />
+            <column caption='Max Date' datatype='boolean' name='[Max Semana (copy)_1111263223752265733]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='[FECHA]={MAX([FECHA])}' />
+            </column>
+            <column-instance column='[Calculation_2075315019217416193]' derivation='Avg' name='[avg:Calculation_2075315019217416193:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Ultima semana]' derivation='InOut' name='[io:Ultima semana:nk]' pivot='key' type='nominal' />
+            <column-instance column='[FECHA]' derivation='None' name='[none:FECHA:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Max Semana (copy)_1111263223752265733]' derivation='None' name='[none:Max Semana (copy)_1111263223752265733:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_1111263223748919298]' derivation='User' name='[usr:Calculation_1111263223748919298:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_2075315019217444866]' derivation='User' name='[usr:Calculation_2075315019217444866:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]'>
+            <groupfilter function='union' user:op='manual'>
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]&quot;' />
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_2075315019217444866:qk]&quot;' />
+            </groupfilter>
+          </filter>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre)]'>
+            <groupfilter function='level-members' level='[AMBITO_NOMBRE]' user:ui-action-filter='[Action2_88769254A20D49FB9BA883B7F86D7E2A]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]'>
+            <groupfilter function='crossjoin' user:ui-action-filter='[Action2_88769254A20D49FB9BA883B7F86D7E2A]' user:ui-enumeration='all' user:ui-marker='enumerate'>
+              <groupfilter function='level-members' level='[AMBITO_NOMBRE]' />
+              <groupfilter function='level-members' level='[Calculation_1111263223755952134]' />
+            </groupfilter>
+          </filter>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]'>
+            <groupfilter function='member' level='[none:Max Semana (copy)_1111263223752265733:nk]' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]</column>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre)]</column>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]</column>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]' field-type='quantitative' fold='true' scope='rows' synchronized='true' type='space' />
+            <format attr='display' class='1' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]' scope='rows' value='false' />
+            <format attr='display' class='0' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]' scope='rows' value='false' />
+            <format attr='tick-color' value='#00000000' />
+          </style-rule>
+          <style-rule element='header'>
+            <format attr='border-width' data-class='total' value='0' />
+            <format attr='border-style' data-class='total' value='none' />
+            <format attr='border-width' data-class='subtotal' value='0' />
+            <format attr='border-style' data-class='subtotal' value='none' />
+          </style-rule>
+          <style-rule element='label'>
+            <format attr='display' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Ultima semana:nk]' value='false' />
+          </style-rule>
+          <style-rule element='pane'>
+            <format attr='border-width' data-class='total' value='0' />
+            <format attr='border-style' data-class='total' value='none' />
+            <format attr='border-width' data-class='subtotal' value='0' />
+            <format attr='border-style' data-class='subtotal' value='none' />
+          </style-rule>
+          <style-rule element='dropline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <style-rule element='refline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <style-rule element='gridline'>
+            <format attr='stroke-size' scope='rows' value='0' />
+          </style-rule>
+          <style-rule element='zeroline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <style-rule element='table-div'>
+            <format attr='stroke-size' scope='rows' value='0' />
+            <format attr='line-visibility' scope='rows' value='off' />
+            <format attr='stroke-size' scope='cols' value='0' />
+            <format attr='line-visibility' scope='cols' value='off' />
+          </style-rule>
+          <_.fcp.MarkAnimation.true...style-rule element='animation'>
+            <format attr='animation-on' value='ao-on' />
+            <format attr='animation-duration' value='1' />
+          </_.fcp.MarkAnimation.true...style-rule>
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]' />
+              <text column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' />
+            </encodings>
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run fontcolor='#787878'>Avg. 0:&#9;</run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]>:	]]></run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[Multiple Values]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>Agua Embalsada:&#9;</run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='cell'>
+                <format attr='text-align' value='center' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-labels-show' value='true' />
+                <format attr='mark-labels-cull' value='true' />
+              </style-rule>
+            </style>
+          </pane>
+          <pane id='1' selection-relaxation-option='selection-relaxation-disallow' y-axis-name='[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <encodings>
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]' />
+              <text column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' />
+              <color column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]' />
+              <wedge-size column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Multiple Values]' />
+            </encodings>
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run fontcolor='#787878'>Avg. 0:&#9;</run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]>:	]]></run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[Multiple Values]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>Agua Embalsada:&#9;</run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='cell'>
+                <format attr='text-align' value='center' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-labels-cull' value='true' />
+                <format attr='size' value='1.7471270561218262' />
+                <format attr='mark-labels-show' value='false' />
+                <format attr='has-stroke' value='false' />
+              </style-rule>
+            </style>
+          </pane>
+          <pane id='2' selection-relaxation-option='selection-relaxation-disallow' y-axis-name='[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <encodings>
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]' />
+              <text column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' />
+            </encodings>
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run fontcolor='#787878'>Avg. 0:&#9;</run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]>:	]]></run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[Multiple Values]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>Agua Embalsada:&#9;</run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+              </formatted-text>
+            </customized-tooltip>
+            <customized-label>
+              <formatted-text>
+                <run fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='20'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+                <run>&#10;Water&#10;reservoirs</run>
+              </formatted-text>
+            </customized-label>
+            <style>
+              <style-rule element='cell'>
+                <format attr='text-align' value='center' />
+                <format attr='vertical-align' value='center' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-labels-cull' value='true' />
+                <format attr='size' value='1.5932043790817261' />
+                <format attr='mark-labels-show' value='true' />
+                <format attr='mark-color' value='#ffffff' />
+                <format attr='has-stroke' value='true' />
+                <format attr='stroke-color' value='#e6e6e6' />
+              </style-rule>
+              <style-rule element='trendline'>
+                <format attr='stroke-size' value='0' />
+                <format attr='line-visibility' value='off' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>([federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk] + [federated.1fld4pp1eofmkz1cj7s281jijdce].[avg:Calculation_2075315019217416193:qk])</rows>
+        <cols />
+        <tooltip-style tooltip-mode='none' />
+      </table>
+      <simple-id uuid='{11597C66-1E93-49E9-9D12-DC48505CF789}' />
+    </worksheet>
+    <worksheet name='Water Reservoirs this week last 10 years'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run fontcolor='#555555' fontsize='12'>Water reservoirs at the current week during the last 10 years</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='T_Datos Embalses 1988-2023 (BD-Embalses)' name='federated.1fld4pp1eofmkz1cj7s281jijdce' />
+          </datasources>
+          <datasource-dependencies datasource='federated.1fld4pp1eofmkz1cj7s281jijdce'>
+            <column caption='Water Actual' datatype='string' hidden='true' name='[AGUA_ACTUAL]' role='dimension' type='nominal' />
+            <column caption='Total Water' datatype='string' hidden='true' name='[AGUA_TOTAL]' role='dimension' type='nominal' />
+            <column caption='Region Name' datatype='string' name='[AMBITO_NOMBRE]' role='dimension' type='nominal' />
+            <column caption='Water_Total' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Agua_Actual (copy)_1111263223748780033]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_TOTAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Water_Actual' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Calculation_1111263223747035136]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_ACTUAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Reservoir Water' datatype='real' default-format='p0.0%' name='[Calculation_1111263223748919298]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Calculation_1111263223747035136])/SUM([Agua_Actual (copy)_1111263223748780033])' />
+            </column>
+            <column caption='Week' datatype='date' datatype-customized='true' name='[Calculation_1111263223751471108]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='DATE(DATETRUNC(&quot;week&quot;,[FECHA]))' />
+            </column>
+            <column caption='Current Week' datatype='date' name='[Calculation_1111263223755952134]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='{max(iif([Ultima semana],[Calculation_1111263223751471108],null))}' />
+            </column>
+            <column caption='Date' datatype='date' datatype-customized='true' name='[FECHA]' role='dimension' type='ordinal' />
+            <column caption='Week Last Year' datatype='date' name='[Semana actual (copy)_1111263223756095495]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='{max(iif([Ultima semana año anterior],[Calculation_1111263223751471108],null))}' />
+            </column>
+            <column caption='Last 10 years' datatype='boolean' name='[Ultimos 5 años (copy)_1111263223760842762]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='[Ultima semana]&#13;&#10;or [Ultima semana año anterior]&#13;&#10;or [Ultima semana año anterior (copy)]&#13;&#10;or [Ultima semana 2 años anteriores (copy)]&#13;&#10;or [Ultima semana 3 años anteriores (copy)]&#13;&#10;or [Ultima semana 4 años anteriores (copy)]&#13;&#10;or [Ultima semana 5 años anteriores (copy)]&#13;&#10;or [Ultima semana 6 años antes (copy)]&#13;&#10;or [Ultima semana 7 años antes (copy)]&#13;&#10;or [Ultima semana 8 años antes (copy)]&#13;&#10;or [Ultima semana 9 años antes (copy)]' />
+            </column>
+            <column-instance column='[Conjunto Año actual]' derivation='InOut' name='[io:Conjunto Año actual:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Ultima semana]' derivation='InOut' name='[io:Ultima semana:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_1111263223755952134]' derivation='None' name='[none:Calculation_1111263223755952134:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Semana actual (copy)_1111263223756095495]' derivation='None' name='[none:Semana actual (copy)_1111263223756095495:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Ultimos 5 años (copy)_1111263223760842762]' derivation='None' name='[none:Ultimos 5 años (copy)_1111263223760842762:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_1111263223748919298]' derivation='User' name='[usr:Calculation_1111263223748919298:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[FECHA]' derivation='Year' name='[yr:FECHA:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre)]'>
+            <groupfilter function='level-members' level='[AMBITO_NOMBRE]' user:ui-action-filter='[Action2_88769254A20D49FB9BA883B7F86D7E2A]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]'>
+            <groupfilter function='crossjoin' user:ui-action-filter='[Action2_88769254A20D49FB9BA883B7F86D7E2A]' user:ui-enumeration='all' user:ui-marker='enumerate'>
+              <groupfilter function='level-members' level='[AMBITO_NOMBRE]' />
+              <groupfilter function='level-members' level='[Calculation_1111263223755952134]' />
+            </groupfilter>
+          </filter>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Ultimos 5 años (copy)_1111263223760842762:nk]'>
+            <groupfilter function='member' level='[none:Ultimos 5 años (copy)_1111263223760842762:nk]' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Ultimos 5 años (copy)_1111263223760842762:nk]</column>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre)]</column>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <format attr='display' class='0' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' scope='rows' value='false' />
+            <format attr='stroke-size' scope='rows' value='0' />
+            <format attr='line-visibility' scope='rows' value='off' />
+          </style-rule>
+          <style-rule element='cell'>
+            <format attr='text-format' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' value='p0%' />
+          </style-rule>
+          <style-rule element='label'>
+            <format attr='display' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Ultima semana:nk]' value='false' />
+            <format attr='font-size' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]' value='6' />
+            <format attr='text-orientation' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]' value='0' />
+            <format attr='text-format' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' value='p0%' />
+          </style-rule>
+          <style-rule element='worksheet'>
+            <format attr='display-field-labels' scope='cols' value='false' />
+          </style-rule>
+          <style-rule element='refline'>
+            <format attr='fill-above' id='refline0' value='#00000000' />
+            <format attr='fill-below' id='refline0' value='#00000000' />
+            <format attr='font-size' id='refline0' value='7' />
+            <format attr='stroke-size' id='refline0' value='1' />
+            <format attr='line-visibility' id='refline0' value='on' />
+            <format attr='line-pattern-only' id='refline0' value='dotted' />
+            <format attr='text-align' id='refline0' value='center' />
+          </style-rule>
+          <style-rule element='gridline'>
+            <format attr='stroke-size' scope='rows' value='0' />
+          </style-rule>
+          <_.fcp.MarkAnimation.true...style-rule element='animation'>
+            <format attr='animation-on' value='ao-on' />
+            <format attr='animation-duration' value='0.5' />
+          </_.fcp.MarkAnimation.true...style-rule>
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <encodings>
+              <color column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Conjunto Año actual:nk]' />
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_1111263223755952134:ok]' />
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Semana actual (copy)_1111263223756095495:ok]' />
+            </encodings>
+            <reference-line axis-column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' enable-instant-analytics='true' formula='average' id='refline0' label='Average' label-type='custom' probability='95' scope='per-table' tooltip='Average = &lt;Value&gt;' tooltip-type='custom' value-column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' z-order='1' />
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run>A estas alturas del año </run>
+                <run bold='true' fontname='Tableau Bold'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]>]]></run>
+                <run> el volumen
+de agua embalsada era del </run>
+                <run fontname='Tableau Bold'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+                <run>.</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='cell'>
+                <format attr='text-align' value='center' />
+              </style-rule>
+              <style-rule element='datalabel'>
+                <format attr='color-mode' value='match' />
+                <format attr='font-weight' value='bold' />
+                <format attr='font-size' value='8' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-labels-range-min' value='true' />
+                <format attr='size' value='1' />
+                <format attr='mark-labels-mode' value='range' />
+                <format attr='mark-labels-show' value='true' />
+                <format attr='mark-labels-cull' value='true' />
+                <format attr='mark-color' value='#0f5e9c' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]</rows>
+        <cols>[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]</cols>
+      </table>
+      <simple-id uuid='{25F197BD-BD26-44E3-B654-B9A16B11950B}' />
+    </worksheet>
+    <worksheet name='Water reservoirs by hydrological area'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run fontcolor='#555555' fontsize='12'>Status of </run>
+            <run bold='true' fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='12'>water reservoirs</run>
+            <run fontcolor='#555555' fontsize='12'> in each </run>
+            <run fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='12'>hydrological area</run>
+            <run fontcolor='#555555' fontsize='12'> in Spain in </run>
+            <run bold='true' fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='12'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]>]]></run>
+            <run fontcolor='#555555' fontsize='12'>?</run>
+            <run>Æ&#10;</run>
+            <run fontcolor='#0f5e9c' fontsize='8'> ◎</run>
+            <run fontcolor='#555555' fontsize='8'> Click on an hydrological area to filter the data.</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='T_Datos Embalses 1988-2023 (BD-Embalses)' name='federated.1fld4pp1eofmkz1cj7s281jijdce' />
+          </datasources>
+          <datasource-dependencies datasource='federated.1fld4pp1eofmkz1cj7s281jijdce'>
+            <column caption='Water Actual' datatype='string' hidden='true' name='[AGUA_ACTUAL]' role='dimension' type='nominal' />
+            <column caption='Total Water' datatype='string' hidden='true' name='[AGUA_TOTAL]' role='dimension' type='nominal' />
+            <column caption='Region Name' datatype='string' name='[AMBITO_NOMBRE]' role='dimension' type='nominal' />
+            <column caption='Water_Total' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Agua_Actual (copy)_1111263223748780033]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_TOTAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Water_Actual' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Calculation_1111263223747035136]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_ACTUAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Reservoir Water' datatype='real' default-format='p0.0%' name='[Calculation_1111263223748919298]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Calculation_1111263223747035136])/SUM([Agua_Actual (copy)_1111263223748780033])' />
+            </column>
+            <column caption='Date' datatype='date' datatype-customized='true' name='[FECHA]' role='dimension' type='ordinal' />
+            <column caption='Max Date' datatype='boolean' name='[Max Semana (copy)_1111263223752265733]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='[FECHA]={MAX([FECHA])}' />
+            </column>
+            <column-instance column='[AMBITO_NOMBRE]' derivation='None' name='[none:AMBITO_NOMBRE:nk]' pivot='key' type='nominal' />
+            <column-instance column='[FECHA]' derivation='None' name='[none:FECHA:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Max Semana (copy)_1111263223752265733]' derivation='None' name='[none:Max Semana (copy)_1111263223752265733:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_1111263223748919298]' derivation='User' name='[usr:Calculation_1111263223748919298:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <computed-sort column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]' direction='DESC' using='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' />
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]'>
+            <groupfilter function='member' level='[none:Max Semana (copy)_1111263223752265733:nk]' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <format attr='display' class='0' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' scope='cols' value='false' />
+            <format attr='tick-color' value='#00000000' />
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+            <format attr='line-pattern-only' scope='cols' value='solid' />
+            <format attr='stroke-size' scope='cols' value='0' />
+            <format attr='line-visibility' scope='cols' value='off' />
+            <format attr='stroke-size' scope='rows' value='1' />
+            <format attr='line-visibility' scope='rows' value='on' />
+            <format attr='line-pattern-only' scope='rows' value='solid' />
+          </style-rule>
+          <style-rule element='header'>
+            <format attr='width' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]' value='180' />
+          </style-rule>
+          <style-rule element='label'>
+            <format attr='display' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]' value='false' />
+            <format attr='font-size' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]' value='8' />
+            <format attr='color' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]' value='#0f5e9c' />
+          </style-rule>
+          <style-rule element='worksheet'>
+            <format attr='display-field-labels' scope='rows' value='false' />
+          </style-rule>
+          <style-rule element='dropline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <style-rule element='refline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+            <format attr='fill-above' id='refline0' value='#00000000' />
+            <format attr='fill-below' id='refline0' value='#00000000' />
+            <format attr='line-pattern-only' id='refline0' value='solid' />
+            <format attr='stroke-size' id='refline0' value='0' />
+            <format attr='line-visibility' id='refline0' value='off' />
+            <format attr='background-color' id='refline0' value='#ffffff00' />
+            <format attr='text-align' id='refline0' value='right' />
+            <format attr='vertical-align' id='refline0' value='center' />
+            <format attr='color' id='refline0' value='#0f5e9c' />
+            <format attr='font-size' id='refline0' value='8' />
+          </style-rule>
+          <style-rule element='gridline'>
+            <format attr='stroke-size' scope='cols' value='0' />
+          </style-rule>
+          <style-rule element='zeroline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <_.fcp.MarkAnimation.true...style-rule element='animation'>
+            <format attr='animation-duration' value='2' />
+          </_.fcp.MarkAnimation.true...style-rule>
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <encodings>
+              <text column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]' />
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]' />
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' />
+            </encodings>
+            <reference-line axis-column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' enable-instant-analytics='true' formula='sum' id='refline0' label='  &lt;Value&gt;' label-type='custom' scope='per-cell' tooltip-type='none' value-column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' z-order='1' />
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run bold='true' fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='14'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]>]]></run>
+                <run>Æ&#10;</run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]> ]]></run>
+                <run fontcolor='#787878'>de agua embalsada a </run>
+                <run bold='true'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]>]]></run>
+              </formatted-text>
+            </customized-tooltip>
+            <customized-label>
+              <formatted-text>
+                <run fontname='Tableau Bold' fontsize='9'>&lt;</run>
+                <run fontname='Tableau Bold' fontsize='9'>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]</run>
+                <run fontname='Tableau Bold' fontsize='9'>&gt;</run>
+              </formatted-text>
+            </customized-label>
+            <style>
+              <style-rule element='cell'>
+                <format attr='text-align' value='left' />
+              </style-rule>
+              <style-rule element='datalabel'>
+                <format attr='color-mode' value='user' />
+                <format attr='font-size' value='8' />
+                <format attr='color' value='#ffffff' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-labels-show' value='true' />
+                <format attr='mark-labels-cull' value='true' />
+                <format attr='size' value='1.3073480129241943' />
+                <format attr='mark-color' value='#0f5e9c' />
+              </style-rule>
+              <style-rule element='trendline'>
+                <format attr='stroke-size' value='0' />
+                <format attr='line-visibility' value='off' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]</rows>
+        <cols>[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]</cols>
+      </table>
+      <simple-id uuid='{9BCCEF58-3166-46DA-8954-29CA16CD09A6}' />
+    </worksheet>
+    <worksheet name='Weekly trend'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run fontcolor='#555555' fontsize='12'>Weekly evolution of water reservoirs</run>
+            <run>Æ&#10;</run>
+            <run fontcolor='#0f5e9c' fontsize='8'>Latest year</run>
+            <run fontcolor='#555555' fontsize='8'> | Other years | </run>
+            <run fontcolor='#e15759' fontsize='8'>Average since 1988</run>
+          </formatted-text>
+        </title>
+        <caption>
+          <formatted-text>
+            <run fontalignment='1' fontcolor='#0f5e9c' fontsize='7'>Agua embalsada en el año actual</run>
+            <run fontalignment='1' fontsize='7'> | Agua embalsada el resto de años | </run>
+            <run fontalignment='1' fontcolor='#e15759' fontsize='7'>Media de toda la serie</run>
+          </formatted-text>
+        </caption>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='T_Datos Embalses 1988-2023 (BD-Embalses)' name='federated.1fld4pp1eofmkz1cj7s281jijdce' />
+          </datasources>
+          <datasource-dependencies datasource='federated.1fld4pp1eofmkz1cj7s281jijdce'>
+            <column caption='Water Actual' datatype='string' hidden='true' name='[AGUA_ACTUAL]' role='dimension' type='nominal' />
+            <column caption='Total Water' datatype='string' hidden='true' name='[AGUA_TOTAL]' role='dimension' type='nominal' />
+            <column caption='Region Name' datatype='string' name='[AMBITO_NOMBRE]' role='dimension' type='nominal' />
+            <column caption='Water_Total' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Agua_Actual (copy)_1111263223748780033]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_TOTAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Water_Actual' datatype='real' default-format='n#,##0&quot; hm3&quot;;-#,##0&quot; hm3&quot;' name='[Calculation_1111263223747035136]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='FLOAT(REPLACE([AGUA_ACTUAL],&quot;,&quot;,&quot;.&quot;))' />
+            </column>
+            <column caption='Reservoir Water' datatype='real' default-format='p0.0%' name='[Calculation_1111263223748919298]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Calculation_1111263223747035136])/SUM([Agua_Actual (copy)_1111263223748780033])' />
+            </column>
+            <column caption='Week' datatype='date' datatype-customized='true' name='[Calculation_1111263223751471108]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='DATE(DATETRUNC(&quot;week&quot;,[FECHA]))' />
+            </column>
+            <column caption='Current Week' datatype='date' name='[Calculation_1111263223755952134]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='{max(iif([Ultima semana],[Calculation_1111263223751471108],null))}' />
+            </column>
+            <column caption='Week #' datatype='integer' name='[Calculation_2075315019253723139]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='INT(DATEPART(&apos;week&apos;, [FECHA]))' />
+            </column>
+            <column caption='Date' datatype='date' datatype-customized='true' name='[FECHA]' role='dimension' type='ordinal' />
+            <column-instance column='[Conjunto Año actual]' derivation='InOut' name='[io:Conjunto Año actual:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_2075315019253723139]' derivation='None' name='[none:Calculation_2075315019253723139:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_1111263223748919298]' derivation='User' name='[usr:Calculation_1111263223748919298:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[FECHA]' derivation='Week' name='[wk:FECHA:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[FECHA]' derivation='Week' name='[wk:FECHA:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[FECHA]' derivation='Year' name='[yr:FECHA:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre)]'>
+            <groupfilter function='level-members' level='[AMBITO_NOMBRE]' user:ui-action-filter='[Action2_88769254A20D49FB9BA883B7F86D7E2A]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]'>
+            <groupfilter function='crossjoin' user:ui-action-filter='[Action2_88769254A20D49FB9BA883B7F86D7E2A]' user:ui-enumeration='all' user:ui-marker='enumerate'>
+              <groupfilter function='level-members' level='[AMBITO_NOMBRE]' />
+              <groupfilter function='level-members' level='[Calculation_1111263223755952134]' />
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre)]</column>
+            <column>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Action (Ambito Nombre,Semana actual)]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <format attr='title' class='0' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' scope='rows' value='' />
+            <encoding attr='space' class='0' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' field-type='quantitative' max='1.0' min='0.0' range-type='fixed' scope='rows' type='space' />
+            <encoding attr='space' class='1' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' field-type='quantitative' fold='true' scope='rows' synchronized='true' type='space' />
+            <format attr='display' class='1' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' scope='rows' value='false' />
+            <encoding attr='space' class='0' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]' field-type='quantitative' max='53' min='0' range-type='fixed' scope='cols' type='space' />
+            <format attr='width' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' value='32' />
+            <format attr='title' class='0' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]' scope='cols' value='' />
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+            <format attr='tick-color' value='#00000000' />
+            <format attr='stroke-size' scope='cols' value='1' />
+            <format attr='line-visibility' scope='cols' value='on' />
+            <format attr='line-pattern-only' scope='cols' value='solid' />
+            <format attr='stroke-size' scope='rows' value='1' />
+            <format attr='line-visibility' scope='rows' value='on' />
+            <format attr='line-pattern-only' scope='rows' value='solid' />
+            <format attr='height' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]' value='26' />
+          </style-rule>
+          <style-rule element='cell'>
+            <format attr='text-format' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[wk:FECHA:qk]' value='' />
+            <format attr='font-size' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]' value='8' />
+          </style-rule>
+          <style-rule element='header'>
+            <format attr='border-width' data-class='total' value='0' />
+            <format attr='border-style' data-class='total' value='none' />
+          </style-rule>
+          <style-rule element='label'>
+            <format attr='text-format' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' value='p0%' />
+            <format attr='text-orientation' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[wk:FECHA:ok]' value='0' />
+            <format attr='text-format' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[wk:FECHA:ok]' value='iw' />
+            <format attr='color' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[wk:FECHA:qk]' value='#0f5e9c' />
+            <format attr='color' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' value='#0f5e9c' />
+            <format attr='font-size' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' value='7' />
+            <format attr='font-size' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[wk:FECHA:qk]' value='7' />
+            <format attr='text-format' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[wk:FECHA:qk]' value='' />
+            <format attr='font-size' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]' value='8' />
+            <format attr='color' field='[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]' value='#0f5e9c' />
+          </style-rule>
+          <style-rule element='pane'>
+            <format attr='border-width' data-class='total' value='0' />
+            <format attr='border-style' data-class='total' value='none' />
+          </style-rule>
+          <style-rule element='table'>
+            <format attr='show-null-value-warning' value='false' />
+          </style-rule>
+          <style-rule element='worksheet'>
+            <format attr='display-field-labels' scope='cols' value='false' />
+          </style-rule>
+          <style-rule element='dropline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <style-rule element='refline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <style-rule element='gridline'>
+            <format attr='stroke-size' scope='rows' value='0' />
+          </style-rule>
+          <style-rule element='zeroline'>
+            <format attr='stroke-size' value='0' />
+            <format attr='line-visibility' value='off' />
+          </style-rule>
+          <style-rule element='table-div'>
+            <format attr='stroke-size' scope='rows' value='0' />
+            <format attr='line-visibility' scope='rows' value='off' />
+            <format attr='stroke-size' scope='cols' value='0' />
+            <format attr='line-visibility' scope='cols' value='off' />
+          </style-rule>
+          <_.fcp.MarkAnimation.true...style-rule element='animation'>
+            <format attr='animation-style' value='as-phased' />
+            <format attr='animation-duration' value='2' />
+          </_.fcp.MarkAnimation.true...style-rule>
+        </style>
+        <panes>
+          <pane id='1' selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run bold='true' fontname='Tableau Bold' fontsize='14'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>El agua embalsada en la </run>
+                <run bold='true' fontcolor='#1b1b1b'>semana</run>
+                <run fontcolor='#1b1b1b'>Æ </run>
+                <run bold='true' fontcolor='#1b1b1b'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]>]]></run>
+                <run fontcolor='#787878'> del año ascendió al </run>
+                <run bold='true' fontcolor='#1b1b1b'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+                <run fontcolor='#1b1b1b'>.</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='size' value='0.46120402216911316' />
+              </style-rule>
+              <style-rule element='trendline'>
+                <format attr='stroke-size' value='0' />
+                <format attr='line-visibility' value='off' />
+              </style-rule>
+            </style>
+          </pane>
+          <pane id='2' selection-relaxation-option='selection-relaxation-disallow' y-axis-name='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <encodings>
+              <color column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Conjunto Año actual:nk]' />
+              <lod column='[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]' />
+            </encodings>
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run bold='true' fontname='Tableau Bold' fontsize='14'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>El agua embalsada en la </run>
+                <run bold='true' fontcolor='#1b1b1b'>semana</run>
+                <run fontcolor='#1b1b1b'>Æ </run>
+                <run bold='true' fontcolor='#1b1b1b'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]>]]></run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>del año ascendió al </run>
+                <run bold='true' fontcolor='#1b1b1b'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+                <run fontcolor='#1b1b1b'>.</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='size' value='0.46120402216911316' />
+              </style-rule>
+              <style-rule element='trendline'>
+                <format attr='stroke-size' value='0' />
+                <format attr='line-visibility' value='off' />
+              </style-rule>
+            </style>
+          </pane>
+          <pane id='3' selection-relaxation-option='selection-relaxation-disallow' y-axis-name='[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <customized-tooltip show-buttons='false'>
+              <formatted-text>
+                <run bold='true' fontcolor='#e15759' fontname='Tableau Bold' fontsize='14'>Desde 1988</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>El agua embalsada en la </run>
+                <run bold='true' fontcolor='#1b1b1b'>semana</run>
+                <run fontcolor='#1b1b1b'>Æ </run>
+                <run bold='true' fontcolor='#1b1b1b'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]>]]></run>
+                <run fontcolor='#787878'>Æ </run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>del año ascendió, de media, al </run>
+                <run bold='true' fontcolor='#1b1b1b'><![CDATA[<[federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk]>]]></run>
+                <run fontcolor='#1b1b1b'>.</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='size' value='0.46120402216911316' />
+                <_.fcp.PatternedLineMarks.true...format attr='mark-line-pattern' value='dashed' />
+                <format attr='mark-color' value='#e15759' />
+                <format attr='mark-markers-mode' value='auto' />
+              </style-rule>
+              <style-rule element='trendline'>
+                <format attr='stroke-size' value='0' />
+                <format attr='line-visibility' value='off' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>([federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk] + [federated.1fld4pp1eofmkz1cj7s281jijdce].[usr:Calculation_1111263223748919298:qk])</rows>
+        <cols>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:qk]</cols>
+      </table>
+      <simple-id uuid='{DBFACEF9-A478-4E34-956E-7896D9C53023}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard _.fcp.AccessibleZoneTabOrder.true...enable-sort-zone-taborder='true' name='Water reservoirs in Spain'>
+      <repository-location derived-from='https://vizhub/workbooks/AguaembalsadaenEspaa/AguaembalsadaenEspaa?rev=' id='88822677' path='/workbooks/AguaembalsadaenEspaa' revision='' />
+      <style>
+        <style-rule element='dash-text'>
+          <format attr='vertical-align' id='dash-text_31' value='top' />
+        </style-rule>
+      </style>
+      <size maxheight='900' maxwidth='1100' minheight='900' minwidth='1100' sizing-mode='fixed' />
+      <zones>
+        <zone h='100000' id='4' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone friendly-name='Title Container' h='16667' id='48' param='vert' type-v2='layout-flow' w='100000' x='0' y='0'>
+            <zone h='16223' id='41' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='16223' id='42' param='horz' type-v2='layout-flow' w='40400' x='59600' y='0'>
+                <zone forceUpdate='true' h='16223' id='31' type-v2='text' w='40400' x='59600' y='0'>
+                  <formatted-text>
+                    <run fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='11'>What is the Weekly Hydrological Bulletin?</run>
+                    <run>Æ&#10;</run>
+                    <run fontcolor='#0f5e9c' fontsize='8'>The Hydrological Bulletin is a weekly publication produced by the Hydrological Information Area of Spain. Its objective is to know the status of the water reserves, monitoring, analyze and publish hydrological data that allows to know the status of the stored volumes in all Spanish reservoirs with a capacity greater than 5 hm3.</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='0' />
+                    <format attr='margin-top' value='10' />
+                    <format attr='padding' value='5' />
+                  </zone-style>
+                </zone>
+              </zone>
+              <zone fixed-size='774' h='16223' id='40' is-fixed='true' param='vert' type-v2='layout-flow' w='59600' x='0' y='0'>
+                <zone forceUpdate='true' h='11000' id='30' type-v2='text' w='59600' x='0' y='0'>
+                  <formatted-text>
+                    <run bold='true' fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='36'>Water Reservoirs in Spain</run>
+                    <run>Æ&#10;</run>
+                    <run fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='14'>Data from the weekly hydrological bulletin of Spain</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                  </zone-style>
+                </zone>
+                <zone h='3222' id='32' name='Data update date' show-title='false' w='59600' x='0' y='11000'>
+                  <layout-cache cell-count-w='1' fixed-size-h='19' type-h='fixed' type-w='cell' />
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='5' />
+                  </zone-style>
+                </zone>
+              </zone>
+            </zone>
+            <zone fixed-size='4' h='444' id='43' is-fixed='true' type-v2='empty' w='100000' x='0' y='16223'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='0' />
+                <format attr='background-color' value='#0f5e9c' />
+              </zone-style>
+            </zone>
+          </zone>
+          <zone friendly-name='Main Container' h='79777' id='22' param='horz' type-v2='layout-flow' w='100000' x='0' y='16667'>
+            <zone fixed-size='325' friendly-name='Left Charts Container' h='79777' id='47' is-fixed='true' layout-strategy-id='distribute-evenly' param='vert' type-v2='layout-flow' w='29545' x='0' y='16667'>
+              <zone h='26666' id='18' name='Status Water Reservoirs' w='29545' x='0' y='16667'>
+                <layout-cache cell-count-w='1' minheight='143' type-h='scalable' type-w='cell' />
+                <zone-style>
+                  <format attr='border-color' value='#e6e6e6' />
+                  <format attr='border-style' value='solid' />
+                  <format attr='border-width' value='1' />
+                  <format attr='margin' value='5' />
+                  <format attr='padding' value='10' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+              <zone h='26556' id='8' name='Water Reservoirs this week last 10 years' w='29545' x='0' y='43333'>
+                <layout-cache cell-count-w='11' minheight='163' type-h='scalable' type-w='cell' />
+                <zone-style>
+                  <format attr='border-color' value='#e6e6e6' />
+                  <format attr='border-style' value='solid' />
+                  <format attr='border-width' value='1' />
+                  <format attr='margin' value='5' />
+                  <format attr='padding' value='10' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+              <zone h='26555' id='23' name='Weekly trend' w='29545' x='0' y='69889'>
+                <layout-cache minheight='283' minwidth='132' type-h='scalable' type-w='scalable' />
+                <zone-style>
+                  <format attr='border-color' value='#e6e6e6' />
+                  <format attr='border-style' value='solid' />
+                  <format attr='border-width' value='1' />
+                  <format attr='margin' value='5' />
+                  <format attr='padding' value='10' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+            </zone>
+            <zone h='79777' id='28' name='Water reservoirs by hydrological area' w='70455' x='29545' y='16667'>
+              <layout-cache cell-count-h='16' minwidth='100' non-cell-size-h='54' type-h='cell' type-w='scalable' />
+              <zone-style>
+                <format attr='border-color' value='#e6e6e6' />
+                <format attr='border-style' value='solid' />
+                <format attr='border-width' value='1' />
+                <format attr='margin' value='5' />
+                <format attr='padding' value='10' />
+                <format attr='background-color' value='#ffffff' />
+              </zone-style>
+            </zone>
+            <zone-style>
+              <format attr='border-color' value='#000000' />
+              <format attr='border-style' value='none' />
+              <format attr='border-width' value='0' />
+              <format attr='margin' value='0' />
+              <format attr='padding' value='0' />
+            </zone-style>
+          </zone>
+          <zone forceUpdate='true' friendly-name='Link to data' h='3556' id='50' type-v2='text' w='100000' x='0' y='96444'>
+            <formatted-text>
+              <run fontcolor='#555555' fontsize='8'>Data available at </run>
+              <run auto-url='true' fontcolor='#555555' fontsize='8' hyperlink='tabdoc:load-url url=&amp;quot;https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/boletin-hidrologico.html&amp;quot;'>https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/boletin-hidrologico.html</run>
+            </formatted-text>
+            <zone-style>
+              <format attr='border-color' value='#000000' />
+              <format attr='border-style' value='none' />
+              <format attr='border-width' value='0' />
+              <format attr='margin' value='4' />
+            </zone-style>
+          </zone>
+          <zone-style>
+            <format attr='border-color' value='#000000' />
+            <format attr='border-style' value='none' />
+            <format attr='border-width' value='0' />
+            <format attr='margin' value='0' />
+            <format attr='background-color' value='#f5f5f5' />
+          </zone-style>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone'>
+          <size maxheight='1450' minheight='1450' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='86' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='98222' id='85' param='vert' type-v2='layout-flow' w='98546' x='727' y='889'>
+                <zone forceUpdate='true' h='11000' id='30' type-v2='text' w='59600' x='0' y='0'>
+                  <formatted-text>
+                    <run bold='true' fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='36'>Water Reservoirs in Spain</run>
+                    <run>Æ&#10;</run>
+                    <run fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='14'>Data from the weekly hydrological bulletin of Spain</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone forceUpdate='true' h='16223' id='31' type-v2='text' w='40400' x='59600' y='0'>
+                  <formatted-text>
+                    <run fontcolor='#0f5e9c' fontname='Tableau Bold' fontsize='11'>What is the Weekly Hydrological Bulletin?</run>
+                    <run>Æ&#10;</run>
+                    <run fontcolor='#0f5e9c' fontsize='8'>The Hydrological Bulletin is a weekly publication produced by the Hydrological Information Area of Spain. Its objective is to know the status of the water reserves, monitoring, analyze and publish hydrological data that allows to know the status of the stored volumes in all Spanish reservoirs with a capacity greater than 5 hm3.</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='280' h='3222' id='32' is-fixed='true' name='Data update date' show-title='false' w='59600' x='0' y='11000'>
+                  <layout-cache cell-count-w='1' type-h='fixed' type-w='cell' />
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='208' h='26666' id='18' is-fixed='true' name='Status Water Reservoirs' w='29545' x='0' y='16667'>
+                  <layout-cache cell-count-w='1' minheight='143' type-h='scalable' type-w='cell' />
+                  <zone-style>
+                    <format attr='border-color' value='#e6e6e6' />
+                    <format attr='border-style' value='solid' />
+                    <format attr='border-width' value='1' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                    <format attr='background-color' value='#ffffff' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='280' h='79777' id='28' is-fixed='true' name='Water reservoirs by hydrological area' w='70455' x='29545' y='16667'>
+                  <layout-cache cell-count-h='16' minwidth='100' non-cell-size-h='54' type-h='cell' type-w='scalable' />
+                  <zone-style>
+                    <format attr='border-color' value='#e6e6e6' />
+                    <format attr='border-style' value='solid' />
+                    <format attr='border-width' value='1' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                    <format attr='background-color' value='#ffffff' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='207' h='26556' id='8' is-fixed='true' name='Water Reservoirs this week last 10 years' w='29545' x='0' y='43333'>
+                  <layout-cache cell-count-w='11' minheight='163' type-h='scalable' type-w='cell' />
+                  <zone-style>
+                    <format attr='border-color' value='#e6e6e6' />
+                    <format attr='border-style' value='solid' />
+                    <format attr='border-width' value='1' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                    <format attr='background-color' value='#ffffff' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='207' h='26555' id='23' is-fixed='true' name='Weekly trend' w='29545' x='0' y='69889'>
+                  <layout-cache minheight='283' minwidth='132' type-h='scalable' type-w='scalable' />
+                  <zone-style>
+                    <format attr='border-color' value='#e6e6e6' />
+                    <format attr='border-style' value='solid' />
+                    <format attr='border-width' value='1' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                    <format attr='background-color' value='#ffffff' />
+                  </zone-style>
+                </zone>
+                <zone forceUpdate='true' friendly-name='Link to data' h='3556' id='50' type-v2='text' w='100000' x='0' y='96444'>
+                  <formatted-text>
+                    <run fontcolor='#555555' fontsize='8'>Data available at </run>
+                    <run auto-url='true' fontcolor='#555555' fontsize='8' hyperlink='tabdoc:load-url url=&amp;quot;https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/boletin-hidrologico.html&amp;quot;'>https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/boletin-hidrologico.html</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='0' />
+                <format attr='background-color' value='#f5f5f5' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{1DE7DA41-FF37-4EED-AE4E-A12F3C044EF7}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='dashboard' maximized='true' name='Water reservoirs in Spain'>
+      <viewpoints>
+        <viewpoint name='Data update date'>
+          <zoom type='fit-width' />
+        </viewpoint>
+        <viewpoint name='Status Water Reservoirs'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='Water Reservoirs this week last 10 years'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='Water reservoirs by hydrological area'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='Weekly trend'>
+          <zoom type='entire-view' />
+          <highlight>
+            <color-one-way>
+              <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Conjunto Año actual:nk]</field>
+            </color-one-way>
+          </highlight>
+        </viewpoint>
+      </viewpoints>
+      <active id='4' />
+      <simple-id uuid='{91B8DDDF-D293-4D6E-AD6A-75488E53AE89}' />
+    </window>
+    <window class='worksheet' name='Status Water Reservoirs'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+            <card type='measures' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='title' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card pane-specification-id='1' param='[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]' type='color' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <zoom type='entire-view' />
+        <highlight>
+          <color-one-way>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Multiple Values]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Ultima semana]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Set 1:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Ultima semana año anterior:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Ultima semana:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_1111263223755952134:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[tiwd:FECHA:qk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:Calculation_1111263223751471108:ok]</field>
+          </color-one-way>
+        </highlight>
+        <default-map-tool-selection tool='2' />
+      </viewpoint>
+      <simple-id uuid='{40C779E7-8E1B-4F1D-A8D2-5E26AD2F99A8}' />
+    </window>
+    <window class='worksheet' name='Water reservoirs by hydrological area'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <zoom type='entire-view' />
+        <highlight>
+          <color-one-way>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Ultima semana]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[iyr:Calculation_1111263223755952134:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{97BE1FB6-AE5A-4FE3-9113-289DD40AE035}' />
+    </window>
+    <window class='worksheet' name='Data update date'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <zoom type='entire-view' />
+        <highlight>
+          <color-one-way>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[md:FECHA:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AGUA_TOTAL:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:AMBITO_NOMBRE:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_1111263223751073795:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_1111263223751471108:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:EMBALSE_NOMBRE:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:qk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Max Semana (copy)_1111263223752265733:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{2E577619-65B8-4D9B-A20F-F87D6BDFDB44}' />
+    </window>
+    <window class='worksheet' name='Weekly trend'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='title' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card pane-specification-id='2' param='[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Conjunto Año actual:nk]' type='color' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <zoom type='entire-view' />
+        <highlight>
+          <color-one-way>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[Fecha Set]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Conjunto Año actual:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_2075315019253723139:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:FECHA:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{C4F8E2BD-1456-48F9-AA95-C7804D1F2656}' />
+    </window>
+    <window class='worksheet' name='Water Reservoirs this week last 10 years'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='title' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card pane-specification-id='0' param='[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Conjunto Año actual:nk]' type='color' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <zoom type='entire-view' />
+        <highlight>
+          <color-one-way>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[:Measure Names]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Conjunto Año actual:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Set 1:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Ultima semana año anterior:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[io:Ultima semana:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Calculation_1111263223757996040:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[none:Ultimos 5 años (copy)_1111263223760842762:nk]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:Calculation_1111263223751471108:ok]</field>
+            <field>[federated.1fld4pp1eofmkz1cj7s281jijdce].[yr:FECHA:ok]</field>
+          </color-one-way>
+        </highlight>
+        <default-map-tool-selection tool='2' />
+      </viewpoint>
+      <simple-id uuid='{F619B190-1C79-460D-A090-D3D4DD43A76A}' />
+    </window>
+  </windows>
+  <thumbnails>
+    <thumbnail height='192' name='Data update date' width='192'>
+      iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAACXBIWXMAAA7DAAAOwwHHb6hk
+      AAADy0lEQVR4nO3YzWrUVwDG4XeSySSjiaapqJWChZbSdW+jV9vr6BWUfoUipsaqmXzMJDOZ
+      /LsoSKVd6EKFvs+zO3DgfMDvLM5oGIYhUGrjY28APiYBUE0AVBMA1QRANQFQTQBUEwDVBEA1
+      AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA1QRA
+      NQFQTQBUEwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUE
+      QDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDV
+      BEA1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA
+      1QRANQFQTQBUEwDVBEA1AVBNAFQTANXG/xycXFxl//b26/EwDFnfDBlv/ruT88tVdne2/nPO
+      q/OrLK/XOdjbyfHJPNPtcZ7NFjnY3c7h8Vm+/mw/i9V1nvx5ni/u7+Xo1Tz3707z4vwqXz24
+      k5P5Mg/3b73HY8Pf3gjg6GSenclmvv/hMN882k+SHD4/y3ffPs5svsyz2TzPZ5d5dHArvx2f
+      Zf/2JOv1kBfnl7kznWRvOsmXD+9ke2szx6eLnC6WmV9dZ3e1leFmyNOXF3l5fpUhQ1bXN9nf
+      3c6PT2d59MmtjEaj3NwM+fX4LBkGAfBBvPG0Xy7X+eWP04w3RhmSnC5WeXxvL0ny09FJZvNl
+      diab2RiNcm9vJ5fLdaaTcT7/dDfDkGxujJIkz08X+f35WU4uljk6mWc6GWc9DDnY3cmDu9Mc
+      Hp9lb7qVn49mebA/zelimScvznO5Wmd2cZXZYvnBL4JOo2EYhredvFrfZLwxymg0eusFLq5W
+      2dkav44jSc4Wy+xNJ++2U3gP3ikA+L/xC0Q1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBU
+      EwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUEQDUBUE0A
+      VBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBN
+      AFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQ
+      TQBUEwDVBEA1AVBNAFQTANUEQDUBUE0AVBMA1QRANQFQTQBUEwDVBEA1AVBNAFQTANUEQDUB
+      UO0vET27Iok+H1sAAAAASUVORK5CYII=
+    </thumbnail>
+    <thumbnail height='192' name='Status Water Reservoirs' width='192'>
+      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
+    </thumbnail>
+    <thumbnail height='192' name='Water Reservoirs this week last 10 years' width='192'>
+      iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAACXBIWXMAAA7DAAAOwwHHb6hk
+      AAAFVUlEQVR4nO3dy3LTWBhF4a2bHRwnJgUjJox4CN5/0O/QoxRVqXQuQGzLkmxZOj1w4SoT
+      IHDa6TjZ6xsdLn+kA6xEwUqUhBCCAFPpU58A8JQIANYIANYIANYIANYIANYIANYIANYIANYI
+      ANby2MGmabRcLjUYDNS2rSRpOBxqMBgoSZK9nSDwmKI/AnRdp77vtz8OIagsy52fAw5dEnsz
+      XN/3Wq/XCiEoz3MlSaKu67Zr4Dn4rUug5XKpu7u76IO8efNGeR59tQU8mt/6V7larfTly5fo
+      g5ydnUXPAo+J/wWCNQKANQKANQKANQKANQKANQKAtYN/daqua63X66jZLMs0Go32fEZ4SQ4+
+      gM+fP2s+n0fNjkYjvX//fs9nhJeESyBYIwBYIwBYIwBYIwBYIwBYIwBYIwBYIwBYIwBYIwBY
+      O/h7gZ5S7E14kpQkibIs2+PZ4DEQwC98+vRJy+UyanYymejdu3d7PiPsGwFgR9/36rouev65
+      fWM0AsCOsix1cXERPf/hw4dn9U3Q+CQY1ggA1ggA1ggA1ggA1ggA1ggA1ggA1ggA1ggAB2s2
+      m6lpmu3Tieq61mq12usxns9r1rDTNI3Oz881nU4lbZ5E+vbtW02nU338+HEvxyAAHKzT01MN
+      h0O1baumaVRVlV6/fr3XZ87l0qas2WymJEmU57natt1ZV1Wluq7VdZ2SJFGapj9cJ0mivu/v
+      rcuyVJZl2/vju667tw4hqO/7nXWe5yrLcjvf971CCMqybHvH4s/WeZ6r6zpNp1MVRXFvT9+v
+      syzTer3eWS8WC7Vt++D+vq3TdHNF2fe9iqJQWZYP7q/v+x+uu67bPoL227ooiu2jab9fx+wv
+      TVOlabqzns/nWiwWD+7v+3UIQSEELRYLpWm6t/1Jm+/xWhSFTk5OJG2+1qKqqj/e24/W+bc3
+      OJlMflpJmqZ69epVdGXj8ViDwSB6NvJRxhqNRr/c10OOj4+jvx5gNBppPB5HH/updF2n2WwW
+      PX98fMzdoMBzQQCwRgCwRgCwRgCwRgCwRgCwRgCw9nxescCLd3t7q6ZpomYnk8n2leI/QQA4
+      GFVVabFYRM3G3qnAJRCsEQCsEQCsEQCs8UnwAVqv1//pluSTkxMVRbHHM3q5COAAtW2rq6ur
+      6PmjoyMC+E1cAsEaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAa
+      AcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAa
+      AcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAa
+      AcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAa
+      AcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAa
+      AcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAa
+      AcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcAaAcBaLkkhBP3199VP
+      f1Nd17q+nkUf5Ka/Vp7ncbM3X1VVVdTs0dFSF80walaSLi/vtFq1UbPjr73O53HvX1arlS4v
+      4/+8/2lvNBzG7buqFrq5iT/2bbhSlmVRs9fXX1XXTdTsWZnq9PbP/66SsKH1ulOa/f8fEPqu
+      f5Ljuh7bcc8hbN7Jp2ly79f+BbkhDahidM3mAAAAAElFTkSuQmCC
+    </thumbnail>
+    <thumbnail height='192' name='Water reservoirs by hydrological area' width='192'>
+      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
+      HyewAAAAAElFTkSuQmCC
+    </thumbnail>
+    <thumbnail height='192' name='Water reservoirs in Spain' width='192'>
+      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
+      rkJggg==
+    </thumbnail>
+    <thumbnail height='192' name='Weekly trend' width='192'>
+      iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAACXBIWXMAAA7DAAAOwwHHb6hk
+      AAAgAElEQVR4nO19WawkaXbWFxkZEbln3rW2ruq1urp7xh6Px9ODp2c82AwSYDAIYwshIySQ
+      QEhIvPPCs8U7D4N5MsgggRchIdmYwUuPR56t3dM9Xb1VdXV11a1b9+a+Rcb683Dr++/JuJE3
+      867VXRmflLpb3shYzjn/Od9ZfkMppZAhw5Ii97hPIEOGxwmtAMPhBJMgxEfNET562MN2a4ix
+      H4Lrw+s3Hzyuc8yQ4cyQ5zdef4C3Ihvr+QDRIMCHXow47uKv3biEesFE5idleBKhFaAbKjhx
+      iKEyEcUBvvLCOh52RpngZ3iioRXg+WubB/5YKzrnejIZMpw3siA4w1IjU4AMS41MATIsNTIF
+      yLDUyBQgw1IjU4AMS41MATIsNTIFyLDUyBQgw1IjU4AMS41MATIsNTIFyLDUyBQgw1IjL38Y
+      jVx83PPhjyeoFC3U6hVslG0YxuM6vQwZzhZTK4AXRLiz00FRxdjq+/jRrW3sjsLHdW4ZMpw5
+      plaAkpPHi1c2EPs+vrxRRbc/RrVgPq5zy5DhzDGlAIViAS8UAaAMACiu1x7DKWXIcH7IguAM
+      S41MATIsNTIFyLDUyBQgw1IjU4AMS438/LdkeFKglEIURfB9H57nIYoicDSscQrZzjiOAQC5
+      XE4fky/TNJHP5/WLv3/cyBTgMw6lFMIwRBiGCIIAYRhqoU7OPVZKIZ/Pw7ZtVKtVmKZ5ZkKo
+      lJp6RVGEMAzhui6iKNLKAuwpSi6Xm1IQ0zS1Ip0lMgX4jICC7nkePM/TAmQYhhYax3FQLpe1
+      UCe/nieSFp7nlwQVJI5jrchpqxMV17KsU1XcTAE+xQiCAIPBYMqy01ICe66GYRjaogZBMOV2
+      HPYC9oU0l8vpY0kkBTMIAsRxjCiKUpVL/o4WXH5NE1x5Dryu5DlQ+X3fx2QyQRiGWikKhQJs
+      2z72apEpwBGhlEIQBBiPx4jjWD+A07RKURSh0+mg3++jVCrBtm0Ui0VYlgXLsg4Ia9LdSL74
+      njiO9Vdgz2engHueBwCwLEsLuWmasG0btm0jn8+jXC5rZZGfnbw/dHl4nCAItAtkGAYsy9L3
+      jdfB8+L7wzDU5ys/RxqBfD4Pz/MwHA4BALZto1wuwzQXL9/JFGAO+DBd14XneVBKwbIslEol
+      5HI5eJ6HwWCgH24ul9NCY1nWkZRCKYXBYIBWq4VyuYxr166lWsUkZn2GUgqe58F1XX1+yf8z
+      DAO2bWtFM01zyt0KggCTyQQAYJomLMvSFnfWKkDrnPZ7KtxkMsFgMIBSSr+Pq0Q+n0exWEz9
+      DMMwtBGaTCYIgkD/PgxDdDodAECxWESpVJp7/41Fd4j585sP8PWXLy3y1k8tXNfFcDjUN1Yy
+      E3w4SevDwLFYLM5damnFfN+H7/sIgkA/YFpTWnC5YiilMJlM0Gw2Yds26vU6DMOYcn2SljCO
+      Yy2QPCY/X7oJXD14jVRoWuQwDLW/nRSFNJeIny3vFd9LP10qbVpAzuvn/UxjjY7CEsnrdl1X
+      /8z7XqlUplabqWtcBgWgZQ3DECsrKweYCQoEHwr91tOi6iT9SD+awhNFEYA9f79QKAAAfN+H
+      UmrqXIg0K07h5zHJoqQJMIVCKj/fe5zrlfcyCAL4vq+Vgquh4zgwTVNbfs/zEIahVgTP8+D7
+      PkzThOM4yOfz2k1jYH8Ut4bKMB6P9TNmEF6pVKYU9IlXAKUU2u02bNtGpVJ5bNxzFEXo9/va
+      2uZyOViWBdd14fs+CoXClH9Mq37WmPf4k6tPcqVIuihURL4mkwniOIbjOPB9H4Zh6OvjasHr
+      lG6NYRhwHAe5XE4fo1AooFQqHUkZlFJwXRej0UgbG9M0tYs05WDGUYidYQgTCrZpoFCwYJvm
+      Z7YjLIoitFot1Go1bV0fxzn0ej3EcYxarQbLshCGIUajEfr9PhzHwYULF44cLxwXXH3oJkk6
+      NQ2zmCMi6eJQiYvFIiqVSmrAzmCXCTnpbvIYcRxrg8FVRCmFbrcLpRSq1epMtyZ5/qVSCaVS
+      CWEYalZtNBphPB5PK0CzM8QP7/VwKZ/DAy+CZdv4+RsXUbU/OxUT1Hgut6urqwsFkqf5+XQJ
+      BoMBXNdFuVxGPp/HaDTSyzEpvLW1tTMV/CiK4HkeJpOJpi9lXHAeq4yEdMFs2575Pt7HyWSi
+      fXvP82CaJgqFAtrtNkzTRK1Wg+M4C93DfD6vXWCuClOSYVl5rFfLCDwPr728ia1mH34YA8dQ
+      AMkhczmUHHLyRX+RrsBxPo/MAj8jl8thMBigWq0eSwl4TLI/8kX/ncelRaNFLRaLKBaLqNVq
+      +oHzFUUR2u02NjY2Tl344zjWAk8/u1AooF6vp3L9n1ZQLmi9ZaA7HA61Mjx48ACO42B9fX3h
+      VVQe98xigNFoBM/zkM/nD/DXZCPkSz44Ru6LXBCpvsFgANu2dTBbq+11swVBgOFwiCiKUC6X
+      USwWF7pJYRii2+1qaymVdTgcIggC1Gq1A5w42QepGAwQSdkNBgNUKpWp4JPcNlmRecIqGSdm
+      TuM41oakWCweKTchGR7J4RcKhSP53OeFKIowHA4xmUy0DDFuWISxIz51QTCt63A4RBiGOrmR
+      pjRRFGE0GsGyLFSrVXQ6HZRKpVQhj+NYKyUhs6CSDfE8D+PxGCsrK1oJmXFtt9vaegDTAk6f
+      Wta50Oozhd9ut7GysqKZm2QpAP9fHoPnT+XiykSGpFAopLozyeA1LdE068XrBaDzGlIx+buz
+      rCdaBLwXkt4eDAYwDEPnEqgUaYr8WBWAD0UGZTLzSIpsPB4fCMIovKVSCXEco91uo9FoHOpX
+      Jj+bny+zob1eD7VaTX8eAzRaGj50UprSr+Y5k7qUPyul0Ov1UK1WZwbkVH7SidL18jxPMyim
+      aWp3IIoiFItFfZ5UBMnKkGaUuQ8KMwVYZlclDSyfE6lFfpakaHlcx3HOjcFKIggC9Pt9fW5B
+      EGi2iUwSk5jasJ23AjACZ4KH1pGUF31pmaDh0sbsq7Q4FNq1tbVjL9WScWg0GlPHieMY3W4X
+      uVxOJ6hGoxGCIEC9XtfvSys7IOvguq5eMZIuj2maGI/HCIJACzxjoWKxqDn0tGSYNAYMdins
+      vu/DsiztK5NLT1KZ/F66pzw/sjF8DlyV+OzI3efz+akVhQkxBrrk9s9LKUhABEGgYy5WwEZR
+      hPF4DN/3967xPBVgPB5jNBqh0WgcSJUfBsYHLKVlZpYJldXV1WMtw3EcYzAYwPd9VKvVA2yC
+      UgrNZnPKajPeOIy9oQsXBIHmm/nwZcwShqG23mQ3jmM9yb1LlomlDbxOWu1ZmdY095JBtPw7
+      j5UscKMCU4n5P1zF6VbRFeRqk8vltM9+2q6UUgrD4VBnh5VSKJfLOh8URdH5KIBSCv1+H3Ec
+      o9FoHPtC4zjGeDzGcDjU1im5nFuWdSC7mXY+g8EAnuehUqnMZJ7oS1YqFS1k29vbmpUgJLXH
+      c2TGkQElhYpJoXnZTZktplIkSQQp9JZlabp11jWnEQ+y2lMWnwGYco9kVWeypCIZt3Ald11X
+      r2B0FwHo6+H/TyYT7d6VSqWZMc1xQaNDZTAMAysrK2fLAskPb7fbB2rVj/L/4/EYrusCQGqQ
+      y5svAzzZdCGVI45juK6LSqUy5TvLrzxWt9tFtVrFZDLRbtnq6upUbY10QTqdjrZyUikpuIeV
+      HTNvQSpVWkupRLwm+vvMjEoWZ1ZAnubiSN//NMs/eI6+7+ssLC2967qaEeNqTuPBkmfGXJVK
+      BeVy+dQShXSPer3e2ccAzMTW6/XUZojDQP+51+vpGpE0lkPShjKI4+eTfmRQSUvDmykFga4W
+      /6fRaGj3ha4QgFSlcV1XnyeAKSHjki9dBlnbDuw3jCQrLXmdPDe6fWm5FL64Ci5Cpx4VJByS
+      kPczWWfE5zYej/eyr/m87kgLgkArhFJqqlTa9330ej2MRiM4jqNXiDRZOCqYDDszBfB9H91u
+      90iZWLlU0YpTCA9b1pNLuaz5oBVNMhsAtMVh0RRrREgx0tXpdrv6Z/m/VIBOp6MfnHR35Ivs
+      DpXE930t9FL4JfPi+z6Gw6H2uSkEj4t65DOVbFsyMOfqKZ+FdK1oaMbjsa58lYE+2ybJWpF4
+      GAwGU2XZZACPmzglzkwBPM9bOKBjUsPzPDiOo60i+fKTIsnOkAUAMMUR0zIPBgOsrq4CAHq9
+      nr7ZtMAy09zv9zVzlHQtpDuRdD3k+dD9kW4BFaRerz/2RJRSCqPRSJeWHPeZJHMecmUmRUn2
+      i/ETXRXeB5YwUAmCIJhaUY6qDI8tD0C3YTweI5fLoVKpaFbmKPUdEgwM+/3+gb/JJZr0Ypov
+      vru7i/X1dZ1cIetElobLbxzHaLVaOll2GiDlStqOboGkis+7focrHLPrZ7XycDWmTLAilKvi
+      eDxGtVrVRXBhGKLf7+uEF3MitVrtSIzSY8kDMFnBehlqumVZx7rJklpkVphWM43znmUp+KC5
+      EkVRBMuyUKlUDnxeu93W1Z2LnB99XckYSaaKWep6vT6VzKPFpKUkBy9jC+nzn2YQG4ahvs7T
+      rqaVsZPMM8gVgmwTkcvldAKyVqtp94jyVKlUdDyRRmun4dzKJMnJep6HlZUVzW6wvJW/O+ox
+      GVg5joO1tTUEQaDb4ggpFJIPZ00+3a5er4d6vY61tTUMBgOdQEqCyaVZwi8Fnm4Nl3dgPzgn
+      0xHHMYrFIqrV6oEHRkGnsSBk3MPPStKY8r3MD/D8eGwqTdr/KaVOXE3LeIjuDgkGmUmWHWGS
+      0CAhAUDXedEAtFotdDodVKtVnVeSuZXJZIJ+v69zOLMU4VxWADIH7MhhXoBMy1FdCNb1MMNa
+      KpX00snGl3nKRMFjsZzrurh48SIsy8JgMND1+4e5SXxwPA7LsAFMsRmPI2DlefE+03WQdDG5
+      edKuki6edd5ko2SAS9JBkg+GYWjfXrZjlkollMvlhV3cZBKULBfzBzQixWIRKysrcBxH0+ZU
+      3CAItJwk3cczVwDf99HpdLCysqI54OP6+TLFzT5P/qzLW48obOwTXltbQy6X0wwUl1dgOngj
+      p00fXU464OSGxyXwBLvPwjDU95nXQYGVtUxcEWXZg6SFGQcxBiEkE8avkgaViTN5bGC6h/go
+      TA6biXzf18YuCAK0Wi0Mh0NteMjIkUwoFAp65WZ5/JnmAejy+L6v2ZxFygjSjsOAh4LHm8ng
+      +ThWltlg9glLP5w/c8qAdKFc19Wsj2yof9yQcdB4PN5r93vUW0sFllY+bcgU7zVrnSj0DPyP
+      cp3JuEvGXvyZBYiTyeTQZ5mkqwnGRSxz5/PyfV+fN1c6wzB0InY8HuucwpRz1+uP8Nb2CFYY
+      oFS0UG/UcLVRwHGeb7/fx2AwQKFQQL/f1z7a5uamvqjkjaIrkZyGMBwOdRaRGn6SBI/k7ldW
+      VgDsJWlI8xmGoVcq6QO3Wi1sbm4uXHF61mCFJl0v13VRrVaxubl5wL+WsQ+AQ4V+kcwrn41c
+      Tej+SVDp5CqRDOBp1OiuFQoFlMtlXdgH7MUAbC5K5nJYFs/r56rQ7Xa1+0ej1e129f91u93E
+      CqBi3G8PsPOgj4lTQLs/wM9cv4orNetEpRC+76PZbKJcLk9psHwQMiglq8EOL+lakKtngCkV
+      Ifk16YdzKd7d3dU5CiqaZVm6urPX60EpNVW3xKQU8wPnAQqYBGtsmBSiMaBbyekL9NGT+Ydk
+      4gqAto7zhJ45FPrdydVk0dWQ18UAPu2cuDrIythFmoRkfRSz6sPhUBtRuuJkjg4oQKAMdAcT
+      NCoOJhMfhaIDK2ecSAF2d3ePxJfHcaxdD6as+TCpDPL4s76yDRPAFNVWKBR0EZx8aKT9qtXq
+      FOOSFvieFUgN8prJnjB/IYVU5k14T9Jqe07rfID0WqyzBFc58vyLZoCTmXTbtjX5wgqDcrl8
+      tkEw6SoK26wLlA0xLAZjzEBenOnyZGAqX5KVkP0EktmQLAatmEy2pNF+HL2XzAecFlijPh6P
+      db0SA04m3ySrxcys67pYWVk51aZ/3ksp9KRgH0eTSxK8V5PJROd8FlkZJpMJRqMRAEzFe2em
+      ADIjm+TSubxR0OkLclmvVqu6ddCyLIzH4wMVnrwQ+UrrxppnqRhghWGYWq0axzGazebCDeyS
+      5TjsPVTEXq+n8xjFYlEzGLNoXKX2apPIZpyGJabxoAJytaF79WmFnAtaq9UWcsHoxnHKxJkp
+      QKfT0UtPEtTY5BSxcrmsl6nV1VVNd7GFLa2g7bQgKUIGdPRR6TcyocQEzaxbJ4PNJOjDU4Dp
+      1iwiaAzeSf+d9FrluBTTNHWl5aeB1ToKWDnMJFga35+GM22Iob+WjNjb7bau8WD/KMFlnS12
+      i6azJUhvsslC/p4rCP1YJlTYHEPIMgUKSzJzPE9o01gSBu3HoW5ZfkGG5Kig4smV96jVpfJ6
+      ZJWnzJMwJ8JV/bDGpNMGXTf2kC9yn8+tFigMQ+zs7GjhSjt58tdHLWgC9pM/o9FoaoResj6G
+      fHm73dZsBgU9OReUD0/WFS2Kk7AkacfabbYQwsTuKMIH2z3s9lxEsUKsHll0paAUEEQxnt6o
+      4PNXV/HMZg1FK6cDP2ZgZZtjGEYYT7z9+wOAZ2gYQBxON9e4rjuV4Eq+pKGhovF+UiloQM6y
+      rJsVxjJhluY9nLkCxHGM4XCIXq+nhTspCAyWafEXBZmeXq+HKIpQrVZTs8FyyScl5jiOfj/9
+      QrpjHBf+uEd+3G0O8Ht/eRu9oQvbymOlWsTTG1Vcv1jHZr2IvJlDzjBgGHj0dU8A77dHeOtu
+      Cz/5aBtepOBYeTx7cQVW3kRnOEF74MIPQsAwYOYMWOa0YPC7G5fr+KXPX9FlHqa5P2n5qKBi
+      sHeYZAeVRLazJof2ngRJNijpIp1pQ0y/38dwOESlUjk0+9vr9XQCZlGQz8/lclP1RFyO5aBV
+      WvnxeIx6vX5orRBXCCaXTpJtPi6UUvjBrV388Y8/wa//3EVc2VxbuBqTicPJZKINih9G+OBe
+      E8PRGI2yjY1GBbVKev+wUgqIIkRxjF6zidD3UapW4XgeEMUwbAvh/S0YpSIM20bUbMFcWYHy
+      fUS9HozNDSAIAMOAsbYGRBGQt4CCA9uyYCRcRwoocxuyeJDP6CQZ6eS10UUCcLY0KLuHWPw0
+      66TZnCJrb+ZdxGQywe7urq4P5xiQ5DZCTIIxoXac2n1Zf3SUyXLHhVIKf/D9j3Dr3kP8xtee
+      R2OBdlJaVy755XIZtm3re2sohYJtw/Y8xJ0OzFoN/u2PEPV6cG7cwOSttwClUPjCFzD80Y/g
+      +j6cz70C85N7MB0H9vXrCO/fR65ahXXxIuLhAJFlw48jjDsd+LkcEMco5vOwajXkhkMYrou4
+      Xod5fwuG7yO8chnRzXeRi2NEzz8PvP8+coUC4hdfRH44BNbXYDQae83yj4wQsD9viAk+rhgn
+      7QajZ3ImCsDE0bxeYPZ8rq+vL1wZ2O12YRh7LXIA9LwXDqZKulZ8/6IKxv/jKsKgkYVwAPSN
+      Z3wgR4TM68Od9TelFCaej//87Zu4VC/i73352bmuBi3aaDRCzjBQzOfhdrvwu11Etz9CudGA
+      Uy4jePAAzvPPQSnAME1Yly8DOQNwHPiPDIpspGc2HtjfkUWCNTgs0z6OMCqlEE0miIIA8dYD
+      RO02wkoZwc13ERaLCAsFBP0+7BsvIiqX4YvGJDlmk+zhcZXh1BUgjmM8fPhQZ1zlYCQZjNKF
+      2djYWIiyImderVZ1fmFtbQ2tVktz9PIGsC9gkWYO1sPIqQxyFZHukmEYuluM1yEnSSTLi2UQ
+      zp9ZOcrkkuu62Gl38a1vf4Bf+/rn8MVn19PPM44RRxGC3SYm9+9hYtuI33obhVIR0dPPIHfv
+      ExQ2L6Dw8kuAUsjV6zByB2eX0t2ga8ixKvV6fWZSjQaACSiWTpwVVBwjajYRTybwP7qDcGcH
+      5ssvwe31EGxuYoz9Ibeyh4Cr36LKcCoKwHQ1Z/asra1pf152MlEw2Nu5uro6dbKywUMKkxys
+      NJlM9LxQCp7cXQXY5+Hn9a/KpMii2yAtAkkLyq+yWZyZVsuy0Bx4+O8/3MY//8Z1PLVehakU
+      zFwO6sEDBPfuI1pdQXjrNnJRBLz8EuxOF9bFCzCfegr90QgxgHq9fkAg+dl8BjJ3QaU8bGM5
+      roLcyyvN0vK6OEUbwJk17yul4N+6Df+D95F//nn03n8f/tNPw3/03GRzPTv55p3DiRWAFXfF
+      YlHPYjwsSaOU0nthyRpxuhuVSmUq8cXlmUVOlmXh4sWLUw9sd3cXq6urC3WU0dpzjLr066fK
+      oubclrSM76zv5f9IgaoUCjBjhd/8r3+Gf3oZKBdtGLYNtFown34acaEAP28irlRgPyqJYF5E
+      9i1YlqUFkQyLLBSkItBVm5fwIiXNrjg+T9nETsFimyf7MbgBiNzrl/3U0nU8MZRCuLuLyTs3
+      gUYd7TsfI37xOoxHz5PyyAnXjENPnQaltU12UclN4uSLgs7R4qZpYjgc6qG4tFTS4kdRNDVY
+      i/N5CI4yT2OaeHkMnnd2dhCGIRqNxtT5J3HgRs04btr90N/HMQwAZhgiP5lg4HmI3rmJolIo
+      vPIKJjdv4v/cGeDSq1/Aq9cvwl5bg/GodFhOazOM/R1TKHxRFOmyX9K3FDIOFOauKlEU6VGJ
+      Ml5JJqmCYG/7136/r2eLyinQNDCyVkm6f1y9ueLJJprk9Ac5oPakUEohfPgQ8cRD6/XXETQa
+      MD73CpxSScvKeDyGUkonQU+VBmVxEhtJAGhWRgZ9vMGNRkPfOG4JKi+GX+nr8yGwBTLtpvGB
+      J1cBCjhHmqyvr+t4hMrFh3WcBnOlFJTvA1EE//ZH8O/ehf3sM/Bu3UbkecjduIHu228jdGyo
+      p5+BYQB4VMPTGvr4Xz9+iH/x9We0Hyt7IngObCuU5dvMuJJG5NLP98pRL/y9dBllubTclK5c
+      Luv8iBT45PNZ5L7Igb2yhosUNbBXaEey5DRWB6UUgo8/xsR1Mfz+D6GeeRrmi9dRq9VQLBYP
+      TBk8sQIs2uWVDHrpCnFEYRKdTgeDwQBXrlyBae7N1T8sCUPmKa1ozXVdPHjwAFeuXEllpaR/
+      LtkQrloAdPuebVkwXBfem29CKSBXKiLY3ob59DPwS0WEjoPJo+NR+DY3N1MrOn/z99/Av/qb
+      r6BRdqaa6GlhSeFyoxFuGsLCNS7xsq5eWlWutlQsWaZAheKkNrqcMgZjYAlgKriXnXDyXlOJ
+      5QqTnJfEa+c9Z4mGHHFCouCkyUgVhhh/8CH6uzvw7tyB/cUvYvX6db0yjsfjaQWIwxDv7Yxg
+      qhgl20StWkTVsWAYh8cA8yhGCjsTVvxZ9qtKTCYTPHz4EFeuXNHTAbhhxWFgNpe7wwB7wr+9
+      vY2NjY3U2IQPgokvmfanMBhRhHg4hHrjr2AohfjFF2HYNgpXLus4hcOZyKhwZanX67qenQJk
+      GAb+/N2HiGDgF1++oK2jtOIUGlZlAvtMGPtcSbtSWCisDLI5qZmjXii8APTMziRDJb+nqyVL
+      y/l7ujrk6XlMANpI8VhyltGsGiQKJBWyUCjonojj9ntL+L0e+h9/jOHbP0FpdRUrX3sN+WQi
+      7OP7Tdx3Q6wphfueQhDFePXFS1gpmieqBeJWQyw7oDKkWfMoirC9vY0LFy7oojhSnckMomRb
+      +GJDCwWbpcOcRgHss018oNLamaYJeB7i+1uwKmV4b/54j7b86s/DKJehHikwsG/x6N92u92p
+      6lZacAB6VlEul0Nn4OJb/+8D/JtvvoDCo5EsbDyXRXaSxZEcuBQc6XdTgZVS2m2kEDLWYnMN
+      A+hqtXqgwWhWRxnvnWxnlXU/soJWupNprBEh3Tv+nVWqZHEYT1YqFe0FHDcjHMcxxnfuoNdq
+      wfrw1rQCeJ6H93bGiD0fL1xZwW5vhLWVOmpO7tgKQM6ZQefu7u5M4Y/jGNvb23rDM87ur9fr
+      +sbKADlpvWhB2UbJqXNMtHHsIRM4BcuCcl3E4zGiVgvee+/DfvZZRIMBzJUGnBdeQC7hnpEP
+      58x5SfFWq1V4nqd9aGCfOWEFZRRF+K0/uYV/+JVn8dyl1QNCBOzPDeLvC4XCAcFk3MIpd7KG
+      Rg4Iln0ZVFa2eg6HQ91oLqc5yB3tpXsojc4sxksaJYI0KQA99DaK9qZFc4XiMZLHlaUsfNZc
+      zcj2HHU/NMJPukCH4TgKwBbDjY0NADjU7YnjGFtbWzpxtbOzA6WUXirJSMgHI6cly8ugkgRB
+      gGqlAhXHGH/yCcL7W6hcvgTjw1uIHQfR5gbirQcoPP8cilevwqrWkLetAw9DZlx582mFisWi
+      3tndcRy0Wq0D+wdwec/n8/jJ/R5u747xyz99Qd8juiaSlZE+NytK5WhECmZygACFJZfL6WkL
+      bDDn5ny8Lh5XHk+upjx3KYBUMGbe5X2S10vWinVevBaOJJG5CWCfwWLrIgNoKg/jG2C/7ZPM
+      nlwZ5ciTRXCmY1F2dnZ0Hy3ZHmo930Or1mw2dekqKzXTOpKkBZaDVB8dEHG/j2BrC/0ognHz
+      XZiGgcmzz8LsdGA+dQXG5uaU2yStLbDv1tAiMlObfAB8cBQ2sjFMpknfeDgcotFoIJe38Zu/
+      /wb+3a9+CZa5v0me7HmlwMs5pLxX8t4C++5P8iuDTwoCNxSh0Eorn8b0zIJ0cyTPL48tx7cn
+      WymTPQnMSXBVIEPDKXbczYXKzOShjG3kyB2ZUGXf9zxm6cwUoN/v6xvc6/UQBMEBt4cUX6fT
+      0SfbaDSmlET66xT8crGIQhxD3b2LyMjB392Ft7MD68UX4TWbCIpFRBc2kXs0K4YPm0LK48o6
+      Ht4o5ir4oAHo0gUyM6yVYelEo9FAFEXodLoYKQc/uL0DQyn0ez3k8yZyOQNxFOPd7QH+zs9c
+      wXPrJa1ETMbRF5cMDofzptGQ0t+nQDO4lD49q3LJ0kmaVe5rTMh5R7TccmWgG754dfYAABg9
+      SURBVCdpYq4uVFj6/nIIcdoqkWzDlCwf4wDZscbry+fzerstJkcbjQYKhYImQvgsDcM4dBeg
+      M90nmBotLQHpRWDPIuzu7uqLq1QqU+6MUgoT10Ww9QBmu43yxgaCd9+Fc2ET9tVryOVNRKur
+      cB91KTFg2tjY0A+4VCrpobmyKUK+AOhSDgocBYoKIZN6tPqu66LWWMG7Dwb49psfI1AGrq6V
+      ca1uoloqwnZsBH4APwwRBiGKtolnNmu6/xfAVODIMuxCoaCHOyVrc3i+stp1loWLor0NShad
+      ZiH9fb7kSsh7R1YOgE5oAdO705DrZxJTbn+UphCc7ZNUBgoyK3qZcGUtEokSKhJnAFEGZc8B
+      mTrpIp2ZAgwGA+zu7uoLkCPrTNPEYDDQvb9MhBmGAcQx3OEQk+99H1GzieqXfw5mtwf72WeQ
+      v3hxiv3odDraxzUMQ29pxAunICc3tE4+dFaMyqnShyGOFf7kjffxp+81UXBsvHy5hpc3HeQR
+      aTqSfmlyz7K0z2f9PpX0NKY8MC9yGsNtWTPFNlNWgC6SDOOkD1pzMlqkNtN2e5Gl3Um/nvFU
+      u93WykUFZNmM53koFouo1WqamKBxo+tULBbPph+Ah2MtOrWRFnk0GqHf7+ukDuIYYbMJ5fvI
+      3boNMwhQ+cqryFdrMNcO7v5IlkeOXByNRuh2uzpQpi8+b2qCUkoHrXL3l8PQG/v41h+9jc16
+      Af/kF14C4gg7OztwHEdPKV4UVD7TNKdyFyeFUnv9wyxeO+x98nvp5tD15E4tJyk5Tn4mA1zZ
+      sEQvQO6UYxjGVMM7LTiNCalnttIWCgXtVtG9s21bC7vjOHqVObVtUjudjva5JPgh5KR18dRo
+      hHXHgfH+B4Bp7jVFeBMUPv955OdMXWOJc7lc1gLbbrcxHA71rn/ctGJeLT3dA6bhpduVdAP2
+      YOBP3tvFDz7Yxq/+7EU8/9Smdo2KxaJW9EVBIT1uk/thx+XulrJmimxK2ghDPrtk8E8u/6RC
+      v8g5j0YjbdjkDCi52rCQkCNs5O85XgaAjidl+TZlkHtQ6Pt0UgXY2trSzAMpSi5XmmbzPKjh
+      EMPXv4Mwl8PKa18FLAv5tbXUmyGtEL+yeYaDkLgUrq6u6qKwTqeD9fX11HogBsDkoHu9ng6o
+      JHjeslzgzu4Qv/1n7+ObP30VX7xa1Q8gn88fyccmWAN12K7xxwWZEo5w5HX3ej296n5aBvqm
+      QXbg8TlTROVKzRiTjCHjSyoS54RalqXH6zC2APbuy6m4QJKCY0IoiiKM79+H8nwYP/kJlGUB
+      X/pZRLaNQqLmXnLt/JnaL7lgva/rIyZDllaQo19f32skYX+C3M+L8QD/tkgjTm/s47f/7D1Y
+      Zg7/7Bs34Fgmms2mHqVOvzJZnXoYoihCs9lcaJU6CpirGI/HmvGhZZ1MJkeayH3WSIsrkiBZ
+      IitIGddR6LnZIBlHViJTdhg0Uzn42awGNk3zbILgsNXG8A//ELW//yvIPWpcYY9wuVyemtkJ
+      7BeaGYZxYCMEBpW8SRQgBnes62fwK+doygI0pRR6vR7iOJ6qWk2D64f4b9/5ELs9F7/xCy/i
+      8uqei0KlqtfrOshcdGIcAF3Wsba2durjDLkzPa+N12sYxkLbTslVUvrm0kjIsgoG+IvkEShi
+      cs/gRfp6qSiStmUCzfM8FAoF1Ot11Gq16T6LBO3peZ7OM5GmpcE+/SDY9zF5910UXnppr7nj
+      EehvJx+8ZAriOJ5ObCVA4V9bW4Npmmi1WnpLU9M0Z7bDcZMOlsTOQhDG+N3v3cYHD3r4x6+9
+      gBcu1qfOU1r/ReeFkkYlfcf/Py2kBdIM7hn8zfo/Uo8MdCX9m/T9ZYmDHNorLavMpaR9HrvP
+      Tqr8VFRa+CiKtCJYlqW34uI9oUfBJp98Pr9/3aepAEop9P7H/0Tll35xyr/fSxJ1tIty1IsF
+      9oR4e3tbJ8k49oN+7SyKkTODZm25qpRC3/Xx7bfv48d3WvgHX3kOP31tDcnDHcX6U1hIb7Jx
+      fxGK9ShIY7GSwX3y/dIKH2Y0jns+wGJZ5dOE53m67IKrv5yMEYahnk4CQG+JZRinuUOMUgh2
+      dhD3+3CuX5+yAtxpcN5yKeMBBjSsF4miSAeb7P6aZUloddOsvlIKw0mA73+4g7+600IQxagV
+      Lbz20iX81LXVqXOQkNZ/NBrppTb5uWEY6v0FjjPacVGksVh0MyURwHPq9/uaFlxkD7XThLyX
+      Z6kcZHY4BItyRDeabCWniPT7/dNTAO+99xA83EHlF76ugy9aGm50IIusktMSGNzypCeTieZu
+      h8Mh1tfX9e9lQJeWJ+h2u1O+fhgrvHmnie+8u42h66GQB774zBp+6moDOajUJZuQ6X8yNhyw
+      lZxgxj0NGGDJc5r1wPhKK++dVWTGlYVGgKuN7/t6hxuyZCwVkAbovEDl4/NIfj4ZQ3L/wOko
+      CAmB4XComTzeHxpDMpSn0hMchxGav/d7sL75N3RRGScE0D8jtywtLB8ov7I4Kp/PIwgCtNtt
+      XSzVarU0zSoL2GQHEkuFc6aJ9ijE6+89xMNBCMfO45UrdXzpmQYqBXuK5uR5HXYzk9afGUie
+      B3fAlPVGrJzkasTrSwaOyfsx6xwMw9CMSaPRmErctdtt7WZxRio3DjxsKNlZQa6EuVwudbd7
+      PnMW1jFnBOzv7EMX7iTnT/eIGWXGAZ7n7bnOJ06E7e7C/b/fRv3v/jIc0eUzGAzQbrd16ltW
+      IFKQZY2JnGDQ6faw0xnCzxWwO/Bw50ETz63aePnaup5jKQXJdV20uz2893CMN+72YORtVPMx
+      vnbjAp69UDtQKz9r9QCmM6Jkr9jvbJqm3isA2Cv4IxdNRWYjDK8VgF5BZLshPwvYT0DJZJz8
+      nplYZkZlKyQfJCli0qCLJrDSHr+8ftmsQhzG2swT/EXOh3VEVAo5yeKwzz8M3DMsl8vppOWB
+      RFivN8Stng+3M0TeMbGytoLr63sjQ2YpQO93fxflb3wjNanVarV0ZJ6ktNgowxbCe10Pv/MX
+      H6FR3uN4V8o2KvkYjUIO9XoNd5tDfLjdQxQr5PMWnr1Qx43LDbxzdxc37+6iVqvi557fxFdv
+      XETRnt7KU2Z1WQ8yy+LSKvMBMBNJxkTOrjQMQxd5ya1IdZpdWPhk8Z0E703y/YeBxWF0B7nv
+      GZWESM7VJGQwnPwsqZA8tzRwleOLGeikC3hSsLxBNtWwzOWoysCsMc9zSgFazQ7+70d9POXk
+      UKuXsdPt43PXr+JCaXZLZOz7yKUkdHiD5/XxxnGMVm+I//hH7+Df/u3PoVYp60K3crk8RePx
+      YoMgxN1mH9s9DxcaJTx/YT7PPQuSZWLdPIWFnVhM0bON0LbtKfpQZlfnLahHOU8ZHxBURNms
+      zsQO3SLpVjEGI6HAtlTXdfVKxWrNZHJyHuI41hx7snqThg7AlJ9/lP6DWWCLJN3ser1+5BZJ
+      rp5nVg0qm2Hm4T/8wY/wt15Zw8VGSdeVSwqPQnDY6L6jgDQqk24ANEfNpg0+PNlRJdvzjjrK
+      /TQgJ+8ZhqFjD/Yes9dBriJsxidlTOvO+0AhZukyr1nW3qdBKaXnBx22T5lUQmbmCZZ0p02b
+      YwnzPKFmyydZuaOybqeXjhQYjUYLb6r2nZv3UcuHeGq9Btd19fSG5A1h/Y5SKnUMoHyvnHvD
+      r/LvdF3K5bLOLNKqyGQNFYU7zqytrZ3rDonynFn6vb6+rnns1dVVfR84VEyOdS+VSrrHglTo
+      YcG2ZOU4/5TH4nalsuamVqvNzTJLN4mrOc+B41C2trZ0TEeCQc40SoMcu0LF5lCvfD6v96GY
+      hzMZjisDxWS7Hi/e9320ewN860/v4F//9WdQKhYOtTjy+MPhEIVCQbMeZFkYiJLdkR1fyVEn
+      AHRjCi05XQM5OJYltiyrPW9INoyZV/YMuK6rA0VmcZlJP6qrJb9PVsLKY9H14GekuTfJY1OZ
+      5HGk6yj/l41JjIlmlXSTWKCRo4tKJRqPxzpWYLFcGk5dAZrNJur1ut70QA5iYm03dxv5ne9t
+      4R+9dgPPXWzom5JsvUtWhUr6jDSoZJHkV/lKu3kyuKObxTk8Mq1/1JqfkyIMQy0I7GbjfBxe
+      H92H06AKjwOKjaQxk8GybNqXdKxcaXisJDHBY7HgkP3k8tlTSZhPkP9Ht4vnVavVdNukvFen
+      6gJxQBTryMvlsl56W63WlHW+N4hRdkzUrb2MJmEY0zP3k5RpEmf94Pv9/om2I01aVEkx8mHT
+      ikm/l4bj0qVLUyvPeQv6LPA85F4CBEtfLMtKNRxJgeffk30YbH0EMNUEw7ZJ9j8n7yfdP1b8
+      ckXg3CY2S9m2fXoKoB7V3WxubsIw9qo6WYpKTaTbkrcc/Kfv/BX+/a9/GWZuMdrvcYAp9UVq
+      9unWkVoEpvt35dArCjlr1x3HmardOYt7wTgq6TrI+CgJ1gvRECUz30nEcaxrr5Ldcfx8uZsP
+      fw/sZ4U5gGBWvobNLHL6HbC/r5uM3XguwN4zaDQauoS62+3u1QOdlgu022qj7ym0RiHutUe4
+      s9PHxWoeV+sWnl4vo1QsaPbit/74HXz9lcu4cfloXVTnCZYXc4hUGmRNu1L71Y6HDWli/Xq/
+      30epVNJ1O6cp9BQ0OfyXK6t8yQFa844nez54TH4OB5JNJhOduU+Cqz+p11kzhY4DGh85EUIO
+      YuC5ypEqjJlOrAD/5c/fx92HPRhQePrCCi6vlrBWMlEyAvRDE2/c2kZ7YiDG3k6GZs5Aycnj
+      X37zFX3xrPHhkKOkTy+7zM5jpZgn/BzlopSa2m+YwkEBSYJCks/nD2wOchLwuCzSkzTmafDu
+      /AwmMEm3ytEns/C4YhM2ByUzyYzrlFKnkwdQan8AFruPuIQNBgPduLL3ocBg4qPiWAgCf2oM
+      CQdKJeuDJHuTdqrJYJdKI1mgeQ9B+umkPblrfRJsqZR9zsnaImnRpXIzmDvpoFceV64+h20C
+      cRxIq0qFJst0Hn3CpwVaf45NAaDj03w+f3IF6PV6eoML2YlDSgrYZwrknHjHcY49/lqesgyA
+      SHHKndllckcG04ZhTFltyTkz2yv7gg3DQK/XA4ADKwMtivStOZmAzBLnV560H5d+NpkVBsin
+      oVDMI8jZSMehVT/N4ErG8fInDoLjOMbm5uaBm8SAEIDeHZzlyYfdTApSsn5H/n0WSA/KjdNk
+      Dc6s1YC5BaUUarXaVBKNisvNOXK5vTGPsiuKKwL5cAZkFE4ut1TS5DnLnVgOm1/ERnAq6EmF
+      Uo4cYc7jOGUFnyVQseltnFgBZtX6SHqLAsVpzUklYIDCVUMKk8wKHnZRi4DLuixrkPw/s7yy
+      ipMjCpnx5HWxAlMOZjpO8okWiQaD3DawX0NjGIYOmk+aj6Aiua6LXC6nM6ZPqsAfBsM4zY6w
+      BGYFgaSvOHCWtSCM1mUgeVgVIoDUkmqZL5D9q+wTlUyEdHv4Pv5OZjhlSfB5CArPyfd97Ozs
+      HJiHzxV1Xt0L4yiuZq7r6g6p04hDngScSS2QLDkg58vEhlJKb3gH7FtlWmM5xIglDEmlYFDG
+      oEYGzgRXE04ekEu75Jc5UoWsDH9/nuC5yxd3g6nX6/p6+D5O16PC82/JQVZkQBh7NB7txJ4J
+      /j5OrACc/AxMTwagoPIhkZNNNr/IMgduhRpF+7ulANP7U0mLXy6XpyyzVATZeJPm/zNbmc/n
+      ceHCBf370xYO6eKklQvwM+V9GwwGqNfrWmlZSJYcUcLj8zNkEwkzpXKT8gwHcWIFkGUChyWM
+      kgwDsO/CsK5lnqsh/Wa6S/PS6pJSJRiLOI+2JyKnPw8UUtlZJuna5PcyXrBtWwu0PJ68tn6/
+      jyiKcPXq1YUbSnhOsoRcriKs6OT7ZFZXbse0rEgogMLHOwO0ey4qJQu1egWbZRuHGY9Zo0aY
+      E5CJmZMyDElFmyUkFAC5utCF8jwPKysrB0quk/+XlovgcUihUcCTDf6MIWQhHpVRxh3yc8fj
+      MSqVykJDrBa5TzIbKq+NsQ6VI03xpbLI3MZhK4lU+M/SajOlAA8edvCXd7v4QqOIB30ft5rb
+      +NnnL2OzsthCIWk1Wj3edDZd8IYflTGR76erIFeCZKujfL8MkE3T1NRmGmT2OZmJTrpwaf/L
+      8yWSCpR27YZhHHm+6FEhFTStl0Kes1QWOes/SeGmIe1ZSWbvvCdTzMOUZF+6sIpfWanh7u4A
+      r25U0R24qBYOP2Gm4YfD4RStxhp9Ct5xLYNMXctNLBhIy95VGQMkBZnHksc9KySV77OAtHtD
+      wT0OpLvKmiEWp9GNZPb/ca4YpzIeXXblnAZmBY5sQP+sLbMZ9kFxSwbtNFhyosZ5POMzS4Qd
+      Blk2ILc+PSxwzAT+yQCfIwUd2FcKjqFhqyTjR7ZjngWbdSZ5gCTI9csxHLLOnImwzLIvJ6TL
+      lRa4U3aYqGR+5zTcpzNTgGS1ouM4U5N6M2SYBxpEVgsA09UE/X5fU8AsrDwqzkwB2LbGWZWZ
+      0Gc4DdA9JpPFfAfnj5LlWrSK9cwU4HFMUMiwfJArxGEuU3LjceJcYoAMGc4Ds1ymKNrbILDT
+      6ehVQgfWj/mcM2Q4UzDnUKlUUKlUDqwSmQJkWCokV4nPRpoyQ4YzQqYAGZYamQJkWGpkCpBh
+      qZEpQIalRqYAGZYaUzRoGATYGYXIQ8E2cygWLdimeWhHWIYMn2VMKUAcRnjrkyYu5AxsTSLk
+      bQs/f+Miqna2UGR4MjEl2ZMwwkq5CN8w8NWXL+Kpug0/TJ/NkyHDk4CpFaBWLePV6v6ujI1r
+      57sJXIYM543Mt8mw1MgUIMNSI1OADEuNTAEyLDUyBciw1MgUIMNSI1OADEuNTAEyLDUyBciw
+      1MgUIMNSI1OADEuNTAEyLDUyBciw1MgUIMNSI1OADEuNqX6A0cjFOw9HiF0PxVIe9UYd1xqF
+      rCUywxOLqRXAMIBKIYe8ijEOc3jr1ha2BsHjOrcMGc4cUyuAaZooOwVsXCuiUXbgejUUCtn4
+      0AxPLqak23FsXHP2dwWslrKWyAxPNrIgOMNSI1OADEuNTAEyLDUyBciw1MgUIMNSI1OADEuN
+      TAEyLDUyBciw1MgUIMNSI1OADEuNTAEyLDUyBciw1MgUIMNSI1OADEuN6T3CogjNUYBOf4yS
+      nUe9VkTVsbKOsAxPLKZWgCgG2oMB4Hr4YGeI7773EJ1J9LjOLUOGM8fUCuB5HlpjoGLk8OoL
+      K9jtjpHPZeY/w5OLKQWoVEp47Xpp/+eL9oF/yJDhSUIWBGdYamQKkGGpkSlAhqVGpgAZlhqZ
+      AmRYamQKkGGpkSlAhqVGpgAZlhqZAmRYamQKkGGpkSlAhqVGpgAZlhqZAmRYaqTsfqHwg3e3
+      USlbqNWruFR1soaYDE8sUlaAEGVDoTmO8OPb23g4zLZIyvDkImUFsFBcqeDLK2UMhhNUS9kW
+      SRmeXBhKKbXIG//3jz5GtZg1yGR4srCwAmTI8CQiY4EyLDUWVoDdVh9/+u5DxIssGFGI7968
+      h4ejxSdKuGMX37vdWvj9Kgzw3ZsPMAzihf/ng7u7+IsPdhd+/zu3t7Hbd/Htt+5jtMDnuO4E
+      b33SwZ2tNt6821noM96/s42ur/D9t+9jssD7vYmHN++2cWerhfcfDhf6jNsfb2OrP8EfvfEx
+      mqNw7vsn7gSvv30fP77bxI8+bi/0GR9+0sTb99r4y5tb2Bn4c9/vTzy8/tY9NEcTfO9Wc6HP
+      uH2/hbc+aeG772xh4M9/HoHv4ztv3cMPP9rF6+/vIE1yF1aAcRDjUs1B6lESUDCwVq9irbj4
+      AvP2x21stUeLHB4AEE587I5cbPfn32zCCyNE8aKfoLBedTDyQjy1WoEfzlfmQsGBYwLFgoWn
+      Vktz3w8obFQd7LYHeO/hAO3xfOG0HRvFvIEH7TEedkYLfcaFmgPXCxHDRBDNF5xcLodLGzWU
+      rDxq1iLPUKFctHF5pYz1WgmNsjX3P4ycgQsbdXz0SQv324tcB1ByLFyp5bHd97HdmW8uDBjY
+      3KjBUTHUjOe+MMXz1HoZt5oTGAuMSVFxjGZ/jI3VClYK5kLH//LLV/A5L8SiKQerUsbLFxu4
+      1lh8L+Or61WUFtcXbA981Os2FCI0CvMfan8wRmsUQEUxoonCWmX+uW31A5RqDn7ta88j78x/
+      HMORi+bQx42raxjFi92tu70QVsnCU6tFbFTnX0cYRtjujvDixRr8BW1kf+wBQYz2wMXKagWr
+      xcOvJYpiPOwO8aXrV/D5cDGqfeD6iEIHn3+qhmsbxbnvj+IYO90Rnr9QQzFEqmz9f9RecRyG
+      f39qAAAAAElFTkSuQmCC
+    </thumbnail>
+  </thumbnails>
+</workbook>

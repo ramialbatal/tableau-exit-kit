@@ -1,0 +1,1540 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20242.24.0613.1930                               -->
+<workbook source-build='2024.2.0 (20242.24.0613.1930)' source-platform='win' upgrade-extracts='false' version='18.1' xml:base='https://public.tableau.com' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <_.fcp.AnimationOnByDefault.true...AnimationOnByDefault />
+    <AutoCreateAndUpdateDSDPhoneLayouts />
+    <_.fcp.MarkAnimation.true...MarkAnimation />
+    <_.fcp.ObjectModelEncapsulateLegacy.true...ObjectModelEncapsulateLegacy />
+    <_.fcp.ObjectModelExtractV2.true...ObjectModelExtractV2 />
+    <_.fcp.ObjectModelTableType.true...ObjectModelTableType />
+    <_.fcp.SchemaViewerObjectModel.true...SchemaViewerObjectModel />
+    <SetMembershipControl />
+    <SheetIdentifierTracking />
+    <_.fcp.VConnDownstreamExtractsWithWarnings.true...VConnDownstreamExtractsWithWarnings />
+    <WindowsPersistSimpleIdentifiers />
+  </document-format-change-manifest>
+  <repository-location id='Chapter10Complete' path='/workbooks' revision='1.0' />
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <style>
+    <_.fcp.MarkAnimation.true...style-rule element='animation'>
+      <format attr='animation-on' value='ao-off' />
+    </_.fcp.MarkAnimation.true...style-rule>
+  </style>
+  <datasources>
+    <datasource caption='Superstore' inline='true' name='federated.1fd7b1j1cd3c2m12v6yma0d51amn' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='Superstore' name='excel-direct.0kpf03z0wrnkk01aomdr305p4vxz'>
+            <connection class='excel-direct' cleaning='no' compat='no' dataRefreshTime='' filename='Data/Chapter 10/Superstore.xlsx' interpretationMode='0' password='' server='' validate='no' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <_.fcp.ObjectModelEncapsulateLegacy.false...relation connection='excel-direct.0kpf03z0wrnkk01aomdr305p4vxz' name='Superstore.txt' table='[Superstore#txt$]' type='table'>
+          <columns gridOrigin='A1:Y9427:no:A1:Y9427:0' header='yes' outcome='2'>
+            <column datatype='string' name='Category' ordinal='0' />
+            <column datatype='string' name='City' ordinal='1' />
+            <column datatype='string' name='Container' ordinal='2' />
+            <column datatype='integer' name='Customer ID' ordinal='3' />
+            <column datatype='string' name='Customer Name' ordinal='4' />
+            <column datatype='string' name='Customer Segment' ordinal='5' />
+            <column datatype='string' name='Department' ordinal='6' />
+            <column datatype='string' name='Item' ordinal='7' />
+            <column datatype='integer' name='Item ID' ordinal='8' />
+            <column datatype='date' name='Order Date' ordinal='9' />
+            <column datatype='integer' name='Order ID' ordinal='10' />
+            <column datatype='string' name='Order Priority' ordinal='11' />
+            <column datatype='integer' name='Postal Code' ordinal='12' />
+            <column datatype='string' name='Region' ordinal='13' />
+            <column datatype='integer' name='Row ID' ordinal='14' />
+            <column datatype='date' name='Ship Date' ordinal='15' />
+            <column datatype='string' name='Ship Mode' ordinal='16' />
+            <column datatype='string' name='State' ordinal='17' />
+            <column datatype='real' name='Discount' ordinal='18' />
+            <column datatype='integer' name='Order Quantity' ordinal='19' />
+            <column datatype='real' name='Product Base Margin' ordinal='20' />
+            <column datatype='integer' name='Profit' ordinal='21' />
+            <column datatype='integer' name='Sales' ordinal='22' />
+            <column datatype='integer' name='Shipping Cost' ordinal='23' />
+            <column datatype='integer' name='Unit Price' ordinal='24' />
+          </columns>
+        </_.fcp.ObjectModelEncapsulateLegacy.false...relation>
+        <_.fcp.ObjectModelEncapsulateLegacy.true...relation connection='excel-direct.0kpf03z0wrnkk01aomdr305p4vxz' name='Superstore.txt' table='[Superstore#txt$]' type='table'>
+          <columns gridOrigin='A1:Y9427:no:A1:Y9427:0' header='yes' outcome='2'>
+            <column datatype='string' name='Category' ordinal='0' />
+            <column datatype='string' name='City' ordinal='1' />
+            <column datatype='string' name='Container' ordinal='2' />
+            <column datatype='integer' name='Customer ID' ordinal='3' />
+            <column datatype='string' name='Customer Name' ordinal='4' />
+            <column datatype='string' name='Customer Segment' ordinal='5' />
+            <column datatype='string' name='Department' ordinal='6' />
+            <column datatype='string' name='Item' ordinal='7' />
+            <column datatype='integer' name='Item ID' ordinal='8' />
+            <column datatype='date' name='Order Date' ordinal='9' />
+            <column datatype='integer' name='Order ID' ordinal='10' />
+            <column datatype='string' name='Order Priority' ordinal='11' />
+            <column datatype='integer' name='Postal Code' ordinal='12' />
+            <column datatype='string' name='Region' ordinal='13' />
+            <column datatype='integer' name='Row ID' ordinal='14' />
+            <column datatype='date' name='Ship Date' ordinal='15' />
+            <column datatype='string' name='Ship Mode' ordinal='16' />
+            <column datatype='string' name='State' ordinal='17' />
+            <column datatype='real' name='Discount' ordinal='18' />
+            <column datatype='integer' name='Order Quantity' ordinal='19' />
+            <column datatype='real' name='Product Base Margin' ordinal='20' />
+            <column datatype='integer' name='Profit' ordinal='21' />
+            <column datatype='integer' name='Sales' ordinal='22' />
+            <column datatype='integer' name='Shipping Cost' ordinal='23' />
+            <column datatype='integer' name='Unit Price' ordinal='24' />
+          </columns>
+        </_.fcp.ObjectModelEncapsulateLegacy.true...relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='integer' name='context'>0</attribute>
+              <attribute datatype='string' name='gridOrigin'>&quot;A1:Y9427:no:A1:Y9427:0&quot;</attribute>
+              <attribute datatype='boolean' name='header'>true</attribute>
+              <attribute datatype='integer' name='outcome'>2</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Category</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Category]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Category</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>City</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[City]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>City</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Container</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Container]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Container</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Customer ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Customer ID]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Customer ID</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Customer Name</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Customer Name]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Customer Name</remote-alias>
+            <ordinal>4</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Customer Segment</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Customer Segment]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Customer Segment</remote-alias>
+            <ordinal>5</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Department</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Department]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Department</remote-alias>
+            <ordinal>6</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Item</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Item]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Item</remote-alias>
+            <ordinal>7</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Item ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Item ID]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Item ID</remote-alias>
+            <ordinal>8</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order Date</remote-name>
+            <remote-type>7</remote-type>
+            <local-name>[Order Date]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Order Date</remote-alias>
+            <ordinal>9</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;DATE&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Order ID]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Order ID</remote-alias>
+            <ordinal>10</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order Priority</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Order Priority]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Order Priority</remote-alias>
+            <ordinal>11</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Postal Code</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Postal Code]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Postal Code</remote-alias>
+            <ordinal>12</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Region</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Region]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Region</remote-alias>
+            <ordinal>13</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Row ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Row ID]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Row ID</remote-alias>
+            <ordinal>14</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Ship Date</remote-name>
+            <remote-type>7</remote-type>
+            <local-name>[Ship Date]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Ship Date</remote-alias>
+            <ordinal>15</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;DATE&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Ship Mode</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Ship Mode]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Ship Mode</remote-alias>
+            <ordinal>16</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>State</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[State]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>State</remote-alias>
+            <ordinal>17</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;WSTR&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Discount</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Discount]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Discount</remote-alias>
+            <ordinal>18</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <precision>15</precision>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;R8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Order Quantity</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Order Quantity]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Order Quantity</remote-alias>
+            <ordinal>19</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Product Base Margin</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Product Base Margin]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Product Base Margin</remote-alias>
+            <ordinal>20</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <precision>15</precision>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;R8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Profit</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Profit]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Profit</remote-alias>
+            <ordinal>21</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Sales</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Sales]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Sales</remote-alias>
+            <ordinal>22</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Shipping Cost</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Shipping Cost]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Shipping Cost</remote-alias>
+            <ordinal>23</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Unit Price</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Unit Price]</local-name>
+            <parent-name>[Superstore.txt]</parent-name>
+            <remote-alias>Unit Price</remote-alias>
+            <ordinal>24</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;I8&quot;</attribute>
+            </attributes>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Migrated Data]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column datatype='string' name='[City]' role='dimension' semantic-role='[City].[Name]' type='nominal' />
+      <column datatype='integer' name='[Customer ID]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Item ID]' role='dimension' type='ordinal' />
+      <column datatype='string' name='[Item]' role='dimension' type='nominal' />
+      <column datatype='integer' name='[Order ID]' role='dimension' type='ordinal' />
+      <column datatype='integer' default-format='*00000' name='[Postal Code]' role='dimension' semantic-role='[ZipCode].[Name]' type='ordinal' />
+      <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column datatype='integer' name='[Row ID]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Sales]' role='measure' type='quantitative' />
+      <column datatype='string' name='[State]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+      <_.fcp.ObjectModelTableType.true...column caption='Migrated Data' datatype='table' name='[__tableau_internal_object_id__].[Migrated Data]' role='measure' type='quantitative' />
+      <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+      <column-instance column='[Sales]' derivation='Sum' name='[pcdf:sum:Sales:qk:2]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Relative' ordering-type='Rows' type='PctDiff'>
+          <address>
+            <value>-2</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Sales]' derivation='Sum' name='[pcdf:sum:Sales:qk]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Relative' ordering-type='Rows' type='PctDiff'>
+          <address>
+            <value>-1</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+      <group caption='Action (Item)' hidden='true' name='[Action (Item)]' name-style='unqualified' user:auto-column='sheet_link'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[Item]' />
+        </groupfilter>
+      </group>
+      <extract _.fcp.ObjectModelExtractV2.true...object-id='Migrated Data' _.fcp.VConnDownstreamExtractsWithWarnings.true...user-specific='false' count='-1' enabled='false' units='records'>
+        <connection authentication='auth-none' author-locale='en_US' class='hyper' db-format='dataengine' dbname='Data/Chapter 10 Complete.twb Files/federated.1fd7b1j1cd3c2m12v6yma0d51amn.tde' default-settings='yes' update-time='09/30/2016 04:36:03 PM' username='tableau_internal_user'>
+          <_.fcp.ObjectModelEncapsulateLegacy.false...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <_.fcp.ObjectModelEncapsulateLegacy.true...relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <calculations>
+            <calculation column='[Calculation_1029635503696633860]' formula='DATEDIFF(&apos;day&apos;, [Order Date], [Ship Date]) &gt; 14' />
+            <calculation column='[Number of Records]' formula='1' />
+          </calculations>
+          <refresh>
+            <refresh-event add-from-file-path='' increment-value='%null%' refresh-type='create' rows-inserted='9426' timestamp-start='2016-09-30 16:36:03.955' />
+          </refresh>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Category</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Category]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Category</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>17</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>8</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>City</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[City]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>City</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>1282</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>12</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Container</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Container]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Container</remote-alias>
+              <ordinal>2</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>7</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>7</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer ID</remote-name>
+              <remote-type>2</remote-type>
+              <local-name>[Customer ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Customer ID</remote-alias>
+              <ordinal>3</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>2703</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>2</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>15</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint16&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer Name</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Customer Name]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Customer Name</remote-alias>
+              <ordinal>4</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>2702</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>14</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer Segment</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Customer Segment]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Customer Segment</remote-alias>
+              <ordinal>5</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>4</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>4</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Department</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Department]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Department</remote-alias>
+              <ordinal>6</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Discount</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Discount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Discount</remote-alias>
+              <ordinal>7</ordinal>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>16</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>8</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;double&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Item ID</remote-name>
+              <remote-type>2</remote-type>
+              <local-name>[Item ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Item ID</remote-alias>
+              <ordinal>8</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1263</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>2</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>10</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint16&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Item</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Item]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Item</remote-alias>
+              <ordinal>9</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>1263</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>11</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Number of Records</remote-name>
+              <remote-type>16</remote-type>
+              <local-name>[Number of Records]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Number of Records</remote-alias>
+              <ordinal>10</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteMetadata (ordered)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint8&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order Date</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[Order Date]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order Date</remote-alias>
+              <ordinal>11</ordinal>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>1411</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (ordered)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>0</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;date&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order ID</remote-name>
+              <remote-type>3</remote-type>
+              <local-name>[Order ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order ID</remote-alias>
+              <ordinal>12</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>6455</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint32&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order Priority</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Order Priority]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order Priority</remote-alias>
+              <ordinal>13</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>5</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>6</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order Quantity</remote-name>
+              <remote-type>2</remote-type>
+              <local-name>[Order Quantity]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Order Quantity</remote-alias>
+              <ordinal>14</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>112</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>2</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint16&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Postal Code</remote-name>
+              <remote-type>3</remote-type>
+              <local-name>[Postal Code]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Postal Code</remote-alias>
+              <ordinal>15</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1496</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>13</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint32&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Product Base Margin</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Product Base Margin]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Product Base Margin</remote-alias>
+              <ordinal>16</ordinal>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>52</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>8</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;double&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Profit</remote-name>
+              <remote-type>2</remote-type>
+              <local-name>[Profit]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Profit</remote-alias>
+              <ordinal>17</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>2221</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint16&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Region</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Region]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Region</remote-alias>
+              <ordinal>18</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>4</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>5</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Row ID</remote-name>
+              <remote-type>2</remote-type>
+              <local-name>[Row ID]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Row ID</remote-alias>
+              <ordinal>19</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>9426</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>2</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (unique)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint16&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sales</remote-name>
+              <remote-type>3</remote-type>
+              <local-name>[Sales]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Sales</remote-alias>
+              <ordinal>20</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>2506</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint32&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Ship Date</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[Ship Date]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Ship Date</remote-alias>
+              <ordinal>21</ordinal>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>1443</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;date&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Ship Mode</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Ship Mode]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Ship Mode</remote-alias>
+              <ordinal>22</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>3</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Shipping Cost</remote-name>
+              <remote-type>2</remote-type>
+              <local-name>[Shipping Cost]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Shipping Cost</remote-alias>
+              <ordinal>23</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>86</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>2</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint16&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>State</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[State]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>State</remote-alias>
+              <ordinal>24</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>49</approx-count>
+              <scale>1</scale>
+              <width>1073741823</width>
+              <contains-null>false</contains-null>
+              <collation flag='1' name='LEN_RUS_S2' />
+              <attributes>
+                <attribute datatype='string' name='DebugRemoteCollation'>&quot;en_US_CI&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;heap&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>4294967292</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (sort-position)'>9</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (sort-sense)'>&quot;asc&quot;</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>2</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;str&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Unit Price</remote-name>
+              <remote-type>2</remote-type>
+              <local-name>[Unit Price]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Unit Price</remote-alias>
+              <ordinal>25</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>237</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (comparable)'>true</attribute>
+                <attribute datatype='string' name='DebugRemoteMetadata (compression)'>&quot;array&quot;</attribute>
+                <attribute datatype='boolean' name='DebugRemoteMetadata (distinct)'>true</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>2</attribute>
+                <attribute datatype='integer' name='DebugRemoteMetadata (storagewidth)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;sint16&quot;</attribute>
+              </attributes>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Calculation_1029635503696633860</remote-name>
+              <remote-type>11</remote-type>
+              <local-name>[Calculation_1029635503696633860]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Calculation_1029635503696633860</remote-alias>
+              <local-type>boolean</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>2</approx-count>
+              <contains-null>false</contains-null>
+              <attributes>
+                <attribute datatype='integer' name='DebugRemoteMetadata (size)'>1</attribute>
+                <attribute datatype='string' name='DebugRemoteType'>&quot;bool&quot;</attribute>
+              </attributes>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout _.fcp.SchemaViewerObjectModel.false...dim-percentage='0.5' _.fcp.SchemaViewerObjectModel.false...measure-percentage='0.4' dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <style>
+        <style-rule element='mark'>
+          <encoding attr='color' field='[:Measure Names]' type='palette'>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.1fd7b1j1cd3c2m12v6yma0d51amn].[usr:Calculation_1252000756486496257:qk]&quot;</bucket>
+            </map>
+            <map to='#636363'>
+              <bucket>&quot;[federated.1fd7b1j1cd3c2m12v6yma0d51amn].[usr:Calculation_1252000756485984256:qk]&quot;</bucket>
+            </map>
+            <map to='#bab0ac'>
+              <bucket>&quot;[federated.1fd7b1j1cd3c2m12v6yma0d51amn].[pcdf:sum:Sales:qk:2]&quot;</bucket>
+            </map>
+            <map to='#bab0ac'>
+              <bucket>&quot;[federated.1fd7b1j1cd3c2m12v6yma0d51amn].[pcdf:sum:Sales:qk]&quot;</bucket>
+            </map>
+            <map to='#bab0ac'>
+              <bucket>&quot;[federated.1fd7b1j1cd3c2m12v6yma0d51amn].[sum:Sales:qk]&quot;</bucket>
+            </map>
+            <map to='#bab0ac'>
+              <bucket>&quot;[federated.1fd7b1j1cd3c2m12v6yma0d51amn].[usr:Calculation_1252000756486922242:qk]&quot;</bucket>
+            </map>
+            <map to='#e15759'>
+              <bucket>&quot;[federated.1fd7b1j1cd3c2m12v6yma0d51amn].[sum:Sales:qk]:1&quot;</bucket>
+            </map>
+          </encoding>
+          <encoding attr='color' field='[none:Region:nk]' type='palette'>
+            <map to='#4e79a7'>
+              <bucket>&quot;East&quot;</bucket>
+            </map>
+            <map to='#76b7b2'>
+              <bucket>&quot;South&quot;</bucket>
+            </map>
+            <map to='#e15759'>
+              <bucket>&quot;Central&quot;</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>&quot;West&quot;</bucket>
+            </map>
+          </encoding>
+        </style-rule>
+      </style>
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
+      </semantic-values>
+      <_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+        <objects>
+          <object caption='Migrated Data' id='Migrated Data'>
+            <properties context=''>
+              <relation connection='excel-direct.0kpf03z0wrnkk01aomdr305p4vxz' name='Superstore.txt' table='[Superstore#txt$]' type='table'>
+                <columns gridOrigin='A1:Y9427:no:A1:Y9427:0' header='yes' outcome='2'>
+                  <column datatype='string' name='Category' ordinal='0' />
+                  <column datatype='string' name='City' ordinal='1' />
+                  <column datatype='string' name='Container' ordinal='2' />
+                  <column datatype='integer' name='Customer ID' ordinal='3' />
+                  <column datatype='string' name='Customer Name' ordinal='4' />
+                  <column datatype='string' name='Customer Segment' ordinal='5' />
+                  <column datatype='string' name='Department' ordinal='6' />
+                  <column datatype='string' name='Item' ordinal='7' />
+                  <column datatype='integer' name='Item ID' ordinal='8' />
+                  <column datatype='date' name='Order Date' ordinal='9' />
+                  <column datatype='integer' name='Order ID' ordinal='10' />
+                  <column datatype='string' name='Order Priority' ordinal='11' />
+                  <column datatype='integer' name='Postal Code' ordinal='12' />
+                  <column datatype='string' name='Region' ordinal='13' />
+                  <column datatype='integer' name='Row ID' ordinal='14' />
+                  <column datatype='date' name='Ship Date' ordinal='15' />
+                  <column datatype='string' name='Ship Mode' ordinal='16' />
+                  <column datatype='string' name='State' ordinal='17' />
+                  <column datatype='real' name='Discount' ordinal='18' />
+                  <column datatype='integer' name='Order Quantity' ordinal='19' />
+                  <column datatype='real' name='Product Base Margin' ordinal='20' />
+                  <column datatype='integer' name='Profit' ordinal='21' />
+                  <column datatype='integer' name='Sales' ordinal='22' />
+                  <column datatype='integer' name='Shipping Cost' ordinal='23' />
+                  <column datatype='integer' name='Unit Price' ordinal='24' />
+                </columns>
+              </relation>
+            </properties>
+            <properties context='extract'>
+              <relation name='Extract' table='[Extract].[Extract]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+    </datasource>
+  </datasources>
+  <dashboards>
+    <dashboard name='Workbook Introduction'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='4' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='5' param='horz' type-v2='layout-flow' w='98400' x='800' y='1000'>
+            <zone fixed-size='92' h='98000' id='6' is-fixed='true' type-v2='empty' w='10000' x='800' y='1000'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+            <zone h='98000' id='8' param='vert' type-v2='layout-flow' w='78400' x='10800' y='1000'>
+              <zone h='31125' id='9' type-v2='empty' w='78400' x='10800' y='1000'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone forceUpdate='true' h='31875' id='3' type-v2='text' w='78400' x='10800' y='32125'>
+                <formatted-text>
+                  <run bold='true' fontalignment='1' fontcolor='#333333' fontsize='36'>Learning Tableau 2025</run>
+                  <run fontalignment='1'>Æ&#10;&#10;</run>
+                  <run fontalignment='1' fontcolor='#333333' fontsize='26'>Chapter 11: Dynamic Dashboards</run>
+                  <run fontalignment='1'>Æ&#10;&#10;</run>
+                  <run>Æ&#10;</run>
+                  <run fontcolor='#333333' fontsize='14'>This is the </run>
+                  <run bold='true' fontcolor='#333333' fontsize='14'>STARTER </run>
+                  <run fontcolor='#333333' fontsize='14'>workbook.  Use this workbook to  work through examples on your own. Use the complete workbook to check your work and see the end-results of examples in the book.</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone h='31125' id='10' type-v2='empty' w='78400' x='10800' y='64000'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone forceUpdate='true' h='3875' id='11' type-v2='text' w='78400' x='10800' y='95125'>
+                <formatted-text>
+                  <run fontcolor='#ff0000' fontsize='12'>↓ Create new sheets and workbooks to complete the examples</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+            </zone>
+            <zone fixed-size='92' h='98000' id='7' is-fixed='true' type-v2='empty' w='10000' x='89200' y='1000'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+          </zone>
+          <zone-style>
+            <format attr='border-color' value='#000000' />
+            <format attr='border-style' value='none' />
+            <format attr='border-width' value='0' />
+            <format attr='margin' value='8' />
+          </zone-style>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone'>
+          <size maxheight='700' minheight='700' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='73' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='98000' id='72' param='vert' type-v2='layout-flow' w='98400' x='800' y='1000'>
+                <zone forceUpdate='true' h='31875' id='3' type-v2='text' w='78400' x='10800' y='32125'>
+                  <formatted-text>
+                    <run bold='true' fontalignment='1' fontcolor='#333333' fontsize='36'>Learning Tableau 2025</run>
+                    <run fontalignment='1'>Æ&#10;&#10;</run>
+                    <run fontalignment='1' fontcolor='#333333' fontsize='26'>Chapter 11: Dynamic Dashboards</run>
+                    <run fontalignment='1'>Æ&#10;&#10;</run>
+                    <run>Æ&#10;</run>
+                    <run fontcolor='#333333' fontsize='14'>This is the </run>
+                    <run bold='true' fontcolor='#333333' fontsize='14'>STARTER </run>
+                    <run fontcolor='#333333' fontsize='14'>workbook.  Use this workbook to  work through examples on your own. Use the complete workbook to check your work and see the end-results of examples in the book.</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone forceUpdate='true' h='3875' id='11' type-v2='text' w='78400' x='10800' y='95125'>
+                  <formatted-text>
+                    <run fontcolor='#ff0000' fontsize='12'>↓ Create new sheets and workbooks to complete the examples</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='8' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{717A845C-9BCC-432D-AC42-C6F3D6D1CEEF}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='dashboard' maximized='true' name='Workbook Introduction'>
+      <viewpoints />
+      <active id='3' />
+      <simple-id uuid='{CAC4829C-6F37-46E3-85AA-8FDBCA56852D}' />
+    </window>
+  </windows>
+  <thumbnails>
+    <thumbnail height='192' name='Workbook Introduction' width='192'>
+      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
+    </thumbnail>
+  </thumbnails>
+</workbook>

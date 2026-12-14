@@ -1,0 +1,2216 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20242.24.0613.1930                               -->
+<workbook original-version='18.1' source-build='2024.2.0 (20242.24.0613.1930)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <_.fcp.AccessibleZoneTabOrder.true...AccessibleZoneTabOrder />
+    <_.fcp.AnimationOnByDefault.true...AnimationOnByDefault />
+    <AutoCreateAndUpdateDSDPhoneLayouts />
+    <MapboxVectorStylesAndLayers />
+    <_.fcp.MarkAnimation.true...MarkAnimation />
+    <_.fcp.ObjectModelEncapsulateLegacy.true...ObjectModelEncapsulateLegacy />
+    <_.fcp.ObjectModelExtractV2.true...ObjectModelExtractV2 />
+    <_.fcp.ObjectModelTableType.true...ObjectModelTableType />
+    <_.fcp.SchemaViewerObjectModel.true...SchemaViewerObjectModel />
+    <SetMembershipControl />
+    <SheetIdentifierTracking />
+    <_.fcp.VConnDownstreamExtractsWithWarnings.true...VConnDownstreamExtractsWithWarnings />
+    <WindowsPersistSimpleIdentifiers />
+  </document-format-change-manifest>
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <style>
+    <_.fcp.MarkAnimation.true...style-rule element='animation'>
+      <format attr='animation-on' value='ao-off' />
+    </_.fcp.MarkAnimation.true...style-rule>
+  </style>
+  <datasources>
+    <datasource caption='Airline Travel' inline='true' name='federated.0bjkgfy1s8ttku113tu8a0ft2120' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='Airline Travel' name='textscan.12ej8ae0q9tfdc1bkoauv093xsy6'>
+            <connection class='textscan' directory='C:/Users/jmill/Documents/Work/VizPainter/Books/Learning Tableau 2022/Learning Tableau/Chapter 16' filename='Airline Travel.csv' password='' server='' />
+          </named-connection>
+          <named-connection caption='Frequency Segment' name='textscan.13mfh0w0flspbb1fmoznm0sfi6g5'>
+            <connection class='textscan' directory='C:/Users/jmill/Documents/Work/VizPainter/Books/Learning Tableau 2022/Learning Tableau/Chapter 16' filename='Frequency Segment.csv' password='' server='' />
+          </named-connection>
+        </named-connections>
+        <_.fcp.ObjectModelEncapsulateLegacy.false...relation connection='textscan.12ej8ae0q9tfdc1bkoauv093xsy6' name='Airline Travel.csv' table='[Airline Travel#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+            <column datatype='string' name='Airport Code' ordinal='0' />
+            <column datatype='string' name='Route Point' ordinal='1' />
+            <column datatype='string' name='Frequency Segment' ordinal='2' />
+            <column datatype='integer' name='Trips per Person' ordinal='3' />
+            <column datatype='integer' name='Days from Purchase to Travel' ordinal='4' />
+            <column datatype='string' name='Airline' ordinal='5' />
+            <column datatype='string' name='Passenger Email' ordinal='6' />
+            <column datatype='date' name='Purchase Date' ordinal='7' />
+            <column datatype='date' name='Travel Date' ordinal='8' />
+            <column datatype='integer' name='Ticket Price' ordinal='9' />
+            <column datatype='string' name='Route' ordinal='10' />
+            <column datatype='string' name='Person' ordinal='11' />
+            <column datatype='string' name='Ticket Type' ordinal='12' />
+            <column datatype='integer' name='Row_ID' ordinal='13' />
+            <column datatype='string' name='File Paths' ordinal='14' />
+            <column datatype='string' name='Airport Code-1' ordinal='15' />
+            <column datatype='string' name='Airport Name' ordinal='16' />
+            <column datatype='real' name='Latitude' ordinal='17' />
+            <column datatype='real' name='Longitude' ordinal='18' />
+          </columns>
+        </_.fcp.ObjectModelEncapsulateLegacy.false...relation>
+        <_.fcp.ObjectModelEncapsulateLegacy.true...relation type='collection'>
+          <relation connection='textscan.12ej8ae0q9tfdc1bkoauv093xsy6' name='Airline Travel.csv' table='[Airline Travel#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Airport Code' ordinal='0' />
+              <column datatype='string' name='Route Point' ordinal='1' />
+              <column datatype='string' name='Frequency Segment' ordinal='2' />
+              <column datatype='integer' name='Trips per Person' ordinal='3' />
+              <column datatype='integer' name='Days from Purchase to Travel' ordinal='4' />
+              <column datatype='string' name='Airline' ordinal='5' />
+              <column datatype='string' name='Passenger Email' ordinal='6' />
+              <column datatype='date' name='Purchase Date' ordinal='7' />
+              <column datatype='date' name='Travel Date' ordinal='8' />
+              <column datatype='integer' name='Ticket Price' ordinal='9' />
+              <column datatype='string' name='Route' ordinal='10' />
+              <column datatype='string' name='Person' ordinal='11' />
+              <column datatype='string' name='Ticket Type' ordinal='12' />
+              <column datatype='integer' name='Row_ID' ordinal='13' />
+              <column datatype='string' name='File Paths' ordinal='14' />
+              <column datatype='string' name='Airport Code-1' ordinal='15' />
+              <column datatype='string' name='Airport Name' ordinal='16' />
+              <column datatype='real' name='Latitude' ordinal='17' />
+              <column datatype='real' name='Longitude' ordinal='18' />
+            </columns>
+          </relation>
+          <relation connection='textscan.13mfh0w0flspbb1fmoznm0sfi6g5' name='Frequency Segment.csv' table='[Frequency Segment#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Frequency Segment' ordinal='0' />
+              <column datatype='real' name='Ticket Price' ordinal='1' />
+            </columns>
+          </relation>
+        </_.fcp.ObjectModelEncapsulateLegacy.true...relation>
+        <cols>
+          <map key='[Airline]' value='[Airline Travel.csv].[Airline]' />
+          <map key='[Airport Code-1]' value='[Airline Travel.csv].[Airport Code-1]' />
+          <map key='[Airport Code]' value='[Airline Travel.csv].[Airport Code]' />
+          <map key='[Airport Name]' value='[Airline Travel.csv].[Airport Name]' />
+          <map key='[Days from Purchase to Travel]' value='[Airline Travel.csv].[Days from Purchase to Travel]' />
+          <map key='[File Paths]' value='[Airline Travel.csv].[File Paths]' />
+          <map key='[Frequency Segment (Frequency Segment.csv)]' value='[Frequency Segment.csv].[Frequency Segment]' />
+          <map key='[Frequency Segment]' value='[Airline Travel.csv].[Frequency Segment]' />
+          <map key='[Latitude]' value='[Airline Travel.csv].[Latitude]' />
+          <map key='[Longitude]' value='[Airline Travel.csv].[Longitude]' />
+          <map key='[Passenger Email]' value='[Airline Travel.csv].[Passenger Email]' />
+          <map key='[Person]' value='[Airline Travel.csv].[Person]' />
+          <map key='[Purchase Date]' value='[Airline Travel.csv].[Purchase Date]' />
+          <map key='[Route Point]' value='[Airline Travel.csv].[Route Point]' />
+          <map key='[Route]' value='[Airline Travel.csv].[Route]' />
+          <map key='[Row_ID]' value='[Airline Travel.csv].[Row_ID]' />
+          <map key='[Ticket Price (Frequency Segment.csv)]' value='[Frequency Segment.csv].[Ticket Price]' />
+          <map key='[Ticket Price]' value='[Airline Travel.csv].[Ticket Price]' />
+          <map key='[Ticket Type]' value='[Airline Travel.csv].[Ticket Type]' />
+          <map key='[Travel Date]' value='[Airline Travel.csv].[Travel Date]' />
+          <map key='[Trips per Person]' value='[Airline Travel.csv].[Trips per Person]' />
+        </cols>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[Frequency Segment.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Airport Code</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Airport Code]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Airport Code</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Route Point</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Route Point]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Route Point</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Frequency Segment</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Frequency Segment]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Frequency Segment</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Trips per Person</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Trips per Person]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Trips per Person</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Days from Purchase to Travel</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Days from Purchase to Travel]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Days from Purchase to Travel</remote-alias>
+            <ordinal>4</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Airline</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Airline]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Airline</remote-alias>
+            <ordinal>5</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Passenger Email</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Passenger Email]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Passenger Email</remote-alias>
+            <ordinal>6</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Purchase Date</remote-name>
+            <remote-type>133</remote-type>
+            <local-name>[Purchase Date]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Purchase Date</remote-alias>
+            <ordinal>7</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Travel Date</remote-name>
+            <remote-type>133</remote-type>
+            <local-name>[Travel Date]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Travel Date</remote-alias>
+            <ordinal>8</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Ticket Price</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Ticket Price]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Ticket Price</remote-alias>
+            <ordinal>9</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Route</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Route]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Route</remote-alias>
+            <ordinal>10</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Person</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Person]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Person</remote-alias>
+            <ordinal>11</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Ticket Type</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Ticket Type]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Ticket Type</remote-alias>
+            <ordinal>12</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Row_ID</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Row_ID]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Row_ID</remote-alias>
+            <ordinal>13</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>File Paths</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[File Paths]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>File Paths</remote-alias>
+            <ordinal>14</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <approx-count>1</approx-count>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Airport Code-1</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Airport Code-1]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Airport Code-1</remote-alias>
+            <ordinal>15</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Airport Name</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Airport Name]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Airport Name</remote-alias>
+            <ordinal>16</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Latitude</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Latitude]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Latitude</remote-alias>
+            <ordinal>17</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Longitude</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Longitude]</local-name>
+            <parent-name>[Airline Travel.csv]</parent-name>
+            <remote-alias>Longitude</remote-alias>
+            <ordinal>18</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Frequency Segment</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Frequency Segment (Frequency Segment.csv)]</local-name>
+            <parent-name>[Frequency Segment.csv]</parent-name>
+            <remote-alias>Frequency Segment</remote-alias>
+            <ordinal>19</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Ticket Price</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Ticket Price (Frequency Segment.csv)]</local-name>
+            <parent-name>[Frequency Segment.csv]</parent-name>
+            <remote-alias>Ticket Price</remote-alias>
+            <ordinal>20</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Origin' datatype='string' name='[Calculation_197595496226029568]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='SPLIT([Route], &apos;-&apos;, 1)' />
+      </column>
+      <column aggregation='Avg' datatype='real' name='[Latitude]' role='measure' semantic-role='[Geographical].[Latitude]' type='quantitative' />
+      <column aggregation='Avg' datatype='real' name='[Longitude]' role='measure' semantic-role='[Geographical].[Longitude]' type='quantitative' />
+      <column datatype='string' name='[Route Point]' role='dimension' type='nominal' />
+      <column caption='Row ID' datatype='integer' name='[Row_ID]' role='dimension' type='ordinal' />
+      <_.fcp.ObjectModelTableType.true...column caption='Airline Travel.csv' datatype='table' name='[__tableau_internal_object_id__].[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]' role='measure' type='quantitative' />
+      <_.fcp.ObjectModelTableType.true...column caption='Frequency Segment.csv' datatype='table' name='[__tableau_internal_object_id__].[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]' role='measure' type='quantitative' />
+      <column-instance column='[Route Point]' derivation='Attribute' name='[attr:Route Point:nk]' pivot='key' type='nominal' />
+      <extract _.fcp.ObjectModelExtractV2.true...object-id='' _.fcp.VConnDownstreamExtractsWithWarnings.true...user-specific='false' count='-1' enabled='true' units='records'>
+        <connection access_mode='readonly' authentication='auth-none' author-locale='en_US' class='hyper' dbname='Data/Documents/Airline Travel.hyper' default-settings='yes' schema='Extract' sslmode='' tablename='Extract' update-time='02/15/2022 07:14:34 PM' username='tableau_internal_user'>
+          <_.fcp.ObjectModelEncapsulateLegacy.false...relation name='Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1' table='[Extract].[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]' type='table' />
+          <_.fcp.ObjectModelEncapsulateLegacy.true...relation type='collection'>
+            <relation name='Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1' table='[Extract].[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]' type='table' />
+            <relation name='Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F' table='[Extract].[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]' type='table' />
+          </_.fcp.ObjectModelEncapsulateLegacy.true...relation>
+          <cols>
+            <map key='[Airline]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Airline]' />
+            <map key='[Airport Code-1]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Airport Code-1]' />
+            <map key='[Airport Code]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Airport Code]' />
+            <map key='[Airport Name]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Airport Name]' />
+            <map key='[Days from Purchase to Travel]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Days from Purchase to Travel]' />
+            <map key='[File Paths]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[File Paths]' />
+            <map key='[Frequency Segment (Frequency Segment.csv)]' value='[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F].[Frequency Segment]' />
+            <map key='[Frequency Segment]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Frequency Segment]' />
+            <map key='[Latitude]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Latitude]' />
+            <map key='[Longitude]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Longitude]' />
+            <map key='[Passenger Email]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Passenger Email]' />
+            <map key='[Person]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Person]' />
+            <map key='[Purchase Date]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Purchase Date]' />
+            <map key='[Route Point]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Route Point]' />
+            <map key='[Route]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Route]' />
+            <map key='[Row_ID]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Row_ID]' />
+            <map key='[Ticket Price (Frequency Segment.csv)]' value='[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F].[Ticket Price]' />
+            <map key='[Ticket Price]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Ticket Price]' />
+            <map key='[Ticket Type]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Ticket Type]' />
+            <map key='[Travel Date]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Travel Date]' />
+            <map key='[Trips per Person]' value='[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1].[Trips per Person]' />
+          </cols>
+          <refresh>
+            <refresh-event add-from-file-path='Airline Travel' increment-value='%null%' refresh-type='create' rows-inserted='9161' timestamp-start='2022-02-15 19:14:33.814' />
+          </refresh>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Airport Code</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Airport Code]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Airport Code</remote-alias>
+              <ordinal>0</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>31</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Route Point</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Route Point]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Route Point</remote-alias>
+              <ordinal>1</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>2</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Frequency Segment</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Frequency Segment]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Frequency Segment</remote-alias>
+              <ordinal>2</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Trips per Person</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Trips per Person]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Trips per Person</remote-alias>
+              <ordinal>3</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>10</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Days from Purchase to Travel</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Days from Purchase to Travel]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Days from Purchase to Travel</remote-alias>
+              <ordinal>4</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>138</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Airline</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Airline]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Airline</remote-alias>
+              <ordinal>5</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>4</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Passenger Email</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Passenger Email]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Passenger Email</remote-alias>
+              <ordinal>6</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>914</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Purchase Date</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[Purchase Date]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Purchase Date</remote-alias>
+              <ordinal>7</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>1508</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Travel Date</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[Travel Date]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Travel Date</remote-alias>
+              <ordinal>8</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <approx-count>1089</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Ticket Price</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Ticket Price]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Ticket Price</remote-alias>
+              <ordinal>9</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>522</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Route</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Route]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Route</remote-alias>
+              <ordinal>10</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>32</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Person</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Person]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Person</remote-alias>
+              <ordinal>11</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>953</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Ticket Type</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Ticket Type]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Ticket Type</remote-alias>
+              <ordinal>12</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Row_ID</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Row_ID]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Row_ID</remote-alias>
+              <ordinal>13</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>1675</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>File Paths</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[File Paths]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>File Paths</remote-alias>
+              <ordinal>14</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>5</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Airport Code-1</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Airport Code-1]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Airport Code-1</remote-alias>
+              <ordinal>15</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>31</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Airport Name</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Airport Name]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Airport Name</remote-alias>
+              <ordinal>16</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>31</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Latitude</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Latitude]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Latitude</remote-alias>
+              <ordinal>17</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>31</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Longitude</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Longitude]</local-name>
+              <parent-name>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</parent-name>
+              <remote-alias>Longitude</remote-alias>
+              <ordinal>18</ordinal>
+              <family>Airline Travel.csv</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>31</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Frequency Segment</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Frequency Segment (Frequency Segment.csv)]</local-name>
+              <parent-name>[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]</parent-name>
+              <remote-alias>Frequency Segment</remote-alias>
+              <ordinal>19</ordinal>
+              <family>Frequency Segment.csv</family>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <approx-count>3</approx-count>
+              <contains-null>true</contains-null>
+              <collation flag='0' name='LEN_RUS' />
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Ticket Price</remote-name>
+              <remote-type>5</remote-type>
+              <local-name>[Ticket Price (Frequency Segment.csv)]</local-name>
+              <parent-name>[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]</parent-name>
+              <remote-alias>Ticket Price</remote-alias>
+              <ordinal>20</ordinal>
+              <family>Frequency Segment.csv</family>
+              <local-type>real</local-type>
+              <aggregation>Sum</aggregation>
+              <approx-count>3</approx-count>
+              <contains-null>true</contains-null>
+              <_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout _.fcp.SchemaViewerObjectModel.false...dim-percentage='0.5' _.fcp.SchemaViewerObjectModel.false...measure-percentage='0.4' dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <style>
+        <style-rule element='mark'>
+          <encoding attr='color' field='[attr:Route Point:nk]' type='palette'>
+            <map to='#000000'>
+              <bucket>&quot;Destination&quot;</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>&quot;Origin&quot;</bucket>
+            </map>
+          </encoding>
+        </style-rule>
+      </style>
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
+      </semantic-values>
+      <_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+        <objects>
+          <object caption='Airline Travel.csv' id='Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1'>
+            <properties context=''>
+              <relation connection='textscan.12ej8ae0q9tfdc1bkoauv093xsy6' name='Airline Travel.csv' table='[Airline Travel#csv]' type='table'>
+                <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+                  <column datatype='string' name='Airport Code' ordinal='0' />
+                  <column datatype='string' name='Route Point' ordinal='1' />
+                  <column datatype='string' name='Frequency Segment' ordinal='2' />
+                  <column datatype='integer' name='Trips per Person' ordinal='3' />
+                  <column datatype='integer' name='Days from Purchase to Travel' ordinal='4' />
+                  <column datatype='string' name='Airline' ordinal='5' />
+                  <column datatype='string' name='Passenger Email' ordinal='6' />
+                  <column datatype='date' name='Purchase Date' ordinal='7' />
+                  <column datatype='date' name='Travel Date' ordinal='8' />
+                  <column datatype='integer' name='Ticket Price' ordinal='9' />
+                  <column datatype='string' name='Route' ordinal='10' />
+                  <column datatype='string' name='Person' ordinal='11' />
+                  <column datatype='string' name='Ticket Type' ordinal='12' />
+                  <column datatype='integer' name='Row_ID' ordinal='13' />
+                  <column datatype='string' name='File Paths' ordinal='14' />
+                  <column datatype='string' name='Airport Code-1' ordinal='15' />
+                  <column datatype='string' name='Airport Name' ordinal='16' />
+                  <column datatype='real' name='Latitude' ordinal='17' />
+                  <column datatype='real' name='Longitude' ordinal='18' />
+                </columns>
+              </relation>
+            </properties>
+            <properties context='extract'>
+              <relation name='Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1' table='[Extract].[Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1]' type='table' />
+            </properties>
+          </object>
+          <object caption='Frequency Segment.csv' id='Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F'>
+            <properties context=''>
+              <relation connection='textscan.13mfh0w0flspbb1fmoznm0sfi6g5' name='Frequency Segment.csv' table='[Frequency Segment#csv]' type='table'>
+                <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+                  <column datatype='string' name='Frequency Segment' ordinal='0' />
+                  <column datatype='real' name='Ticket Price' ordinal='1' />
+                </columns>
+              </relation>
+            </properties>
+            <properties context='extract'>
+              <relation name='Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F' table='[Extract].[Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Frequency Segment]' />
+              <expression op='[Frequency Segment (Frequency Segment.csv)]' />
+            </expression>
+            <first-end-point object-id='Airline Travel.csv_A0A9321CD3D14F17990E887BDA62C6F1' />
+            <second-end-point object-id='Frequency Segment.csv_CF6B3048671E40EDAE5460C695B2430F' />
+          </relationship>
+        </relationships>
+      </_.fcp.ObjectModelEncapsulateLegacy.true...object-graph>
+    </datasource>
+  </datasources>
+  <mapsources>
+    <mapsource name='Tableau' />
+  </mapsources>
+  <worksheets>
+    <worksheet name='Employee Flights'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Airline Travel' name='federated.0bjkgfy1s8ttku113tu8a0ft2120' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.0bjkgfy1s8ttku113tu8a0ft2120'>
+            <column caption='Origin' datatype='string' name='[Calculation_197595496226029568]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='SPLIT([Route], &apos;-&apos;, 1)' />
+            </column>
+            <column aggregation='Avg' datatype='real' name='[Latitude]' role='measure' semantic-role='[Geographical].[Latitude]' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Longitude]' role='measure' semantic-role='[Geographical].[Longitude]' type='quantitative' />
+            <column datatype='string' name='[Route Point]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Route]' role='dimension' type='nominal' />
+            <column-instance column='[Route Point]' derivation='Attribute' name='[attr:Route Point:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_197595496226029568]' derivation='None' name='[none:Calculation_197595496226029568:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Latitude]' derivation='None' name='[none:Latitude:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Longitude]' derivation='None' name='[none:Longitude:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Route]' derivation='None' name='[none:Route:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='map-layer'>
+            <format attr='enabled' id='b01002_001e' value='false' />
+            <format attr='enabled' id='b01002_002e' value='false' />
+            <format attr='enabled' id='b01002_003e' value='false' />
+            <format attr='enabled' id='dp02_0001e' value='false' />
+            <format attr='enabled' id='dp02_0015e' value='false' />
+            <format attr='enabled' id='dp03_0027e_plus_dp03_0029e' value='false' />
+            <format attr='enabled' id='dp03_0028e' value='false' />
+            <format attr='enabled' id='dp03_0030e_plus_dp03_0031e' value='false' />
+            <format attr='enabled' id='dp03_0062e' value='false' />
+            <format attr='enabled' id='dp03_0088e' value='false' />
+            <format attr='enabled' id='dp04_0001e' value='false' />
+            <format attr='enabled' id='dp04_0046e' value='false' />
+            <format attr='enabled' id='dp04_0047e' value='false' />
+            <format attr='enabled' id='dp04_0089e' value='false' />
+            <format attr='enabled' id='dp05_0001e' value='false' />
+            <format attr='enabled' id='dp05_0002e_div_dp05_0003e' value='false' />
+            <format attr='enabled' id='dp05_0032e' value='false' />
+            <format attr='enabled' id='dp05_0033e' value='false' />
+            <format attr='enabled' id='dp05_0034e' value='false' />
+            <format attr='enabled' id='dp05_0039e' value='false' />
+            <format attr='enabled' id='dp05_0047e' value='false' />
+            <format attr='enabled' id='dp05_0053e' value='false' />
+            <format attr='enabled' id='dp05_0066e' value='false' />
+            <format attr='enabled' id='dp05_0077e' value='false' />
+            <format attr='enabled' id='admin-0-boundaries-bg' value='false' />
+            <format attr='enabled' id='admin-0-boundaries' value='false' />
+            <format attr='enabled' id='admin-0-boundaries-dispute' value='false' />
+            <format attr='enabled' id='admin-0-label-5th-tier' value='false' />
+            <format attr='enabled' id='admin-0-label-4th-tier' value='false' />
+            <format attr='enabled' id='admin-0-label-3rd-tier' value='false' />
+            <format attr='enabled' id='admin-0-label-2nd-tier' value='false' />
+            <format attr='enabled' id='admin-0-label-1st-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-9th-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-8th-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-7th-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-6th-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-5th-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-4th-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-3rd-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-2nd-tier' value='false' />
+            <format attr='enabled' id='admin-1-label-1st-tier' value='false' />
+            <format attr='enabled' id='us-admin-1-label-abbr-3rd-tier' value='false' />
+            <format attr='enabled' id='us-admin-1-label-abbr-2nd-tier' value='false' />
+            <format attr='enabled' id='us-admin-1-label-abbr-1st-tier' value='false' />
+          </style-rule>
+          <style-rule element='map'>
+            <format attr='washout' value='0' />
+            <format attr='map-style' value='normal' />
+          </style-rule>
+          <style-rule element='map-data-layer'>
+            <format attr='palette' value='tableau-map-blue-green-light' />
+            <format attr='geo-area-type' value='State' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]' />
+              <size column='[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]' />
+              <text column='[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]' />
+              <lod column='[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]' />
+            </encodings>
+            <style>
+              <style-rule element='datalabel'>
+                <format attr='color-mode' value='auto' />
+                <format attr='font-weight' value='bold' />
+                <format attr='font-family' value='Tableau Bold' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-labels-show' value='true' />
+                <format attr='has-halo' value='false' />
+                <format attr='mark-labels-cull' value='true' />
+                <format attr='mark-color' value='#000000' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</rows>
+        <cols>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</cols>
+        <mark-labels>
+          <mark-label id='14' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DFW&quot;</value>
+                <value>47.44900131</value>
+                <value>-122.3089981</value>
+                <value>&quot;DFW-SEA&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='15' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DFW&quot;</value>
+                <value>32.733600619999997</value>
+                <value>-117.1900024</value>
+                <value>&quot;DFW-SAN&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='16' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DFW&quot;</value>
+                <value>45.540401000000003</value>
+                <value>-122.949997</value>
+                <value>&quot;DFW-HIO&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='17' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DFW&quot;</value>
+                <value>31.807199480000001</value>
+                <value>-106.3779984</value>
+                <value>&quot;DFW-ELP&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='18' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DFW&quot;</value>
+                <value>38.805801389999999</value>
+                <value>-104.70099639999999</value>
+                <value>&quot;DFW-COS&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='19' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DFW&quot;</value>
+                <value>34.200698850000002</value>
+                <value>-118.35900119999999</value>
+                <value>&quot;DFW-BUR&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='20' label-state='off'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DAL&quot;</value>
+                <value>40.788398739999998</value>
+                <value>-111.9779968</value>
+                <value>&quot;DAL-SLC&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='21' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DAL&quot;</value>
+                <value>37.618999479999999</value>
+                <value>-122.375</value>
+                <value>&quot;DAL-SFO&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='22' label-state='off'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DAL&quot;</value>
+                <value>47.44900131</value>
+                <value>-122.3089981</value>
+                <value>&quot;DAL-SEA&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='23' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DAL&quot;</value>
+                <value>33.434299469999999</value>
+                <value>-112.012001</value>
+                <value>&quot;DAL-PHX&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='24' label-state='on'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DAL&quot;</value>
+                <value>36.08010101</value>
+                <value>-115.15200040000001</value>
+                <value>&quot;DAL-LAS&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='25' label-state='off'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DAL&quot;</value>
+                <value>31.807199480000001</value>
+                <value>-106.3779984</value>
+                <value>&quot;DAL-ELP&quot;</value>
+                <value>&quot;Destination&quot;</value>
+              </tuple>
+            </tuple-reference>
+          </mark-label>
+          <mark-label id='26'>
+            <tuple-reference>
+              <tuple-descriptor>
+                <pane-descriptor>
+                  <x-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  </x-fields>
+                  <y-fields>
+                    <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  </y-fields>
+                </pane-descriptor>
+                <columns>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Latitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Longitude:qk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+                  <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+                </columns>
+              </tuple-descriptor>
+              <tuple>
+                <value>&quot;DAL&quot;</value>
+                <value>32.847099299999996</value>
+                <value>-96.851799009999993</value>
+                <value>&quot;DAL-AUS&quot;</value>
+                <value>&quot;Origin&quot;</value>
+              </tuple>
+            </tuple-reference>
+            <label-position x='-39' y='-49' />
+          </mark-label>
+        </mark-labels>
+      </table>
+      <simple-id uuid='{348B29F5-A469-4387-9D24-B597263D8DDF}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard _.fcp.AccessibleZoneTabOrder.true...enable-sort-zone-taborder='true' name='Workbook Introduction'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='4' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='5' param='horz' type-v2='layout-flow' w='98400' x='800' y='1000'>
+            <zone fixed-size='92' h='98000' id='6' is-fixed='true' type-v2='empty' w='10000' x='800' y='1000'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+            <zone h='98000' id='8' param='vert' type-v2='layout-flow' w='78400' x='10800' y='1000'>
+              <zone h='34750' id='9' type-v2='empty' w='78400' x='10800' y='1000'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone forceUpdate='true' h='28500' id='3' type-v2='text' w='78400' x='10800' y='35750'>
+                <formatted-text>
+                  <run bold='true' fontalignment='1' fontcolor='#333333' fontsize='36'>Learning Tableau 2025</run>
+                  <run fontalignment='1'>Æ&#10;&#10;</run>
+                  <run fontalignment='1' fontcolor='#333333' fontsize='26'>Chapter 16: Taming Data with Tableau Prep</run>
+                  <run fontalignment='1'>Æ&#10;&#10;</run>
+                  <run>Æ&#10;</run>
+                  <run fontcolor='#333333' fontsize='14'>This is the </run>
+                  <run bold='true' fontcolor='#333333' fontsize='14'>COMPLETE </run>
+                  <run fontcolor='#333333' fontsize='14'>workbook.  For this chapter, it demonstrates a final result of the Tableau Prep flow by visualizing the data in Tableau.</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone h='34750' id='10' type-v2='empty' w='78400' x='10800' y='64250'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+            </zone>
+            <zone fixed-size='92' h='98000' id='7' is-fixed='true' type-v2='empty' w='10000' x='89200' y='1000'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+          </zone>
+          <zone-style>
+            <format attr='border-color' value='#000000' />
+            <format attr='border-style' value='none' />
+            <format attr='border-width' value='0' />
+            <format attr='margin' value='8' />
+          </zone-style>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone'>
+          <size maxheight='700' minheight='700' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='73' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='98000' id='72' param='vert' type-v2='layout-flow' w='98400' x='800' y='1000'>
+                <zone forceUpdate='true' h='28500' id='3' type-v2='text' w='78400' x='10800' y='35750'>
+                  <formatted-text>
+                    <run bold='true' fontalignment='1' fontcolor='#333333' fontsize='36'>Learning Tableau 2025</run>
+                    <run fontalignment='1'>Æ&#10;&#10;</run>
+                    <run fontalignment='1' fontcolor='#333333' fontsize='26'>Chapter 16: Taming Data with Tableau Prep</run>
+                    <run fontalignment='1'>Æ&#10;&#10;</run>
+                    <run>Æ&#10;</run>
+                    <run fontcolor='#333333' fontsize='14'>This is the </run>
+                    <run bold='true' fontcolor='#333333' fontsize='14'>COMPLETE </run>
+                    <run fontcolor='#333333' fontsize='14'>workbook.  For this chapter, it demonstrates a final result of the Tableau Prep flow by visualizing the data in Tableau.</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='8' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{ACEBCEA7-8DB8-4BA2-B091-BF3B1100DE1A}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='dashboard' maximized='true' name='Workbook Introduction'>
+      <viewpoints />
+      <active id='3' />
+      <simple-id uuid='{64D32936-AF24-4569-BC8A-578E05823036}' />
+    </window>
+    <window class='worksheet' name='Employee Flights'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+            <card pane-specification-id='0' param='[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]' type='color' />
+            <card pane-specification-id='0' param='[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]' type='size' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <highlight>
+          <color-one-way>
+            <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[attr:Route Point:nk]</field>
+            <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Airport Code:nk]</field>
+            <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Calculation_197595496226029568:nk]</field>
+            <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route Point:nk]</field>
+            <field>[federated.0bjkgfy1s8ttku113tu8a0ft2120].[none:Route:nk]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{76025CFB-D0C0-4322-8F7C-99931F90186A}' />
+    </window>
+  </windows>
+  <thumbnails>
+    <thumbnail height='192' name='Employee Flights' width='192'>
+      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
+      SUVORK5CYII=
+    </thumbnail>
+    <thumbnail height='192' name='Workbook Introduction' width='192'>
+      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
+      gg==
+    </thumbnail>
+  </thumbnails>
+</workbook>

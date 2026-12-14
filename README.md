@@ -51,7 +51,9 @@ the GitHub set would migrate as they are (85 workbooks whole), and 58% in
 the expert set. The generated SQL is tested against a
 small dataset where every answer was worked out by hand, and run on a real
 BigQuery project. It has not yet been compared with Tableau's own numbers on
-the same data; that check is next.
+the same data; that check is next. The 214 of those workbooks whose licences allow it
+are in [`evaluation/`](evaluation/README.md), with their sources pinned and
+their licences alongside, so anyone can rerun the numbers.
 
 ## Use it
 

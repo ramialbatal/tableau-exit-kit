@@ -1,0 +1,2552 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20193.19.0821.2225                               -->
+<workbook original-version='18.1' source-build='2019.3.0 (20193.19.0821.2225)' source-platform='win' version='18.1' xml:base='https://eu-west-1a.online.tableau.com' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <CustomReferenceLineTooltips ignorable='true' predowngraded='true' />
+    <SheetIdentifierTracking ignorable='true' predowngraded='true' />
+    <SortTagCleanup />
+    <WindowsPersistSimpleIdentifiers />
+  </document-format-change-manifest>
+  <repository-location id='EnergyUseandCosts' path='/t/tuomokareoja/workbooks' revision='1.7' site='tuomokareoja' />
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column alias='Hour' caption='Level of Analysis' datatype='string' datatype-customized='true' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Hourly&quot;'>
+        <calculation class='tableau' formula='&quot;Hourly&quot;' />
+        <aliases>
+          <alias key='&quot;Daily&quot;' value='Weekday' />
+          <alias key='&quot;Hourly&quot;' value='Hour' />
+        </aliases>
+        <members>
+          <member alias='Hour' value='&quot;Hourly&quot;' />
+          <member alias='Weekday' value='&quot;Daily&quot;' />
+        </members>
+      </column>
+      <column caption='Energy Price €/kWh' datatype='real' name='[Parameter 2]' param-domain-type='range' role='measure' type='quantitative' value='14.710000000000001'>
+        <calculation class='tableau' formula='14.710000000000001' />
+        <range granularity='0.01' max='20.0' min='10.0' />
+      </column>
+      <column caption='Units' datatype='string' name='[Parameter 3]' param-domain-type='list' role='measure' type='nominal' value='&quot;Euros&quot;'>
+        <calculation class='tableau' formula='&quot;Euros&quot;' />
+        <members>
+          <member value='&quot;Watt Hours&quot;' />
+          <member value='&quot;Euros&quot;' />
+        </members>
+      </column>
+      <column caption='Parameter 4 (copy)' datatype='datetime' name='[Parameter 4 (copy)]' param-domain-type='range' role='measure' type='quantitative' value='#2010-10-01 00:00:00#'>
+        <calculation class='tableau' formula='#2010-10-01 00:00:00#' />
+        <range max='#2010-11-30 23:00:00#' min='#2006-10-01 00:00:00#' />
+      </column>
+      <column caption='Parameter 4' datatype='datetime' name='[Parameter 4]' param-domain-type='range' role='measure' type='quantitative' value='#2010-10-31 23:00:00#'>
+        <calculation class='tableau' formula='#2010-10-31 23:00:00#' />
+        <range max='#2010-11-30 23:00:00#' min='#2006-10-01 00:00:00#' />
+      </column>
+      <column caption='today' datatype='datetime' name='[Parameter 5]' param-domain-type='any' role='measure' type='quantitative' value='#2010-10-26 00:00:00#'>
+        <calculation class='tableau' formula='#2010-10-26 00:00:00#' />
+      </column>
+      <style>
+        <style-rule element='mark'>
+          <encoding attr='color' field='[Parameter 1]' type='palette'>
+            <map to='#4e79a7'>
+              <bucket>&quot;Daily&quot;</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>&quot;Weekly&quot;</bucket>
+            </map>
+          </encoding>
+        </style-rule>
+      </style>
+    </datasource>
+    <datasource caption='data_ready' inline='true' name='federated.1az0ot81r1ei1l12sl6ga0yv0nk4' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='data_ready' name='textscan.007rcvz12vlp4k19uelxe003umy9'>
+            <connection class='textscan' directory='C:/git/iot-domain-exploration/data/processed' filename='data_ready.csv' password='' server='' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <relation connection='textscan.007rcvz12vlp4k19uelxe003umy9' name='data_ready.csv' table='[data_ready#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='fi_FI'>
+            <column datatype='string' name='Date_Time,Global_active_power,Sub_metering_1,Sub_metering_2,Sub_metering_3,unmeasured,year,month,weekday,hour,holiday,apparentT' ordinal='0' />
+          </columns>
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[data_ready.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;fi&quot;</attribute>
+              <attribute datatype='string' name='currency'>&quot;€&quot;</attribute>
+              <attribute datatype='string' name='debit-close-char'>&quot;&quot;</attribute>
+              <attribute datatype='string' name='debit-open-char'>&quot;&quot;</attribute>
+              <attribute datatype='string' name='decimal-char'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;fi_FI&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+              <attribute datatype='string' name='thousands-char'>&quot; &quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Date_Time,Global_active_power,Sub_metering_1,Sub_metering_2,Sub_metering_3,unmeasured,year,month,weekday,hour,holiday,apparentT</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Date_Time,Global_active_power,Sub_metering_1,Sub_metering_2,Sub_metering_3,unmeasured,year,month,weekday,hour,holiday,apparentT]</local-name>
+            <parent-name>[data_ready.csv]</parent-name>
+            <remote-alias>Date_Time,Global_active_power,Sub_metering_1,Sub_metering_2,Sub_metering_3,unmeasured,year,month,weekday,hour,holiday,apparentT</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LFI_RFI' />
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <column datatype='integer' name='[Number of Records]' role='measure' type='quantitative' user:auto-column='numrec'>
+        <calculation class='tableau' formula='1' />
+      </column>
+      <layout dim-ordering='alphabetic' dim-percentage='0.324111' measure-ordering='alphabetic' measure-percentage='0.324111' parameter-percentage='0.351779' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;Finland&quot;' />
+      </semantic-values>
+      <date-options start-of-week='monday' />
+    </datasource>
+    <datasource caption='data_ready (2)' inline='true' name='federated.14t8zl908duve41givobu0o2eyob' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='data_ready_tableau' name='textscan.10mds420vc411m0zqp09t1yzw7y8'>
+            <connection class='textscan' directory='C:/git/iot-domain-exploration/data/processed' filename='data_ready_tableau.csv' password='' server='' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <relation connection='textscan.10mds420vc411m0zqp09t1yzw7y8' name='data_ready_tableau.csv' table='[data_ready_tableau#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+            <column datatype='datetime' name='Date_Time' ordinal='0' />
+            <column datatype='boolean' name='prediction' ordinal='1' />
+            <column datatype='string' name='month' ordinal='2' />
+            <column datatype='string' name='measure' ordinal='3' />
+            <column datatype='real' name='Value' ordinal='4' />
+          </columns>
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[data_ready_tableau.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Date_Time</remote-name>
+            <remote-type>135</remote-type>
+            <local-name>[Date_Time]</local-name>
+            <parent-name>[data_ready_tableau.csv]</parent-name>
+            <remote-alias>Date_Time</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>datetime</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>prediction</remote-name>
+            <remote-type>11</remote-type>
+            <local-name>[prediction]</local-name>
+            <parent-name>[data_ready_tableau.csv]</parent-name>
+            <remote-alias>prediction</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>boolean</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>month</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[month]</local-name>
+            <parent-name>[data_ready_tableau.csv]</parent-name>
+            <remote-alias>month</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <approx-count>1</approx-count>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>measure</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[measure]</local-name>
+            <parent-name>[data_ready_tableau.csv]</parent-name>
+            <remote-alias>measure</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <scale>1</scale>
+            <width>1073741823</width>
+            <contains-null>true</contains-null>
+            <collation flag='0' name='LEN_RUS' />
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Value</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[Value]</local-name>
+            <parent-name>[data_ready_tableau.csv]</parent-name>
+            <remote-alias>Value</remote-alias>
+            <ordinal>4</ordinal>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='axis' datatype='string' name='[Calculation_1439463073301962752]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='if [Parameters].[Parameter 1] = &apos;Hourly&apos; then str(DATEPART(&apos;hour&apos;, [Date_Time])) + &apos;:00&apos;&#13;&#10;else DATENAME(&apos;weekday&apos;, [Date_Time]) end' />
+      </column>
+      <column caption='Value_dynamic' datatype='real' name='[Calculation_1439463073305018370]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='if [Parameters].[Parameter 3] = &apos;Euros&apos; then [Calculation_1439463073309278211]&#13;&#10;else [Value] end' />
+      </column>
+      <column caption='Euros' datatype='real' name='[Calculation_1439463073309278211]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Value] * [Parameters].[Parameter 2] / 1000' />
+      </column>
+      <column caption='Energy use Title' datatype='string' name='[Calculation_1439463073334472712]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='if [Parameters].[Parameter 1] = &apos;Hourly&apos; then &quot;Hourly&quot; else &quot;Daily&quot; END' />
+      </column>
+      <column caption='today' datatype='integer' name='[Calculation_290200743683612675]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='2010-05-01' />
+      </column>
+      <column datatype='integer' name='[Number of Records]' role='measure' type='quantitative' user:auto-column='numrec'>
+        <calculation class='tableau' formula='1' />
+      </column>
+      <column caption='Watt-hours' datatype='real' name='[Value]' role='measure' type='quantitative' />
+      <column datatype='string' name='[measure]' role='dimension' type='nominal' />
+      <column datatype='string' name='[month]' role='dimension' type='nominal'>
+        <aliases>
+          <alias key='&quot;Current Month&quot;' value='This Month (Predicted)' />
+        </aliases>
+      </column>
+      <column datatype='boolean' name='[prediction]' role='dimension' type='nominal' />
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[avg:Calculation_1439463073305018370:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Value]' derivation='Avg' name='[avg:Value:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[diff:avg:Calculation_1439463073305018370:qk:1]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Relative' ordering-field='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' ordering-type='Field' type='Difference'>
+          <address>
+            <value>-1</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[diff:avg:Calculation_1439463073305018370:qk:2]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Relative' ordering-type='Field' type='Difference'>
+          <order field='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' />
+          <order field='[federated.14t8zl908duve41givobu0o2eyob].[measure]' />
+          <address>
+            <value>-1</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[diff:avg:Calculation_1439463073305018370:qk:3]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Relative' level-address='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' ordering-type='Field' type='Difference'>
+          <order field='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' />
+          <order field='[federated.14t8zl908duve41givobu0o2eyob].[measure]' />
+          <address>
+            <value>-1</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[diff:avg:Calculation_1439463073305018370:qk:4]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Relative' ordering-field='[federated.14t8zl908duve41givobu0o2eyob].[Calculation_1439463073301962752]' ordering-type='Field' type='Difference'>
+          <address>
+            <value>-1</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[diff:avg:Calculation_1439463073305018370:qk:5]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Fixed,Parameter' ordering-field='[federated.14t8zl908duve41givobu0o2eyob].[Calculation_1439463073301962752]' ordering-type='Field' type='Difference'>
+          <address>
+            <value>&quot;[Parameters].[Parameter 1]&quot;</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[diff:avg:Calculation_1439463073305018370:qk]' pivot='key' type='quantitative'>
+        <table-calc diff-options='Relative' ordering-type='Rows' type='Difference'>
+          <address>
+            <value>-1</value>
+          </address>
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Calculation_1439463073301962752]' derivation='None' name='[none:Calculation_1439463073301962752:nk]' pivot='key' type='nominal' />
+      <column-instance column='[Forecast Indicator]' derivation='None' forecast-column-base='[Forecast Indicator]' forecast-column-type='forecast-indicator' name='[none:Forecast Indicator:nk]' pivot='key' type='nominal' />
+      <column-instance column='[measure]' derivation='None' name='[none:measure:nk]' pivot='key' type='nominal' />
+      <column-instance column='[prediction]' derivation='None' name='[none:prediction:nk]' pivot='key' type='nominal' />
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Sum' name='[sum:Calculation_1439463073305018370:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Number of Records]' derivation='Sum' name='[sum:Number of Records:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Value]' derivation='Sum' name='[sum:Value:qk]' pivot='key' type='quantitative' />
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[win:avg:Calculation_1439463073305018370:qk:2]' pivot='key' type='quantitative'>
+        <table-calc aggregation='Sum' from='-2' ordering-type='Field' to='0' type='WindowTotal' window-options='IncludeCurrent'>
+          <order field='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' />
+          <order field='[federated.14t8zl908duve41givobu0o2eyob].[measure]' />
+        </table-calc>
+      </column-instance>
+      <column-instance column='[Calculation_1439463073305018370]' derivation='Avg' name='[win:avg:Calculation_1439463073305018370:qk]' pivot='key' type='quantitative'>
+        <table-calc aggregation='Sum' from='-2' ordering-type='Rows' to='0' type='WindowTotal' window-options='IncludeCurrent' />
+      </column-instance>
+      <group caption='Action (measure)' hidden='true' name='[Action (measure)]' name-style='unqualified' user:auto-column='sheet_link'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[measure]' />
+        </groupfilter>
+      </group>
+      <layout dim-ordering='alphabetic' dim-percentage='0.388669' measure-ordering='alphabetic' measure-percentage='0.333333' parameter-percentage='0.277997' show-aliased-fields='true' show-structure='true' />
+      <style>
+        <style-rule element='mark'>
+          <encoding attr='color' field='[:Measure Names]' type='palette'>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743707070503:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743708602409:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743709196330:nk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743709302827:nk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743710044204:nk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743712571439:nk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743715135542:nk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743716372535:nk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[avg:Calculation_1439463073305018370:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[avg:Sub_metering_1:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[avg:Value:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:avg:Calculation_1439463073305018370:qk:1]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:avg:Calculation_1439463073305018370:qk:2]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:avg:Calculation_1439463073305018370:qk:3]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:avg:Calculation_1439463073305018370:qk:4]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:avg:Calculation_1439463073305018370:qk:5]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:avg:Calculation_1439463073305018370:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743701475337:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743701516298:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703003154:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703089171:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703658518:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703719959:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703810072:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703851033:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703916570:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743682101248:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743682613249:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743701024773:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743701053446:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743703195668:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743704412189:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743704989726:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743705235487:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743705567264:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743705833505:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743705911330:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743706292259:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743707635752:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Sub_metering_1:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Value:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_1439463073312464903:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743682781186:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701172231:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701221384:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701590027:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701692428:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701737485:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701889038:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701917711:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743701979152:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743702052881:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743703437333:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743704014875:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743704186908:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743706456100:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743706615845:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743706808358:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743710543917:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743712837680:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743712882737:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743713185842:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743713296435:qk]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[win:avg:Calculation_1439463073305018370:qk:2]&quot;</bucket>
+            </map>
+            <map to='#4e79a7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[win:avg:Calculation_1439463073305018370:qk]&quot;</bucket>
+            </map>
+            <map to='#59a14f'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:temperature:qk]&quot;</bucket>
+            </map>
+            <map to='#76b7b2'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[avg:unmeasured:qk]&quot;</bucket>
+            </map>
+            <map to='#76b7b2'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:unmeasured:qk]&quot;</bucket>
+            </map>
+            <map to='#b07aa1'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob]&quot;</bucket>
+            </map>
+            <map to='#e15759'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Number of Records:qk]&quot;</bucket>
+            </map>
+            <map to='#edc948'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[avg:Sub_metering_3:qk]&quot;</bucket>
+            </map>
+            <map to='#edc948'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:sum:Sub_metering_3:qk:1]&quot;</bucket>
+            </map>
+            <map to='#edc948'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[diff:sum:Sub_metering_3:qk]&quot;</bucket>
+            </map>
+            <map to='#edc948'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Sub_metering_3:qk]&quot;</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[avg:Sub_metering_2:qk]&quot;</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Sub_metering_2:qk]&quot;</bucket>
+            </map>
+            <map to='#ff9da7'>
+              <bucket>&quot;[federated.14t8zl908duve41givobu0o2eyob].[sum:Global_active_power:qk]&quot;</bucket>
+            </map>
+          </encoding>
+          <encoding attr='color' field='[none:prediction:nk]' type='palette'>
+            <map to='#4e79a7'>
+              <bucket>false</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>true</bucket>
+            </map>
+          </encoding>
+          <encoding attr='shape' field='[sum:Calculation_290200743707635752:ok]' type='shape'>
+            <map to='circle'>
+              <bucket>1.022620020553441</bucket>
+            </map>
+            <map to='square'>
+              <bucket>1.1041862914650538</bucket>
+            </map>
+          </encoding>
+          <encoding attr='shape' field='[attr:Calculation_290200743714091061:nk]' type='shape'>
+            <map to='triangle'>
+              <bucket>&quot;Increase&quot;</bucket>
+            </map>
+          </encoding>
+          <encoding attr='color' field='[none:measure:nk]' type='palette'>
+            <map to='#4e79a7'>
+              <bucket>&quot;Heating and Air Conditioning&quot;</bucket>
+            </map>
+            <map to='#76b7b2'>
+              <bucket>&quot;Other&quot;</bucket>
+            </map>
+            <map to='#e15759'>
+              <bucket>&quot;Laundry Room&quot;</bucket>
+            </map>
+            <map to='#f28e2b'>
+              <bucket>&quot;Kitchen&quot;</bucket>
+            </map>
+          </encoding>
+          <encoding attr='shape' field='[attr:Calculation_290200743716773944:nk]' type='shape'>
+            <map to='triangle'>
+              <bucket>&quot;+&quot;</bucket>
+            </map>
+          </encoding>
+        </style-rule>
+      </style>
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;Finland&quot;' />
+      </semantic-values>
+      <date-options start-of-week='monday' />
+      <default-sorts>
+        <manual-sort column='[none:Forecast Indicator:nk]' direction='ASC'>
+          <dictionary>
+            <bucket>&quot;Actual&quot;</bucket>
+            <bucket>&quot;Estimate&quot;</bucket>
+          </dictionary>
+        </manual-sort>
+      </default-sorts>
+      <datasource-dependencies datasource='Parameters'>
+        <column alias='Hour' caption='Level of Analysis' datatype='string' datatype-customized='true' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Hourly&quot;'>
+          <calculation class='tableau' formula='&quot;Hourly&quot;' />
+          <aliases>
+            <alias key='&quot;Daily&quot;' value='Weekday' />
+            <alias key='&quot;Hourly&quot;' value='Hour' />
+          </aliases>
+        </column>
+        <column caption='Energy Price €/kWh' datatype='real' name='[Parameter 2]' param-domain-type='range' role='measure' type='quantitative' value='14.710000000000001'>
+          <calculation class='tableau' formula='14.710000000000001' />
+          <range granularity='0.01' max='20.0' min='10.0' />
+        </column>
+        <column caption='Units' datatype='string' name='[Parameter 3]' param-domain-type='list' role='measure' type='nominal' value='&quot;Euros&quot;'>
+          <calculation class='tableau' formula='&quot;Euros&quot;' />
+        </column>
+      </datasource-dependencies>
+    </datasource>
+  </datasources>
+  <actions>
+    <action caption='Highlight 1 (generated)' name='[Action1]'>
+      <activation auto-clear='true' type='on-select' />
+      <source type='sheet' worksheet='Total Energy Use per Month' />
+      <command command='tsc:brush'>
+        <param name='field-captions' value='measure' />
+        <param name='target' value='Total Energy Use per Month' />
+      </command>
+    </action>
+    <action caption='Measure filter' name='[Action2]'>
+      <activation auto-clear='true' type='on-select' />
+      <source datasource='federated.14t8zl908duve41givobu0o2eyob' type='datasource' />
+      <link caption='Measure filter' delimiter=',' escape='\' expression='tsl:Energy%20Use%20and%20Costs?%5Bfederated.14t8zl908duve41givobu0o2eyob%5D.%5Bmeasure%5D~s0=&lt;[measure]~na&gt;' include-null='true' multi-select='true' url-escape='true' />
+      <command command='tsc:tsl-filter'>
+        <param name='target' value='Energy Use and Costs' />
+      </command>
+    </action>
+    <action caption='Measure highlight' name='[Action3]'>
+      <activation auto-clear='true' type='on-hover' />
+      <source dashboard='Energy Use and Costs' type='sheet' />
+      <command command='tsc:brush'>
+        <param name='field-captions' value='measure' />
+        <param name='target' value='Energy Use and Costs' />
+      </command>
+    </action>
+    <datasources>
+      <datasource caption='data_ready (2)' name='federated.14t8zl908duve41givobu0o2eyob' />
+    </datasources>
+    <datasource-dependencies datasource='federated.14t8zl908duve41givobu0o2eyob'>
+      <column datatype='string' name='[measure]' role='dimension' type='nominal' />
+    </datasource-dependencies>
+  </actions>
+  <worksheets>
+    <worksheet name='Energy Use 24 Hours'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='12'>Average &lt;</run>
+            <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='12'>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073334472712:nk]</run>
+            <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='12'>&gt; Energy Use This Month</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='data_ready (2)' name='federated.14t8zl908duve41givobu0o2eyob' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column alias='Hour' caption='Level of Analysis' datatype='string' datatype-customized='true' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Hourly&quot;'>
+              <calculation class='tableau' formula='&quot;Hourly&quot;' />
+              <aliases>
+                <alias key='&quot;Daily&quot;' value='Weekday' />
+                <alias key='&quot;Hourly&quot;' value='Hour' />
+              </aliases>
+            </column>
+            <column caption='Energy Price €/kWh' datatype='real' name='[Parameter 2]' param-domain-type='range' role='measure' type='quantitative' value='14.710000000000001'>
+              <calculation class='tableau' formula='14.710000000000001' />
+              <range granularity='0.01' max='20.0' min='10.0' />
+            </column>
+            <column caption='Units' datatype='string' name='[Parameter 3]' param-domain-type='list' role='measure' type='nominal' value='&quot;Euros&quot;'>
+              <calculation class='tableau' formula='&quot;Euros&quot;' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.14t8zl908duve41givobu0o2eyob'>
+            <column caption='axis' datatype='string' name='[Calculation_1439463073301962752]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='if [Parameters].[Parameter 1] = &apos;Hourly&apos; then str(DATEPART(&apos;hour&apos;, [Date_Time])) + &apos;:00&apos;&#13;&#10;else DATENAME(&apos;weekday&apos;, [Date_Time]) end' />
+            </column>
+            <column caption='Value_dynamic' datatype='real' name='[Calculation_1439463073305018370]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='if [Parameters].[Parameter 3] = &apos;Euros&apos; then [Calculation_1439463073309278211]&#13;&#10;else [Value] end' />
+            </column>
+            <column caption='Euros' datatype='real' name='[Calculation_1439463073309278211]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Value] * [Parameters].[Parameter 2] / 1000' />
+            </column>
+            <column caption='AVG([Value_dynamic]) * 24' datatype='real' name='[Calculation_1439463073312464903]' role='measure' type='quantitative' user:unnamed='Energy Use 24 Hours'>
+              <calculation class='tableau' formula='AVG([Calculation_1439463073305018370]) * 24' />
+            </column>
+            <column caption='Energy use Title' datatype='string' name='[Calculation_1439463073334472712]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='if [Parameters].[Parameter 1] = &apos;Hourly&apos; then &quot;Hourly&quot; else &quot;Daily&quot; END' />
+            </column>
+            <column caption='avg(if [Level of Analysis] = &apos;Hourly&apos; then [Value_dynamic] el...' datatype='real' name='[Calculation_290200743682781186]' role='measure' type='quantitative' user:unnamed='Energy Use 24 Hours'>
+              <calculation class='tableau' formula='avg(if [Parameters].[Parameter 1] = &apos;Hourly&apos; then [Calculation_1439463073305018370] else ([Calculation_1439463073305018370]) * 24 END)' />
+            </column>
+            <column datatype='datetime' name='[Date_Time]' role='dimension' type='ordinal' />
+            <column caption='Watt-hours' datatype='real' name='[Value]' role='measure' type='quantitative' />
+            <column datatype='string' name='[measure]' role='dimension' type='nominal' />
+            <column datatype='string' name='[month]' role='dimension' type='nominal'>
+              <aliases>
+                <alias key='&quot;Current Month&quot;' value='This Month (Predicted)' />
+              </aliases>
+            </column>
+            <column-instance column='[Calculation_1439463073301962752]' derivation='None' name='[none:Calculation_1439463073301962752:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_1439463073334472712]' derivation='None' name='[none:Calculation_1439463073334472712:nk]' pivot='key' type='nominal' />
+            <column-instance column='[measure]' derivation='None' name='[none:measure:nk]' pivot='key' type='nominal' />
+            <column-instance column='[month]' derivation='None' name='[none:month:nk]' pivot='key' type='nominal' />
+            <column-instance column='[prediction]' derivation='None' name='[none:prediction:nk]' pivot='key' type='nominal' />
+            <column datatype='boolean' name='[prediction]' role='dimension' type='nominal' />
+            <column-instance column='[Calculation_1439463073312464903]' derivation='User' name='[usr:Calculation_1439463073312464903:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_290200743682781186]' derivation='User' name='[usr:Calculation_290200743682781186:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[Action (measure)]'>
+            <groupfilter function='level-members' level='[measure]' user:ui-action-filter='[Action2]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]'>
+            <groupfilter function='level-members' level='[none:measure:nk]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <manual-sort column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' direction='ASC'>
+            <dictionary>
+              <bucket>&quot;Other&quot;</bucket>
+              <bucket>&quot;Heating and Air Conditioning&quot;</bucket>
+              <bucket>&quot;Laundry Room&quot;</bucket>
+              <bucket>&quot;Kitchen&quot;</bucket>
+            </dictionary>
+          </manual-sort>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]'>
+            <groupfilter function='member' level='[none:month:nk]' member='&quot;Current Month&quot;' user:ui-domain='relevant' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[none:prediction:nk]'>
+            <groupfilter function='member' level='[none:prediction:nk]' member='false' user:ui-domain='relevant' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[none:prediction:nk]</column>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]</column>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]</column>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[Action (measure)]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <format attr='height' field='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' value='30' />
+            <format attr='title' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743682781186:qk]' scope='rows' value='' />
+            <encoding attr='space' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743682781186:qk]' field-type='quantitative' range-type='independent' scope='rows' type='space' />
+          </style-rule>
+          <style-rule element='label'>
+            <format attr='display' field='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' value='false' />
+            <format attr='text-orientation' field='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' value='0' />
+            <format attr='font-size' field='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]' value='8' />
+            <format attr='font-size' field='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_1439463073312464903:qk]' value='8' />
+            <format attr='font-size' field='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743682781186:qk]' value='8' />
+          </style-rule>
+          <style-rule element='worksheet'>
+            <format attr='display-field-labels' scope='cols' value='false' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane id='5' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Area' />
+            <encodings>
+              <color column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' />
+              <lod column='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_1439463073312464903:qk]' />
+              <lod column='[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073334472712:nk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run fontcolor='#787878'>Type:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>&lt;[Parameters].[Parameter 1]&gt;:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>&lt;[Parameters].[Parameter 3]&gt;&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743682781186:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-transparency' value='193' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>([federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk] * [federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743682781186:qk])</rows>
+        <cols>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]</cols>
+      </table>
+      <simple-id uuid='{72E23763-87B9-4C15-8AA6-C0E1C48749C5}' />
+    </worksheet>
+    <worksheet name='Energy Use This and Last Month'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='12'>&lt;Sheet Name&gt;</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='data_ready (2)' name='federated.14t8zl908duve41givobu0o2eyob' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Energy Price €/kWh' datatype='real' name='[Parameter 2]' param-domain-type='range' role='measure' type='quantitative' value='14.710000000000001'>
+              <calculation class='tableau' formula='14.710000000000001' />
+              <range granularity='0.01' max='20.0' min='10.0' />
+            </column>
+            <column caption='Units' datatype='string' name='[Parameter 3]' param-domain-type='list' role='measure' type='nominal' value='&quot;Euros&quot;'>
+              <calculation class='tableau' formula='&quot;Euros&quot;' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.14t8zl908duve41givobu0o2eyob'>
+            <column caption='Value_dynamic' datatype='real' name='[Calculation_1439463073305018370]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='if [Parameters].[Parameter 3] = &apos;Euros&apos; then [Calculation_1439463073309278211]&#13;&#10;else [Value] end' />
+            </column>
+            <column caption='Euros' datatype='real' name='[Calculation_1439463073309278211]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Value] * [Parameters].[Parameter 2] / 1000' />
+            </column>
+            <column aggregation='Attribute' caption='{ exclude [month] : sum(if [month]=&apos;Current Month&apos; then [Valu...' datatype='real' name='[Calculation_290200743707635752]' role='measure' type='quantitative' user:unnamed='Energy Use This and Last Month'>
+              <calculation class='tableau' formula='{ exclude [month] :&#13;&#10;sum(if [month]=&apos;Current Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;/&#13;&#10;sum(if [month]=&apos;Last Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;}&#13;&#10;&#13;&#10;' />
+            </column>
+            <column caption='sum(if [month]=&apos;Current Month&apos; then [Value_dynamic] * 1.20 el...' datatype='real' name='[Calculation_290200743713296435]' role='measure' type='quantitative' user:unnamed='Energy Use This and Last Month'>
+              <calculation class='tableau' formula='sum(if [month]=&apos;Current Month&apos; then [Calculation_1439463073305018370] * 1.20 else NULL end)' />
+            </column>
+            <column aggregation='Attribute' caption='if { exclude [month] : sum(if [month]=&apos;Current Month&apos; then [V...' datatype='string' name='[Calculation_290200743714091061]' role='measure' type='nominal' user:unnamed='Energy Use This and Last Month'>
+              <calculation class='tableau' formula='&#13;&#10;if&#13;&#10;{ exclude [month] :&#13;&#10;sum(if [month]=&apos;Current Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;/&#13;&#10;sum(if [month]=&apos;Last Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;} &gt; 0 &#13;&#10;then&#13;&#10;&quot;Increase&quot;&#13;&#10;else&#13;&#10;&quot;Lower&quot;&#13;&#10;end&#13;&#10;&#13;&#10;' />
+            </column>
+            <column aggregation='Attribute' caption='if { exclude [month] : sum(if [month]=&apos;Current Month&apos; then [V...' datatype='string' name='[Calculation_290200743716372535]' role='measure' type='nominal' user:unnamed='Energy Use This and Last Month'>
+              <calculation class='tableau' formula='&#13;&#10;if&#13;&#10;{ exclude [month] :&#13;&#10;sum(if [month]=&apos;Current Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;/&#13;&#10;sum(if [month]=&apos;Last Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;} &gt; 0 &#13;&#10;then&#13;&#10;&quot;+&quot;&#13;&#10;else&#13;&#10;&quot;-&quot;&#13;&#10;end&#13;&#10;+&#13;&#10;left(&#13;&#10;    str(round({ exclude [month] :&#13;&#10;    sum(if [month]=&apos;Current Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;    /&#13;&#10;    sum(if [month]=&apos;Last Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;    } &#13;&#10;    ,1)),&#13;&#10;    find(str(round({ exclude [month] :&#13;&#10;    sum(if [month]=&apos;Current Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;    /&#13;&#10;    sum(if [month]=&apos;Last Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;    } &#13;&#10;    ,1)), &apos;.&apos;) + 2 &#13;&#10;)&#13;&#10;&#13;&#10;' />
+            </column>
+            <column aggregation='Attribute' caption='if { exclude [month] : sum(if [month]=&apos;Current Month&apos; then [V...' datatype='string' name='[Calculation_290200743716773944]' role='measure' type='nominal' user:unnamed='Energy Use This and Last Month'>
+              <calculation class='tableau' formula='&#13;&#10;if&#13;&#10;{ exclude [month] :&#13;&#10;sum(if [month]=&apos;Current Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;/&#13;&#10;sum(if [month]=&apos;Last Month&apos; then [Calculation_1439463073305018370] else 0 end)&#13;&#10;} &gt; 0 &#13;&#10;then&#13;&#10;&quot;+&quot;&#13;&#10;else&#13;&#10;&quot;-&quot;&#13;&#10;end&#13;&#10;&#13;&#10;' />
+            </column>
+            <column caption='Watt-hours' datatype='real' name='[Value]' role='measure' type='quantitative' />
+            <column-instance column='[Calculation_290200743714091061]' derivation='Attribute' name='[attr:Calculation_290200743714091061:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_290200743716372535]' derivation='Attribute' name='[attr:Calculation_290200743716372535:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_290200743716773944]' derivation='Attribute' name='[attr:Calculation_290200743716773944:nk]' pivot='key' type='nominal' />
+            <column datatype='string' name='[measure]' role='dimension' type='nominal' />
+            <column datatype='string' name='[month]' role='dimension' type='nominal'>
+              <aliases>
+                <alias key='&quot;Current Month&quot;' value='This Month (Predicted)' />
+              </aliases>
+            </column>
+            <column-instance column='[measure]' derivation='None' name='[none:measure:nk]' pivot='key' type='nominal' />
+            <column-instance column='[month]' derivation='None' name='[none:month:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_1439463073305018370]' derivation='Sum' name='[sum:Calculation_1439463073305018370:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_290200743707635752]' derivation='Sum' name='[sum:Calculation_290200743707635752:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_290200743713296435]' derivation='User' name='[usr:Calculation_290200743713296435:qk]' pivot='key' type='quantitative' />
+            <style>
+              <style-rule element='mark'>
+                <encoding attr='shape' field='[attr:Calculation_290200743714091061:nk]' type='shape'>
+                  <map to='triangle'>
+                    <bucket>&quot;Increase&quot;</bucket>
+                  </map>
+                </encoding>
+                <encoding attr='shape' field='[attr:Calculation_290200743716773944:nk]' type='shape'>
+                  <map to='triangle'>
+                    <bucket>&quot;+&quot;</bucket>
+                  </map>
+                </encoding>
+              </style-rule>
+            </style>
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[Action (measure)]'>
+            <groupfilter function='level-members' level='[measure]' user:ui-action-filter='[Action2]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <manual-sort column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' direction='ASC'>
+            <dictionary>
+              <bucket>&quot;Other&quot;</bucket>
+              <bucket>&quot;Heating and Air Conditioning&quot;</bucket>
+              <bucket>&quot;Laundry Room&quot;</bucket>
+              <bucket>&quot;Kitchen&quot;</bucket>
+              <bucket>%all%</bucket>
+            </dictionary>
+          </manual-sort>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]'>
+            <groupfilter function='union' user:ui-domain='relevant' user:ui-enumeration='inclusive' user:ui-marker='enumerate'>
+              <groupfilter function='member' level='[none:month:nk]' member='&quot;Current Month&quot;' />
+              <groupfilter function='member' level='[none:month:nk]' member='&quot;Last Month&quot;' />
+            </groupfilter>
+          </filter>
+          <natural-sort column='[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]' direction='ASC' />
+          <slices>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]</column>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[Action (measure)]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <format attr='auto-subtitle' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]' scope='rows' value='true' />
+            <format attr='title' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]' scope='rows' value='' />
+            <format attr='height' field='[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]' value='31' />
+            <encoding attr='space' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743713296435:qk]' field-type='quantitative' fold='true' scope='rows' synchronized='true' type='space' />
+            <format attr='display' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743713296435:qk]' scope='rows' value='false' />
+          </style-rule>
+          <style-rule element='cell'>
+            <format attr='width' field='[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]' value='227' />
+          </style-rule>
+          <style-rule element='label'>
+            <format attr='font-size' field='[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]' value='12' />
+          </style-rule>
+          <style-rule element='mark'>
+            <encoding attr='color' center='0.0' field='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743707635752:qk]' max='1.0' min='-1.0' num-steps='3' symmetric='false' type='custom-interpolated'>
+              <color-palette custom='true' name='' type='ordered-diverging'>
+                <color>#00aa00</color>
+                <color>#0fae0f</color>
+                <color>#20b220</color>
+                <color>#31b631</color>
+                <color>#44bb44</color>
+                <color>#56bf56</color>
+                <color>#6ac36a</color>
+                <color>#7fc77f</color>
+                <color>#94cc94</color>
+                <color>#aad0aa</color>
+                <color>#c1d4c1</color>
+                <color>#d9d9d9</color>
+                <color>#d9c6c6</color>
+                <color>#dab2b2</color>
+                <color>#db9f9f</color>
+                <color>#dc8c8c</color>
+                <color>#dd7878</color>
+                <color>#dd6464</color>
+                <color>#de5050</color>
+                <color>#df3c3c</color>
+                <color>#e02828</color>
+                <color>#e11414</color>
+                <color>#e20000</color>
+              </color-palette>
+            </encoding>
+          </style-rule>
+          <style-rule element='table'>
+            <format attr='show-null-value-warning' value='false' />
+          </style-rule>
+          <style-rule element='worksheet'>
+            <format attr='display-field-labels' scope='cols' value='false' />
+          </style-rule>
+          <style-rule element='legend'>
+            <format attr='col-width' field='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' value='360' />
+            <format attr='border-width' value='0' />
+            <format attr='border-style' value='none' />
+            <format attr='background-color' value='#f5f5f5' />
+            <format attr='font-size' value='11' />
+          </style-rule>
+          <style-rule element='legend-title'>
+            <format attr='text-align' value='left' />
+            <format attr='font-size' value='8' />
+            <format attr='font-family' value='Verdana' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <customized-tooltip>
+              <formatted-text>
+                <run fontcolor='#787878'>Type:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>&lt;[Parameters].[Parameter 3]&gt;:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-transparency' value='193' />
+              </style-rule>
+              <style-rule element='pane'>
+                <format attr='minwidth' value='-1' />
+                <format attr='maxwidth' value='-1' />
+              </style-rule>
+            </style>
+          </pane>
+          <pane id='1' selection-relaxation-option='selection-relaxation-allow' y-axis-name='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run fontcolor='#787878'>Type:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>&lt;[Parameters].[Parameter 3]&gt;:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-transparency' value='193' />
+              </style-rule>
+              <style-rule element='pane'>
+                <format attr='minwidth' value='-1' />
+                <format attr='maxwidth' value='-1' />
+              </style-rule>
+            </style>
+          </pane>
+          <pane id='2' selection-relaxation-option='selection-relaxation-allow' y-axis-name='[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743713296435:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Shape' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <encodings>
+              <color column='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743707635752:qk]' />
+              <shape column='[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743716773944:nk]' />
+              <text column='[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743716372535:nk]' />
+              <lod column='[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743714091061:nk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run fontcolor='#787878'>% Change to Last Month:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743713296435:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+            <customized-label>
+              <formatted-text>
+                <run>&lt;[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743716372535:nk]&gt;</run>
+                <run> %</run>
+              </formatted-text>
+            </customized-label>
+            <style>
+              <style-rule element='cell'>
+                <format attr='text-align' value='auto' />
+                <format attr='vertical-align' value='bottom' />
+              </style-rule>
+              <style-rule element='datalabel'>
+                <format attr='color-mode' value='user' />
+                <format attr='font-size' value='11' />
+                <format attr='font-family' value='Tableau Semibold' />
+                <format attr='color' value='#555555' />
+              </style-rule>
+              <style-rule element='mark'>
+                <format attr='mark-color' value='#e15759' />
+                <format attr='size' value='0.40580111742019653' />
+                <format attr='mark-transparency' value='255' />
+                <format attr='mark-labels-cull' value='true' />
+                <format attr='mark-labels-show' value='true' />
+                <format attr='has-stroke' value='true' />
+                <format attr='stroke-color' value='#666666' />
+              </style-rule>
+              <style-rule element='pane'>
+                <format attr='minwidth' value='-1' />
+                <format attr='maxwidth' value='-1' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>([federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk] + [federated.14t8zl908duve41givobu0o2eyob].[usr:Calculation_290200743713296435:qk])</rows>
+        <cols>[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]</cols>
+      </table>
+      <simple-id uuid='{24D97954-4123-4616-819E-10E7542CEC88}' />
+    </worksheet>
+    <worksheet name='Total Energy Use per Month'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='12'>Monthly Energy Use</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='data_ready (2)' name='federated.14t8zl908duve41givobu0o2eyob' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Energy Price €/kWh' datatype='real' name='[Parameter 2]' param-domain-type='range' role='measure' type='quantitative' value='14.710000000000001'>
+              <calculation class='tableau' formula='14.710000000000001' />
+              <range granularity='0.01' max='20.0' min='10.0' />
+            </column>
+            <column caption='Units' datatype='string' name='[Parameter 3]' param-domain-type='list' role='measure' type='nominal' value='&quot;Euros&quot;'>
+              <calculation class='tableau' formula='&quot;Euros&quot;' />
+            </column>
+            <column caption='Parameter 4 (copy)' datatype='datetime' name='[Parameter 4 (copy)]' param-domain-type='range' role='measure' type='quantitative' value='#2010-10-01 00:00:00#'>
+              <calculation class='tableau' formula='#2010-10-01 00:00:00#' />
+              <range max='#2010-11-30 23:00:00#' min='#2006-10-01 00:00:00#' />
+            </column>
+            <column caption='Parameter 4' datatype='datetime' name='[Parameter 4]' param-domain-type='range' role='measure' type='quantitative' value='#2010-10-31 23:00:00#'>
+              <calculation class='tableau' formula='#2010-10-31 23:00:00#' />
+              <range max='#2010-11-30 23:00:00#' min='#2006-10-01 00:00:00#' />
+            </column>
+            <column caption='today' datatype='datetime' name='[Parameter 5]' param-domain-type='any' role='measure' type='quantitative' value='#2010-10-26 00:00:00#'>
+              <calculation class='tableau' formula='#2010-10-26 00:00:00#' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.14t8zl908duve41givobu0o2eyob'>
+            <column caption='Value_dynamic' datatype='real' name='[Calculation_1439463073305018370]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='if [Parameters].[Parameter 3] = &apos;Euros&apos; then [Calculation_1439463073309278211]&#13;&#10;else [Value] end' />
+            </column>
+            <column caption='Euros' datatype='real' name='[Calculation_1439463073309278211]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Value] * [Parameters].[Parameter 2] / 1000' />
+            </column>
+            <column caption='today' datatype='integer' name='[Calculation_290200743683612675]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='2010-05-01' />
+            </column>
+            <column datatype='datetime' name='[Date_Time]' role='dimension' type='ordinal' />
+            <column caption='Watt-hours' datatype='real' name='[Value]' role='measure' type='quantitative' />
+            <column-instance column='[measure]' derivation='Attribute' name='[attr:measure:nk]' pivot='key' type='nominal' />
+            <column datatype='string' name='[measure]' role='dimension' type='nominal' />
+            <column-instance column='[measure]' derivation='None' name='[none:measure:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_1439463073305018370]' derivation='Sum' name='[sum:Calculation_1439463073305018370:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_290200743683612675]' derivation='Sum' name='[sum:Calculation_290200743683612675:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Date_Time]' derivation='Month-Trunc' name='[tmn:Date_Time:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Date_Time]' derivation='Year' name='[yr:Date_Time:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[Action (measure)]'>
+            <groupfilter function='level-members' level='[measure]' user:ui-action-filter='[Action2]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]'>
+            <groupfilter function='level-members' level='[none:measure:nk]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <manual-sort column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' direction='ASC'>
+            <dictionary>
+              <bucket>&quot;Other&quot;</bucket>
+              <bucket>&quot;Heating and Air Conditioning&quot;</bucket>
+              <bucket>&quot;Laundry Room&quot;</bucket>
+              <bucket>&quot;Kitchen&quot;</bucket>
+              <bucket>%all%</bucket>
+            </dictionary>
+          </manual-sort>
+          <filter class='categorical' column='[federated.14t8zl908duve41givobu0o2eyob].[yr:Date_Time:ok]'>
+            <groupfilter from='2008' function='range' level='[yr:Date_Time:ok]' to='2010' user:ui-domain='relevant' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]</column>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[yr:Date_Time:ok]</column>
+            <column>[federated.14t8zl908duve41givobu0o2eyob].[Action (measure)]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <format attr='title' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]' scope='rows' value='' />
+            <format attr='title' class='0' field='[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]' scope='cols' value='' />
+            <format attr='tick-color' field='[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]' value='#898989' />
+          </style-rule>
+          <style-rule element='header'>
+            <format attr='background-color' field='[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]' value='#ffffff' />
+          </style-rule>
+          <style-rule element='pane'>
+            <format attr='background-color' data-class='subtotal' value='#00000000' />
+          </style-rule>
+          <style-rule element='worksheet'>
+            <format attr='in-tooltip' field='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' value='false' />
+          </style-rule>
+          <style-rule element='refline'>
+            <format attr='fill-above' id='refline2' value='#00000000' />
+            <format attr='fill-below' id='refline2' value='#00000000' />
+            <format attr='text-orientation' value='-90' />
+            <format attr='vertical-align' value='center' />
+            <format attr='wrap' value='on' />
+            <format attr='fill-below' value='#00000000' />
+            <format attr='background-color' value='#ffffffc1' />
+            <format attr='text-align' value='left' />
+            <format attr='stroke-size' id='refline2' value='4' />
+            <format attr='stroke-color' id='refline2' value='#9d7660' />
+          </style-rule>
+          <style-rule element='refband'>
+            <format attr='fill-color' id='refline0' value='#00000000' />
+            <format attr='line-visibility' id='refline0' value='on' />
+            <format attr='line-pattern-only' id='refline0' value='dashed' />
+            <format attr='stroke-color' id='refline0' value='#666666' />
+          </style-rule>
+          <style-rule element='legend'>
+            <format attr='font-size' value='10' />
+          </style-rule>
+          <style-rule element='legend-title'>
+            <format attr='font-size' value='10' />
+            <format attr='font-weight' value='bold' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane id='7' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Area' />
+            <encodings>
+              <color column='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' />
+              <lod column='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743683612675:qk]' />
+              <tooltip column='[federated.14t8zl908duve41givobu0o2eyob].[attr:measure:nk]' />
+              <tooltip column='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743683612675:qk]' />
+            </encodings>
+            <reference-line axis-column='[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]' enable-instant-analytics='true' formula='min' id='refline0' label='' label-type='custom' paired-id='refline1' scope='per-table' symmetric='false' tooltip-type='none' value-column='[Parameters].[Parameter 4]' z-order='1' />
+            <reference-line axis-column='[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]' enable-instant-analytics='true' formula='max' id='refline1' label='This Month (predicted) ' label-type='custom' paired-id='refline0' scope='per-table' symmetric='false' tooltip-type='none' value-column='[Parameters].[Parameter 4 (copy)]' z-order='1' />
+            <reference-line axis-column='[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]' enable-instant-analytics='true' formula='min' id='refline2' label='TODAY ' label-type='custom' scope='per-pane' value-column='[Parameters].[Parameter 5]' z-order='2' />
+            <customized-tooltip>
+              <formatted-text>
+                <run fontcolor='#787878'>Type:</run>
+                <run bold='true'>&#9;&lt;[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>Date:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>&lt;[Parameters].[Parameter 3]&gt;:&#9;</run>
+                <run bold='true'>&lt;[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-labels-cull' value='true' />
+                <format attr='mark-labels-show' value='false' />
+                <format attr='mark-transparency' value='193' />
+              </style-rule>
+            </style>
+          </pane>
+        </panes>
+        <rows>[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_1439463073305018370:qk]</rows>
+        <cols>[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]</cols>
+      </table>
+      <simple-id uuid='{FCB158E0-549A-4963-B4D2-15F478D43440}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Energy Use and Costs'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <datasources>
+        <datasource name='Parameters' />
+      </datasources>
+      <datasource-dependencies datasource='Parameters'>
+        <column alias='Hour' caption='Level of Analysis' datatype='string' datatype-customized='true' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Hourly&quot;'>
+          <calculation class='tableau' formula='&quot;Hourly&quot;' />
+          <aliases>
+            <alias key='&quot;Daily&quot;' value='Weekday' />
+            <alias key='&quot;Hourly&quot;' value='Hour' />
+          </aliases>
+          <members>
+            <member alias='Hour' value='&quot;Hourly&quot;' />
+            <member alias='Weekday' value='&quot;Daily&quot;' />
+          </members>
+        </column>
+        <column caption='Energy Price €/kWh' datatype='real' name='[Parameter 2]' param-domain-type='range' role='measure' type='quantitative' value='14.710000000000001'>
+          <calculation class='tableau' formula='14.710000000000001' />
+          <range granularity='0.01' max='20.0' min='10.0' />
+        </column>
+        <column caption='Units' datatype='string' name='[Parameter 3]' param-domain-type='list' role='measure' type='nominal' value='&quot;Euros&quot;'>
+          <calculation class='tableau' formula='&quot;Euros&quot;' />
+          <members>
+            <member value='&quot;Watt Hours&quot;' />
+            <member value='&quot;Euros&quot;' />
+          </members>
+        </column>
+      </datasource-dependencies>
+      <zones>
+        <zone h='100000' id='4' type='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='39' param='horz' type='layout-flow' w='98400' x='800' y='1000'>
+            <zone h='98000' id='37' param='horz' type='layout-flow' w='82400' x='800' y='1000'>
+              <zone h='98000' id='34' param='horz' type='layout-flow' w='82400' x='800' y='1000'>
+                <zone h='98000' id='32' param='horz' type='layout-flow' w='82400' x='800' y='1000'>
+                  <zone h='98000' id='30' type='layout-basic' w='82400' x='800' y='1000'>
+                    <zone h='91250' id='24' param='horz' type='layout-flow' w='41200' x='800' y='7750'>
+                      <zone h='91250' id='22' type='layout-basic' w='41200' x='800' y='7750'>
+                        <zone h='91250' id='18' param='horz' type='layout-flow' w='41200' x='800' y='7750'>
+                          <zone h='91250' id='16' type='layout-basic' w='41200' x='800' y='7750'>
+                            <zone h='49003' id='9' param='horz' type='layout-flow' w='41200' x='800' y='49997'>
+                              <zone h='49003' id='7' type='layout-basic' w='41200' x='800' y='49997'>
+                                <zone h='49003' id='21' type='text' w='41200' x='800' y='49997'>
+                                  <formatted-text>
+                                    <run>PLACEholder</run>
+                                  </formatted-text>
+                                  <zone-style>
+                                    <format attr='border-color' value='#000000' />
+                                    <format attr='border-style' value='none' />
+                                    <format attr='border-width' value='0' />
+                                    <format attr='margin' value='4' />
+                                  </zone-style>
+                                </zone>
+                              </zone>
+                            </zone>
+                            <zone h='42247' id='6' name='Energy Use This and Last Month' w='41200' x='800' y='7750'>
+                              <zone-style>
+                                <format attr='border-color' value='#000000' />
+                                <format attr='border-style' value='none' />
+                                <format attr='border-width' value='0' />
+                                <format attr='margin' value='4' />
+                              </zone-style>
+                            </zone>
+                          </zone>
+                        </zone>
+                      </zone>
+                    </zone>
+                    <zone h='49000' id='5' name='Energy Use 24 Hours' w='41200' x='42000' y='50000'>
+                      <zone-style>
+                        <format attr='border-color' value='#000000' />
+                        <format attr='border-style' value='none' />
+                        <format attr='border-width' value='0' />
+                        <format attr='margin' value='4' />
+                      </zone-style>
+                    </zone>
+                    <zone h='42250' id='3' name='Total Energy Use per Month' w='41200' x='42000' y='7750'>
+                      <zone-style>
+                        <format attr='border-color' value='#000000' />
+                        <format attr='border-style' value='none' />
+                        <format attr='border-width' value='0' />
+                        <format attr='margin' value='4' />
+                      </zone-style>
+                    </zone>
+                    <zone forceUpdate='true' h='6750' id='11' type='text' w='82400' x='800' y='1000'>
+                      <formatted-text>
+                        <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='22'>Energy Use and Costs</run>
+                      </formatted-text>
+                      <zone-style>
+                        <format attr='border-color' value='#000000' />
+                        <format attr='border-style' value='none' />
+                        <format attr='border-width' value='0' />
+                        <format attr='margin' value='4' />
+                      </zone-style>
+                    </zone>
+                  </zone>
+                </zone>
+              </zone>
+            </zone>
+            <zone fixed-size='160' h='98000' id='38' is-fixed='true' param='vert' type='layout-flow' w='16000' x='83200' y='1000'>
+              <zone h='9375' id='40' mode='slider' param='[Parameters].[Parameter 2]' type='paramctrl' w='16000' x='83200' y='1000'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+              <zone h='6500' id='41' mode='compact' param='[Parameters].[Parameter 3]' type='paramctrl' w='16000' x='83200' y='10375'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+              <zone h='12875' id='42' name='Energy Use This and Last Month' pane-specification-id='0' param='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' type='color' w='16000' x='83200' y='16875'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                </zone-style>
+              </zone>
+              <zone h='6500' id='25' mode='compact' param='[Parameters].[Parameter 1]' type='paramctrl' w='16000' x='83200' y='29750'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+            </zone>
+          </zone>
+          <zone-style>
+            <format attr='border-color' value='#000000' />
+            <format attr='border-style' value='none' />
+            <format attr='border-width' value='0' />
+            <format attr='margin' value='8' />
+          </zone-style>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout active='true' name='Desktop'>
+          <layout-options>
+            <title>
+              <formatted-text>
+                <run fontcolor='#4e79a7' fontname='Segoe UI' fontsize='36'>Energy Use and Costs</run>
+              </formatted-text>
+            </title>
+          </layout-options>
+          <size sizing-mode='automatic' />
+          <zones>
+            <zone h='100000' id='4' type='layout-basic' w='100000' x='0' y='0'>
+              <zone h='46377' id='44' param='vert' type='layout-flow' w='99166' x='417' y='52882'>
+                <zone h='46377' id='39' param='horz' type='layout-flow' w='99166' x='417' y='52882'>
+                  <zone h='46377' id='37' param='horz' type='layout-flow' w='99166' x='417' y='52882'>
+                    <zone h='46377' id='34' param='horz' type='layout-flow' w='99166' x='417' y='52882'>
+                      <zone h='46377' id='32' param='horz' type='layout-flow' w='99166' x='417' y='52882'>
+                        <zone h='46377' id='30' type='layout-basic' w='99166' x='417' y='52882'>
+                          <zone h='46377' id='24' param='horz' type='layout-flow' w='99166' x='417' y='52882'>
+                            <zone h='46377' id='22' type='layout-basic' w='99166' x='417' y='52882'>
+                              <zone h='46377' id='18' param='horz' type='layout-flow' w='99166' x='417' y='52882'>
+                                <zone h='46377' id='16' type='layout-basic' w='99166' x='417' y='52882'>
+                                  <zone h='46377' id='9' param='horz' type='layout-flow' w='99166' x='417' y='52882'>
+                                    <zone h='46377' id='7' type='layout-basic' w='99166' x='417' y='52882'>
+                                      <zone h='46377' id='3' name='Total Energy Use per Month' w='99166' x='417' y='52882'>
+                                        <zone-style>
+                                          <format attr='border-color' value='#000000' />
+                                          <format attr='border-style' value='none' />
+                                          <format attr='border-width' value='0' />
+                                          <format attr='margin' value='8' />
+                                        </zone-style>
+                                      </zone>
+                                    </zone>
+                                  </zone>
+                                </zone>
+                              </zone>
+                            </zone>
+                          </zone>
+                        </zone>
+                      </zone>
+                    </zone>
+                  </zone>
+                </zone>
+              </zone>
+              <zone h='6408' id='40' mode='slider' param='[Parameters].[Parameter 2]' type='paramctrl' w='25705' x='73878' y='8775'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='padding' value='4' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+              <zone h='37699' id='6' name='Energy Use This and Last Month' w='49583' x='417' y='15183'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='8' />
+                </zone-style>
+              </zone>
+              <zone h='6408' id='41' mode='compact' param='[Parameters].[Parameter 3]' type='paramctrl' w='23878' x='50000' y='8775'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='padding' value='4' />
+                  <format attr='background-color' value='#ffffff' />
+                </zone-style>
+              </zone>
+              <zone h='37699' id='5' name='Energy Use 24 Hours' w='49583' x='50000' y='15183'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='8' />
+                </zone-style>
+              </zone>
+              <zone h='8034' id='45' type='title' w='49583' x='417' y='741'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='margin-left' value='8' />
+                </zone-style>
+              </zone>
+              <zone forceUpdate='true' h='6408' id='51' type='text' w='49583' x='417' y='8775'>
+                <formatted-text>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>There are two options for the unit of energy use </run>
+                  <run bold='true' fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>hour watts</run>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'> or </run>
+                  <run bold='true' fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>Euros</run>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>. This can be changed from </run>
+                  <run bold='true' fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>Units dropdown</run>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'> menu. This choice affects all the graphs. In case when </run>
+                  <run bold='true' fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>Euros</run>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'> where chosen the price of energy can be modified from </run>
+                  <run bold='true' fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>Energy Price slider</run>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>. In this slider energy use in</run>
+                  <run bold='true' fontcolor='#333333' fontname='Tableau Regular' fontsize='10'> kilowatt hours</run>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'> unlike in the graphs where it is in </run>
+                  <run bold='true' fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>watt hours</run>
+                  <run fontcolor='#333333' fontname='Tableau Regular' fontsize='10'>. On kilowatt hour is 1000 watt hours.</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='padding-right' value='6' />
+                  <format attr='padding-left' value='6' />
+                </zone-style>
+              </zone>
+              <zone h='8034' id='42' leg-item-layout='grid' name='Energy Use This and Last Month' pane-specification-id='1' param='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' show-title='false' type='color' w='49583' x='50000' y='741'>
+                <zone-style>
+                  <format attr='border-color' value='#000000' />
+                  <format attr='border-style' value='none' />
+                  <format attr='border-width' value='0' />
+                  <format attr='margin' value='4' />
+                  <format attr='padding' value='18' />
+                  <format attr='padding-bottom' value='19' />
+                </zone-style>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='8' />
+              </zone-style>
+            </zone>
+            <zone h='3889' id='25' mode='compact' param='[Parameters].[Parameter 1]' type='paramctrl' w='10208' x='89063' y='14722'>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='background-color' value='#ffffff' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+        <devicelayout name='Tablet'>
+          <size sizing-mode='automatic' />
+          <zones>
+            <zone h='100000' id='4' type='layout-basic' w='100000' x='0' y='0'>
+              <zone h='97516' id='39' param='horz' type='layout-flow' w='98438' x='781' y='1242'>
+                <zone h='97516' id='37' param='horz' type='layout-flow' w='82813' x='781' y='1242'>
+                  <zone h='97516' id='34' param='horz' type='layout-flow' w='82813' x='781' y='1242'>
+                    <zone h='97516' id='32' param='horz' type='layout-flow' w='82813' x='781' y='1242'>
+                      <zone h='97516' id='30' type='layout-basic' w='82813' x='781' y='1242'>
+                        <zone h='90800' id='24' param='horz' type='layout-flow' w='41406' x='781' y='7958'>
+                          <zone h='90800' id='22' type='layout-basic' w='41406' x='781' y='7958'>
+                            <zone h='90800' id='18' param='horz' type='layout-flow' w='41406' x='781' y='7958'>
+                              <zone h='90800' id='16' type='layout-basic' w='41406' x='781' y='7958'>
+                                <zone h='48762' id='9' param='horz' type='layout-flow' w='41406' x='781' y='49996'>
+                                  <zone h='48762' id='7' type='layout-basic' w='41406' x='781' y='49996'>
+                                    <zone h='48762' id='21' type='text' w='41406' x='781' y='49996'>
+                                      <formatted-text>
+                                        <run>PLACEholder</run>
+                                      </formatted-text>
+                                      <zone-style>
+                                        <format attr='border-color' value='#000000' />
+                                        <format attr='border-style' value='none' />
+                                        <format attr='border-width' value='0' />
+                                        <format attr='margin' value='4' />
+                                      </zone-style>
+                                    </zone>
+                                  </zone>
+                                </zone>
+                                <zone h='42038' id='6' name='Energy Use This and Last Month' w='41406' x='781' y='7958'>
+                                  <zone-style>
+                                    <format attr='border-color' value='#000000' />
+                                    <format attr='border-style' value='none' />
+                                    <format attr='border-width' value='0' />
+                                    <format attr='margin' value='4' />
+                                  </zone-style>
+                                </zone>
+                              </zone>
+                            </zone>
+                          </zone>
+                        </zone>
+                        <zone h='48758' id='5' name='Energy Use 24 Hours' w='41407' x='42187' y='50000'>
+                          <zone-style>
+                            <format attr='border-color' value='#000000' />
+                            <format attr='border-style' value='none' />
+                            <format attr='border-width' value='0' />
+                            <format attr='margin' value='4' />
+                          </zone-style>
+                        </zone>
+                        <zone h='42042' id='3' name='Total Energy Use per Month' w='41407' x='42187' y='7958'>
+                          <zone-style>
+                            <format attr='border-color' value='#000000' />
+                            <format attr='border-style' value='none' />
+                            <format attr='border-width' value='0' />
+                            <format attr='margin' value='4' />
+                          </zone-style>
+                        </zone>
+                        <zone forceUpdate='true' h='6716' id='11' type='text' w='82813' x='781' y='1242'>
+                          <formatted-text>
+                            <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='22'>Energy Use and Costs</run>
+                          </formatted-text>
+                          <zone-style>
+                            <format attr='border-color' value='#000000' />
+                            <format attr='border-style' value='none' />
+                            <format attr='border-width' value='0' />
+                            <format attr='margin' value='4' />
+                          </zone-style>
+                        </zone>
+                      </zone>
+                    </zone>
+                  </zone>
+                </zone>
+                <zone fixed-size='160' h='97516' id='38' is-fixed='true' param='vert' type='layout-flow' w='15625' x='83594' y='1242'>
+                  <zone h='11646' id='40' mode='slider' param='[Parameters].[Parameter 2]' type='paramctrl' w='15625' x='83594' y='1242'>
+                    <zone-style>
+                      <format attr='border-color' value='#000000' />
+                      <format attr='border-style' value='none' />
+                      <format attr='border-width' value='0' />
+                      <format attr='margin' value='4' />
+                      <format attr='background-color' value='#ffffff' />
+                    </zone-style>
+                  </zone>
+                  <zone h='8074' id='41' mode='compact' param='[Parameters].[Parameter 3]' type='paramctrl' w='15625' x='83594' y='12888'>
+                    <zone-style>
+                      <format attr='border-color' value='#000000' />
+                      <format attr='border-style' value='none' />
+                      <format attr='border-width' value='0' />
+                      <format attr='margin' value='4' />
+                      <format attr='background-color' value='#ffffff' />
+                    </zone-style>
+                  </zone>
+                  <zone h='15994' id='42' name='Energy Use This and Last Month' pane-specification-id='0' param='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' type='color' w='15625' x='83594' y='20962'>
+                    <zone-style>
+                      <format attr='border-color' value='#000000' />
+                      <format attr='border-style' value='none' />
+                      <format attr='border-width' value='0' />
+                      <format attr='margin' value='4' />
+                    </zone-style>
+                  </zone>
+                  <zone h='8074' id='25' mode='compact' param='[Parameters].[Parameter 1]' type='paramctrl' w='15625' x='83594' y='36956'>
+                    <zone-style>
+                      <format attr='border-color' value='#000000' />
+                      <format attr='border-style' value='none' />
+                      <format attr='border-width' value='0' />
+                      <format attr='margin' value='4' />
+                      <format attr='background-color' value='#ffffff' />
+                    </zone-style>
+                  </zone>
+                </zone>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='8' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+        <devicelayout name='Phone'>
+          <size maxheight='1300' minheight='1300' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='58' type='layout-basic' w='100000' x='0' y='0'>
+              <zone h='98770' id='59' param='vert' type='layout-flow' w='95734' x='2133' y='615'>
+                <zone forceUpdate='true' h='3692' id='11' type='text' w='95734' x='2133' y='615'>
+                  <formatted-text>
+                    <run fontcolor='#4e79a7' fontname='Tableau Regular' fontsize='22'>Energy Use and Costs</run>
+                  </formatted-text>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone h='6769' id='42' leg-item-layout='grid' name='Energy Use This and Last Month' pane-specification-id='0' param='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' show-title='false' type='color' w='95734' x='2133' y='4307'>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone h='4000' id='41' mode='compact' param='[Parameters].[Parameter 3]' type='paramctrl' w='95734' x='2133' y='11076'>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                    <format attr='background-color' value='#ffffff' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='48' h='4307' id='40' is-fixed='true' mode='slider' param='[Parameters].[Parameter 2]' type='paramctrl' w='95734' x='2133' y='15076'>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                    <format attr='background-color' value='#ffffff' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='282' h='22307' id='6' is-fixed='true' name='Energy Use This and Last Month' w='95734' x='2133' y='19383'>
+                  <layout-cache minheight='162' type-h='scalable' type-w='fixed' />
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone h='4000' id='25' mode='compact' param='[Parameters].[Parameter 1]' type='paramctrl' w='95734' x='2133' y='41690'>
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                    <format attr='background-color' value='#ffffff' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='359' h='28230' id='5' is-fixed='true' name='Energy Use 24 Hours' w='95734' x='2133' y='45690'>
+                  <layout-cache minheight='508' type-h='scalable' type-w='fixed' />
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+                <zone fixed-size='297' h='23461' id='3' is-fixed='true' name='Total Energy Use per Month' w='95734' x='2133' y='73920'>
+                  <layout-cache minheight='168' type-h='scalable' type-w='fixed' />
+                  <zone-style>
+                    <format attr='border-color' value='#000000' />
+                    <format attr='border-style' value='none' />
+                    <format attr='border-width' value='0' />
+                    <format attr='margin' value='4' />
+                    <format attr='padding' value='0' />
+                  </zone-style>
+                </zone>
+              </zone>
+              <zone-style>
+                <format attr='border-color' value='#000000' />
+                <format attr='border-style' value='none' />
+                <format attr='border-width' value='0' />
+                <format attr='margin' value='8' />
+              </zone-style>
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{70A029BD-7733-40CA-B711-10C0CD8FCDD6}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='48'>
+    <window class='worksheet' maximized='true' name='Energy Use This and Last Month'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card mode='compact' param='[Parameters].[Parameter 1]' type='parameter' />
+            <card mode='compact' param='[Parameters].[Parameter 3]' type='parameter' />
+            <card pane-specification-id='1' param='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' type='color' />
+            <card pane-specification-id='2' param='[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743707635752:qk]' type='color' />
+            <card pane-specification-id='2' param='[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743716773944:nk]' type='shape' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <highlight>
+          <color-one-way>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743709196330:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743709302827:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743710044204:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743712571439:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743714091061:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743715135542:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743716372535:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[attr:Calculation_290200743716773944:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743701475337:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743701516298:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703003154:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703089171:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703658518:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703719959:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703810072:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703851033:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_290200743703916570:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Date_Time:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:current_month:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:last_month:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743707635752:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[sum:Calculation_290200743714009140:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[yr:Date_Time:ok]</field>
+          </color-one-way>
+        </highlight>
+        <floating-toolbar-visibility value='1' />
+      </viewpoint>
+      <simple-id uuid='{961BC199-9CD4-467E-8659-8A5B34867388}' />
+    </window>
+    <window class='worksheet' name='Energy Use 24 Hours'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='title' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card mode='compact' param='[Parameters].[Parameter 1]' type='parameter' />
+            <card mode='slider' param='[Parameters].[Parameter 2]' type='parameter' />
+            <card mode='compact' param='[Parameters].[Parameter 3]' type='parameter' />
+            <card pane-specification-id='5' param='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' type='color' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <highlight>
+          <color-one-way>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073301962752:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073303359489:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_1439463073334472712:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_447826730019516427:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_447826730026119182:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_447826730026209295:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_447826730026311696:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_447826730026311696:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Date_Time:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:current_month:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:prediction:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[tyr:Calculation_447826730019516427:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[yr:Calculation_1439463073303359489:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[yr:Calculation_447826730019516427:ok]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[yr:Date_Time:ok]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{CF57899F-5B65-4451-9C1F-F449E6324EC5}' />
+    </window>
+    <window class='worksheet' name='Total Energy Use per Month'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card mode='slider' param='[Parameters].[Parameter 2]' type='parameter' />
+            <card mode='compact' param='[Parameters].[Parameter 1]' type='parameter' />
+            <card mode='compact' param='[Parameters].[Parameter 3]' type='parameter' />
+            <card pane-specification-id='7' param='[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]' type='color' />
+            <card mode='slider' param='[Parameters].[Parameter 4]' type='parameter' />
+            <card mode='slider' param='[Parameters].[Parameter 4 (copy)]' type='parameter' />
+            <card mode='datetime' param='[Parameters].[Parameter 5]' type='parameter' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <selection-collection>
+          <node-selection select-tuples='false'>
+            <oriented-node-reference orientation='horizontal'>
+              <node-reference>
+                <axis>[federated.14t8zl908duve41givobu0o2eyob].[tmn:Date_Time:qk]</axis>
+              </node-reference>
+              <page-reference />
+            </oriented-node-reference>
+          </node-selection>
+        </selection-collection>
+        <highlight>
+          <color-one-way>
+            <field>[Parameters].[Parameter 3]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[:Measure Names]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_447826730016149508:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:Calculation_447826730016473094:qk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:month:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[none:prediction:nk]</field>
+            <field>[federated.14t8zl908duve41givobu0o2eyob].[yr:Date_Time:ok]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{A297ACDB-5A6E-4710-AB56-69CD3BB58009}' />
+    </window>
+    <window class='dashboard' name='Energy Use and Costs'>
+      <viewpoints>
+        <viewpoint name='Energy Use 24 Hours'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='Energy Use This and Last Month'>
+          <zoom type='entire-view' />
+          <highlight>
+            <color-one-way>
+              <field>[federated.14t8zl908duve41givobu0o2eyob].[none:measure:nk]</field>
+            </color-one-way>
+          </highlight>
+        </viewpoint>
+        <viewpoint name='Total Energy Use per Month'>
+          <zoom type='entire-view' />
+        </viewpoint>
+      </viewpoints>
+      <active id='5' />
+      <device-preview visible='true'>
+        <device name='Generic Desktop Monitor' type='Desktop' />
+        <device name='iPhone 6, 6s, 7, 8' type='Phone' />
+      </device-preview>
+      <simple-id uuid='{733DDD2C-EA0D-4D7B-A866-00120D94DF70}' />
+    </window>
+  </windows>
+  <thumbnails>
+    <thumbnail height='192' name='Energy Use 24 Hours' width='192'>
+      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
+    </thumbnail>
+    <thumbnail height='192' name='Energy Use This and Last Month' width='192'>
+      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
+    </thumbnail>
+    <thumbnail height='192' name='Energy Use and Costs' width='192'>
+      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
+    </thumbnail>
+    <thumbnail height='192' name='Total Energy Use per Month' width='192'>
+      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
+    </thumbnail>
+  </thumbnails>
+</workbook>
