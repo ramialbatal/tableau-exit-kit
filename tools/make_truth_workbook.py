@@ -403,15 +403,138 @@ def workbook_two(project: str) -> str:
             + f"<windows source-height='30'>{windows}</windows></workbook>\n")
 
 
+# --------------------------------------------------------------------------
+# The third workbook: groups, sets, pages, relative dates, Top N among a
+# list, combinations of values, a Measure Names filter. Kept apart for the
+# same reason: if Tableau refuses one of these hand-written forms, the first
+# two workbooks still open. Every sheet here runs in BigQuery, so job
+# history shows Tableau's own SQL for each.
+# --------------------------------------------------------------------------
+
+def group_and_sets() -> str:
+    m = lambda v: f"<groupfilter function='member' level='[region]' member='{Q}{v}{Q}' />"
+    group = ("<column caption='Region (group)' datatype='string' name='[Region (group)]' role='dimension' "
+             "type='nominal'><calculation class='categorical-bin' column='[region]' new-bin='true'>"
+             f"<bin default-name='false' value='{Q}Coast{Q}'><value>{Q}East{Q}</value><value>{Q}West{Q}</value></bin>"
+             f"<bin default-name='false' value='{Q}No region{Q}'><value>%null%</value></bin>"
+             "</calculation></column>")
+    listed = ("<group caption='Coast set' name='[Coast set]' name-style='unqualified' user:ui-builder='filter-group'>"
+              f"<groupfilter function='union'>{m('East')}{m('West')}</groupfilter></group>")
+    top = ("<group caption='Top 2 regions' name='[Top 2 regions]' name-style='unqualified' user:ui-builder='filter-group'>"
+           "<groupfilter count='2' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>"
+           "<groupfilter direction='DESC' expression='SUM([sales])' function='order' user:ui-marker='order'>"
+           "<groupfilter function='level-members' level='[region]' /></groupfilter></groupfilter></group>")
+    low = ("<group caption='Low regions' name='[Low regions]' name-style='unqualified' user:ui-builder='filter-group'>"
+           "<groupfilter expression='SUM([sales]) &lt;= 0.' function='filter' user:ui-filter-by-field='true' "
+           "user:ui-marker='filter-by'><groupfilter function='level-members' level='[region]' /></groupfilter></group>")
+    both = ("<group caption='Top or low' name='[Top or low]' name-style='unqualified'><groupfilter function='union'>"
+            "<groupfilter field='[Top 2 regions]' function='reference' />"
+            "<groupfilter field='[Low regions]' function='reference' /></groupfilter></group>")
+    return group + listed + top + low + both
+
+
+def workbook_three(project: str) -> str:
+    T, S = "federated.truth03", "federated.sales03"
+    table = lambda ds, t: f"[{project}.{ds}].[{t}]"
+    datasources_xml = (
+        "<datasources>"
+        f"<datasource caption='Truth orders 3' inline='true' name='{T}' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.truth03', project, 'demo')}"
+        f"</named-connections><relation connection='bigquery.truth03' name='orders' "
+        f"table='{table('demo', 'orders')}' type='table' />{metadata(ORDERS_COLS)}</connection>"
+        + column("category", "string", "dimension", "Category")
+        + column("order_id", "integer", "dimension", "Order Id")
+        + column("region", "string", "dimension", "Region")
+        + column("sales", "real", "measure", "Sales")
+        + group_and_sets() + "</datasource>"
+        f"<datasource caption='Demo sales 3' inline='true' name='{S}' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.sales03', project, 'sales')}"
+        f"</named-connections><relation connection='bigquery.sales03' name='orders' "
+        f"table='{table('sales', 'orders')}' type='table' />{metadata(SALES_COLS)}</connection>"
+        + column("order_date", "date", "dimension", "Order Date")
+        + column("sales", "real", "measure", "Sales")
+        + "</datasource></datasources>")
+    cat = column("category", "string", "dimension", "Category") + instance("category", "None", "none:category:nk", "nominal")
+    reg = column("region", "string", "dimension", "Region") + instance("region", "None", "none:region:nk", "nominal")
+    sales = column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative")
+    io = lambda n: instance(n, "InOut", f"io:{n}:nk", "nominal")
+    mem = lambda lvl, v: f"<groupfilter function='member' level='[{lvl}]' member='{v}' />"
+    combos = (f"<filter class='categorical' column='[{T}].[Exclusions (region,category)]'>"
+              "<groupfilter function='except' user:ui-domain='database' user:ui-enumeration='exclusive' user:ui-marker='enumerate'>"
+              "<groupfilter function='crossjoin'><groupfilter function='level-members' level='[none:region:nk]' />"
+              "<groupfilter function='level-members' level='[none:category:nk]' /></groupfilter>"
+              "<groupfilter function='union'>"
+              f"<groupfilter function='crossjoin'>{mem('none:region:nk', Q + 'East' + Q)}{mem('none:category:nk', Q + 'A' + Q)}</groupfilter>"
+              f"<groupfilter function='crossjoin'>{mem('none:region:nk', Q + 'West' + Q)}{mem('none:category:nk', Q + 'B' + Q)}</groupfilter>"
+              "</groupfilter></groupfilter></filter>")
+    within = (f"<filter class='categorical' column='[{T}].[none:region:nk]'>"
+              "<groupfilter count='1' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>"
+              "<groupfilter direction='DESC' expression='SUM([sales])' function='order' user:ui-marker='order'>"
+              "<groupfilter function='union' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'>"
+              f"{mem('none:region:nk', Q + 'East' + Q)}{mem('none:region:nk', Q + 'West' + Q)}"
+              "</groupfilter></groupfilter></groupfilter></filter>")
+    names = (f"<filter class='categorical' column='[{T}].[:Measure Names]'><groupfilter function='union' user:op='manual'>"
+             f"<groupfilter function='member' level='[:Measure Names]' member='{Q}[{T}].[sum:sales:qk]{Q}' />"
+             "</groupfilter></filter>")
+    count = column("order_id", "integer", "dimension", "Order Id") + instance("order_id", "Count", "cnt:order_id:qk", "quantitative")
+    month = (column("order_date", "date", "dimension", "Order Date")
+             + instance("order_date", "Month-Trunc", "tmn:order_date:qk", "quantitative")
+             + instance("order_date", "None", "none:order_date:qk", "quantitative")
+             + column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative"))
+    sheets = [
+        worksheet("G1 Group", T, "Truth orders 3",
+                  sales + "<column caption='Region (group)' datatype='string' name='[Region (group)]' role='dimension' type='nominal' />"
+                  + instance("Region (group)", "None", "none:Region (group):nk", "nominal"),
+                  f"[{T}].[none:Region (group):nk]", f"[{T}].[sum:sales:qk]"),
+        worksheet("S1 Listed set", T, "Truth orders 3", reg + sales + io("Coast set"),
+                  f"([{T}].[none:region:nk] / [{T}].[io:Coast set:nk])", f"[{T}].[sum:sales:qk]"),
+        worksheet("S2 Top N set", T, "Truth orders 3", reg + sales + io("Top 2 regions"),
+                  f"([{T}].[none:region:nk] / [{T}].[io:Top 2 regions:nk])", f"[{T}].[sum:sales:qk]"),
+        worksheet("S3 Condition set", T, "Truth orders 3", reg + sales + io("Low regions"),
+                  f"([{T}].[none:region:nk] / [{T}].[io:Low regions:nk])", f"[{T}].[sum:sales:qk]"),
+        worksheet("S4 Set of sets", T, "Truth orders 3", reg + sales + io("Top or low"),
+                  f"([{T}].[none:region:nk] / [{T}].[io:Top or low:nk])", f"[{T}].[sum:sales:qk]"),
+        worksheet("F1 Top 1 of East and West", T, "Truth orders 3", reg + sales,
+                  f"[{T}].[none:region:nk]", f"[{T}].[sum:sales:qk]", within),
+        worksheet("F2 Exclude combinations", T, "Truth orders 3", reg + cat + sales,
+                  f"([{T}].[none:category:nk] / [{T}].[none:region:nk])", f"[{T}].[sum:sales:qk]", combos),
+        worksheet("F3 Last year by month", S, "Demo sales 3", month,
+                  f"[{S}].[sum:sales:qk]", f"[{S}].[tmn:order_date:qk]",
+                  f"<filter class='relative-date' column='[{S}].[none:order_date:qk]' first-period='-1' "
+                  "include-future='true' include-null='false' last-period='-1' period-type-v2='year' />", mark="Line"),
+        worksheet("M1 Measure Names filter", T, "Truth orders 3", cat + sales + count,
+                  f"([{T}].[sum:sales:qk] + [{T}].[cnt:order_id:qk])", f"[{T}].[none:category:nk]", names),
+        worksheet("P1 Pages", T, "Truth orders 3", cat + reg + sales,
+                  f"[{T}].[none:category:nk]", f"[{T}].[sum:sales:qk]").replace(
+                      "</cols></table>", f"</cols><pages><column>[{T}].[none:region:nk]</column></pages></table>"),
+    ]
+    names_ = [s_.split("name=", 1)[1].split(">", 1)[0] for s_ in sheets]
+    windows = "".join(
+        f"<window class='worksheet' name={n}>"
+        + ("<viewpoint><current-page><multibucket><bucket>&quot;West&quot;</bucket></multibucket></current-page></viewpoint>"
+           if "P1 Pages" in n else "")
+        + "</window>" for n in names_)
+    return ("<?xml version='1.0' encoding='utf-8' ?>\n"
+            "<!-- Truth workbook 3 for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
+            "<workbook original-version='18.1' source-build='2023.2.4 (20232.23.1215.0350)' "
+            "source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>"
+            "<preferences><preference name='ui.shelf.height' value='26' /></preferences>"
+            + datasources_xml + "<worksheets>" + "".join(sheets) + "</worksheets>"
+            + f"<windows source-height='30'>{windows}</windows></workbook>\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--project", required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--second", action="store_true",
                     help="write the second workbook: relationships and table calculations")
+    ap.add_argument("--third", action="store_true",
+                    help="write the third workbook: groups, sets, pages, relative dates and filter forms")
     args = ap.parse_args()
-    args.out.write_text(workbook_two(args.project) if args.second else workbook(args.project),
-                        encoding="utf-8")
+    text = workbook_two(args.project) if args.second else workbook_three(args.project) if args.third \
+        else workbook(args.project)
+    args.out.write_text(text, encoding="utf-8")
     print(args.out)
 
 
