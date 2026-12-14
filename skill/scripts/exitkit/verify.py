@@ -26,7 +26,6 @@ import json
 from . import TOOL_VERSION, parity
 
 VERIFY_SCHEMA_VERSION = 1
-ORDER = ("failed", "incomplete", "partial", "unverified", "verified")
 SHOWN = {
     "unverified": "These numbers have not yet been checked against Tableau's.",
     "partial": "Some of the workbook's charts could not be migrated. They show why below.",

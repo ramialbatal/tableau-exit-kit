@@ -282,7 +282,7 @@ def _controls(filters: list) -> str:
             continue
         if c["kind"] == "list":
             opts = "".join(f'<option value="{html.escape(_js_value(v))}">{html.escape(str(lab))}</option>'
-                           for v, lab in zip(c["values"], c["labels"]))
+                           for v, lab in zip(c["values"], c["labels"], strict=True))
             el = f'<select class="dash-select" {attrs}>{opts}</select>'
         elif c["kind"] == "number":
             lim = "".join(f' {k}="{c[k]}"' for k in ("min", "max", "step") if c.get(k) is not None)
@@ -390,7 +390,7 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
             # Two boxes, "from" and "to". The rule is a plain number or date,
             # or empty for no limit on that side.
             word = {"date": "date", "datetime": "date and time"}.get(c["type"], "number")
-            for blank, end, value in zip(c["blanks"], ("from", "to"), c["default"]):
+            for blank, end, value in zip(c["blanks"], ("from", "to"), c["default"], strict=True):
                 ok[blank] = {"blank": blank, "name": f"{c['label']} {end}",
                              "caption": f"{c['label']} {end}", "type": "bound", "default": value,
                              "rule": {"pattern": c["pattern"],

@@ -23,7 +23,6 @@ from .parse import member
 # spaces and a few safe signs. Never a quote, backslash or backtick.
 FREE_TEXT = r"^[\p{L}\p{M}\p{N} .,&/_()+:-]{0,100}$"
 DATE = r"^[0-9]{4}-[01][0-9]-[0-3][0-9]$"
-DATETIME = r"^[0-9]{4}-[01][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]:[0-5][0-9]$"
 UNSAFE = re.compile(r"['\"`\\]")
 MAX_STEPS_IN_A_LIST = 50
 # A value a viewer may pick from a filter's list: letters, marks, digits,
@@ -88,7 +87,7 @@ def filter_for(par: dict, saved: dict) -> dict:
 
     if domain == "list":
         values = [_value(m["value"], kind) for m in saved.get("members") or []]
-        labels = [m.get("alias") or str(v) for m, v in zip(saved["members"], values)]
+        labels = [m.get("alias") or str(v) for m, v in zip(saved["members"], values, strict=True)]
         if not values or default not in values:
             raise NotAFilter("a list that does not hold its saved value")
         rule = {"enum": values}

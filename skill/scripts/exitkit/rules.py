@@ -341,7 +341,7 @@ class Translator:
             self._need(c, ("boolean",), "IF")
         agg = mixing(conds + values)
         values, kind = together(values, "the results of IF")
-        parts = [f"WHEN {c.text} THEN {v.text}" for c, v in zip(conds, values)]
+        parts = [f"WHEN {c.text} THEN {v.text}" for c, v in zip(conds, values, strict=False)]  # values may end with ELSE
         if node.default is not None:
             parts.append(f"ELSE {values[-1].text}")
         return Sql(f"CASE {' '.join(parts)} END", kind, agg, True,
@@ -356,7 +356,7 @@ class Translator:
         agg = mixing([subject] + tests + values)
         compared, _ = together([subject] + tests, "CASE")
         values, kind = together(values, "the results of CASE")
-        parts = [f"WHEN {t.text} THEN {v.text}" for t, v in zip(compared[1:], values)]
+        parts = [f"WHEN {t.text} THEN {v.text}" for t, v in zip(compared[1:], values, strict=False)]  # values may end with ELSE
         if node.default is not None:
             parts.append(f"ELSE {values[-1].text}")
         return Sql(f"CASE {b(compared[0])} {' '.join(parts)} END", kind, agg, True,

@@ -87,7 +87,7 @@ def control_defaults(queries: dict) -> dict:
         for c in w.get("controls") or []:
             d = c["default"]
             if c.get("kind") == "range":
-                out.update(zip(c["blanks"], d))
+                out.update(zip(c["blanks"], d, strict=True))
             else:
                 out[c["blank"]] = d if isinstance(d, str) else ",".join(d)
     return out

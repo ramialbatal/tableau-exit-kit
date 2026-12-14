@@ -300,8 +300,8 @@ def _map_of(ws: dict, refs: list, instances: dict, datasources: dict) -> tuple[d
         return None, f"a map with {(mark or 'mixed').lower()} marks"
     if real:
         # Real latitude and longitude: points where the data says.
-        lat = [r for r, ro in zip(shelves, on_shelves) if ro in LATITUDE_ROLES]
-        lon = [r for r, ro in zip(shelves, on_shelves) if ro in LONGITUDE_ROLES]
+        lat = [r for r, ro in zip(shelves, on_shelves, strict=True) if ro in LATITUDE_ROLES]
+        lon = [r for r, ro in zip(shelves, on_shelves, strict=True) if ro in LONGITUDE_ROLES]
         if len(lat) != 1 or len(lon) != 1 or len(shelves) != 2 or generated:
             return None, "a map with other fields on rows or columns"
         return {"kind": "points", "level": "xy", "geo": [], "lat": lat[0], "lon": lon[0], "mark": mark}, None
@@ -662,11 +662,12 @@ class Parser:
         if not ok or labels is None or fields is None or len(labels) != len(fields) or not fields \
                 or out["names_column"] not in declared or out["values_column"] not in declared \
                 or out["names_column"] == out["values_column"] or len(out["relations"]) != 1 \
-                or any(len(f) != 2 or not l for f, l in zip(fields, labels)):
+                or any(len(f) != 2 or not label for f, label in zip(fields, labels, strict=True)):
             self.flag("TEK-F016", scope, p, "pivot")
             return out
         out["values_type"] = declared[out["values_column"]]
-        out["pivoted"] = [{"table": f[0], "column": f[1], "label": l} for f, l in zip(fields, labels)]
+        out["pivoted"] = [{"table": f[0], "column": f[1], "label": label}
+                          for f, label in zip(fields, labels, strict=True)]
         return out
 
     def _clause(self, el, scope, p: str) -> dict:
