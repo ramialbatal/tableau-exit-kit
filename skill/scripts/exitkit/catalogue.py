@@ -277,7 +277,7 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
             "tableau_formula": declared.get("formula"),
             "origin": None, "status": "untranslated", "sql": None, "type": None,
             "aggregate": False, "fixed": [], "parameters": [], "fields": {},
-            "functions": [], "uses_clock": False, "formula_hash": None, "reason": None,
+            "functions": [], "uses_clock": False, "row_level": False, "formula_hash": None, "reason": None,
             "used_in": sorted(set(sheets)),
         }
         tr = translators.get(ds_name)
@@ -300,6 +300,7 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
         entry["parameters"] = sorted(ctx.parameters)
         entry["functions"] = sorted(ctx.functions)
         entry["uses_clock"] = ctx.uses_clock
+        entry["row_level"] = ctx.row_level
         entry["fields"] = {n: {"column": c.sql, "type": c.warehouse_type}
                            for n, c in sorted(ctx.columns.items())}
         if declared.get("formula") is not None:

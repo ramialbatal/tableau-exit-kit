@@ -123,21 +123,22 @@ Q = "&quot;"
 def test_fixed_ignores_a_dimension_filter(tmp_path):
     """FIXED totals per customer over all rows: 1 -> 130, 2 -> 12, 3 -> -3,
     NULL -> 50. Excluding West afterwards keeps rows 1, 2, 5, 6, 7, 8.
-    A: rows 1, 5, 6, 8 -> (130 + 12 - 3 - 3) / 4 = 34. B: rows 2, 7 -> (130 + 50) / 2 = 90."""
+    The average is over customers, once each (Tableau's LOD aggregation):
+    A has customers 1, 2, 3 -> (130 + 12 - 3) / 3. B has 1 and NULL -> (130 + 50) / 2 = 90."""
     _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[avg:Calc_cs:qk]",
                         filters=categorical("none:region:nk", [f"{Q}West{Q}"], exclude=True))
     assert w["status"] == "compiled", w["reason"]
-    assert run(w["sql"]) == [("A", 34.0), ("B", 90.0)]
+    assert run(w["sql"]) == [("A", pytest.approx(139 / 3)), ("B", 90.0)]
 
 
 def test_fixed_follows_a_context_filter(tmp_path):
     """With West excluded as a context filter, FIXED is worked out after it:
     1 -> 30, 2 -> 7, 3 -> -3, NULL -> 50.
-    A: (30 + 7 - 3 - 3) / 4 = 7.75. B: (30 + 50) / 2 = 40."""
+    A, over its customers 1, 2, 3: (30 + 7 - 3) / 3. B: (30 + 50) / 2 = 40."""
     _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[avg:Calc_cs:qk]",
                         filters=categorical("none:region:nk", [f"{Q}West{Q}"], exclude=True,
                                             context=True))
-    assert run(w["sql"]) == [("A", 7.75), ("B", 40.0)]
+    assert run(w["sql"]) == [("A", pytest.approx(34 / 3)), ("B", 40.0)]
     assert w["filters"][0]["step"] == "base"
 
 
@@ -225,7 +226,7 @@ def test_data_source_filter_applies_before_fixed(tmp_path):
                         ds_extra=ds_filter)
     assert w["status"] == "compiled", w["reason"]
     assert w["filters"][0]["origin"] == "data source" and w["filters"][0]["step"] == "base"
-    assert run(w["sql"]) == [("A", 7.75), ("B", 40.0)]
+    assert run(w["sql"]) == [("A", pytest.approx(34 / 3)), ("B", 40.0)]
 
 
 def test_aggregate_measures_off_is_not_compiled(tmp_path):
@@ -1252,3 +1253,119 @@ def test_a_pivot_asks_for_the_turned_columns_types(tmp_path):
                           instances=PIVOT_INSTANCES)
     needs = catalogue.schema_needs(inv)["datasources"]["ds"]["tables"]
     assert list(needs) == ["orders"] and {"region", "category"} <= set(needs["orders"]["columns"])
+
+
+# --- totals of level of detail values (FIXED, INCLUDE, EXCLUDE) ------------------
+
+LOD_COLUMNS = COLUMNS + """
+  <column caption='Region Sales' name='[Calc_rs]' datatype='real' role='measure' type='quantitative'>
+    <calculation class='tableau' formula='{ FIXED [region] : SUM([sales]) }'/></column>
+  <column caption='Per Customer' name='[Calc_inc]' datatype='real' role='measure' type='quantitative'>
+    <calculation class='tableau' formula='{ INCLUDE [customer_id] : SUM([sales]) }'/></column>
+  <column caption='Without Category' name='[Calc_exc]' datatype='real' role='measure' type='quantitative'>
+    <calculation class='tableau' formula='{ EXCLUDE [category] : SUM([sales]) }'/></column>
+  <column caption='Row Mix' name='[Calc_mix]' datatype='real' role='measure' type='quantitative'>
+    <calculation class='tableau' formula='[sales] - { INCLUDE [customer_id] : SUM([sales]) }'/></column>
+  <column caption='Inside' name='[Calc_in]' datatype='real' role='measure' type='quantitative'>
+    <calculation class='tableau' formula='AVG({ INCLUDE [customer_id] : SUM([sales]) })'/></column>
+  <column caption='Share' name='[Calc_share]' datatype='real' role='measure' type='quantitative'>
+    <calculation class='tableau' formula='SUM([sales]) - AVG({ EXCLUDE [category] : SUM([sales]) })'/></column>
+"""
+LOD_INSTANCES = INSTANCES + "".join(
+    f"<column-instance column='[{c}]' derivation='{d}' name='[{p}:{c}:qk]' pivot='key' type='quantitative'/>"
+    for c in ("Calc_rs", "Calc_inc", "Calc_exc", "Calc_mix", "Calc_in", "Calc_share", "Calc_cs")
+    for d, p in (("Sum", "sum"), ("Avg", "avg"), ("User", "usr"), ("Count", "cnt"), ("Attribute", "attr")))
+
+
+def lod_book(tmp_path, rows, cols, filters=""):
+    return compile_book(tmp_path, rows=rows, cols=cols, filters=filters,
+                        columns=LOD_COLUMNS, instances=LOD_INSTANCES)[1]
+
+
+def test_a_coarser_fixed_is_shown_once_per_mark(tmp_path):
+    """SUM of a region total in a region-and-category view: Tableau ignores
+    the SUM when the expression is coarser than the view, so East and A
+    (orders 1 and 6) shows East's 27, not 54."""
+    w = lod_book(tmp_path, "[ds].[none:region:nk]/[ds].[none:category:nk]", "[ds].[sum:Calc_rs:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region([
+        (None, "A", 57.0), (None, "B", 57.0), ("East", "A", 27.0), ("East", "B", 27.0),
+        ("O'Neil, \"x\"", "A", 0.0), ("West", "A", 105.0), ("West", "B", 105.0)])
+
+
+@pytest.mark.parametrize("filters,expected", [
+    # Per customer within each region, then the average of those:
+    # East: customer 1 -> 30, 3 -> -3 -> 13.5. West: 1 -> 100, 2 -> 5 -> 52.5.
+    # No region: 2 -> 7, no customer -> 50 -> 28.5. O'Neil: 3 -> 0.
+    ("", [(None, 28.5), ("East", 13.5), ("O'Neil, \"x\"", 0.0), ("West", 52.5)]),
+    # INCLUDE is worked out after dimension filters: without B,
+    # East: 1 -> 10, 3 -> -3 -> 3.5. West: 1 -> 100. No region: 2 -> 7.
+    (categorical("none:category:nk", [f"{Q}B{Q}"], exclude=True),
+     [(None, 7.0), ("East", 3.5), ("O'Neil, \"x\"", 0.0), ("West", 100.0)]),
+])
+def test_include_totals_at_its_grain(tmp_path, filters, expected):
+    w = lod_book(tmp_path, "[ds].[none:region:nk]", "[ds].[avg:Calc_inc:qk]", filters)
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region(expected)
+
+
+def test_include_next_to_an_ordinary_total(tmp_path):
+    w = lod_book(tmp_path, "[ds].[none:region:nk]", "[ds].[sum:sales:qk]/[ds].[avg:Calc_inc:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region([
+        (None, 57.0, 28.5), ("East", 27.0, 13.5), ("O'Neil, \"x\"", 0.0, 0.0), ("West", 105.0, 52.5)])
+
+
+def test_include_with_no_dimension_in_the_view(tmp_path):
+    # Per customer over every order: 1 -> 130, 2 -> 12, 3 -> -3, none -> 50.
+    w = lod_book(tmp_path, "", "[ds].[avg:Calc_inc:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [(47.25,)]
+
+
+@pytest.mark.parametrize("total", ["sum", "attr"])      # ATTR is Tableau's default for EXCLUDE
+def test_exclude_leaves_a_dimension_out(tmp_path, total):
+    """Each region's total over the categories the filter keeps, shown on
+    every mark of the region: without B, East is 10 - 3 = 7."""
+    w = lod_book(tmp_path, "[ds].[none:region:nk]/[ds].[none:category:nk]", f"[ds].[{total}:Calc_exc:qk]",
+                 categorical("none:category:nk", [f"{Q}B{Q}"], exclude=True))
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region([
+        (None, "A", 7.0), ("East", "A", 7.0), ("O'Neil, \"x\"", "A", 0.0), ("West", "A", 100.0)])
+
+
+def test_a_total_of_include_written_in_a_formula(tmp_path):
+    # AVG({INCLUDE ...}) in the formula: the same as AVG on the shelf.
+    w = lod_book(tmp_path, "[ds].[none:region:nk]", "[ds].[usr:Calc_in:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region(
+        [(None, 28.5), ("East", 13.5), ("O'Neil, \"x\"", 0.0), ("West", 52.5)])
+
+
+def test_a_mark_against_its_region_with_exclude(tmp_path):
+    """SUM(sales) - AVG({EXCLUDE [category] : SUM(sales)}): each mark less
+    its region's total. East and A: 7 - 27."""
+    w = lod_book(tmp_path, "[ds].[none:region:nk]/[ds].[none:category:nk]", "[ds].[usr:Calc_share:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region([
+        (None, "A", -50.0), (None, "B", -7.0), ("East", "A", -20.0), ("East", "B", -7.0),
+        ("O'Neil, \"x\"", "A", 0.0), ("West", "A", -5.0), ("West", "B", -100.0)])
+
+
+@pytest.mark.parametrize("rows,cols,filters", [
+    ("[ds].[none:region:nk]", "[ds].[sum:Calc_mix:qk]", ""),        # INCLUDE beside a row value
+    ("[ds].[none:region:nk]", "[ds].[cnt:Calc_rs:qk]", ""),         # COUNT of a value as coarse as the view
+])
+def test_include_where_its_grain_is_not_tested_is_refused(tmp_path, rows, cols, filters):
+    w = lod_book(tmp_path, rows, cols, filters)
+    assert w["status"] != "compiled"
+
+
+def test_attr_of_a_finer_fixed_is_empty_where_it_differs(tmp_path):
+    # ATTR of a per-customer total by region: East has customers 1 (130)
+    # and 3 (-3), so no single value; West has 1 (130) and 2 (12) too;
+    # O'Neil has only customer 3.
+    w = lod_book(tmp_path, "[ds].[none:region:nk]", "[ds].[attr:Calc_cs:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == by_region(
+        [(None, None), ("East", None), ("O'Neil, \"x\"", -3.0), ("West", None)])

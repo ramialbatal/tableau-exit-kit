@@ -52,6 +52,7 @@ JOIN_KINDS = {"inner": "INNER JOIN", "left": "LEFT JOIN", "right": "RIGHT JOIN",
 JOIN_OPERATORS = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">="}
 CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", "tooltip")
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
+TOTAL_MARK = "\x00total{}\x00"       # a total of level of detail values, until built
 _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
 # The most places one map sheet's check reads; more is not a map to draw.
 MAX_PLACES = 5000
@@ -218,6 +219,8 @@ class Worksheet:
         self.fixed: dict = {}         # (dims, expression) -> step name
         self.fixed_steps: list = []
         self.set_steps: list = []
+        self.lod_steps: list = []     # INCLUDE and EXCLUDE, at this view's dimensions
+        self.totals: list = []        # totals of level of detail values, built at the end
         self.parameters: set = set()
 
     # -- fields ---------------------------------------------------------------
@@ -229,14 +232,40 @@ class Worksheet:
         return e
 
     def _row_sql(self, e: dict) -> str:
-        """A catalogue entry's SQL, with its FIXED steps named for this query."""
-        text = e["sql"]
-        local = {f["id"]: f for f in e["fixed"]}
+        """A catalogue entry's SQL, with its FIXED steps named for this query.
+        A total of level of detail values becomes a marker, filled in once
+        the view's dimensions are known (_finish_totals)."""
+        self.parameters |= set(e["parameters"])
+        return self._swap(e["sql"], {f["id"]: f for f in e["fixed"]}, None, set())
 
+    def _add_total(self, template: str, arg: str, local: dict) -> str:
+        key = ("total", template, arg, tuple(sorted(local)))
+        n = self.fixed.get(key)
+        if n is None:
+            n = len(self.totals)
+            self.fixed[key] = n
+            self.totals.append({"template": template, "arg": arg, "local": local})
+        return TOTAL_MARK.format(n)
+
+    def _swap(self, text: str, local: dict, view: list | None, grain: set) -> str:
+        """Name the steps in an entry's SQL. view is None outside a total
+        of level of detail values; inside one, it is the view's dimensions,
+        and grain gathers the dimensions of its FIXED and INCLUDE steps."""
         def swap(m):
             f = local.get(m.group(1))
             if f is None:
                 raise BugError("TEK-B002", "a FIXED step missing from the catalogue")
+            lod = f.get("lod")
+            if lod == "total":
+                if view is not None:
+                    raise BugError("TEK-B002", "a total inside a total")
+                return self._add_total(f["template"], f["arg"], local)
+            if lod in ("include", "exclude"):
+                if view is None:
+                    raise NotCompiled("TEK-T102", f"{lod.upper()} outside a total")
+                if lod == "include":
+                    grain.update(f["dimensions"])
+                return self._lod_step(f, view)
             if f.get("kind") in ("top", "condition"):
                 # A Top N set: in when its value is one of the top N. A
                 # condition set: in when the condition holds for its value.
@@ -247,6 +276,7 @@ class Worksheet:
                     self.fixed[key] = step
                     self.set_steps.append(dict(f, name=step))
                 return f"COALESCE(`{step}`.`{step}_in`, FALSE)"
+            grain.update(f["dimensions"])
             key = (tuple(f["dimensions"]), f["expression"])
             step = self.fixed.get(key)
             if step is None:
@@ -256,8 +286,50 @@ class Worksheet:
                                          "expression": f["expression"]})
             return f"`{step}`.`{step}_v`"
 
-        self.parameters |= set(e["parameters"])
         return _FIXED_TOKEN.sub(swap, text)
+
+    def _lod_step(self, f: dict, view: list) -> str:
+        """An INCLUDE or EXCLUDE step: its total over the rows the filters
+        keep, grouped by the view's dimensions plus (INCLUDE) or minus
+        (EXCLUDE) its own."""
+        if f["lod"] == "include":
+            dims = list(dict.fromkeys(view + f["dimensions"]))
+        else:
+            for d in f["dimensions"]:
+                if d not in view and any(d in v for v in view):
+                    # The view shows the field in another form (a month of a
+                    # date, say): which one Tableau leaves out is not tested.
+                    raise NotCompiled("TEK-T102", "EXCLUDE of a field the view shows in another form")
+            dims = [v for v in view if v not in f["dimensions"]]
+        key = (f["lod"], tuple(dims), f["expression"])
+        step = self.fixed.get(key)
+        if step is None:
+            step = f"__lod{len(self.lod_steps) + 1}"
+            self.fixed[key] = step
+            self.lod_steps.append({"name": step, "dimensions": dims, "expression": f["expression"]})
+        return f"`{step}`.`{step}_v`"
+
+    def _finish_totals(self, view: list) -> list:
+        """Each total of level of detail values, at its grain: the view's
+        dimensions with those of its FIXED and INCLUDE expressions. Tableau
+        works the total out over one value per grain row (AVG over customers,
+        not orders), and ignores it when the grain is the view's own
+        (DESIGN.md 19, v0.15)."""
+        out = []
+        for n, t in enumerate(self.totals):
+            dims: set = set()
+            arg = self._swap(t["arg"], t["local"], view, dims)
+            grain = list(dict.fromkeys(view + sorted(d for d in dims if d not in view)))
+            if len(grain) == len(view):
+                if not t["template"].startswith(("SUM(", "AVG(", "MIN(", "MAX(", "CASE WHEN MIN(")):
+                    raise NotCompiled("TEK-T102",
+                                      "a count or spread of a level of detail value as coarse as the view")
+                total = "ANY_VALUE({})"
+            else:
+                total = t["template"]
+            out.append({"name": f"__total{n + 1}", "mark": TOTAL_MARK.format(n), "arg": arg,
+                        "grain": grain, "total": total})
+        return out
 
     def resolve(self, ref: dict) -> dict:
         """A field on a shelf, card or filter -> its SQL, role and type."""
@@ -270,6 +342,27 @@ class Worksheet:
             derivation, column = split_instance(ref["name"])
         e = self._entry(column)
         label = e["label"]
+        lods = [f for f in e["fixed"] if f.get("kind") is None and f.get("lod") != "total"]
+        if lods and not e["aggregate"] and not e["row_level"] \
+                and (derivation in TOTALS or derivation in ("CountD", "Attribute")):
+            # A total of a field made only of level of detail values: worked
+            # out at its grain, as AVG({FIXED ...}) written in a formula is.
+            kind = e["type"]
+            if derivation not in ("Min", "Max", "Count", "CountD", "Attribute") and kind not in rules.NUMERIC:
+                raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
+            out = "real" if derivation in ("Avg", "Stdev", "StdevP", "Var", "VarP") \
+                else "integer" if derivation in ("Count", "CountD") else kind
+            if derivation == "Attribute":
+                # ATTR, Tableau's default for EXCLUDE: the value when the
+                # mark has one, else nothing.
+                out, template, name = kind, "CASE WHEN MIN({0}) = MAX({0}) THEN MIN({0}) END", None
+            elif derivation == "CountD":
+                template, name = "COUNT(DISTINCT {})", "Distinct count"
+            else:
+                template, name = TOTALS[derivation] + "({})", derivation
+            self.parameters |= set(e["parameters"])
+            return {"sql": self._add_total(template, e["sql"], {f["id"]: f for f in e["fixed"]}),
+                    "role": "measure", "type": out, "label": f"{name} of {label}" if name else label}
 
         if e["type"] == "table":
             if derivation not in ("Count", "Sum"):
@@ -816,6 +909,14 @@ class Worksheet:
             raise NotCompiled("TEK-T103", "a context or data source filter on a FIXED field")
         src = source_sql(self.ds)
         dims = [c for c in columns if c["role"] == "dimension"]
+        view = list(dict.fromkeys(c["sql"] for c in dims))
+        built = self._finish_totals(view)        # names any more steps it needs
+        mark = "\x00total"
+        if any(mark in c for c in base + rows) \
+                or any(mark in str(v) for st in self.top_steps + self.set_steps for v in st.values()):
+            # A total of level of detail values depends on the marks, so it
+            # cannot decide which rows there are.
+            raise NotCompiled("TEK-T103", "a filter or a set on a total of a level of detail expression")
 
         def where_clause(conds: list) -> str:
             return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in conds)) if conds else ""
@@ -888,9 +989,44 @@ class Worksheet:
             else:
                 joins += f"\nCROSS JOIN `{step['name']}`"
 
+        keep = base + rows
+        for step in self.lod_steps:
+            # INCLUDE and EXCLUDE: after the dimension filters, as in Tableau.
+            nm = step["name"]
+            sel = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
+            sel.append(f"{step['expression']} AS `{nm}_v`")
+            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
+                if step["dimensions"] else ""
+            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
+        lod_joins = ""
+        for step in self.lod_steps:
+            nm = step["name"]
+            if step["dimensions"]:
+                on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`"
+                                  for i, d in enumerate(step["dimensions"], 1))
+                lod_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}"
+            else:
+                lod_joins += f"\nCROSS JOIN `{nm}`"
+        total_joins = ""
+        for t in built:
+            # One value per grain row, then the total of those for each mark.
+            nm, g = t["name"], t["grain"]
+            inner = (f"SELECT {', '.join([f'{d} AS `{nm}_g{i}`' for i, d in enumerate(g, 1)] + [f'ANY_VALUE({t['arg']}) AS `{nm}_v`'])}\n"
+                     f"FROM {src}{joins}{lod_joins}{where_clause(keep)}"
+                     + (f"\nGROUP BY {', '.join(str(i) for i in range(1, len(g) + 1))}" if g else ""))
+            outer = [f"`{nm}_g{g.index(v) + 1}` AS `{nm}_d{i}`" for i, v in enumerate(view, 1)]
+            outer.append(f"{t['total'].format(f'`{nm}_v`')} AS `{nm}_v`")
+            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(view) + 1))) if view else ""
+            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(outer)}\nFROM (\n{inner}\n){group}\n)")
+            if view:
+                on = " AND ".join(f"{v} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, v in enumerate(view, 1))
+                total_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}"
+            else:
+                total_joins += f"\nCROSS JOIN `{nm}`"
+
         select = ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in columns)
         sql = ("WITH " + ",\n".join(ctes) + "\n") if ctes else ""
-        sql += f"SELECT\n  {select}\nFROM {src}{joins}{where_clause(base + rows)}"
+        sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{where_clause(keep)}"
         if dims:
             sql += "\nGROUP BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
         if totals:
@@ -898,6 +1034,11 @@ class Worksheet:
         if dims:
             sql += "\nORDER BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
         sql += "\n"
+        for t in built:
+            # Each mark has one row of its total: ANY_VALUE takes it.
+            sql = sql.replace(t["mark"], f"ANY_VALUE(`{t['name']}`.`{t['name']}_v`)")
+        if mark in sql:
+            raise BugError("TEK-B002", "a total of a level of detail expression left unbuilt")
         the_map = self._map(columns, sql)
 
         for c in columns:

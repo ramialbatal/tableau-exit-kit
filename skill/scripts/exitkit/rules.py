@@ -71,6 +71,7 @@ class Context:
     uses_clock: bool = False
     stack: list = field(default_factory=list)
     in_lod: bool = False
+    row_level: bool = False     # a column is used outside any LOD expression
 
 
 @dataclass(frozen=True)
@@ -191,6 +192,8 @@ class Translator:
         if isinstance(col, Untranslatable):
             raise col           # why this column could not be resolved
         ctx.columns[name] = col
+        if not ctx.in_lod:
+            ctx.row_level = True
         return Sql(col.sql, col.kind)
 
     # -- the tree ---------------------------------------------------------------
@@ -360,12 +363,11 @@ class Translator:
                    all(x.const for x in compared + values))
 
     def _lod(self, node, ctx: Context) -> Sql:
-        """A FIXED expression becomes its own grouped step (DESIGN.md 7.1).
-        Here it is only named. Stage 4 builds the step and joins it back."""
-        if node.kind != "FIXED":
-            raise Untranslatable("TEK-T005", node.kind)
+        """A FIXED, INCLUDE or EXCLUDE expression becomes its own grouped
+        step (DESIGN.md 7.1). Here it is only named: stage 4 builds the step,
+        as INCLUDE and EXCLUDE depend on the dimensions in the view."""
         if ctx.in_lod:
-            raise Untranslatable("TEK-T005", "FIXED inside FIXED")
+            raise Untranslatable("TEK-T005", f"{node.kind} inside another level of detail expression")
         ctx.in_lod = True
         try:
             dims = [self.expr(d, ctx) for d in node.dims]
@@ -373,12 +375,15 @@ class Translator:
         finally:
             ctx.in_lod = False
         if any(d.agg for d in dims):
-            raise Untranslatable("TEK-T005", "a total used as a FIXED dimension")
+            raise Untranslatable("TEK-T005", f"a total used as a {node.kind} dimension")
         if not inner.agg:
-            raise Untranslatable("TEK-T005", "FIXED without a total inside")
+            raise Untranslatable("TEK-T005", f"{node.kind} without a total inside")
         step = f"__fixed_{len(ctx.fixed) + 1}"
-        ctx.fixed.append({"id": step, "dimensions": [d.text for d in dims],
-                          "expression": inner.text, "type": inner.kind})
+        entry = {"id": step, "dimensions": [d.text for d in dims],
+                 "expression": inner.text, "type": inner.kind}
+        if node.kind != "FIXED":
+            entry["lod"] = node.kind.lower()
+        ctx.fixed.append(entry)
         return Sql(f"`{step}`", inner.kind)
 
     # -- functions ------------------------------------------------------------------
@@ -444,12 +449,26 @@ class Translator:
 
     # aggregates
     def _aggregate(self, node, ctx: Context, template: str, kinds, result) -> Sql:
-        (x,) = self._args(node, ctx, 1)
+        row_before, first_step = ctx.row_level, len(ctx.fixed)
+        ctx.row_level = False
+        try:
+            (x,) = self._args(node, ctx, 1)
+        finally:
+            row_arg, ctx.row_level = ctx.row_level, row_before or ctx.row_level
         if x.agg:
             raise Untranslatable("TEK-T005", "a total of a total")
         if kinds:
             self._need(x, kinds, node.name)
         kind = result(x.kind) if callable(result) else result
+        lods = [f for f in ctx.fixed[first_step:] if f.get("kind") is None]
+        if lods and not row_arg and not ctx.in_lod:
+            # A total of level of detail values only, like AVG({FIXED ...}):
+            # Tableau works it out at the expressions' grain, not row by row,
+            # so it is named here and built by stage 4 (DESIGN.md 19, v0.15).
+            step = f"__fixed_{len(ctx.fixed) + 1}"
+            ctx.fixed.append({"id": step, "lod": "total", "template": template, "arg": x.text,
+                              "type": kind})
+            return Sql(f"`{step}`", kind, True, True, False)
         return Sql(template.format(x.text), kind, True, True, False)
 
     def _fn_sum(self, node, ctx):

@@ -528,17 +528,6 @@
       "severity": "block"
     },
     {
-      "code": "TEK-F028",
-      "detail": "INCLUDE",
-      "path": "workbook/datasources/datasource[federated.sql0001]/column[Calculation_2002]",
-      "scope": {
-        "datasource": "federated.sql0001",
-        "kind": "column",
-        "name": "Calculation_2002"
-      },
-      "severity": "block"
-    },
-    {
       "code": "TEK-N006",
       "detail": "",
       "path": "workbook/datasources/datasource[federated.sql0001]/column[Calculation_2002]",
@@ -695,7 +684,7 @@
       "total": 4
     },
     "flags": {
-      "block": 8,
+      "block": 7,
       "note": 8
     },
     "worksheets": {

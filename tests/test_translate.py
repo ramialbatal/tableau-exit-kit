@@ -235,8 +235,9 @@ FAIL = [
     ("SUM(SUM([n]))", "TEK-T005"),
     ("SUM([n]) + [n]", "TEK-T005"),
     ("IF SUM([n]) > 1 THEN [s] END", "TEK-T005"),
-    ("{ INCLUDE [s] : SUM([x]) }", "TEK-T005"),
-    ("{ EXCLUDE [s] : SUM([x]) }", "TEK-T005"),
+    ("{ INCLUDE [s] : [x] }", "TEK-T005"),             # no total inside
+    ("{ EXCLUDE SUM([x]) : SUM([x]) }", "TEK-T005"),    # a total as a dimension
+    ("{ FIXED [s] : { INCLUDE [s] : SUM([x]) } }", "TEK-T005"),
     ("{ FIXED [s] : [x] }", "TEK-T005"),
     ("{ FIXED [s] : SUM({ FIXED [s2] : SUM([x]) }) }", "TEK-T005"),
     ("{ FIXED SUM([n]) : SUM([x]) }", "TEK-T005"),

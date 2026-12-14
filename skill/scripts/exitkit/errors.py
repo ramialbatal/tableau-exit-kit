@@ -80,8 +80,6 @@ _CODES = [
          "The dashboard is Blocked until BigQuery row access policies replace this rule."),
     Code("TEK-F027", "block", "A calculated field passes raw SQL to the database.",
          "Not migrated. Rewrite the field with Tableau functions."),
-    Code("TEK-F028", "block", "A calculated field uses INCLUDE or EXCLUDE.",
-         "Not migrated in this version. FIXED is supported."),
     Code("TEK-F029", "block", "The worksheet draws more than one measure axis.",
          "Charts with several measures side by side, or on two axes, are not migrated in this version."),
     Code("TEK-F030", "block", "The worksheet refers to a data source or field that is not in the workbook.",

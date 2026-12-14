@@ -958,9 +958,6 @@ class Parser:
         hit = sorted(f for f in fns if f.startswith("RAWSQL"))
         if hit:
             self.flag("TEK-F027", scope, pp, ", ".join(hit))
-        hit = sorted(set(s.lod) & {"INCLUDE", "EXCLUDE"})
-        if hit:
-            self.flag("TEK-F028", scope, pp, ", ".join(hit))
 
     def _parameter(self, el, p: str) -> dict:
         name = unbracket(attrs(el).get("name")) or ""

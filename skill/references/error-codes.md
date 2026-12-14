@@ -42,7 +42,6 @@ The worksheet that owns the item is not migrated.
 | TEK-F025 | The worksheet uses a set, a bin or a group. | Not migrated in this version. A calculated field with CASE can replace a group. |
 | TEK-F026 | The worksheet depends on who is viewing it (a user filter or user function). | The dashboard is Blocked until BigQuery row access policies replace this rule. |
 | TEK-F027 | A calculated field passes raw SQL to the database. | Not migrated. Rewrite the field with Tableau functions. |
-| TEK-F028 | A calculated field uses INCLUDE or EXCLUDE. | Not migrated in this version. FIXED is supported. |
 | TEK-F029 | The worksheet draws more than one measure axis. | Charts with several measures side by side, or on two axes, are not migrated in this version. |
 | TEK-F030 | The worksheet refers to a data source or field that is not in the workbook. | Open the workbook in Tableau, fix the broken reference and export again. |
 | TEK-F031 | The worksheet uses the Pages shelf. | Not migrated in this version. Use a filter in place of the page control. |

@@ -232,8 +232,23 @@ source    tables or custom SQL, with their joins
 base      source, after extract filters, data source filters and context filters
 fixed_n   one step per FIXED expression: grouped from base
 filtered  base joined to each fixed_n, after dimension filters
+lod_n     one step per INCLUDE or EXCLUDE expression: grouped from filtered,
+          by the view's dimensions plus (INCLUDE) or minus (EXCLUDE) its own
+total_n   one step per total of level of detail values: one value per grain
+          row (the view's dimensions with those of its FIXED and INCLUDE
+          expressions), then totalled to the view
 result    grouped by the worksheet's dimensions, after measure filters
 ```
+
+A total of level of detail values is not a total over rows. AVG({FIXED
+[Customer] : SUM([Sales])}) by Region is the average over the region's
+customers, each counted once, whether it sits on a shelf or inside a
+formula. When the grain is the view's own (a coarser FIXED, any EXCLUDE),
+Tableau ignores the total and shows the value: SUM and AVG give the same.
+This follows Tableau's documentation ("Level of Detail Expressions and
+Aggregation"), and is to be confirmed in the Tableau session. A level of
+detail value used row by row, as in [Sales] - {FIXED ...}, stays a row
+value.
 
 The step that matters most: a `FIXED` expression is computed before ordinary
 dimension filters and after context filters. So it is always its own grouped
@@ -305,7 +320,7 @@ v1:
 - Strings: `CONTAINS`, `LEFT`, `RIGHT`, `MID`, `LEN`, `UPPER`, `LOWER`, `TRIM`, `REPLACE`
 - Numbers: `ROUND`, `ABS`, `CEILING`, `FLOOR`, `DIV`, `INT`, `FLOAT`
 - Operators: `+ - * /`, comparison, `AND / OR / NOT`, string `+`, date plus or minus days
-- Level of detail: `FIXED` (as its own grouped step, section 7.1)
+- Level of detail: `FIXED`, `INCLUDE`, `EXCLUDE` (as grouped steps, section 7.1)
 
 This list is built (milestone M2). Some forms inside it are left out on
 purpose, because what Tableau does is not confirmed: the week number, a week
@@ -473,7 +488,6 @@ unlabelled.
 
 - Table calculations (running totals, rank, percent of total), including the
   quick ones set on a field without a formula
-- `INCLUDE` and `EXCLUDE` level-of-detail expressions
 - Relationships between tables
 - Data blending across sources
 - Top N and conditional filters, free-text and wildcard filters
@@ -741,6 +755,23 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook |
 
 ## 19. Changes since v0.1
+
+### v0.16 (level of detail totals; INCLUDE and EXCLUDE)
+
+- Fixed: a total of a FIXED value was taken over rows. Tableau takes it over
+  the expression's grain: AVG({FIXED [Customer] : SUM([Sales])}) by Category
+  averages customers, each once; SUM of a region total by region and
+  category shows the region's total, not that total once per order. The
+  demo's "Loose Sheet" changes with this. Section 7.1 has the model.
+- INCLUDE and EXCLUDE: worked out after dimension filters, at the view's
+  dimensions plus or minus their own. A total of them on a shelf or inside a
+  formula (AVG(Sales) - AVG({EXCLUDE ...})) is supported; ATTR, the default
+  for EXCLUDE, too. Refused: INCLUDE or EXCLUDE used row by row, a filter or
+  a set on such a total, EXCLUDE of a field the view shows in another form,
+  and a COUNT of a value as coarse as the view. TEK-F028 is retired.
+- Every new form checked on DuckDB and BigQuery with the same answers, and
+  against numbers worked out by hand. On the corpus, 13 more sheets compile
+  and none that compiled before is refused.
 
 ### v0.15 (pivots, sandbox data)
 

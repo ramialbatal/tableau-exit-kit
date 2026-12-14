@@ -57,7 +57,7 @@
       "name": "Loose Sheet",
       "parameters": [],
       "reason": null,
-      "sql": "WITH `__fx1` AS (\nSELECT `customer_id` AS `__fx1_d1`, SUM(`sales`) AS `__fx1_v`\nFROM `demo-project.sales.orders`\nGROUP BY 1\n)\nSELECT\n  `category` AS `category`,\n  AVG(`__fx1`.`__fx1_v`) AS `avg_of_customer_sales`\nFROM `demo-project.sales.orders`\nLEFT JOIN `__fx1`\n  ON `customer_id` IS NOT DISTINCT FROM `__fx1`.`__fx1_d1`\nGROUP BY 1\nORDER BY 1\n",
+      "sql": "WITH `__fx1` AS (\nSELECT `customer_id` AS `__fx1_d1`, SUM(`sales`) AS `__fx1_v`\nFROM `demo-project.sales.orders`\nGROUP BY 1\n),\n`__total1` AS (\nSELECT `__total1_g1` AS `__total1_d1`, AVG(`__total1_v`) AS `__total1_v`\nFROM (\nSELECT `category` AS `__total1_g1`, `customer_id` AS `__total1_g2`, ANY_VALUE(`__fx1`.`__fx1_v`) AS `__total1_v`\nFROM `demo-project.sales.orders`\nLEFT JOIN `__fx1`\n  ON `customer_id` IS NOT DISTINCT FROM `__fx1`.`__fx1_d1`\nGROUP BY 1, 2\n)\nGROUP BY 1\n)\nSELECT\n  `category` AS `category`,\n  ANY_VALUE(`__total1`.`__total1_v`) AS `avg_of_customer_sales`\nFROM `demo-project.sales.orders`\nLEFT JOIN `__fx1`\n  ON `customer_id` IS NOT DISTINCT FROM `__fx1`.`__fx1_d1`\nLEFT JOIN `__total1`\n  ON `category` IS NOT DISTINCT FROM `__total1`.`__total1_d1`\nGROUP BY 1\nORDER BY 1\n",
       "status": "compiled"
     },
     {
