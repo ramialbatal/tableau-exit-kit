@@ -18,6 +18,33 @@
   };
   const parseDate = (v) => (typeof v === 'string' ? (d3.isoParse(v.length === 10 ? v + 'T00:00:00Z' : v)) : v);
 
+  // The width of each label as it will be drawn, measured in the page.
+  // Falls back to an estimate where the page cannot measure (a hidden tab).
+  function measure(el, texts) {
+    const svg = d3.select(el).append('svg').attr('width', 0).attr('height', 0)
+      .style('position', 'absolute').style('visibility', 'hidden');
+    const t = svg.append('text').style('font-size', 'var(--cds-font-size-caption)')
+      .style('font-family', 'var(--font-anthropic-sans)');
+    const out = texts.map((x) => {
+      t.text(x);
+      const w = t.node().getComputedTextLength();
+      return w > 0 ? w : x.length * 7.5;
+    });
+    svg.remove();
+    return out;
+  }
+
+  // A label cut to fit max pixels, with an ellipsis. The tooltip has it whole.
+  function fit(el, text, max) {
+    if (measure(el, [text])[0] <= max) return text;
+    let lo = 0, hi = text.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (measure(el, [text.slice(0, mid) + '…'])[0] <= max) lo = mid; else hi = mid - 1;
+    }
+    return text.slice(0, Math.max(1, lo)) + '…';
+  }
+
   function styleAxis(g) {
     g.selectAll('text').style('fill', 'var(--cds-text-secondary)').style('font-size', 'var(--cds-font-size-caption)');
     g.selectAll('line,path').style('stroke', 'var(--cds-chart-axis)');
@@ -85,16 +112,37 @@
     const cat = horizontal ? s.y : s.x;
     const val = horizontal ? s.x : s.y;
     const valType = horizontal ? s.xType : s.yType;
-    const labels = rows.map((r) => fmt(r[cat], s.kind === 'line' ? s.xType : 'text'));
-    const longest = d3.max(labels, (t) => t.length) || 4;
+    const full = rows.map((r) => fmt(r[cat], s.kind === 'line' ? s.xType : 'text'));
     const vals = rows.map((r) => r[val]).filter((v) => typeof v === 'number');
     const lo = Math.min(0, d3.min(vals) ?? 0);
     const hi = Math.max(0, d3.max(vals) ?? 0) || 1;
     const valTicks = d3.scaleLinear().domain([lo, hi]).nice().ticks(5).map((v) => fmt(v, valType));
-    const m = horizontal
-      ? { t: 8, r: 16, b: 24, l: Math.min(8 + longest * 7, w / 3) }
-      : { t: 8, r: 16, b: 28, l: 8 + (d3.max(valTicks, (t) => t.length) || 3) * 7 };
-    const iw = w - m.l - m.r;
+    const tickW = d3.max(measure(el, valTicks)) || 20;
+    const lastTick = measure(el, [valTicks[valTicks.length - 1] || ''])[0];
+    let labels = full;
+    let rotate = false;
+    let m;
+    if (horizontal) {
+      // Category names on the left: as wide as the longest, up to 40% of the chart.
+      const room = w * 0.4;
+      labels = full.map((t) => fit(el, t, room));
+      m = { t: 8, r: 12 + lastTick / 2, b: 28, l: 12 + (d3.max(measure(el, labels)) || 20) };
+    } else {
+      m = { t: 8, r: 16, b: 28, l: 12 + tickW };
+      if (s.kind !== 'line') {
+        // Category names under the bars: turned when they do not fit side by side.
+        const each = (w - m.l - m.r) / Math.max(1, full.length);
+        const widest = d3.max(measure(el, full)) || 0;
+        if (widest > each * 0.9) {
+          rotate = true;
+          labels = full.map((t) => fit(el, t, 120));
+          m.b = 16 + Math.min(120, d3.max(measure(el, labels)) || 0) * 0.7;
+        }
+      } else {
+        m.r = 16 + 30;            // half the last date or year on the axis
+      }
+    }
+    const iw = Math.max(40, w - m.l - m.r);
     const ih = h - m.t - m.b;
 
     const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
@@ -123,28 +171,34 @@
         .on('pointermove', (ev, p) => tip.show(ev, `${fmt(p.x, s.xType)}: ${fmt(p.y, 'number')}`))
         .on('pointerleave', () => tip.hide());
     } else {
-      const band = d3.scaleBand().domain(labels).padding(0.2);
+      const band = d3.scaleBand().domain(d3.range(rows.length)).padding(0.2);
+      const named = (axis) => axis.tickFormat((i) => labels[i]);
       const lin = d3.scaleLinear().domain([lo, hi]).nice();
       if (horizontal) {
         band.range([0, ih]);
         lin.range([0, iw]);
-        g.append('g').call(d3.axisLeft(band)).call(styleAxis);
+        g.append('g').call(named(d3.axisLeft(band))).call(styleAxis);
         g.append('g').attr('transform', `translate(0,${ih})`)
           .call(d3.axisBottom(lin).ticks(Math.max(2, Math.floor(iw / 80))).tickFormat((v) => fmt(v, 'number')))
           .call(styleAxis);
       } else {
         band.range([0, iw]);
         lin.range([ih, 0]);
-        g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(band)).call(styleAxis);
+        const xa = g.append('g').attr('transform', `translate(0,${ih})`).call(named(d3.axisBottom(band))).call(styleAxis);
+        if (rotate) {
+          xa.selectAll('text').attr('text-anchor', 'end').attr('dx', '-0.5em').attr('dy', '0.3em')
+            .attr('transform', 'rotate(-40)');
+        }
         g.append('g').call(d3.axisLeft(lin).ticks(5).tickFormat((v) => fmt(v, 'number'))).call(styleAxis);
       }
       g.selectAll('rect').data(rows).join('rect')
         .style('fill', color)
-        .attr(horizontal ? 'y' : 'x', (r, i) => band(labels[i]))
+        .attr(horizontal ? 'y' : 'x', (r, i) => band(i))
         .attr(horizontal ? 'height' : 'width', band.bandwidth())
         .attr(horizontal ? 'x' : 'y', (r) => (horizontal ? lin(Math.min(0, r[val] ?? 0)) : lin(Math.max(0, r[val] ?? 0))))
         .attr(horizontal ? 'width' : 'height', (r) => Math.abs(lin(r[val] ?? 0) - lin(0)))
         .on('pointermove', (ev, r) => tip.show(ev, `${fmt(r[cat], 'text')}: ${fmt(r[val], 'number')}`))
+        .attr('aria-label', (r) => `${fmt(r[cat], 'text')}: ${fmt(r[val], 'number')}`)
         .on('pointerleave', () => tip.hide());
     }
     box.prepend(svg.node());
