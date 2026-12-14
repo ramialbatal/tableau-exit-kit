@@ -1164,9 +1164,10 @@ def test_cards_of_two_sheets_have_blanks_of_their_own():
 def test_a_card_on_a_shared_filter_changes_the_sheets_that_share_it(tmp_path):
     # "All using this data source": one filter state, so the card of any
     # sheet changes this one too, even though it names another sheet.
+    only_a = categorical("none:category:nk", ['"A"'])
     shared = ("<shared-views><shared-view name='ds'><datasources><datasource name='ds'/></datasources>"
               f"<datasource-dependencies datasource='ds'>{INSTANCES}</datasource-dependencies>"
-              f"{categorical('none:category:nk', ['\"A\"'])}</shared-view></shared-views>")
+              f"{only_a}</shared-view></shared-views>")
     other = card("none:category:nk").replace("mode='checkdropdown' name='W'", "mode='checkdropdown' name='X'")
     _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
                         dashboards=shared + other)
