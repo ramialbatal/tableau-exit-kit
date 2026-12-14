@@ -1,6 +1,6 @@
 ---
 name: tableau-exit-kit
-description: Migrate Tableau workbooks (.twb, .twbx) to Claude Dashboards for teams whose data is in BigQuery. Use when the user attaches or names a Tableau workbook and wants it migrated, moved off Tableau, inventoried, or assessed. Today the skill reads the workbook, reports what can and cannot migrate, and translates its formulas to BigQuery SQL. Building the dashboards is not implemented yet.
+description: Migrate Tableau workbooks (.twb, .twbx) to Claude dashboards for teams whose data is in BigQuery. Use when the user attaches or names a Tableau workbook and wants it migrated, moved off Tableau, rebuilt as a Claude dashboard, inventoried, or assessed for migration. It reads the workbook, translates its formulas and charts to BigQuery SQL, checks every query on BigQuery, builds a live Claude dashboard with filters and maps, verifies it, and writes a migration report.
 ---
 
 # Tableau Exit Kit
@@ -14,6 +14,21 @@ verify it, write the report). Stage 1, the preflight, has no script of its
 own: stage 2 stops with a code when a workbook cannot go further.
 
 The scripts need only Python. Do not install anything.
+
+## The run, in order
+
+1. Stage 2: read the workbook. Report what was found.
+2. Stage 3: read the column types from BigQuery, then translate.
+3. Stage 4: build each chart's query.
+4. Stage 5: ask for the billing project, check each query on BigQuery
+   (dry run, then one run), read filter values and map places, judge.
+5. Stage 6: build the dashboard and write it.
+6. Stage 7: read it back, run each query once more, judge, and put the
+   status on the dashboard.
+7. Stage 8: write the report and send it.
+
+Without a BigQuery connector, stop after stage 2 and say what it needs. If
+the user only wants an assessment, stop after stage 4.
 
 ## Rules that always hold
 
@@ -146,8 +161,10 @@ bill in (`PROJECT`). Usually it is their own project, not the workbook's.
 5. Judge:
 
    ```
-   python scripts/check_sql.py --judge --plan-file OUT/checks-plan.json --results OUT/results.json --values OUT/values.json --out OUT
+   python scripts/check_sql.py --judge --plan-file OUT/checks-plan.json --results OUT/results.json [--values OUT/values.json] --out OUT
    ```
+
+   Give `--values` only if you wrote `values.json` in step 4.
 
    `OUT/checks.json` says passed, failed, refused or skipped for each
    worksheet. Only passed queries are stored. Do not decide this yourself.

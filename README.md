@@ -11,7 +11,7 @@ for teams whose data lives in BigQuery.**
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-4b6bfb)](https://agentskills.io)
 [![Warehouse: BigQuery](https://img.shields.io/badge/warehouse-BigQuery-0969da)](#scope-of-v1)
 [![Tried on Tableau 8.2 to 2026.3](https://img.shields.io/badge/tried%20on-Tableau%208.2%20to%202026.3-8250df)](#status)
-[![Status: early](https://img.shields.io/badge/status-early-bc4c00)](#status)
+[![Status: early, end to end](https://img.shields.io/badge/status-early%2C%20end%20to%20end-bc4c00)](#status)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 **[Status](#status) · [Use it](#use-it) · [Before you start](#before-you-start) · [What it will not do](#what-it-will-not-do) · [For developers](#for-developers)**
@@ -23,22 +23,35 @@ Claude once, then give Claude your workbook in a chat.
 
 ## Status
 
-Early. Two of the eight steps are built:
+Early, but complete end to end: all eight steps are built.
 
-| Step | State |
+| Step | What it does |
 |---|---|
-| Read the workbook and say what can and cannot migrate | Built |
-| Translate its formulas to BigQuery SQL | Built |
-| Rebuild each chart's query, check it, build the dashboards, verify, report | Not built yet |
+| Read | Reads the workbook and says what can migrate and why the rest cannot |
+| Translate | Turns its calculated fields into BigQuery SQL |
+| Build queries | Writes the query for each chart, keeping Tableau's order of filters |
+| Check | Dry-runs and runs every query once on BigQuery before anything is stored |
+| Build | Creates a live Claude dashboard: charts, filters, maps, one card per sheet it could not migrate |
+| Verify | Reads the dashboard back, runs every query again, and compares with Tableau's numbers if you give them |
+| Report | Writes a plain report of what migrated, what did not and why, and who can see what |
 
-So today you get an assessment of your workbook and its formulas in
-BigQuery SQL. You do not get dashboards yet. See [DESIGN.md](DESIGN.md) for
-the plan.
+What migrates today: bar, line and text charts and headline numbers;
+calculated fields, including FIXED; filters of every common kind, including
+Top N, conditions and relative dates; groups, sets and bins; parameters and
+Tableau's filter controls, as dashboard filters; maps of countries and US
+states. What does not yet: relationships and table calculations (waiting on
+a check against Tableau itself), maps of cities or of shapes from spatial
+files, and a few rarer features. Every sheet that does not migrate gets a
+card on the dashboard that says why.
 
-What it has been tested on: 19 workbooks and 20 data source files from
-Tableau's own public samples, written by Tableau 8.2 to 2026.3. None of them
-connects to BigQuery, so the BigQuery connection settings and the generated
-SQL have not yet been checked against a real BigQuery workbook.
+What it has been tried on: about 490 public workbooks (19 of Tableau's own
+samples, 71 from expert Tableau books and 402 from GitHub), written by
+Tableau 8.2 to 2026.3. If their data were in BigQuery, 59% of the sheets in
+the GitHub set would migrate as they are (81 workbooks whole), and 56% in
+the expert set. The generated SQL is tested against a
+small dataset where every answer was worked out by hand, and run on a real
+BigQuery project. It has not yet been compared with Tableau's own numbers on
+the same data; that check is next.
 
 ## Use it
 
@@ -47,11 +60,17 @@ SQL have not yet been checked against a real BigQuery workbook.
 2. **Add it to Claude.** In Claude, open Customize, then Skills. Press "+",
    then "Create skill", then "Upload a skill", and choose the zip. If you do
    not see Skills, turn on code execution in Settings, under Capabilities.
-3. **Give Claude your workbook.** Start a chat, attach your `.twb` or `.twbx`
-   file and say: *Migrate this Tableau workbook.*
+3. **Connect BigQuery.** In Claude, connect the Google Cloud BigQuery
+   connector with an account that can read the datasets your workbook uses.
+   Without it, Claude can still read the workbook and tell you what would
+   migrate.
+4. **Give Claude your workbook.** Start a chat, attach your `.twb` or `.twbx`
+   file and say: *Migrate this Tableau workbook.* Claude asks you once which
+   BigQuery project the dashboard's queries should run and bill in.
 
-Claude reads the file and tells you, in plain words, which worksheets can
-move as they are, which cannot, and why.
+You get a Claude dashboard, private to you until you share it, and a
+migration report. Each chart runs live on BigQuery with the access of the
+person viewing it.
 
 Two tips:
 
@@ -63,9 +82,10 @@ Two tips:
 
 ## Before you start
 
-- To translate formulas, connect BigQuery in Claude with a role that can
-  only read the datasets your dashboards need. This is what keeps the
-  migration read-only.
+- Connect BigQuery in Claude with a role that can only read the datasets
+  your dashboards need. This is what keeps the migration read-only.
+- Each viewer's own BigQuery access applies. Someone without access to a
+  table sees no numbers for the charts that read it.
 - To share a migrated dashboard with live data, you need an organization
   plan. On a personal plan only you see the numbers.
 
@@ -89,33 +109,36 @@ Tableau to Claude Dashboards, BigQuery only. Details in
 
 ## For developers
 
-The skill is the `skill/` folder: a playbook for Claude (`SKILL.md`) and
-Python scripts that Claude runs. The scripts use only the standard library,
-so they run wherever Claude runs Python. Python 3.11 or later.
+The skill is the `skill/` folder: a playbook for Claude (`SKILL.md`), Python
+scripts that Claude runs, and the map outlines (`skill/assets/geo`). The
+scripts use only the standard library, so they run wherever Claude runs
+Python. Python 3.11 or later. [DESIGN.md](DESIGN.md) explains every choice.
+
+The stages that need no warehouse, on the demo workbook:
 
 ```bash
 python skill/scripts/inventory.py tests/workbooks/demo_sales.twb --out out
+python skill/scripts/translate.py --inventory out/inventory.json --schema tests/schemas/demo_sales.schema.json --out out
+python skill/scripts/compile.py --inventory out/inventory.json --metrics out/metrics.json --out out
 ```
 
-```bash
-python skill/scripts/translate.py --inventory out/inventory.json --schema tests/schemas/demo_sales.schema.json --out out
-```
+The rest call BigQuery through Claude's connector, so Claude runs them; see
+`skill/SKILL.md`. Build the zip with:
 
 ```bash
 python tools/build_skill.py
 ```
 
-The tests need `pytest` and `sqlglot`:
+The tests need `pytest`, `sqlglot` and `duckdb` (they run the generated SQL
+on a small dataset whose answers were worked out by hand):
 
 ```bash
 python -m pytest -q
 ```
 
-Tableau and the Tableau logo are trademarks of Salesforce. Claude and the Claude
-logo are trademarks of Anthropic. They appear here only to say which products this
-tool works with. This project is not affiliated with, or endorsed by, either company.
-
-Licence: [MIT](LICENSE).
+Tools for maintainers: `tools/coverage.py` (what blocks the sheets of a set
+of workbooks), `tools/make_truth_workbook.py` (workbooks for checking
+against Tableau itself) and `tools/make_geo.py` (rebuilds the map files).
 
 ## Map data
 
@@ -125,3 +148,9 @@ Census Bureau's cartographic boundaries (public domain), as packaged in
 TopoJSON by [world-atlas](https://github.com/topojson/world-atlas) and
 [us-atlas](https://github.com/topojson/us-atlas) (ISC licence, Mike Bostock).
 `tools/make_geo.py` rebuilds `skill/assets/geo` from those sources.
+
+Tableau and the Tableau logo are trademarks of Salesforce. Claude and the Claude
+logo are trademarks of Anthropic. They appear here only to say which products this
+tool works with. This project is not affiliated with, or endorsed by, either company.
+
+Licence: [MIT](LICENSE).
