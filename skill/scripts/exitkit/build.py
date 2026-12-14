@@ -76,10 +76,9 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
     if len(dims) == 1 and len(meas) > 1 and mark != "Text":
         # Several measures against one dimension: one panel per measure, each
         # on its own axis, as Tableau draws separate panes.
-        one = ws_inv | {"panes": ws_inv["panes"]}
         panels = []
         for m in meas:
-            sub = chart_spec(one, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source)
+            sub = chart_spec(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source)
             if sub["kind"] == "table":
                 return spec | {"kind": "table"}
             panels.append(sub | {"title": m["label"], "label": f"{spec['label']}: {m['label']}"})
@@ -453,6 +452,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
 
     title = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook").replace("_", " ")
     taken, datasets, sections, used = set(), {}, [], {}
+    section_ids: set = set()
     used_filters: set = set()
     draw_n = 0
     levels: set = set()
@@ -497,7 +497,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                     reason = {"code": code, "message": CATALOGUE[code].message,
                               "action": CATALOGUE[code].action}
                 cards.append(_placeholder(n, reason))
-        sid = "s-" + dataset_id(gname, set())
+        sid = "s-" + dataset_id(gname, section_ids)
         sections.append(f'<section class="tek-section" id="{sid}"><h2>{html.escape(gname)}</h2>'
                         f'<div class="tek-grid">{"".join(cards)}</div></section>')
 

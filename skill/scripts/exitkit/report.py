@@ -9,7 +9,9 @@ checked.
 
 from __future__ import annotations
 
-from . import TOOL_VERSION
+import re
+
+from . import TOOL_VERSION, parity
 from .errors import CATALOGUE
 
 STATUS_WORDS = {
@@ -21,11 +23,11 @@ STATUS_WORDS = {
     "incomplete": "Incomplete: a check did not finish. Running the checks again picks it up.",
 }
 PARITY_WORDS = {
-    "verified": "Matched",
-    "matches_as_displayed": "Matched as displayed",
-    "failed": "Different",
-    "nothing_to_compare": "Both empty",
-    "not_readable": "Could not compare",
+    parity.VERIFIED: "Matched",
+    parity.AS_DISPLAYED: "Matched as displayed",
+    parity.FAILED: "Different",
+    parity.NOTHING: "Both empty",
+    parity.NOT_READABLE: "Could not compare",
     "none": "Not given",
 }
 OUTCOME_WORDS = {"migrated": "Migrated", "placeholder": "Not migrated", "skipped": "Not shown"}
@@ -49,18 +51,32 @@ def _span(text) -> str:
 
 
 def _sql_of(field: dict) -> str | None:
-    """A field's SQL, with each FIXED step written out as what it computes."""
+    """A field's SQL, with each named step written out as what it computes."""
     sql = field.get("sql")
-    for fx in field.get("fixed") or []:
+    if sql is None:
+        return None
+    local = {fx["id"]: fx for fx in field.get("fixed") or []}
+
+    def what(fx: dict) -> str:
         if fx.get("kind") == "top":
-            what = f"(in the {'top' if fx['highest_first'] else 'bottom'} {fx['n']} of {fx['key']} by {fx['by']})"
-        elif fx.get("kind") == "condition":
-            what = f"(the values of {fx['key']} where {fx['condition']})"
-        else:
-            dims = ", ".join(fx["dimensions"]) or "the whole table"
-            what = f"({fx['expression']} per {dims})"
-        sql = sql.replace(f"`{fx['id']}`", what)
-    return sql
+            return f"(in the {'top' if fx['highest_first'] else 'bottom'} {fx['n']} of {fx['key']} by {fx['by']})"
+        if fx.get("kind") == "condition":
+            return f"(the values of {fx['key']} where {fx['condition']})"
+        lod = fx.get("lod")
+        if lod == "total":
+            return f"({fx['template'].format(expand(fx['arg']))}, one value per level of detail)"
+        dims = ", ".join(fx["dimensions"])
+        if lod == "include":
+            return f"({fx['expression']} per the view's dimensions" + (f" and {dims})" if dims else ")")
+        if lod == "exclude":
+            return f"({fx['expression']} per the view's dimensions" + (f" without {dims})" if dims else ")")
+        return f"({fx['expression']} per {dims or 'the whole table'})"
+
+    def expand(text: str) -> str:
+        return re.sub(r"`(__fixed_\d+)`", lambda m: what(local[m.group(1)]) if m.group(1) in local
+                      else m.group(0), text)
+
+    return expand(sql)
 
 
 def _code(code: str) -> str:
@@ -160,12 +176,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
 
     # Differences
     diffs = {n: w["parity"] for n, w in vws.items()
-             if w.get("parity", {}).get("outcome") in ("failed", "not_readable")}
+             if w.get("parity", {}).get("outcome") in (parity.FAILED, parity.NOT_READABLE)}
     if diffs:
         out += ["## Differences from Tableau", ""]
         for n, p in sorted(diffs.items()):
             out += [f"### {n}", ""]
-            if p["outcome"] == "not_readable":
+            if p["outcome"] == parity.NOT_READABLE:
                 out += [f"Could not compare: {p.get('detail')}.", ""]
                 continue
             out += [f"{p['mismatch_count']} differences, at the filter values "
@@ -177,7 +193,7 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
                 out.append(f"| {_cell(row)} | {_cell(m['column'] or '(row)')} | {_cell(m['ours'])} | {_cell(m['tableau'])} |")
             out += [""]
     matched = {n: w["parity"] for n, w in vws.items()
-               if w.get("parity", {}).get("outcome") in ("verified", "matches_as_displayed")}
+               if w.get("parity", {}).get("outcome") in (parity.VERIFIED, parity.AS_DISPLAYED)}
     if matched:
         out += ["A match covers the filter values Tableau's numbers were taken with, and no others:", ""]
         out += [f"- {n}: {p.get('filters') or 'the saved filter values'}, taken "

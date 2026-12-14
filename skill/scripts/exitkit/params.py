@@ -49,7 +49,9 @@ class NotAFilter(Exception):
 
 
 def _number(text):
-    if text is None or not re.fullmatch(r"-?\d+(\.\d+)?", str(text)):
+    """A number as Tableau writes it ("3", "-2.5", or "3." for a whole real
+    number), or None."""
+    if text is None or not re.fullmatch(r"-?\d+(\.\d*)?", str(text)):
         return None
     f = float(text)
     return int(f) if f.is_integer() else f
