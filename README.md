@@ -47,7 +47,7 @@ card on the dashboard that says why.
 What it has been tried on: about 490 public workbooks (19 of Tableau's own
 samples, 71 from expert Tableau books and 402 from GitHub), written by
 Tableau 8.2 to 2026.3. If their data were in BigQuery, 60% of the sheets in
-the GitHub set would migrate as they are (85 workbooks whole), and 56% in
+the GitHub set would migrate as they are (85 workbooks whole), and 58% in
 the expert set. The generated SQL is tested against a
 small dataset where every answer was worked out by hand, and run on a real
 BigQuery project. It has not yet been compared with Tableau's own numbers on
