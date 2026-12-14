@@ -26,6 +26,18 @@ DATE = r"^[0-9]{4}-[01][0-9]-[0-3][0-9]$"
 DATETIME = r"^[0-9]{4}-[01][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]:[0-5][0-9]$"
 UNSAFE = re.compile(r"['\"`\\]")
 MAX_STEPS_IN_A_LIST = 50
+# A value a viewer may pick from a filter's list: letters, marks, digits,
+# spaces and a few signs. No comma, since a list of picks reaches the query
+# as one text joined by commas, and no quote or look-alike of one.
+CHOICE_SIGNS = set(" .&/_()+:-%#!?@*")
+MAX_CHOICES = 200
+
+
+def safe_choice(value) -> bool:
+    import unicodedata
+    if not isinstance(value, str) or not 0 < len(value) <= 100 or value != value.strip():
+        return False
+    return all(ch in CHOICE_SIGNS or unicodedata.category(ch)[0] in "LMN" for ch in value)
 
 
 class NotAFilter(Exception):

@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 
 from . import TOOL_VERSION, rules
+from .params import MAX_CHOICES, safe_choice
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from .parse import member
@@ -78,12 +79,23 @@ def default_values(inv: dict, cat: dict) -> dict:
     return out
 
 
+def control_defaults(queries: dict) -> dict:
+    """Filter blank -> the text for its saved picks: joined by commas, or
+    empty for every value."""
+    out = {}
+    for w in queries["worksheets"]:
+        for c in w.get("controls") or []:
+            d = c["default"]
+            out[c["blank"]] = d if isinstance(d, str) else ",".join(d)
+    return out
+
+
 def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None = None) -> dict:
     if not project or not all(ch.isalnum() or ch in "-_.:" for ch in project):
         raise BugError("TEK-B002", "a project name that is not a project name")
     allowed = allowed_datasets(inv)
-    defaults = default_values(inv, cat)
-    out = []
+    defaults = default_values(inv, cat) | control_defaults(queries)
+    out, cards = [], {}
     for w in queries["worksheets"]:
         entry = {"name": w["name"], "status": "skipped", "run_sql": None, "tables": [],
                  "columns": [c["alias"] for c in w["columns"]], "reason": None}
@@ -95,13 +107,23 @@ def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None 
                 if check(run_sql, allowed) != entry["tables"]:
                     raise Refused("TEK-T201", "a saved parameter value changes what the query reads")
                 entry["run_sql"] = run_sql
+                for c in w.get("controls") or []:
+                    # One read of the values per card, from the first
+                    # worksheet (by name) that has it.
+                    if c["blank"] not in cards:
+                        sql = fill_blanks(c["values_sql"], defaults)
+                        check(sql, allowed)
+                        cards[c["blank"]] = {"blank": c["blank"], "label": c["label"],
+                                             "one": c["one"], "default": c["default"],
+                                             "values_sql": sql}
                 entry["status"] = "to_check"
             except Refused as e:
                 entry.update(status="refused", reason=_reason(e.code, e.detail))
         out.append(entry)
     return {"schema_version": CHECKS_SCHEMA_VERSION, "tool_version": TOOL_VERSION,
             "source": inv["source"], "project": project,
-            "limits": dict(DEFAULT_LIMITS, **(limits or {})), "worksheets": out}
+            "limits": dict(DEFAULT_LIMITS, **(limits or {})), "worksheets": out,
+            "controls": [cards[b] for b in sorted(cards)]}
 
 
 def _error_of(answer) -> str | None:
@@ -119,9 +141,55 @@ def _error_of(answer) -> str | None:
     return str(err)
 
 
-def judge(plan_doc: dict, results: dict) -> dict:
+def _values(answer) -> tuple[list | None, str | None]:
+    """The values a card offers, from the connector's answer to its values
+    query: (values, None), or (None, why not)."""
+    err = _error_of(answer)
+    if err:
+        return None, err
+    rows = answer.get("rows")
+    if answer.get("jobComplete") is not True or not isinstance(rows, list):
+        return None, "the values were not read in full"
+    if str(answer.get("totalRows")) != str(len(rows)):
+        return None, "the values were not read in full"
+    out = []
+    for row in rows:
+        try:
+            v = row["f"][0]["v"]
+        except (KeyError, IndexError, TypeError):
+            return None, "an answer of an unexpected shape"
+        if v is not None:
+            out.append(v)
+    if len(out) > MAX_CHOICES:
+        return None, f"more than {MAX_CHOICES} values"
+    if not out:
+        return None, "no values"
+    if not all(safe_choice(v) for v in out):
+        return None, "a value with a comma, a quote or a sign a list cannot hold"
+    return out, None
+
+
+def judge_controls(plan_doc: dict, values: dict) -> dict:
+    """values: filter blank -> the connector's answer to its values query.
+    Returns blank -> {"values": [...]} or {"reason": ...}: a card with no
+    values stays at its saved picks."""
+    out = {}
+    for c in plan_doc.get("controls") or []:
+        got, why = _values((values or {}).get(c["blank"]))
+        if got is not None:
+            saved = [c["default"]] if isinstance(c["default"], str) else c["default"]
+            missing = [v for v in saved if v and v not in got]
+            if missing:
+                got, why = None, "a saved pick is no longer in the data"
+        out[c["blank"]] = ({"values": got} if got is not None
+                           else {"reason": _reason("TEK-N013", why)})
+    return out
+
+
+def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
     """results: worksheet name -> {"dry_run": answer, "trial_run": answer},
-    each the connector's answer as it came, or its error text."""
+    each the connector's answer as it came, or its error text. values:
+    filter blank -> the answer to its values query, the same way."""
     lim = plan_doc["limits"]
     out = []
     for w in plan_doc["worksheets"]:
@@ -169,5 +237,6 @@ def judge(plan_doc: dict, results: dict) -> dict:
     return {"schema_version": CHECKS_SCHEMA_VERSION, "tool_version": TOOL_VERSION,
             "source": plan_doc["source"], "project": plan_doc["project"],
             "limits": lim, "worksheets": out,
+            "controls": judge_controls(plan_doc, values),
             "summary": {k: statuses.count(k) for k in ("passed", "failed", "refused", "skipped")}
                        | {"total": len(out)}}

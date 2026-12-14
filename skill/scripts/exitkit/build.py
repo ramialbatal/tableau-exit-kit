@@ -183,6 +183,11 @@ CSS = """
 .tek-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; margin: 0 0 var(--cds-gap-md); }
 .tek-filter { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .tek-input { font: inherit; color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
+.tek-checks { position: relative; }
+.tek-checks summary { list-style: none; cursor: pointer; min-width: 10rem; }
+.tek-checks summary::-webkit-details-marker { display: none; }
+.tek-checks-list { position: absolute; z-index: 5; max-height: 18rem; overflow-y: auto; min-width: 100%; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
+.tek-check { display: flex; gap: var(--cds-gap-xs); align-items: center; color: var(--color-fg); white-space: nowrap; padding: 2px 0; }
 .tek-reset { font: inherit; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); cursor: pointer; }
 """
 
@@ -203,6 +208,14 @@ def _controls(filters: list) -> str:
         c, cap = f["control"], html.escape(f["caption"])
         typ = "number" if f["type"] in NUMBER_TYPES else f["type"]
         attrs = f'data-param="{f["blank"]}" data-type="{typ}" aria-label="{cap}"'
+        if c["kind"] == "checks":
+            boxes = "".join(f'<label class="tek-check"><input type="checkbox" value="{html.escape(v)}">'
+                            f'<span>{html.escape(v)}</span></label>' for v in c["values"])
+            out.append(f'<div class="tek-filter"><span>{cap}</span>'
+                       f'<details class="tek-checks" {attrs}><summary class="tek-input">'
+                       f'<span data-draw="pick-{f["blank"]}">—</span></summary>'
+                       f'<div class="tek-checks-list">{boxes}</div></details></div>')
+            continue
         if c["kind"] == "list":
             opts = "".join(f'<option value="{html.escape(_js_value(v))}">{html.escape(str(lab))}</option>'
                            for v, lab in zip(c["values"], c["labels"]))
@@ -223,15 +236,41 @@ def _controls(filters: list) -> str:
 CONTROLS_JS = """
 (function () {
   const controls = () => document.querySelectorAll('[data-param]');
+  const boxes = (el) => [...el.querySelectorAll('input[type=checkbox]')];
+  // A list of picks: none means every value, so every box shows ticked.
+  const picks = (el) => {
+    const v = dash.params()[el.dataset.param];
+    return Array.isArray(v) ? v : [];
+  };
   const show = () => controls().forEach((el) => {
+    if (el.dataset.type === 'list') {
+      const p = picks(el);
+      boxes(el).forEach((b) => { b.checked = p.length === 0 || p.includes(b.value); });
+      return;
+    }
     const v = dash.params()[el.dataset.param];
     if (v !== undefined && v !== null && document.activeElement !== el) el.value = String(v);
   });
   controls().forEach((el) => {
+    if (el.dataset.type !== 'list') return;
+    dash.draw('pick-' + el.dataset.param, (span) => {
+      const p = picks(el);
+      span.textContent = p.length === 0 ? 'All' : p.length === 1 ? p[0] : p.length + ' selected';
+    });
+  });
+  controls().forEach((el) => {
     el.addEventListener('change', () => {
       const t = el.dataset.type;
+      if (t === 'list') {
+        const all = boxes(el);
+        const p = all.filter((b) => b.checked).map((b) => b.value);
+        if (p.length === 0) { show(); return; }       // one pick at least
+        dash.setParams({ [el.dataset.param]: p.length === all.length ? [] : p });
+        return;
+      }
       let v = el.value;
-      if (!v || (el.validity && !el.validity.valid)) return;
+      if (el.validity && !el.validity.valid) return;
+      if (!v && el.tagName !== 'SELECT') return;     // a list's "(All)" is empty
       if (t === 'number') v = Number(v);
       else if (t === 'boolean') v = v === 'true';
       else if (el.dataset.pattern && !new RegExp(el.dataset.pattern, 'u').test(v)) return;
@@ -248,13 +287,45 @@ CONTROLS_JS = """
 """
 
 
+def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
+    """Tableau's filter cards as dashboard filters: blank -> filter, for each
+    card whose values were read, and blank -> reason for each kept at its
+    saved picks."""
+    read = checks.get("controls") or {}
+    cards = {}
+    for w in sorted(queries["worksheets"], key=lambda w: w["name"]):
+        for c in w.get("controls") or []:
+            cards.setdefault(c["blank"], c)
+    ok, kept = {}, {}
+    for b, c in sorted(cards.items()):
+        got = read.get(b) or {}
+        if "values" not in got:
+            reason = got.get("reason") or {"message": "Its values were not read."}
+            kept[b] = f"{c['label']}: {reason['message']} {reason.get('detail') or ''}".strip()
+            continue
+        values = got["values"]
+        f = {"blank": b, "name": c["label"], "caption": c["label"], "type": "string"}
+        if c["one"]:
+            # One pick, or "" for every value, as Tableau's "(All)".
+            ok[b] = f | {"default": c["default"], "rule": {"enum": [""] + values},
+                         "control": {"kind": "list", "values": [""] + values,
+                                     "labels": ["(All)"] + values}}
+        else:
+            # Several picks; none means every value.
+            ok[b] = f | {"type": "list", "default": c["default"],
+                         "rule": {"type": "array", "items": {"enum": values},
+                                  "minItems": 0, "maxItems": len(values)},
+                         "control": {"kind": "checks", "values": values}}
+    return ok, kept
+
+
 def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None = None) -> dict:
     """One plan per Claude dashboard: its title and its documents."""
+    from .checks import control_defaults, default_values
     filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
-    plan_defaults = {}
-    if cat:
-        from .checks import default_values
-        plan_defaults = default_values(inv, cat)
+    cards, kept_cards = card_filters(queries, checks)
+    filters, kept = filters | cards, kept | kept_cards
+    plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
     ws_inv = {w["name"]: w for w in inv["worksheets"]}
     q_by = {w["name"]: w for w in queries["worksheets"]}
     c_by = {w["name"]: w for w in checks["worksheets"]}

@@ -6,10 +6,14 @@
         Writes checks-plan.json: for each query that is one read-only SELECT
         on the workbook's datasets, the SQL to dry-run and then run once.
 
-    check_sql.py --judge --plan-file DIR/checks-plan.json --results DIR/results.json --out DIR
+    check_sql.py --judge --plan-file DIR/checks-plan.json --results DIR/results.json
+                 [--values DIR/values.json] --out DIR
         results.json holds, for each worksheet, the connector's answers as
         they came: {"<worksheet>": {"dry_run": ..., "trial_run": ...}}.
-        Writes checks.json: passed, failed, refused or skipped, with a code.
+        values.json holds, for each filter card in the plan's "controls",
+        the connector's answer to its values_sql: {"<blank>": ...}.
+        Writes checks.json: passed, failed, refused or skipped, with a code,
+        and the values each filter card offers.
 
 Prints one JSON object on stdout. Exit codes: 0 ok, 2 wrong command line,
 3 stop, 4 bug.
@@ -36,9 +40,11 @@ def run(args) -> dict:
         path = args.out / "checks-plan.json"
         canon.write_json(path, doc)
         todo = [w["name"] for w in doc["worksheets"] if w["status"] == "to_check"]
-        return {"status": "ok", "plan": str(path), "to_check": todo}
+        return {"status": "ok", "plan": str(path), "to_check": todo,
+                "filter_values_to_read": [c["blank"] for c in doc["controls"]]}
+    values = cli.read_json(args.values, "values.json") if args.values else {}
     doc = checks.judge(cli.read_json(args.plan_file, "checks-plan.json"),
-                       cli.read_json(args.results, "results.json"))
+                       cli.read_json(args.results, "results.json"), values)
     path = args.out / "checks.json"
     canon.write_json(path, doc)
     return {"status": "ok", "checks": str(path), "summary": doc["summary"]}
@@ -55,6 +61,7 @@ def main(argv=None) -> int:
     ap.add_argument("--project", help="the BigQuery project the queries run and bill in")
     ap.add_argument("--plan-file", type=Path)
     ap.add_argument("--results", type=Path)
+    ap.add_argument("--values", type=Path, help="the answers to the filter cards' values queries")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
     need = ("inventory", "metrics", "queries", "project") if args.plan else ("plan_file", "results")

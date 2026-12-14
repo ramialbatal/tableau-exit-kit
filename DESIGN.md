@@ -742,6 +742,22 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.6 (filter cards)
+
+- A Tableau filter card on a text field, on a dashboard, becomes a dashboard
+  filter: a checklist, or a single list for Tableau's one-value cards. Its
+  query holds `('{{f}}' = '' OR x IN UNNEST(SPLIT('{{f}}', ',')))`, where an
+  empty value means every value, as Tableau's "(All)".
+- The values a viewer may pick are read once from BigQuery in stage 5 (up to
+  200), and the rule is exactly that list. A value added to the data later
+  cannot be picked until the dashboard is built again.
+- A card stays at its saved picks (TEK-N013) when its field is not text,
+  when its values were not read, are more than 200, or hold a comma, quote
+  or look-alike, when a saved pick is NULL or no longer in the data, and for
+  exclude, range and latest-value filters.
+- At its saved picks, the new query gives exactly the numbers of the old one
+  on BigQuery.
+
 ### v0.5 (code review, December 2026)
 
 - Bug fixed: a text or date parameter's saved value was filled into its

@@ -20,8 +20,10 @@ catalogue code, and no SQL is produced for it.
 
 from __future__ import annotations
 
+import hashlib
 import re
 
+from . import params as params_mod
 from . import rules
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
@@ -48,6 +50,8 @@ JOIN_OPERATORS = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">
 CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", "tooltip")
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
 _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
+# Tableau's filter cards that pick one value. Every other card picks several.
+ONE_VALUE_MODES = ("dropdown", "radiolist", "slider")
 
 
 class NotCompiled(Exception):
@@ -168,7 +172,8 @@ def source_sql(ds: dict) -> str:
 # --------------------------------------------------------------------------
 
 class Worksheet:
-    def __init__(self, ws: dict, ds: dict, fields: dict, controls: set, blanks: dict | None = None):
+    def __init__(self, ws: dict, ds: dict, fields: dict, controls: dict, blanks: dict | None = None):
+        # controls: (datasource, field) -> the mode of its card on a dashboard
         self.ws, self.ds, self.fields, self.controls = ws, ds, fields, controls
         self.blanks = blanks or {}          # parameter name -> filter blank
         self.top_steps: list = []
@@ -370,6 +375,29 @@ class Worksheet:
             return cond, where
         raise NotCompiled("TEK-T103", f"filter kind {f['kind']}")
 
+    def _control(self, f: dict, origin: str) -> dict | None:
+        """A filter with a card on a dashboard, on a text field: a blank the
+        page fills with the viewer's picks. Empty means every value, as
+        Tableau's "(All)". A filter this cannot do stays at its saved values."""
+        ref = f.get("field") or {}
+        mode = self.controls.get((ref.get("datasource"), ref.get("name")), False)
+        if mode is False or origin not in ("worksheet", "shared") or f["kind"] not in ("include", "all") \
+                or f.get("latest") or f.get("ranges"):
+            return None
+        r = self.resolve(ref)
+        if r["role"] != "dimension" or r["type"] != "string" or "`__fx" in r["sql"]:
+            return None
+        saved = [] if f["kind"] == "all" else f["members"]
+        if any(m["type"] != "string" or not params_mod.safe_choice(m["value"]) for m in saved):
+            return None
+        one = mode in ONE_VALUE_MODES and len(saved) <= 1
+        tag = hashlib.sha256(f"{self.ds['name']}|{ref['name']}".encode()).hexdigest()[:6]
+        blank = f"f_{alias_for(r['label'], set())[:30]}_{tag}"
+        values = sorted({m["value"] for m in saved})
+        return {"blank": blank, "label": r["label"], "x": r["sql"], "one": one,
+                "default": (values[0] if values else "") if one else values,
+                "sql": f"('{{{{{blank}}}}}' = '' OR {r['sql']} IN UNNEST(SPLIT('{{{{{blank}}}}}', ',')))"}
+
     def _condition(self, f: dict, origin: str) -> str | None:
         """A Condition filter: keep the field's values for which a formula
         holds. A formula on totals is a step like Top N; a row formula on the
@@ -458,7 +486,7 @@ class Worksheet:
                             "label": r["label"]})
 
         # Filters, each at its place in Tableau's order.
-        base, rows, totals, filters, latest = [], [], [], [], []
+        base, rows, totals, filters, latest, controls = [], [], [], [], [], []
         sources = (
             [("data source", f) for f in self.ds["filters"]]
             + [("extract", f) for f in ((self.ds.get("extract") or {}).get("filters") or [])]
@@ -490,6 +518,16 @@ class Worksheet:
                 if f["field"].get("datasource") is None:
                     # A data source's own filter names its field without the source.
                     f = dict(f, field=dict(f["field"], datasource=self.ds["name"]))
+            made = self._control(f, origin)
+            if made is not None:
+                step = "base" if f.get("context") else "where"
+                (base if step == "base" else rows).append(made["sql"])
+                controls.append(made)
+                ref = f.get("field") or {}
+                filters.append({"field": ref.get("name"), "kind": f["kind"], "origin": origin,
+                                "step": step, "applied": True, "control": True,
+                                "blank": made["blank"]})
+                continue
             cond, where = self.filter_sql(f)
             step = "base" if origin in ("data source", "extract") or f.get("context") else \
                 ("having" if where == "total" else "where")
@@ -514,6 +552,15 @@ class Worksheet:
 
         def where_clause(conds: list) -> str:
             return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in conds)) if conds else ""
+
+        for c in controls:
+            # The values the card offers: the field's values in the data,
+            # after the filters before it, but not after its own.
+            own = "{{" + c["blank"] + "}}"
+            c["values_sql"] = (f"SELECT DISTINCT {c.pop('x')} AS `value`\nFROM {src}"
+                               f"{where_clause([b for b in base if own not in b])}\n"
+                               f"ORDER BY 1\nLIMIT {params_mod.MAX_CHOICES + 1}\n")
+            del c["sql"]
 
         for step, x in latest:
             # The newest value among the rows the earlier filters keep.
@@ -568,7 +615,8 @@ class Worksheet:
         for c in columns:
             del c["sql"]
         return {"sql": sql, "columns": columns, "filters": filters,
-                "parameters": sorted(self.parameters)}
+                "parameters": sorted(self.parameters),
+                "controls": sorted(controls, key=lambda c: c["blank"])}
 
 
 # --------------------------------------------------------------------------
@@ -576,14 +624,17 @@ class Worksheet:
 # --------------------------------------------------------------------------
 
 def _controls(inv: dict) -> dict:
-    """Worksheet -> the fields with a filter control on a dashboard that shows it."""
+    """Worksheet -> {field: card mode} for each filter card on a dashboard
+    that shows the worksheet."""
     out: dict = {}
-    for db in inv["dashboards"]:
-        fields = {(z["field"]["datasource"], z["field"]["name"]) for z in db["zones"]
-                  if z["type"] == "filter" and z.get("field")}
+    for db in sorted(inv["dashboards"], key=lambda d: d["name"]):
+        cards = {(z["field"]["datasource"], z["field"]["name"]): z.get("mode") or ""
+                 for z in db["zones"] if z["type"] == "filter" and z.get("field")}
         for z in db["zones"]:
             if z["type"] == "worksheet" and z.get("name"):
-                out.setdefault(z["name"], set()).update(fields)
+                mine = out.setdefault(z["name"], {})
+                for k, mode in cards.items():
+                    mine.setdefault(k, mode)
     return out
 
 
@@ -607,7 +658,7 @@ def build_queries(inv: dict, cat: dict) -> dict:
     out, taken = [], set()
     for ws in sorted(inv["worksheets"], key=lambda w: w["name"]):
         entry = {"name": ws["name"], "status": "not_compiled", "file": None, "sql": None,
-                 "columns": [], "filters": [], "parameters": [], "reason": None}
+                 "columns": [], "filters": [], "parameters": [], "controls": [], "reason": None}
         translated = status.get(ws["name"], {}).get("status") == "translated"
         if ws["parse_status"] != "ok" or not translated:
             entry["status"] = "skipped"
@@ -617,7 +668,7 @@ def build_queries(inv: dict, cat: dict) -> dict:
             if len(ws["datasources"]) != 1:
                 raise NotCompiled("TEK-T102", "more than one data source")
             ds = datasources[ws["datasources"][0]]
-            built = Worksheet(ws, ds, fields, controls.get(ws["name"], set()), blanks).build()
+            built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks).build()
             entry.update(status="compiled", file=_file_name(ws["name"], taken), **built)
         except rules.Untranslatable as e:
             entry["reason"] = _reason(e.code, e.detail)

@@ -23,6 +23,7 @@
           "type": "integer"
         }
       ],
+      "controls": [],
       "file": "Customers.sql",
       "filters": [],
       "name": "Customers",
@@ -48,6 +49,7 @@
           "type": "real"
         }
       ],
+      "controls": [],
       "file": "Loose Sheet.sql",
       "filters": [],
       "name": "Loose Sheet",
@@ -73,6 +75,7 @@
           "type": "date"
         }
       ],
+      "controls": [],
       "file": "Monthly Sales.sql",
       "filters": [
         {
@@ -115,6 +118,7 @@
           "type": "real"
         }
       ],
+      "controls": [],
       "file": "Profit Ratio by Size.sql",
       "filters": [],
       "name": "Profit Ratio by Size",
@@ -127,6 +131,7 @@
     },
     {
       "columns": [],
+      "controls": [],
       "file": null,
       "filters": [],
       "name": "Running Total",
@@ -152,10 +157,23 @@
           "type": "real"
         }
       ],
+      "controls": [
+        {
+          "blank": "f_category_44e624",
+          "default": [
+            "Furniture",
+            "Technology"
+          ],
+          "label": "Category",
+          "one": false,
+          "values_sql": "SELECT DISTINCT `category` AS `value`\nFROM `demo-project.sales.orders`\nORDER BY 1\nLIMIT 201\n"
+        }
+      ],
       "file": "Sales by Region.sql",
       "filters": [
         {
           "applied": true,
+          "blank": "f_category_44e624",
           "control": true,
           "field": "none:category:nk",
           "kind": "include",
@@ -166,7 +184,7 @@
       "name": "Sales by Region",
       "parameters": [],
       "reason": null,
-      "sql": "SELECT\n  `region` AS `region`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `demo-project.sales.orders`\nWHERE (`category` IN ('Furniture', 'Technology'))\nGROUP BY 1\nORDER BY 1\n",
+      "sql": "SELECT\n  `region` AS `region`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `demo-project.sales.orders`\nWHERE (('{{f_category_44e624}}' = '' OR `category` IN UNNEST(SPLIT('{{f_category_44e624}}', ','))))\nGROUP BY 1\nORDER BY 1\n",
       "status": "compiled"
     }
   ]

@@ -65,7 +65,7 @@ JOINED = """<relation join='{kind}' type='join'>
 
 def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, columns=COLUMNS,
                  instances=INSTANCES, tables=None, ds_extra="", view_extra="",
-                 pane="<mark class='Automatic'/>", parameters=""):
+                 pane="<mark class='Automatic'/>", parameters="", dashboards=""):
     xml = f"""<workbook {NS} version='18.1'><datasources>{parameters}
 <datasource name='ds' inline='true'>
   <connection class='federated'><named-connections><named-connection name='bq'>
@@ -80,7 +80,7 @@ def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, column
   <aggregation value='true'/></view>
   <panes><pane>{pane}</pane></panes>
   <rows>{rows}</rows><cols>{cols}</cols>
-</table></worksheet></worksheets></workbook>"""
+</table></worksheet></worksheets>{dashboards}</workbook>"""
     path = tmp_path / "w.twb"
     path.write_text(xml, encoding="utf-8")
     inv = parse.build_inventory(loader.load(path))
@@ -539,3 +539,64 @@ def test_crossjoin_of_everything_and_action_fields_do_not_filter(tmp_path):
     assert w["status"] == "compiled", (w["reason"], inv["worksheets"][0]["blocking"])
     assert "TEK-N010" in inv["worksheets"][0]["notes"]
     assert run(w["sql"]) == [("A", 114.0), ("B", 75.0)]
+
+
+# --- filter cards as dashboard filters ------------------------------------------------
+
+def card(field, mode="checkdropdown"):
+    return ("<dashboards><dashboard name='D'><size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000'/>"
+            "<zones><zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>"
+            "<zone h='50000' id='2' name='W' w='100000' x='0' y='0' />"
+            f"<zone h='6000' id='3' mode='{mode}' name='W' param='[ds].[{field}]' type-v2='filter' "
+            "w='20000' x='0' y='50000' /></zone></zones></dashboard></dashboards>")
+
+
+def fill(sql, value):
+    import re
+    return re.sub(r"\{\{f_[a-z0-9_]+\}\}", value, sql)
+
+
+@pytest.mark.parametrize("picked,expected", [
+    ("", [("East", 27.0), ("O'Neil, \"x\"", 0.0), ("West", 105.0), (None, 57.0)]),   # every value
+    ("A", [("East", 7.0), ("O'Neil, \"x\"", 0.0), ("West", 100.0), (None, 7.0)]),
+    ("A,B", [("East", 27.0), ("O'Neil, \"x\"", 0.0), ("West", 105.0), (None, 57.0)]),
+    ("B", [("East", 20.0), ("West", 5.0), (None, 50.0)]),
+])
+def test_a_filter_card_is_a_blank_the_page_fills(tmp_path, picked, expected):
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                          filters=categorical("none:category:nk", ['"A"']),
+                          dashboards=card("none:category:nk"))
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert c["default"] == ["A"] and c["one"] is False and c["label"] == "category"
+    assert [f.get("blank") for f in w["filters"]] == [c["blank"]]
+    assert by_region(run(fill(w["sql"], picked))) == by_region(expected)
+    assert sorted(v for (v,) in run(c["values_sql"])) == ["A", "B"]
+
+
+def test_a_one_value_card_saved_at_all(tmp_path):
+    flt = ("<filter class='categorical' column='[ds].[none:category:nk]'>"
+           "<groupfilter function='level-members' level='[none:category:nk]' user:ui-enumeration='all'/></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=flt, dashboards=card("none:category:nk", "dropdown"))
+    (c,) = w["controls"]
+    assert c["one"] is True and c["default"] == ""
+
+
+@pytest.mark.parametrize("filters,why", [
+    (categorical("none:region:nk", ['&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;']), "a saved value with a comma"),
+    (categorical("none:region:nk", ["%null%"]), "a saved NULL"),
+    (categorical("none:region:nk", ['"East"'], exclude=True), "an exclude filter"),
+])
+def test_a_card_this_cannot_do_stays_at_its_saved_values(tmp_path, filters, why):
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=filters, dashboards=card("none:region:nk"))
+    assert w["status"] == "compiled", why
+    assert w["controls"] == [] and "{{" not in w["sql"], why
+
+
+def test_a_card_on_a_number_stays_at_its_saved_values(tmp_path):
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=categorical("none:order_id:ok", ["1", "2"]),
+                        dashboards=card("none:order_id:ok"))
+    assert w["controls"] == [] and "{{" not in (w["sql"] or "")

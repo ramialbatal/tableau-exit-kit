@@ -148,6 +148,8 @@ _CODES = [
          "The chart shows the unfiltered state."),
     Code("TEK-N012", "note", "A trend line is left out.",
          "The chart's own numbers are unchanged. Add the line by hand on the new dashboard if needed."),
+    Code("TEK-N013", "note", "A filter card stays at the choice saved in the workbook.",
+         "Its values could not be read as a list a viewer can pick from. The detail says why."),
     Code("TEK-N011", "note", "Totals and subtotals are left out.",
          "The other numbers are unchanged. Add totals by hand on the new dashboard if needed."),
     # --- bugs ------------------------------------------------------------

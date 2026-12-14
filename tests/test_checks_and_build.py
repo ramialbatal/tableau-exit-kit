@@ -290,3 +290,81 @@ def test_measure_values_as_text_is_a_table():
                      _col("sales", "sum:sales:qk", "measure", "real"),
                      _col("orders", "cnt:order_id:qk", "measure", "integer")]}
     assert build.chart_spec(_ws(mark="Text"), q, "src")["kind"] == "table"
+
+
+# --- filter cards ------------------------------------------------------------------
+
+def values_answer(values, total=None):
+    rows = [{"f": [{"v": v}]} for v in values]
+    return {"jobComplete": True, "totalRows": str(len(rows) if total is None else total), "rows": rows}
+
+
+def test_plan_reads_each_cards_values_once(demo):
+    _, _, _, plan = demo
+    (c,) = plan["controls"]
+    assert c["label"] == "Category" and c["default"] == ["Furniture", "Technology"]
+    w = next(w for w in plan["worksheets"] if w["name"] == "Sales by Region")
+    assert "SPLIT('Furniture,Technology', ',')" in w["run_sql"] and "{{" not in w["run_sql"]
+    sqlcheck.check(c["values_sql"], {("demo-project", "sales")})
+
+
+@pytest.mark.parametrize("answer,ok", [
+    (values_answer(["Furniture", "Office Supplies", "Technology", None]), True),
+    (values_answer(["Furniture", "Technology"], total=5), False),          # not read in full
+    (values_answer(["Furniture", "Tech, Inc", "Technology"]), False),      # a comma
+    (values_answer(["Furniture", "Technology", "O'Neil"]), False),         # a quote
+    (values_answer(["Furniture", "Technology", "’quoted"]), False),   # a look-alike
+    (values_answer(["Office Supplies"]), False),                           # saved picks gone
+    (values_answer([str(i) for i in range(201)] + ["Furniture", "Technology"]), False),
+    ({"error": "Access Denied"}, False),
+    (None, False),
+])
+def test_judge_reads_a_cards_values(demo, answer, ok):
+    _, _, _, plan = demo
+    (c,) = plan["controls"]
+    got = checks.judge(plan, {}, {c["blank"]: answer})["controls"][c["blank"]]
+    if ok:
+        assert got == {"values": ["Furniture", "Office Supplies", "Technology"]}
+    else:
+        assert got["reason"]["code"] == "TEK-N013"
+
+
+def _passed(plan):
+    todo = {w["name"]: w["columns"] for w in plan["worksheets"] if w["status"] == "to_check"}
+    return {n: answer(cols) for n, cols in todo.items()}
+
+
+def test_a_card_becomes_a_checklist(demo):
+    inv, cat, q, plan = demo
+    (c,) = plan["controls"]
+    vals = ["Furniture", "Office Supplies", "Technology"]
+    chk = checks.judge(plan, _passed(plan), {c["blank"]: values_answer(vals)})
+    out = build.build(inv, q, chk, "demo-billing", cat)
+    docs = out["documents"]
+    b = c["blank"]
+    assert docs["dash/params"][b] == ["Furniture", "Technology"]
+    ds = docs["datasets/sales-by-region"]["source"]
+    assert ds["rules"][b] == {"type": "array", "items": {"enum": vals}, "minItems": 0, "maxItems": 3}
+    assert "{{" + b + "}}" in ds["args"]["query"]
+    page = docs["files/index.html"]["text"]
+    assert f'data-param="{b}" data-type="list"' in page and page.count('type="checkbox"') == 3
+    assert f'data-draw="pick-{b}"' in page
+
+
+def test_a_card_whose_values_were_not_read_keeps_its_saved_picks(demo):
+    inv, cat, q, plan = demo
+    chk = checks.judge(plan, _passed(plan), {})
+    out = build.build(inv, q, chk, "demo-billing", cat)
+    query_text = out["documents"]["datasets/sales-by-region"]["source"]["args"]["query"]
+    assert "SPLIT('Furniture,Technology', ',')" in query_text and "{{" not in query_text
+    assert any("Category" in why for why in out["kept_at_saved_value"].values())
+
+
+@pytest.mark.parametrize("value,ok", [
+    ("Office Supplies", True), ("São Paulo", True), ("R&D / 2024 (EU)", True),
+    ("a,b", False), ("O'Neil", False), ("x’", False), ("tab\there", False),
+    (" lead", False), ("", False), ("x" * 101, False), ("é", True),
+])
+def test_safe_choice(value, ok):
+    from exitkit import params
+    assert params.safe_choice(value) is ok

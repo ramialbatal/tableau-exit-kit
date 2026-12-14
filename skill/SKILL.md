@@ -108,8 +108,9 @@ Writes `OUT/queries.json` and one `OUT/queries/<worksheet>.sql` per chart
 that could be written. Each worksheet ends as `compiled`, `not_compiled`
 (with a code and a reason) or `skipped` (flagged or untranslated earlier).
 
-Filters are written as fixed values for now. `control: true` marks a
-filter that had a control on a Tableau dashboard.
+Filters are written as fixed values, except a filter on a text field with a
+card on a Tableau dashboard: it is a blank (`blank`) the dashboard fills
+with the viewer's picks, listed in the worksheet's `controls`.
 
 ## Stage 5: check each query on BigQuery
 
@@ -134,10 +135,16 @@ bill in (`PROJECT`). Usually it is their own project, not the workbook's.
    the rows if they are long: the judge reads the schema, the byte count and
    `totalRows`.
 
-4. Judge:
+4. For each filter card in `controls` of `OUT/checks-plan.json`, call
+   `execute_sql_readonly` once with its `values_sql` exactly as written, and
+   write `OUT/values.json`: `{"<blank>": <answer>}`, each answer exactly as it
+   came, rows included. These are the only values a viewer will be able to
+   pick. Skip this step if `controls` is empty.
+
+5. Judge:
 
    ```
-   python scripts/check_sql.py --judge --plan-file OUT/checks-plan.json --results OUT/results.json --out OUT
+   python scripts/check_sql.py --judge --plan-file OUT/checks-plan.json --results OUT/results.json --values OUT/values.json --out OUT
    ```
 
    `OUT/checks.json` says passed, failed, refused or skipped for each
@@ -163,11 +170,14 @@ python scripts/build_dashboard.py --record --out OUT --url DASHBOARD_URL
 
 Each query runs with every viewer's own BigQuery access. Tell the user so.
 
-Workbook parameters become filters on the dashboard, listed in `filters`
-with the rule that limits what a viewer can send: tell the user, in words,
-what each rule lets a viewer ask for. Parameters in `kept_at_saved_value`
-stay at the value saved in the workbook; say which and why. Tableau's own
-filters stay at their saved selection in this version.
+Workbook parameters, and the filter cards on text fields of Tableau's
+dashboards, become filters on the dashboard, listed in `filters` with the
+rule that limits what a viewer can send: tell the user, in words, what each
+rule lets a viewer ask for. A card offers only the values read in stage 5,
+so a value added to the data later cannot be picked until the dashboard is
+built again. Those in `kept_at_saved_value` stay at the value or picks saved
+in the workbook; say which and why. Tableau's other filters stay at their
+saved selection in this version.
 
 ## What to tell the user
 
