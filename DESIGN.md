@@ -679,15 +679,16 @@ would then be shipped inside the skill, is decided at that milestone.
 
 To settle before writing code:
 
-1. **Census.** Which features do real workbooks use? First answer, 14 December 2026 (`tools/coverage.py`, counting what would still block a worksheet if its data were in BigQuery): on 71 workbooks from Packt's expert Tableau books, 21% of the 543 non-empty worksheets would migrate and 3 workbooks would migrate whole; on 402 larger public workbooks from GitHub, 26% of 2,990, and 4 whole. The sole blocker most often: relationships (216 worksheets), parts with no handler yet, mostly about looks (175), filter kinds (123), table calculations (119), Measure Names (112), several measures (102), maps (90), sets, bins and groups (90). Real company workbooks are still missing.
+1. **Census.** Which features do real workbooks use? First answer, 14 December 2026 (`tools/coverage.py`, counting what would still block a worksheet if its data were in BigQuery): on 71 workbooks from Packt's expert Tableau books, 21% of the 543 non-empty worksheets would migrate and 3 workbooks would migrate whole; on 402 larger public workbooks from GitHub, 26% of 2,990, and 4 whole. The sole blocker most often: relationships (216 worksheets), parts with no handler yet, mostly about looks (175), filter kinds (123), table calculations (119), Measure Names (112), several measures (102), maps (90), sets, bins and groups (90). After the first round of generic fixes the same day (parts that only change looks skipped, trend lines noted, ATTR, month-year, exact date, weekday, hour and numeric bins migrated), the share is 36% and 37%, with 6 and 15 whole workbooks. Real company workbooks are still missing.
 2. How consistent is workbook XML across Tableau versions? Which versions do we support? First evidence: the parser reads Tableau's own public samples from versions 8.2 to 2026.3 with no unknown part, after a short list of fixes. Still missing: a real workbook that connects to BigQuery.
 3. Can the store be written from a file on every Claude surface? On claude.ai with the Artifact connector, yes (`db_write_files`, checked 14 December 2026). On surfaces without that tool, one write is capped at 64 KB and the text passes through Claude.
 4. Does BigQuery have an exact median that works with `GROUP BY`? If not, `MEDIAN` needs its own grouped step or stays flagged.
 5. Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Both queries would then run on the same data at the same moment, and the user would export nothing.
 6. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
-7. Where do the tests that need BigQuery run in CI? By hand they run in the `tableau-exit-kit` sandbox project (see below). CI would need a service account on it.
-8. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
-9. Ownership: is any of this built on employer time or data? If so, clear it before publishing.
+7. Which characters does Tableau escape with a backslash inside a filter value? Public workbooks show `\#` for `#`, and the parser drops the backslash before any character. The truth workbook should include a value with `#` and one with a backslash.
+8. Where do the tests that need BigQuery run in CI? By hand they run in the `tableau-exit-kit` sandbox project (see below). CI would need a service account on it.
+9. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
+10. Ownership: is any of this built on employer time or data? If so, clear it before publishing.
 
 Answered since v0.1:
 

@@ -266,15 +266,23 @@
           "aggregation": null,
           "aliases": [],
           "auto_column": null,
+          "bin": true,
           "caption": "Amount (bin)",
           "datatype": "integer",
           "default_format": null,
-          "formula": null,
-          "functions": [],
+          "formula": "FLOOR(([amount] - (0)) / (100)) * (100) + (0)",
+          "functions": [
+            "FLOOR"
+          ],
           "hidden": false,
           "lod": [],
           "name": "amount (bin)",
-          "references": [],
+          "references": [
+            {
+              "name": "amount",
+              "qualifier": null
+            }
+          ],
           "role": "dimension",
           "semantic_role": null,
           "type": "ordinal"
@@ -517,15 +525,15 @@
       "severity": "note"
     },
     {
-      "code": "TEK-F025",
-      "detail": "bin",
-      "path": "workbook/datasources/datasource[federated.sql0001]/column[amount (bin)]/calculation",
+      "code": "TEK-N006",
+      "detail": "",
+      "path": "workbook/datasources/datasource[federated.sql0001]/column[amount (bin)]",
       "scope": {
         "datasource": "federated.sql0001",
         "kind": "column",
         "name": "amount (bin)"
       },
-      "severity": "block"
+      "severity": "note"
     },
     {
       "code": "TEK-N001",
@@ -672,8 +680,8 @@
       "total": 4
     },
     "flags": {
-      "block": 10,
-      "note": 7
+      "block": 9,
+      "note": 8
     },
     "worksheets": {
       "empty": 1,

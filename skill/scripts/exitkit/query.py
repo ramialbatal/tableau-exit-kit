@@ -37,6 +37,7 @@ PREFIX_DERIVATIONS = {
     "yr": "Year", "qr": "Quarter", "mn": "Month", "dy": "Day",
     "tyr": "Year-Trunc", "tqr": "Quarter-Trunc", "tmn": "Month-Trunc",
     "twk": "Week-Trunc", "tdy": "Day-Trunc",
+    "attr": "Attribute", "my": "MY", "mdy": "MDY", "wd": "Weekday", "hr": "Hour",
 }
 TOTALS = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX", "Count": "COUNT"}
 DATE_PART_DERIVATIONS = {"Year": "YEAR", "Quarter": "QUARTER", "Month": "MONTH", "Day": "DAY"}
@@ -243,6 +244,31 @@ class Worksheet:
         if derivation == "CountD":
             return {"sql": f"COUNT(DISTINCT {sql})", "role": "measure", "type": "integer",
                     "label": f"Distinct count of {label}"}
+        if derivation == "Attribute":
+            # ATTR: the value when every row shares it, else nothing. Tableau
+            # draws "*" there; this query returns NULL.
+            return {"sql": f"CASE WHEN MIN({sql}) = MAX({sql}) THEN MIN({sql}) END",
+                    "role": "measure", "type": kind, "label": label}
+        if derivation in ("MY", "MDY", "Weekday", "Hour"):
+            if kind not in rules.TEMPORAL:
+                raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
+            if derivation == "MY":
+                prefix = {"date": "DATE", "datetime": "DATETIME", "timestamp": "TIMESTAMP"}[kind]
+                return {"sql": f"{prefix}_TRUNC({sql}, MONTH)", "role": "dimension", "type": kind,
+                        "label": f"Month of {label}"}
+            if derivation == "MDY":
+                out = sql if kind == "date" else f"DATE({sql})"
+                return {"sql": out, "role": "dimension", "type": "date", "label": f"Day of {label}"}
+            if derivation == "Hour":
+                if kind == "date":
+                    raise NotCompiled("TEK-T102", "the hour of a date with no time")
+                return {"sql": f"EXTRACT(HOUR FROM {sql})", "role": "dimension", "type": "integer",
+                        "label": f"Hour of {label}"}
+            # Weekday: 1 is Sunday, as in Tableau with weeks starting on Sunday.
+            # With another week start Tableau numbers the days from it, so
+            # the grouping is the same and only the numbers differ.
+            return {"sql": f"EXTRACT(DAYOFWEEK FROM {sql})", "role": "dimension", "type": "integer",
+                    "label": f"Weekday of {label}"}
         if derivation in DATE_PART_DERIVATIONS:
             if kind not in rules.TEMPORAL:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
@@ -276,7 +302,7 @@ class Worksheet:
             text = str(v)
             if kind == "integer" and re.fullmatch(r"-?\d+", text):
                 return text
-            date = re.fullmatch(r"(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?", text)
+            date = re.fullmatch(r"(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?))?", text)
             if date and kind == "date" and date.group(2) in (None, "00:00:00"):
                 return f"DATE '{date.group(1)}'"
             if date and kind in ("datetime", "timestamp"):

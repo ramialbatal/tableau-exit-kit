@@ -273,3 +273,25 @@ def test_filter_that_moves_to_the_latest_value_blocks(tmp_path):
            "<preset type='last-values'/></filter>")
     _, ws = book(tmp_path, view_extra=flt)
     assert ws["blocking"] == ["TEK-F021"]
+
+
+def test_filter_values_drop_tableau_escapes():
+    """Seen in public workbooks: "Nagaland\\#" and "P\\#LE3008" for values with #."""
+    assert parse.member('"P\\#LE3008"')["value"] == "P#LE3008"
+    assert parse.member('"plain"')["value"] == "plain"
+
+
+def test_look_only_parts_from_public_workbooks(tmp_path):
+    inv, ws = book(
+        tmp_path,
+        table_extra="<tooltip-style tooltip-mode='none'/><mark-labels/><annotations/>"
+                    "<percentages enabled='false' mode='column'/>",
+        view_extra="<natural-sort/><hide-sort-controls/>",
+        pane="<mark class='Bar'/><dropline/><trendline/>")
+    assert ws["parse_status"] == "ok", inv["flags"]
+    assert ws["notes"] == ["TEK-N012"]
+
+
+def test_percentage_of_blocks(tmp_path):
+    _, ws = book(tmp_path, table_extra="<percentages enabled='true' mode='column'/>")
+    assert ws["blocking"] == ["TEK-F020"]

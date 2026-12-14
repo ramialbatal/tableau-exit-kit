@@ -302,3 +302,62 @@ def test_same_input_same_output(demo_queries):
     schema = json.loads((ROOT / "tests" / "schemas" / "demo_sales.schema.json").read_text())
     again = query.build_queries(inv, catalogue.build_catalogue(inv, schema))
     assert canon.to_json(again) == canon.to_json(demo_queries)
+
+
+# --- ATTR and simple date parts ------------------------------------------------
+
+def test_attr_is_the_value_only_where_all_rows_share_it(tmp_path):
+    """ATTR(category) by category is the category. ATTR(region) by category is
+    NULL, since each category has several regions (Tableau draws "*")."""
+    inst = INSTANCES + (
+        "<column-instance column='[category]' derivation='Attribute' name='[attr:category:nk]' "
+        "pivot='key' type='nominal'/>"
+        "<column-instance column='[region]' derivation='Attribute' name='[attr:region:nk]' "
+        "pivot='key' type='nominal'/>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]",
+                        cols="[ds].[attr:category:nk] [ds].[attr:region:nk]".replace(" ", " + "),
+                        instances=inst)
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [("A", "A", None), ("B", "B", None)]
+
+
+@pytest.mark.parametrize("derivation,prefix,kind,expect", [
+    ("MY", "my", "DATE", "DATE_TRUNC(`d`, MONTH)"),
+    ("MDY", "mdy", "TIMESTAMP", "DATE(`d`)"),
+    ("Weekday", "wd", "DATE", "EXTRACT(DAYOFWEEK FROM `d`)"),
+    ("Hour", "hr", "DATETIME", "EXTRACT(HOUR FROM `d`)"),
+])
+def test_date_parts(tmp_path, derivation, prefix, kind, expect):
+    tableau = {"DATE": "date", "DATETIME": "datetime", "TIMESTAMP": "datetime"}[kind]
+    cols = COLUMNS + f"<column name='[d]' datatype='{tableau}' role='dimension' type='ordinal'/>"
+    inst = INSTANCES + (f"<column-instance column='[d]' derivation='{derivation}' "
+                        f"name='[{prefix}:d:ok]' pivot='key' type='ordinal'/>")
+    _, w = compile_book(tmp_path, rows=f"[ds].[{prefix}:d:ok]", cols="[ds].[sum:sales:qk]",
+                        columns=cols, instances=inst,
+                        tables={"orders": {"columns": ORDERS_SCHEMA | {"d": kind}}})
+    assert w["status"] == "compiled", w["reason"]
+    assert expect in w["sql"]
+    sqlglot.parse_one(w["sql"], read="bigquery")
+
+
+def test_hour_of_a_date_is_not_compiled(tmp_path):
+    cols = COLUMNS + "<column name='[d]' datatype='date' role='dimension' type='ordinal'/>"
+    inst = INSTANCES + "<column-instance column='[d]' derivation='Hour' name='[hr:d:ok]' pivot='key' type='ordinal'/>"
+    _, w = compile_book(tmp_path, rows="[ds].[hr:d:ok]", cols="[ds].[sum:sales:qk]",
+                        columns=cols, instances=inst,
+                        tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
+    assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-T102"
+
+
+def test_numeric_bin(tmp_path):
+    """Bins of 10, from a peg of 0. Sales 10, 20, 100, 5, 7, -3, 50, 0 fall in
+    10, 20, 100, 0, 0, -10, 50, 0. Sum of sales per bin."""
+    cols = COLUMNS + ("<column name='[sales (bin)]' datatype='integer' role='dimension' type='ordinal'>"
+                      "<calculation class='bin' decimals='0' formula='[sales]' peg='0' size='10'/></column>")
+    inst = INSTANCES + ("<column-instance column='[sales (bin)]' derivation='None' "
+                        "name='[none:sales (bin):ok]' pivot='key' type='ordinal'/>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:sales (bin):ok]", cols="[ds].[sum:sales:qk]",
+                        columns=cols, instances=inst)
+    assert w["status"] == "compiled", w["reason"]
+    got = {int(b): s for b, s in run(w["sql"])}
+    assert got == {-10: -3.0, 0: 12.0, 10: 10.0, 20: 20.0, 50: 50.0, 100: 100.0}

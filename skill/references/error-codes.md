@@ -80,6 +80,7 @@ The item is left out or changed. The worksheet still migrates.
 | TEK-N008 | Dashboard actions are not migrated. | Charts migrate without the click-to-filter behaviour. |
 | TEK-N009 | A story is not migrated. | Its sheets and dashboards are migrated on their own. |
 | TEK-N010 | A filter set by a dashboard action is left out. | The chart shows the unfiltered state. |
+| TEK-N012 | A trend line is left out. | The chart's own numbers are unchanged. Add the line by hand on the new dashboard if needed. |
 | TEK-N011 | Totals and subtotals are left out. | The other numbers are unchanged. Add totals by hand on the new dashboard if needed. |
 
 ## Bugs

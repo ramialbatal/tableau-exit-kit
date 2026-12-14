@@ -39,6 +39,9 @@ SUPPORTED_DERIVATIONS = frozenset({
     "None", "Sum", "Avg", "Min", "Max", "Count", "CountD", "User",
     "Year", "Quarter", "Month", "Day",
     "Year-Trunc", "Quarter-Trunc", "Month-Trunc", "Week-Trunc", "Day-Trunc",
+    "Attribute",            # ATTR: the value where all rows share it
+    "MY", "MDY",            # discrete month and year, discrete exact date
+    "Weekday", "Hour",
 })
 MEASURE_NAMES_FIELDS = frozenset({":Measure Names", "Multiple Values"})
 GENERATED_GEO_FIELDS = frozenset({
@@ -62,11 +65,25 @@ COLUMN_ATTRS = frozenset({
     "user:auto-column",     # "numrec": Tableau's own Number of Records field
     "user:unnamed",         # a calculation typed straight onto a shelf
     "aggregate-role-from",  # a geographic role built from another field
+    # Settings of the data pane and the editor. None changes a number.
+    "folder-name", "auto-hidden", "default-role", "default-type", "approximate-count",
+    "user:SplitFieldIndex", "user:SplitFieldOrigin",    # a field made by Split
+    "user:agg-type", "user:base-field", "user:ui-builder", "user-datatype",
+    "visual-totals", "default-value-field", "source-field",
+    "parent-model", "is-adhoc-cluster",                 # read below: a cluster blocks
 })
-INSTANCE_ATTRS = frozenset({"column", "derivation", "name", "pivot", "type"})
-RELATION_ATTRS = frozenset({"type", "name", "table", "connection", "join"})
+INSTANCE_ATTRS = frozenset({
+    "column", "derivation", "name", "pivot", "type",
+    "visual-totals", "aggregation-param",
+    "forecast-column-base", "forecast-column-type", "is-adhoc-cluster",  # read below: these block
+})
+RELATION_ATTRS = frozenset({
+    "type", "name", "table", "connection", "join",
+    "all", "include-siblings", "is-recursive", "path",  # read below: all="true" is a union
+})
 FILTER_ATTRS = frozenset({
     "class", "column", "context", "filter-group", "included-values",
+    "kind",                 # read below: only "hide" is known
     "first-period", "last-period", "period-type", "period-type-v2",
     "include-future", "include-null",
 })
@@ -229,7 +246,9 @@ def member(raw: str | None) -> dict:
     if raw == "%null%":
         return {"raw": raw, "type": "null", "value": None}
     if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
-        return {"raw": raw, "type": "string", "value": raw[1:-1]}
+        # Tableau escapes characters inside the quotes with a backslash, as
+        # in "P\#LE3008" for P#LE3008. The value is the text without them.
+        return {"raw": raw, "type": "string", "value": re.sub(r"\\(.)", r"\1", raw[1:-1])}
     if len(raw) >= 3 and raw[0] == "#" and raw[-1] == "#":
         return {"raw": raw, "type": "date", "value": raw[1:-1]}
     if raw in ("true", "false"):
@@ -332,6 +351,11 @@ class Parser:
             "thumbnails": IGNORE, "mapsources": IGNORE, "style": IGNORE,
             "style-theme": IGNORE,      # the workbook's colour theme
             "external": IGNORE,         # embedded custom shape images
+            # Blends are found worksheet by worksheet (TEK-F013), extensions
+            # zone by zone (TEK-N002); device layouts and the execution graph
+            # change no query.
+            "datasource-relationships": IGNORE, "referenced-extensions": IGNORE,
+            "data-orientation": IGNORE,
             "datasources": datasources, "worksheets": worksheets,
             "dashboards": dashboards, "windows": windows, "actions": actions,
             "shared-views": shared_views,
@@ -399,6 +423,8 @@ class Parser:
             "semantic-values": IGNORE, "folders-common": IGNORE, "folder": IGNORE,
             "drill-paths": IGNORE, "default-sorts": IGNORE,
             "field-sort-info": IGNORE,  # the order of fields in the data pane
+            "mapped-images": IGNORE,    # pictures used as mark shapes
+            "analytic-model": IGNORE,   # a cluster's model: its field blocks where used
             "document-format-change-manifest": IGNORE,  # in data source files
             "datasource-dependencies": IGNORE, "column-instance": IGNORE,
         }, scope, p)
@@ -465,6 +491,8 @@ class Parser:
 
     def _relation(self, el, scope, p: str) -> dict:
         a = self.take(el, RELATION_ATTRS, scope, p)
+        if a.get("all") == "true":
+            self.flag("TEK-F016", scope, p, "all the files in a folder")
         typ = a.get("type", "")
         r = {"type": typ, "name": a.get("name")}
         if typ == "table":
@@ -591,7 +619,25 @@ class Parser:
 
         def calculation(c):
             cls = attrs(c).get("class", "")
-            if cls in ("bin", "categorical-bin"):
+            if cls == "bin":
+                # A numeric bin is an ordinary formula: each value goes to the
+                # lower edge of its bin, counted from the peg. The size is a
+                # number or a parameter.
+                ba = self.take(c, {"class", "formula", "size", "size-parameter", "peg", "decimals"},
+                               scope, pp + "/calculation")
+                size = ba.get("size-parameter") or ba.get("size")
+                peg = ba.get("peg") or "0"
+                field = ba.get("formula") or ""
+                number = re.compile(r"-?\d+(\.\d+)?")
+                if not field or not size or not (number.fullmatch(size) or size.startswith("[Parameters].")) \
+                        or not number.fullmatch(peg):
+                    self.flag("TEK-F025", scope, pp + "/calculation", "bin")
+                    return
+                col["formula"] = f"FLOOR(({field} - ({peg})) / ({size})) * ({size}) + ({peg})"
+                col["bin"] = True
+                self._scan_formula(col, scope, pp)
+                return
+            if cls == "categorical-bin":
                 self.flag("TEK-F025", scope, pp + "/calculation", cls)
                 return
             if cls != "tableau":
@@ -614,7 +660,10 @@ class Parser:
             self.each(al, {"alias": one}, scope, pp + "/aliases")
             col["aliases"].sort(key=lambda x: (x["key"] or "", x["value"] or ""))
 
-        spec = {"calculation": calculation, "aliases": aliases, "desc": IGNORE}
+        if a.get("is-adhoc-cluster") == "true":
+            self.flag("TEK-F025", scope, pp, "a cluster")
+        spec = {"calculation": calculation, "aliases": aliases, "desc": IGNORE,
+                "semantic-values": IGNORE}      # place names for maps
         if "param-domain-type" in attrs(el):
             # A worksheet's copy of a parameter repeats the parameter's range or
             # list of values. The parameter itself is read from the workbook.
@@ -687,23 +736,32 @@ class Parser:
                 else:
                     self.flag("TEK-F002", scope, p, f"preset@type={kind}")
 
-            self.each(el, {"groupfilter": roots.append, "preset": preset}, scope, p)
+            self.each(el, {"groupfilter": roots.append, "preset": preset, "target": IGNORE}, scope, p)
             if len(roots) == 1:
                 f.update(self._groupfilter(roots[0], scope, p + "/groupfilter"))
             else:
                 self.flag("TEK-F021", scope, p, f"{len(roots)} rules in one filter")
         elif cls == "quantitative":
             f.update(kind="range", included_values=a.get("included-values"), min=None, max=None)
-            self.each(el, {"min": lambda m: f.update(min=(m.text or "").strip()),
+            self.each(el, {"target": IGNORE,
+                           "min": lambda m: f.update(min=(m.text or "").strip()),
                            "max": lambda m: f.update(max=(m.text or "").strip())}, scope, p)
         elif cls == "relative-date":
             f.update(kind="relative_date",
                      period_type=a.get("period-type-v2") or a.get("period-type"),
                      first_period=a.get("first-period"), last_period=a.get("last-period"),
                      include_future=a.get("include-future"), include_null=a.get("include-null"))
-            self.each(el, {}, scope, p)
+            self.each(el, {"target": IGNORE}, scope, p)
         else:
             self.flag("TEK-F021", scope, p, f"filter class {cls}")
+        kind = a.get("kind")
+        if kind == "hide":
+            # Hide removes marks without changing other numbers: here, the
+            # same rows as excluding the values.
+            if f["kind"] != "exclude":
+                self.flag("TEK-F021", scope, p, "hide on a filter that is not an exclusion")
+        elif kind is not None:
+            self.flag("TEK-F002", scope, p, f"filter@kind={kind}")
         return f
 
     def _groupfilter(self, el, scope, p: str) -> dict:
@@ -764,6 +822,10 @@ class Parser:
 
             def instance(ci):
                 ca = self.take(ci, INSTANCE_ATTRS, scope, dp + "/column-instance")
+                if ca.get("forecast-column-type") or ca.get("forecast-column-base"):
+                    self.flag("TEK-F032", scope, dp + "/column-instance")
+                if ca.get("is-adhoc-cluster") == "true":
+                    self.flag("TEK-F025", scope, dp + "/column-instance", "a cluster")
                 inst = {"datasource": ds_name, "name": unbracket(ca.get("name")),
                         "column": unbracket(ca.get("column")),
                         "derivation": ca.get("derivation"), "type": ca.get("type"),
@@ -780,6 +842,7 @@ class Parser:
                 "column": lambda c: view["dependency_columns"].append(
                     (ds_name, self._column(c, ds_name or "", "workbook/datasources/datasource[%s]" % ds_name))),
                 "column-instance": instance,
+                "style": IGNORE,
             }, scope, dp)
 
         def slices(s):
@@ -806,6 +869,10 @@ class Parser:
             "sort": sort, "manual-sort": sort, "computed-sort": sort,
             "shelf-sorts": shelf_sorts,
             "mapsources": IGNORE,
+            # The order of marks and of a filter's list. No number changes.
+            "natural-sort": IGNORE, "alphabetic-sort": IGNORE,
+            "single-value-per-nest-shelf-sorts": IGNORE, "hide-sort-controls": IGNORE,
+            "calcs-on-densified-marks": IGNORE,     # only table calculations read it
         }, scope, p)
         return view
 
@@ -822,7 +889,7 @@ class Parser:
         name = attrs(el).get("name") or ""
         scope = {"kind": "worksheet", "name": name}
         p = f"{path}/worksheet[{name}]"
-        self.take(el, {"name"}, scope, p)
+        self.take(el, {"name", "lock-updates", "lock-quick-filters", "tab-color"}, scope, p)
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
               "cols": shelf(""), "panes": []}
 
@@ -837,6 +904,15 @@ class Parser:
                 "subtotals": lambda _s: self.flag("TEK-N011", scope, tp),
                 "pages": lambda _p: self.flag("TEK-F031", scope, tp),
                 "page-trail-options": IGNORE,
+                # How marks, labels and tooltips look. No number changes.
+                "tooltip-style": IGNORE, "mark-labels": IGNORE, "annotations": IGNORE,
+                "table-calculations": IGNORE,   # only table calculations read it
+                # "Percentage of" in the Analysis menu: a table calculation.
+                "percentages": lambda pc: (attrs(pc).get("enabled") == "true"
+                                           and self.flag("TEK-F020", scope, tp, "percentage of")),
+                # Which fields of related tables a chart joins on: relationships.
+                "join-lod-include-overrides": lambda _j: self.flag("TEK-F012", scope, tp),
+                "join-lod-exclude-overrides": lambda _j: self.flag("TEK-F012", scope, tp),
                 # Shows empty bins or dates on an axis. No number changes.
                 "show-full-range": IGNORE,
                 "forecast-specification": lambda f: forecast(f, tp),
@@ -886,6 +962,8 @@ class Parser:
             # Mark size and which field labels a mark: how it looks, not a number.
             "mark-sizing": IGNORE, "label-data": IGNORE,
             "reference-line": lambda _r: self.flag("TEK-N004", scope, p),
+            "trendline": lambda _t: self.flag("TEK-N012", scope, p),
+            "dropline": IGNORE,         # lines from a mark to the axis on hover
         }, scope, p)
         return out
 
