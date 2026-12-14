@@ -20,6 +20,7 @@ from .params import MAX_CHOICES, safe_choice
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from .parse import member
+from .query import MAX_PLACES
 from .sqlcheck import Refused, check, fill_blanks
 
 CHECKS_SCHEMA_VERSION = 1
@@ -152,6 +153,17 @@ def _error_of(answer) -> str | None:
     return str(err)
 
 
+def _count(value) -> int | None:
+    """A count from an answer ("123" or 123; none is 0), or None."""
+    if value in (None, ""):
+        return 0
+    try:
+        n = int(str(value))
+    except ValueError:
+        return None
+    return n if n >= 0 else None
+
+
 def _one_column(answer) -> tuple[list | None, str | None]:
     """The non-empty values of a one-column answer, read in full, or (None,
     why not). Shared by a card's values and a map's place names."""
@@ -206,8 +218,8 @@ def judge_maps(plan_doc: dict, values: dict) -> dict:
         if names is None:
             out[m["worksheet"]] = {"reason": _reason("TEK-T208", f"the names were not read: {why}")}
             continue
-        if len(names) > 5000:
-            out[m["worksheet"]] = {"reason": _reason("TEK-T208", "more than 5,000 places")}
+        if len(names) > MAX_PLACES:
+            out[m["worksheet"]] = {"reason": _reason("TEK-T208", f"more than {MAX_PLACES:,} places")}
             continue
         if m["level"] == "country_usa":
             found, missing = geo.match("country", names)
@@ -258,8 +270,8 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             entry["status"] = "refused" if w["status"] == "refused" else "skipped"
             out.append(entry)
             continue
-        r = results.get(w["name"]) or {}
-        dry, trial = r.get("dry_run"), r.get("trial_run")
+        r = results.get(w["name"])
+        dry, trial = (r.get("dry_run"), r.get("trial_run")) if isinstance(r, dict) else (None, None)
         err = _error_of(dry)
         if err:
             entry.update(status="failed", reason=_reason("TEK-T203", err))
@@ -271,7 +283,11 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             entry.update(status="failed", reason=_reason("TEK-T206", f"{names} != {w['columns']}"))
             out.append(entry)
             continue
-        entry["bytes"] = int(dry.get("totalBytesProcessed") or 0)
+        entry["bytes"] = _count(dry.get("totalBytesProcessed"))
+        if entry["bytes"] is None:
+            entry.update(status="failed", reason=_reason("TEK-T203", "a byte count that is not a number"))
+            out.append(entry)
+            continue
         if entry["bytes"] > lim["max_bytes"]:
             entry.update(status="failed", reason=_reason("TEK-T204", f"{entry['bytes']} bytes"))
             out.append(entry)
@@ -285,7 +301,11 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             entry.update(status="failed", reason=_reason("TEK-T205", "did not finish in the time allowed"))
             out.append(entry)
             continue
-        entry["rows"] = int(trial.get("totalRows") or 0)
+        entry["rows"] = _count(trial.get("totalRows"))
+        if entry["rows"] is None:
+            entry.update(status="failed", reason=_reason("TEK-T205", "a row count that is not a number"))
+            out.append(entry)
+            continue
         if entry["rows"] > lim["max_rows"]:
             entry.update(status="failed", reason=_reason("TEK-T205", f"{entry['rows']} rows"))
             out.append(entry)

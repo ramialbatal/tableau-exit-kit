@@ -407,3 +407,16 @@ def test_bound_number_rule(value, ok):
     import re
     from exitkit import params
     assert bool(re.fullmatch(params.BOUND_NUMBER.strip("^$"), value)) is ok
+
+
+def test_judge_fails_odd_counts_and_answers_instead_of_crashing():
+    plan_doc = {"source": {}, "project": "p", "limits": {"max_bytes": 10, "max_rows": 10},
+                "worksheets": [{"name": n, "status": "to_check", "reason": None, "tables": [],
+                                "run_sql": "SELECT 1", "columns": ["a"]} for n in "ABC"]}
+    schema = {"schema": {"fields": [{"name": "a"}]}, "jobComplete": True}
+    results = {"A": "an error text, not answers",
+               "B": {"dry_run": schema | {"totalBytesProcessed": "lots"}},
+               "C": {"dry_run": schema | {"totalBytesProcessed": "5"},
+                     "trial_run": schema | {"totalRows": "-1", "rows": []}}}
+    got = {w["name"]: (w["status"], w["reason"]["code"]) for w in checks.judge(plan_doc, results)["worksheets"]}
+    assert got == {"A": ("failed", "TEK-T203"), "B": ("failed", "TEK-T203"), "C": ("failed", "TEK-T205")}

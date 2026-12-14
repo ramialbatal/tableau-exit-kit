@@ -1,18 +1,23 @@
 """Stage 4: build one BigQuery query for each worksheet (DESIGN.md section 7).
 
 A worksheet stores what is on its shelves, not a query. This module writes
-the query Tableau would run, keeping Tableau's order of operations:
+the query Tableau would run, keeping Tableau's order of operations (section
+7.1), with named steps:
 
     base      the source, after data source, extract and context filters
     __fxN     one grouped step per FIXED expression, over base
-    result    base joined to each __fxN, after dimension filters, grouped
-              by the worksheet's dimensions, after measure filters
+    __setN    a Top N or condition set's members; __topN, a Top N filter's
+    __lodN    one step per INCLUDE or EXCLUDE expression, after dimension
+              filters, at the view's dimensions plus or minus its own
+    __totalN  a total of level of detail values, at its grain
+    result    base joined to the steps, after dimension filters, grouped by
+              the worksheet's dimensions, after measure filters
 
-A FIXED value is always its own grouped step, joined back on its
-dimensions, so ordinary dimension filters never change it (section 7.1).
+A FIXED value is its own grouped step, joined back on its dimensions, so
+ordinary dimension filters never change it.
 
-Filters are written as constants here. Which of them have a control on a
-dashboard is recorded, so stage 6 can turn those into dashboard filters.
+A filter with a card on a dashboard becomes a blank, {{name}}, that the page
+fills; every other filter is written as a constant.
 
 Nothing is guessed. A worksheet this version cannot write is reported with a
 catalogue code, and no SQL is produced for it.
@@ -28,7 +33,7 @@ from . import rules
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
-from .parse import GENERATED_GEO_FIELDS, member
+from .parse import GENERATED_GEO_FIELDS, bracket_parts, member
 
 QUERIES_SCHEMA_VERSION = 1
 
@@ -58,6 +63,13 @@ _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
 MAX_PLACES = 5000
 # Tableau's filter cards that pick one value. Every other card picks several.
 ONE_VALUE_MODES = ("dropdown", "radiolist", "slider")
+
+
+def _total_type(derivation: str, kind: str) -> str:
+    """The type of a total: AVG and the spreads are real, counts whole."""
+    if derivation in ("Avg", "Stdev", "StdevP", "Var", "VarP"):
+        return "real"
+    return "integer" if derivation in ("Count", "CountD") else kind
 
 
 def _uses_a_step(sql: str) -> bool:
@@ -155,7 +167,7 @@ def _join_condition(expr: dict, names: set) -> str:
     op = expr.get("op") or ""
     args = expr.get("args") or []
     if not args:
-        parts = [p for p in re.findall(r"\[((?:[^\]]|\]\])*)\]", op)]
+        parts = bracket_parts(op)
         if len(parts) != 2 or parts[0] not in names:
             raise NotCompiled("TEK-T104", "a join on something other than two columns")
         return f"{rules.quote_identifier(parts[0])}.{rules.quote_identifier(parts[1])}"
@@ -350,8 +362,7 @@ class Worksheet:
             kind = e["type"]
             if derivation not in ("Min", "Max", "Count", "CountD", "Attribute") and kind not in rules.NUMERIC:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
-            out = "real" if derivation in ("Avg", "Stdev", "StdevP", "Var", "VarP") \
-                else "integer" if derivation in ("Count", "CountD") else kind
+            out = _total_type(derivation, kind)
             if derivation == "Attribute":
                 # ATTR, Tableau's default for EXCLUDE: the value when the
                 # mark has one, else nothing.
@@ -386,10 +397,8 @@ class Worksheet:
         if derivation in TOTALS:
             if derivation not in ("Min", "Max", "Count") and kind not in rules.NUMERIC:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
-            fn = TOTALS[derivation]
-            out = "real" if derivation in ("Avg", "Stdev", "StdevP", "Var", "VarP") \
-                else "integer" if derivation == "Count" else kind
-            return {"sql": f"{fn}({sql})", "role": "measure", "type": out,
+            return {"sql": f"{TOTALS[derivation]}({sql})", "role": "measure",
+                    "type": _total_type(derivation, kind),
                     "label": f"{derivation} of {label}"}
         if derivation == "CountD":
             return {"sql": f"COUNT(DISTINCT {sql})", "role": "measure", "type": "integer",
@@ -1112,9 +1121,7 @@ def build_queries(inv: dict, cat: dict) -> dict:
             built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
                               controls[SHARED]).build()
             entry.update(status="compiled", file=_file_name(ws["name"], taken), **built)
-        except rules.Untranslatable as e:
-            entry["reason"] = _reason(e.code, e.detail)
-        except NotCompiled as e:
+        except (rules.Untranslatable, NotCompiled) as e:
             entry["reason"] = _reason(e.code, e.detail)
         out.append(entry)
 

@@ -37,7 +37,7 @@ def test_numbers_as_tableau_shows_them(cell, value, half):
     assert parity.number(cell) == (value, half)
 
 
-@pytest.mark.parametrize("cell", ["Null", "", "East", "2024-01-01", None])
+@pytest.mark.parametrize("cell", ["Null", "", "East", "2024-01-01", None, "NaN", "Infinity", "-inf"])
 def test_not_numbers(cell):
     assert parity.number(cell) is None
 

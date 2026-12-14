@@ -111,9 +111,12 @@ def number(text) -> tuple[Decimal, Decimal | None] | None:
     if s.lower() in NULL_TEXTS:
         return None
     try:
-        return Decimal(s), None                 # a plain number: exact
+        plain = Decimal(s)
     except InvalidOperation:
-        pass
+        plain = None
+    if plain is not None:
+        # A plain number is exact. NaN and Infinity are not numbers to compare.
+        return (plain, None) if plain.is_finite() else None
     m = _NUMBER.match(s)
     if not m:
         return None
