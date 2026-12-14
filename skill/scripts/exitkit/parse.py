@@ -42,7 +42,8 @@ SUPPORTED_DERIVATIONS = frozenset({
     "Year-Trunc", "Quarter-Trunc", "Month-Trunc", "Week-Trunc", "Day-Trunc",
     "Attribute",            # ATTR: the value where all rows share it
     "MY", "MDY",            # discrete month and year, discrete exact date
-    "Weekday", "Hour",
+    "Weekday", "Hour", "Week",
+    "Stdev", "StdevP", "Var", "VarP",
     "InOut",                # a set's membership: in or out
 })
 MEASURE_NAMES_FIELDS = frozenset({":Measure Names", "Multiple Values"})
@@ -968,6 +969,11 @@ class Parser:
             self.each(el, {"groupfilter": roots.append, "preset": preset, "target": IGNORE}, scope, p)
             if len(roots) == 1:
                 f.update(self._groupfilter(roots[0], scope, p + "/groupfilter"))
+            elif not roots and f["field"]:
+                # A filter with no rule: a set on the Filters shelf, keeping
+                # its members ("Show members in set"). Stage 4 refuses it on
+                # anything but a set.
+                f["kind"] = "in_set"
             else:
                 self.flag("TEK-F021", scope, p, f"{len(roots)} rules in one filter")
         elif cls == "quantitative":
@@ -1109,10 +1115,16 @@ class Parser:
             tuples = self._tuples(el, scope, p)
             if tuples is not None:
                 return {"kind": "tuples", "mode": "include", **tuples}
-        if fn == "filter" and a.get("expression") and len(children) == 1 \
-                and self._groupfilter(children[0], scope, p).get("kind") == "all":
-            # Keep the values for which a formula holds (the Condition tab).
-            return {"kind": "condition", "expression": a["expression"]}
+        if fn == "filter" and a.get("expression") and len(children) == 1:
+            # Keep the values for which a formula holds (the Condition tab),
+            # among those chosen on the General tab, if any were.
+            inner = self._groupfilter(children[0], scope, p)
+            if inner.get("kind") == "all":
+                return {"kind": "condition", "expression": a["expression"]}
+            if inner.get("kind") in ("include", "exclude"):
+                return {"kind": "condition", "expression": a["expression"],
+                        "within": {"kind": inner["kind"], "members": inner["members"],
+                                   "ranges": inner.get("ranges", [])}}
         if fn == "union" and children:
             members, ranges = [], []
             for c in children:

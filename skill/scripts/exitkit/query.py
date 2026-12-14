@@ -40,9 +40,11 @@ PREFIX_DERIVATIONS = {
     "tyr": "Year-Trunc", "tqr": "Quarter-Trunc", "tmn": "Month-Trunc",
     "twk": "Week-Trunc", "tdy": "Day-Trunc",
     "attr": "Attribute", "my": "MY", "mdy": "MDY", "wd": "Weekday", "hr": "Hour",
-    "io": "InOut",
+    "io": "InOut", "wk": "Week",
 }
-TOTALS = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX", "Count": "COUNT"}
+TOTALS = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX", "Count": "COUNT",
+          # Tableau's STDEV and VAR are of a sample; STDEVP and VARP of a population.
+          "Stdev": "STDDEV_SAMP", "StdevP": "STDDEV_POP", "Var": "VAR_SAMP", "VarP": "VAR_POP"}
 DATE_PART_DERIVATIONS = {"Year": "YEAR", "Quarter": "QUARTER", "Month": "MONTH", "Day": "DAY"}
 TRUNC_DERIVATIONS = {"Year-Trunc": "YEAR", "Quarter-Trunc": "QUARTER", "Month-Trunc": "MONTH",
                      "Week-Trunc": "WEEK", "Day-Trunc": "DAY"}
@@ -262,10 +264,11 @@ class Worksheet:
                 raise NotCompiled("TEK-T102", "In/Out of a field that is not a set")
             return {"sql": sql, "role": "dimension", "type": "boolean", "label": label}
         if derivation in TOTALS:
-            if derivation in ("Sum", "Avg") and kind not in rules.NUMERIC:
+            if derivation not in ("Min", "Max", "Count") and kind not in rules.NUMERIC:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
             fn = TOTALS[derivation]
-            out = "real" if derivation == "Avg" else "integer" if derivation == "Count" else kind
+            out = "real" if derivation in ("Avg", "Stdev", "StdevP", "Var", "VarP") \
+                else "integer" if derivation == "Count" else kind
             return {"sql": f"{fn}({sql})", "role": "measure", "type": out,
                     "label": f"{derivation} of {label}"}
         if derivation == "CountD":
@@ -296,6 +299,14 @@ class Worksheet:
             # the grouping is the same and only the numbers differ.
             return {"sql": f"EXTRACT(DAYOFWEEK FROM {sql})", "role": "dimension", "type": "integer",
                     "label": f"Weekday of {label}"}
+        if derivation == "Week":
+            if kind not in rules.TEMPORAL:
+                raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
+            start = self.ds["date_options"].get("start_of_week")
+            if not start:
+                raise NotCompiled("TEK-T102", "a week number, with no week start set in the data source")
+            return {"sql": rules.week_number(sql, kind, start), "role": "dimension", "type": "integer",
+                    "label": f"Week of {label}"}
         if derivation in DATE_PART_DERIVATIONS:
             if kind not in rules.TEMPORAL:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
@@ -700,6 +711,23 @@ class Worksheet:
                                 "control": (ref.get("datasource"), ref.get("name")) in self.controls})
                 if cond is not None:
                     rows.append(cond)
+                if f.get("within"):
+                    # The values chosen on the General tab, kept as well.
+                    w = f["within"]
+                    extra, _ = self.filter_sql({"kind": w["kind"], "members": w["members"],
+                                                "ranges": w["ranges"], "field": f["field"]})
+                    if extra is not None:
+                        rows.append(extra)
+                continue
+            if f["kind"] == "in_set":
+                # A set on the Filters shelf: its members.
+                r = self.resolve(f["field"])
+                if r["type"] != "boolean" or r["role"] != "dimension":
+                    raise NotCompiled("TEK-T103", "a filter with no rule on a field that is not a set")
+                step = "base" if origin in ("data source", "extract") or f.get("context") else "where"
+                (base if step == "base" else rows).append(f"COALESCE({r['sql']}, FALSE)")
+                filters.append({"field": (f.get("field") or {}).get("name"), "kind": "in_set", "origin": origin,
+                                "step": step, "applied": True, "control": False})
                 continue
             if f["kind"] == "tuples":
                 cond = self._tuples(f)

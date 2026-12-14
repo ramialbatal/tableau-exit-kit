@@ -98,6 +98,17 @@ def quote_string(value: str) -> str:
     return f"'{out}'"
 
 
+def week_number(sql: str, kind: str, start: str) -> str:
+    """Tableau's week number: week 1 is the week holding 1 January, each
+    week starting on the data source's first day. BigQuery's WEEK(day)
+    numbers the days before the first such day as week 0, so 1 is added in
+    a year that does not begin on that day."""
+    d = sql if kind == "date" else f"DATE({sql})"
+    unit = f"WEEK({start.upper()})"
+    return (f"(EXTRACT({unit} FROM {d}) + "
+            f"IF(EXTRACT({unit} FROM DATE_TRUNC({d}, YEAR)) = 1, 0, 1))")
+
+
 def b(x: Sql) -> str:
     """The expression, in brackets if it needs them."""
     return x.text if x.atom else f"({x.text})"
@@ -551,10 +562,17 @@ class Translator:
         return Sql(f"EXTRACT({part.upper()} FROM {d.text})", "integer", d.agg, True, d.const)
 
     def _fn_datepart(self, node, ctx):
-        if len(node.args) != 2:
+        if not 2 <= len(node.args) <= 3:
             raise Untranslatable("TEK-T002", f"DATEPART with {len(node.args)} arguments")
-        # The week number is left out: Tableau and BigQuery number weeks differently.
-        part = self._part(node, ("year", "quarter", "month", "day") + TIME_PARTS)
+        part = self._part(node, ("year", "quarter", "month", "week", "day") + TIME_PARTS)
+        if part == "week":
+            # Tableau numbers weeks from the one holding 1 January (week_number).
+            d = self.expr(node.args[1], ctx)
+            self._need(d, TEMPORAL, "DATEPART")
+            start = self._week(node, 2)[5:-1].lower()           # WEEK(SUNDAY) -> sunday
+            return Sql(week_number(d.text, d.kind, start), "integer", d.agg, True, d.const)
+        if len(node.args) == 3:
+            raise Untranslatable("TEK-T002", "DATEPART with a week start, for a part that is not a week")
         return self._extract(node, ctx, part, node.args[1])
 
     def _simple_part(self, node, ctx, part: str) -> Sql:

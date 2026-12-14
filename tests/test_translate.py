@@ -382,3 +382,12 @@ def test_a_number_with_a_trailing_dot():
     """Tableau writes "50." in a set's condition: it is 50.0."""
     sql, _ = tr("[n] >= 50.")
     assert sql.text == "`n` >= 50.0" and sql.kind == "boolean"
+
+
+def test_a_week_number_needs_a_week_start_and_counts_from_1_january():
+    with pytest.raises(rules.Untranslatable):
+        tr("DATEPART('week', [d])")
+    sql, _ = tr("DATEPART('week', [d], 'monday')")
+    assert sql.kind == "integer"
+    assert sql.text == ("(EXTRACT(WEEK(MONDAY) FROM `d`) + "
+                        "IF(EXTRACT(WEEK(MONDAY) FROM DATE_TRUNC(`d`, YEAR)) = 1, 0, 1))")

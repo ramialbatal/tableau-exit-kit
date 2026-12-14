@@ -742,6 +742,27 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.13 (small leftovers)
+
+- Week numbers (the "Week" date part, and DATEPART('week')): Tableau's week 1
+  holds 1 January; BigQuery's WEEK(day) numbers the days before the first
+  such day as week 0. So `EXTRACT(WEEK(d) FROM x) + IF(EXTRACT(WEEK(d) FROM
+  DATE_TRUNC(x, YEAR)) = 1, 0, 1)`. Checked on BigQuery against Tableau's
+  definition worked out independently, for 96 dates over 8 years and weeks
+  starting Sunday and Monday: no difference. Still needs the data source's
+  week start.
+- STDEV, STDEVP, VAR and VARP as totals: STDDEV_SAMP, STDDEV_POP, VAR_SAMP,
+  VAR_POP. Median and percentile stay blocked: BigQuery has no exact median
+  for grouped totals.
+- A condition filter among chosen values keeps the values that are both.
+- A set on the Filters shelf (a filter with no rule) keeps the set's members;
+  on any other field, not compiled.
+- Not done: data blending. The blends in the samples mostly join shapes from
+  spatial files, which are not drawn either, and the rest join sources that
+  would be one BigQuery project.
+- The large set goes from 58% to 59% of worksheets (whole workbooks 73 to
+  81), the expert set from 54% to 56%.
+
 ### v0.12 (maps)
 
 - A survey of the 234 map sheets in the large set came first: about 70% map

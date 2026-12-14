@@ -1095,3 +1095,47 @@ def test_a_map_of_shapes_from_a_spatial_file_stays_blocked(tmp_path):
     inv, _ = map_book(tmp_path, encodings="<lod column='[ds].[none:region:nk]'/>"
                                           "<geometry column='[ds].[clct:Geometry:nk]'/>")
     assert "a map of shapes from a spatial file" in [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"]
+
+
+# --- statistics, a condition with a list, a set on the Filters shelf ---------------
+
+@pytest.mark.parametrize("derivation,expected", [
+    ("Stdev", {"A": 43.5}),        # A: 10, 100, 7, -3, 0 (statistics.stdev: 43.47)
+    ("Var", {"A": 1889.7}),        # statistics.variance: 1889.7
+])
+def test_standard_deviation_and_variance(tmp_path, derivation, expected):
+    prefix = {"Stdev": "stdev", "Var": "var"}[derivation]
+    inst = INSTANCES + (f"<column-instance column='[sales]' derivation='{derivation}' "
+                        f"name='[{prefix}:sales:qk]' pivot='key' type='quantitative'/>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols=f"[ds].[{prefix}:sales:qk]", instances=inst)
+    assert w["status"] == "compiled", w["reason"]
+    got = {c: round(v, 1) for c, v in run(w["sql"]) if c == "A"}
+    assert got == expected
+
+
+def test_a_condition_among_chosen_values(tmp_path):
+    """Regions with sales over 10, among East and O'Neil: East (27) only."""
+    flt = ("<filter class='categorical' column='[ds].[none:region:nk]'>"
+           "<groupfilter expression='SUM([sales]) &gt; 10' function='filter' user:ui-marker='filter-by'>"
+           "<groupfilter function='union'>"
+           "<groupfilter function='member' level='[none:region:nk]' member='&quot;East&quot;'/>"
+           "<groupfilter function='member' level='[none:region:nk]' member='&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;'/>"
+           "</groupfilter></groupfilter></filter>")
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", filters=flt)
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F021"]
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [("East", 27.0)]
+
+
+def test_a_set_on_the_filters_shelf_keeps_its_members(tmp_path):
+    flt = "<filter class='categorical' column='[ds].[Coast]'/>"
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", filters=flt,
+                        ds_extra=set_xml(["&quot;East&quot;", "&quot;West&quot;"]), instances=SET_INST)
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == [("East", 27.0), ("West", 105.0)]
+
+
+def test_a_filter_with_no_rule_on_another_field_is_not_compiled(tmp_path):
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters="<filter class='categorical' column='[ds].[none:category:nk]'/>")
+    assert w["status"] == "not_compiled" and "not a set" in w["reason"]["detail"]
