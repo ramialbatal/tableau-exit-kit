@@ -112,7 +112,7 @@ def test_dashboard_zones_and_sheets(demo_sales):
     ("Blend", ["TEK-F010", "TEK-F011", "TEK-F013"]),
     ("Related", ["TEK-F012"]),
     ("My Rows", ["TEK-F026"]),
-    ("Top Countries", ["TEK-F020", "TEK-F021"]),
+    ("Top Countries", ["TEK-F020"]),         # its Top 5 filter migrates; its table calculation does not
     ("Mystery", ["TEK-F001"]),
     ("By Country", []),
 ])

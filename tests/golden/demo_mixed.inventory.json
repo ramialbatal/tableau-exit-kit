@@ -249,6 +249,30 @@
           "aggregation": null,
           "aliases": [],
           "auto_column": null,
+          "caption": "Top N order",
+          "datatype": "real",
+          "default_format": null,
+          "formula": "SUM([amount])",
+          "functions": [
+            "SUM"
+          ],
+          "hidden": true,
+          "lod": [],
+          "name": "__top_5865e15d170c",
+          "references": [
+            {
+              "name": "amount",
+              "qualifier": null
+            }
+          ],
+          "role": "measure",
+          "semantic_role": null,
+          "type": "quantitative"
+        },
+        {
+          "aggregation": null,
+          "aliases": [],
+          "auto_column": null,
           "caption": "Amount",
           "datatype": "real",
           "default_format": null,
@@ -653,16 +677,6 @@
         "name": "Top Countries"
       },
       "severity": "block"
-    },
-    {
-      "code": "TEK-F021",
-      "detail": "filter rule end",
-      "path": "workbook/worksheets/worksheet[Top Countries]/table/view/filter/groupfilter",
-      "scope": {
-        "kind": "worksheet",
-        "name": "Top Countries"
-      },
-      "severity": "block"
     }
   ],
   "parameters": [],
@@ -680,7 +694,7 @@
       "total": 4
     },
     "flags": {
-      "block": 9,
+      "block": 8,
       "note": 8
     },
     "worksheets": {
@@ -1230,8 +1244,7 @@
     {
       "aggregated": true,
       "blocking": [
-        "TEK-F020",
-        "TEK-F021"
+        "TEK-F020"
       ],
       "cols": {
         "fields": [
@@ -1249,6 +1262,10 @@
       ],
       "fields_used": [
         {
+          "column": "__top_5865e15d170c",
+          "datasource": "federated.sql0001"
+        },
+        {
           "column": "amount",
           "datasource": "federated.sql0001"
         },
@@ -1259,16 +1276,24 @@
       ],
       "filters": [
         {
+          "by": {
+            "datasource": "federated.sql0001",
+            "name": "__top_5865e15d170c"
+          },
           "class": "categorical",
           "column": "[federated.sql0001].[none:country:nk]",
           "context": false,
+          "count": 5,
+          "count_parameter": null,
+          "direction": "DESC",
+          "end": "top",
+          "expression": "SUM([amount])",
           "field": {
             "datasource": "federated.sql0001",
             "name": "none:country:nk"
           },
-          "function": "end",
           "group": null,
-          "kind": "unsupported",
+          "kind": "top",
           "ui": {}
         }
       ],

@@ -65,8 +65,8 @@ JOINED = """<relation join='{kind}' type='join'>
 
 def compile_book(tmp_path, *, rows, cols, filters="", relation=ONE_TABLE, columns=COLUMNS,
                  instances=INSTANCES, tables=None, ds_extra="", view_extra="",
-                 pane="<mark class='Automatic'/>"):
-    xml = f"""<workbook {NS} version='18.1'><datasources>
+                 pane="<mark class='Automatic'/>", parameters=""):
+    xml = f"""<workbook {NS} version='18.1'><datasources>{parameters}
 <datasource name='ds' inline='true'>
   <connection class='federated'><named-connections><named-connection name='bq'>
     <connection class='bigquery' CATALOG='p' schema='s' connection-dialect='google-sql'/>
@@ -407,3 +407,61 @@ def test_two_measures_on_two_panes(tmp_path):
                           cols="[ds].[none:category:nk]", instances=MV_INSTANCES)
     assert inv["worksheets"][0]["parse_status"] == "ok"
     assert run(w["sql"]) == [(114.0, 5, "A"), (75.0, 3, "B")]
+
+
+# --- Top N filters ------------------------------------------------------------------
+
+def top(field, n, end="top", direction="DESC", by="SUM([sales])"):
+    count = n if isinstance(n, int) else f"[Parameters].[{n}]"
+    return (f"<filter class='categorical' column='[ds].[{field}]'>"
+            f"<groupfilter count='{count}' end='{end}' function='end' units='records' "
+            f"user:ui-marker='end' user:ui-top-by-field='true'>"
+            f"<groupfilter direction='{direction}' expression='{by}' function='order' user:ui-marker='order'>"
+            f"<groupfilter function='level-members' level='[{field}]'/></groupfilter></groupfilter></filter>")
+
+
+def by_region(rows):
+    return sorted(rows, key=lambda r: (r[0] is None, r[0] or ""))
+
+
+def test_top_n(tmp_path):
+    """SUM(sales) by region: West 105, NULL 57, East 27, O'Neil 0. Top 2: West and NULL."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=top("none:region:nk", 2))
+    assert w["status"] == "compiled", w["reason"]
+    assert by_region(run(w["sql"])) == [("West", 105.0), (None, 57.0)]
+
+
+def test_bottom_n(tmp_path):
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=top("none:region:nk", 1, end="bottom"))
+    assert run(w["sql"]) == [("O'Neil, \"x\"", 0.0)]
+
+
+def test_top_n_is_worked_out_before_a_dimension_filter(tmp_path):
+    """Top 2 is West and NULL whatever the other filters keep; excluding West
+    afterwards leaves NULL alone (Tableau's order of operations)."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=top("none:region:nk", 2)
+                        + categorical("none:region:nk", [f"{Q}West{Q}"], exclude=True))
+    assert run(w["sql"]) == [(None, 57.0)]
+
+
+def test_top_n_follows_a_context_filter(tmp_path):
+    """With West excluded in context, Top 2 is chosen among the rest: NULL and East."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=top("none:region:nk", 2)
+                        + categorical("none:region:nk", [f"{Q}West{Q}"], exclude=True, context=True))
+    assert by_region(run(w["sql"])) == [("East", 27.0), (None, 57.0)]
+
+
+def test_top_n_by_a_parameter(tmp_path):
+    params = ("<datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>"
+              "<column caption='Top N' datatype='integer' name='[Parameter 1]' param-domain-type='range' "
+              "role='measure' type='quantitative' value='2'><calculation class='tableau' formula='2'/>"
+              "<range granularity='1' max='10' min='1'/></column></datasource>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        filters=top("none:region:nk", "Parameter 1"), parameters=params)
+    assert w["status"] == "compiled", w["reason"]
+    assert "{{parameter_1}}" in w["sql"] and w["parameters"] == ["parameter_1"]
+    assert run(w["sql"].replace("{{parameter_1}}", "1")) == [("West", 105.0)]

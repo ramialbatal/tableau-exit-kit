@@ -15,6 +15,7 @@ servers and tokens are never copied, not even into a flag's detail.
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, formula
@@ -90,6 +91,7 @@ FILTER_ATTRS = frozenset({
 GROUPFILTER_ATTRS = frozenset({
     "function", "level", "member", "from", "to", "count", "end", "units",
     "expression", "user:op",
+    "direction",            # the order of a Top N filter's ranking
 })
 EXTRACT_ATTRS = frozenset({"enabled", "count", "units", "object-id", "id", "user-specific"})
 
@@ -764,6 +766,34 @@ class Parser:
             self.flag("TEK-F002", scope, p, f"filter@kind={kind}")
         return f
 
+    def _top(self, end, order, scope, p: str) -> dict | None:
+        """Top or bottom N of a field's values, ranked by an expression:
+        the one form of Top N filter this version migrates."""
+        a, o = attrs(end), attrs(order)
+        self.take(order, GROUPFILTER_ATTRS, scope, p,
+                  also={k for k in o if k.startswith("user:ui-")})
+        inner = [c for t, c in kids(order) if t == "groupfilter"]
+        for t, _ in kids(order):
+            if t != "groupfilter":
+                self.flag("TEK-F001", scope, p, t)
+        if len(inner) != 1 or attrs(inner[0]).get("function") != "level-members" \
+                or kids(inner[0]):
+            return None
+        self.take(inner[0], GROUPFILTER_ATTRS, scope, p,
+                  also={k for k in attrs(inner[0]) if k.startswith("user:ui-")})
+        count = a.get("count") or ""
+        count_parameter = None
+        if count.startswith("[Parameters].["):
+            count_parameter = unbracket(bracket_parts(count)[-1])
+        elif not re.fullmatch(r"\d+", count):
+            return None
+        if a.get("units") != "records" or a.get("end") not in ("top", "bottom") \
+                or o.get("direction") not in ("ASC", "DESC") or not o.get("expression"):
+            return None
+        return {"kind": "top", "end": a["end"], "direction": o["direction"],
+                "count": int(count) if count_parameter is None else None,
+                "count_parameter": count_parameter, "expression": o["expression"]}
+
     def _groupfilter(self, el, scope, p: str) -> dict:
         a = attrs(el)
         ui = {k for k in a if k.startswith("user:ui-")}
@@ -801,6 +831,11 @@ class Parser:
             if inner.get("kind") == "include":
                 return {"kind": "exclude", "members": inner["members"]}
             return {"kind": "unsupported", "function": fn}
+        if fn == "end" and len(children) == 1 \
+                and attrs(children[0]).get("function") == "order":
+            top = self._top(el, children[0], scope, p)
+            if top is not None:
+                return top
         self.flag("TEK-F021", scope, p, f"filter rule {fn}")
         return {"kind": "unsupported", "function": fn}
 
@@ -1143,8 +1178,34 @@ def build_inventory(loaded, provided=()) -> dict:
         instances = {(i["datasource"], i["name"]): i
                      for i in view["instances"] + shared_instances}
 
+        # A Top N filter ranks by an expression: it becomes a calculated
+        # field of the data source, so it is translated like any other.
+        for f in view["filters"] + shared_filters:
+            if f.get("kind") != "top" or not f["field"] or "by" in f:
+                continue
+            ds = datasources.get(f["field"]["datasource"])
+            if ds is None:
+                continue
+            name = "__top_" + hashlib.sha256(f["expression"].encode()).hexdigest()[:12]
+            if not any(c["name"] == name for c in ds["columns"]):
+                col = {"name": name, "caption": "Top N order", "datatype": "real", "role": "measure",
+                       "type": "quantitative", "aggregation": None, "default_format": None,
+                       "hidden": True, "semantic_role": None, "auto_column": None,
+                       "formula": f["expression"], "functions": [], "references": [], "lod": [],
+                       "aliases": []}
+                parser._scan_formula(col, {"kind": "column", "datasource": ds["name"], "name": name},
+                                     f"{path}/filter")
+                ds["columns"].append(col)
+            f["by"] = {"datasource": ds["name"], "name": name}
+
         refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
         refs += [e["field"] for pane in ws["panes"] for e in pane["encodings"] if e["field"]]
+        for f in view["filters"] + shared_filters:
+            if f.get("kind") == "top":
+                if f.get("by"):
+                    refs.append(f["by"])
+                if f.get("count_parameter"):
+                    refs.append({"datasource": "Parameters", "name": f["count_parameter"]})
 
         # Measure Values: the measures it shows are the ones the Measure
         # Names filter keeps, in the order of its manual sort if it has one.

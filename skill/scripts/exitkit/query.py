@@ -172,8 +172,10 @@ def source_sql(ds: dict) -> str:
 # --------------------------------------------------------------------------
 
 class Worksheet:
-    def __init__(self, ws: dict, ds: dict, fields: dict, controls: set):
+    def __init__(self, ws: dict, ds: dict, fields: dict, controls: set, blanks: dict | None = None):
         self.ws, self.ds, self.fields, self.controls = ws, ds, fields, controls
+        self.blanks = blanks or {}          # parameter name -> filter blank
+        self.top_steps: list = []
         self.instances = {(i["datasource"], i["name"]): i for i in ws["instances"]}
         self.fixed: dict = {}         # (dims, expression) -> step name
         self.fixed_steps: list = []
@@ -356,6 +358,29 @@ class Worksheet:
             return cond, where
         raise NotCompiled("TEK-T103", f"filter kind {f['kind']}")
 
+    def _top(self, f: dict, origin: str) -> None:
+        """A Top N filter: worked out after context filters and before the
+        other filters (DESIGN.md section 7.1), so it is a step of its own."""
+        if f.get("context") or origin in ("data source", "extract"):
+            raise NotCompiled("TEK-T103", "a Top N filter in context or on the data source")
+        key = self.resolve(f["field"])
+        by = self.resolve(f["by"])
+        if key["role"] != "dimension" or by["role"] != "measure":
+            raise NotCompiled("TEK-T103", "a Top N filter that does not rank a dimension by a total")
+        if "`__fx" in key["sql"] or "`__fx" in by["sql"]:
+            raise NotCompiled("TEK-T103", "a Top N filter on a FIXED field")
+        if f.get("count_parameter"):
+            blank = self.blanks.get(f["count_parameter"])
+            if blank is None:
+                raise NotCompiled("TEK-T103", "a Top N filter whose count parameter is not translated")
+            n = "({{" + blank + "}})"
+            self.parameters.add(blank)
+        else:
+            n = str(int(f["count"]))
+        highest_first = (f["direction"] == "DESC") == (f["end"] == "top")
+        self.top_steps.append({"name": f"__top{len(self.top_steps) + 1}", "key": key["sql"],
+                               "by": by["sql"], "desc": highest_first, "n": n})
+
     # -- the query --------------------------------------------------------------
 
     def build(self) -> dict:
@@ -409,6 +434,13 @@ class Worksheet:
         for origin, f in sources:
             if (f.get("field") or {}).get("name") == ":Measure Names":
                 continue                # which measures to show, read above
+            if f["kind"] == "top":
+                self._top(f, origin)
+                ref = f.get("field") or {}
+                filters.append({"field": ref.get("name"), "kind": "top", "origin": origin,
+                                "step": "top", "applied": True,
+                                "control": (ref.get("datasource"), ref.get("name")) in self.controls})
+                continue
             if origin in ("data source", "extract"):
                 if f.get("field") is None:
                     raise NotCompiled("TEK-T103", f"a {origin} filter with no field")
@@ -446,7 +478,18 @@ class Worksheet:
             ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}"
                         f"{where_clause(base)}{group}\n)")
 
+        for step in self.top_steps:
+            nm, order = step["name"], "DESC" if step["desc"] else "ASC"
+            ctes.append(
+                f"`{nm}` AS (\nSELECT `{nm}_k` FROM (\n"
+                f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {order} NULLS LAST, `{nm}_k`) AS `{nm}_r`\n"
+                f"FROM (\nSELECT {step['key']} AS `{nm}_k`, {step['by']} AS `{nm}_v`\nFROM {src}"
+                f"{where_clause(base)}\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")
+
         joins = ""
+        for step in self.top_steps:
+            nm = step["name"]
+            joins += f"\nINNER JOIN `{nm}`\n  ON {step['key']} IS NOT DISTINCT FROM `{nm}`.`{nm}_k`"
         for step in self.fixed_steps:
             if step["dimensions"]:
                 on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{step['name']}`.`{step['name']}_d{i}`"
@@ -503,6 +546,7 @@ def build_queries(inv: dict, cat: dict) -> dict:
     fields = {(e["datasource"], e["column"]): e for e in cat["fields"]}
     status = {w["name"]: w for w in cat["worksheets"]}
     controls = _controls(inv)
+    blanks = {p["name"]: p["blank"] for p in cat.get("parameters", [])}
 
     out, taken = [], set()
     for ws in sorted(inv["worksheets"], key=lambda w: w["name"]):
@@ -517,7 +561,7 @@ def build_queries(inv: dict, cat: dict) -> dict:
             if len(ws["datasources"]) != 1:
                 raise NotCompiled("TEK-T102", "more than one data source")
             ds = datasources[ws["datasources"][0]]
-            built = Worksheet(ws, ds, fields, controls.get(ws["name"], set())).build()
+            built = Worksheet(ws, ds, fields, controls.get(ws["name"], set()), blanks).build()
             entry.update(status="compiled", file=_file_name(ws["name"], taken), **built)
         except rules.Untranslatable as e:
             entry["reason"] = _reason(e.code, e.detail)
