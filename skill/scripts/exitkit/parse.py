@@ -35,6 +35,7 @@ WORKBOOK = {"kind": "workbook"}
 # Since Tableau 2020.2 each table has a row-count field, written with this
 # extra name in front: [datasource].[__tableau_internal_object_id__].[...].
 OBJECT_ID = "__tableau_internal_object_id__"
+WEEKDAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
 
 SUPPORTED_DERIVATIONS = frozenset({
     "None", "Sum", "Avg", "Min", "Max", "Count", "CountD", "User",
@@ -508,6 +509,12 @@ class Parser:
         def date_options(d):
             da = self.take(d, {"start-of-week", "fiscal-year-start"}, scope, p + "/date-options")
             ds["date_options"] = {k.replace("-", "_"): v for k, v in sorted(da.items())}
+            # The week start goes into SQL as WEEK(SUNDAY): only a day's name.
+            start = (ds["date_options"].get("start_of_week") or "").lower()
+            if start in WEEKDAYS:
+                ds["date_options"]["start_of_week"] = start
+            else:
+                ds["date_options"].pop("start_of_week", None)
 
         def repository(r):
             # Only the published name. The server address is never read.

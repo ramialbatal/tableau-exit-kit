@@ -80,8 +80,18 @@ def tokenize(s: str) -> list[Token]:
             out.append(Token("comment", s[i:j]))
             i = j
         elif c in "'\"":
-            j = s.find(c, i + 1)
-            j = n if j < 0 else j + 1
+            # A quote written twice inside a text value is one quote.
+            j = i + 1
+            while True:
+                j = s.find(c, j)
+                if j < 0:
+                    j = n
+                    break
+                if s.startswith(c * 2, j):
+                    j += 2
+                    continue
+                j += 1
+                break
             out.append(Token("string", s[i:j]))
             i = j
         elif c == "[":

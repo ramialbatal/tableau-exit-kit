@@ -239,7 +239,7 @@ class _Parser:
             q = t.text[0]
             if len(t.text) < 2 or t.text[-1] != q:
                 raise FormulaError("a text value is not closed")
-            value = t.text[1:-1]
+            value = t.text[1:-1].replace(q * 2, q)
             if "\\" in value:
                 raise FormulaError("a text value holds a backslash")
             return Str(value)

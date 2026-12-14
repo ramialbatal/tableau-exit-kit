@@ -209,7 +209,6 @@ FAIL = [
     ("CASE [s] ELSE 1 END", "TEK-T002"),
     ("'unclosed", "TEK-T002"),
     ("'a\\b'", "TEK-T002"),              # what a backslash means in Tableau is not confirmed
-    ("'it''s'", "TEK-T002"),             # nor a doubled quote
     ("1e5", "TEK-T002"),
     ("SUM([n], [n])", "TEK-T002"),
     ("[loop_a]", "TEK-T002"),
@@ -392,3 +391,12 @@ def test_a_week_number_needs_a_week_start_and_counts_from_1_january():
     assert sql.kind == "integer"
     assert sql.text == ("(EXTRACT(WEEK(MONDAY) FROM `d`) + "
                         "IF(EXTRACT(WEEK(MONDAY) FROM DATE_TRUNC(`d`, YEAR)) = 1, 0, 1))")
+
+
+def test_a_quote_written_twice_is_one_quote():
+    # Tableau's help: "The quote character itself can be included in a
+    # string by repeating it", as in 'O''Hanrahan'.
+    sql, _ = tr("[s] = 'O''Hanrahan'")
+    assert sql.text == "`s` = 'O\\'Hanrahan'"
+    sql, _ = tr('[s] = "say ""hi"""')
+    assert sql.text == "`s` = 'say \"hi\"'"

@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import calc
-from .parse import OBJECT_ID
+from .parse import OBJECT_ID, WEEKDAYS
 
 NUMERIC = ("integer", "real", "decimal")
 TEMPORAL = ("date", "datetime", "timestamp")      # in order of widening
@@ -40,7 +40,6 @@ PARAMETER_KINDS = {"string": "string", "integer": "integer", "real": "real",
 
 DATE_PARTS = ("year", "quarter", "month", "week", "day")
 TIME_PARTS = ("hour", "minute", "second")
-WEEKDAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
 
