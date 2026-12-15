@@ -426,13 +426,19 @@ def workbook_two(project: str) -> str:
 # history shows Tableau's own SQL for each.
 # --------------------------------------------------------------------------
 
-def group_and_sets() -> str:
-    m = lambda v: f"<groupfilter function='member' level='[region]' member='{Q}{v}{Q}' />"
-    group = ("<column caption='Region (group)' datatype='string' name='[Region (group)]' role='dimension' "
+def group_column() -> str:
+    """The group, declared in full: Tableau wants it so in each sheet that
+    uses it too, with the field it groups (found in the session, 15 Dec 2026)."""
+    return ("<column caption='Region (group)' datatype='string' name='[Region (group)]' role='dimension' "
              "type='nominal'><calculation class='categorical-bin' column='[region]' new-bin='true'>"
              f"<bin default-name='false' value='{Q}Coast{Q}'><value>{Q}East{Q}</value><value>{Q}West{Q}</value></bin>"
              f"<bin default-name='false' value='{Q}No region{Q}'><value>%null%</value></bin>"
              "</calculation></column>")
+
+
+def group_and_sets() -> str:
+    m = lambda v: f"<groupfilter function='member' level='[region]' member='{Q}{v}{Q}' />"
+    group = group_column()
     listed = ("<group caption='Coast set' name='[Coast set]' name-style='unqualified' user:ui-builder='filter-group'>"
               f"<groupfilter function='union'>{m('East')}{m('West')}</groupfilter></group>")
     top = ("<group caption='Top 2 regions' name='[Top 2 regions]' name-style='unqualified' user:ui-builder='filter-group'>"
@@ -479,6 +485,7 @@ def workbook_three(project: str) -> str:
         + "</datasource></datasources>")
     cat = column("category", "string", "dimension", "Category") + instance("category", "None", "none:category:nk", "nominal")
     reg = column("region", "string", "dimension", "Region") + instance("region", "None", "none:region:nk", "nominal")
+    reg_col = column("region", "string", "dimension", "Region")
     sales = column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative")
     io = lambda n: instance(n, "InOut", f"io:{n}:nk", "nominal")
     mem = lambda lvl, v: f"<groupfilter function='member' level='[{lvl}]' member='{v}' />"
@@ -506,7 +513,7 @@ def workbook_three(project: str) -> str:
              + column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative"))
     sheets = [
         worksheet("G1 Group", T, "Truth orders 3",
-                  sales + "<column caption='Region (group)' datatype='string' name='[Region (group)]' role='dimension' type='nominal' />"
+                  sales + reg_col + group_column()
                   + instance("Region (group)", "None", "none:Region (group):nk", "nominal"),
                   f"[{T}].[none:Region (group):nk]", f"[{T}].[sum:sales:qk]"),
         worksheet("S1 Listed set", T, "Truth orders 3", reg + sales + io("Coast set"),
