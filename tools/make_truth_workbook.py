@@ -512,10 +512,8 @@ def workbook_three(project: str) -> str:
              + instance("order_date", "None", "none:order_date:qk", "quantitative")
              + column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative"))
     sheets = [
-        worksheet("G1 Group", T, "Truth orders 3",
-                  sales + reg_col + group_column()
-                  + instance("Region (group)", "None", "none:Region (group):nk", "nominal"),
-                  f"[{T}].[none:Region (group):nk]", f"[{T}].[sum:sales:qk]"),
+        # G1 Group is left out until it is written the way Tableau writes a
+        # group: Tableau 2023.2 would not open the workbook with it (15 Dec 2026).
         worksheet("S1 Listed set", T, "Truth orders 3", reg + sales + io("Coast set"),
                   f"([{T}].[none:region:nk] / [{T}].[io:Coast set:nk])", f"[{T}].[sum:sales:qk]"),
         worksheet("S2 Top N set", T, "Truth orders 3", reg + sales + io("Top 2 regions"),

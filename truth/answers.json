@@ -1191,68 +1191,6 @@
     }
    ]
   },
-  "G1 Group": {
-   "answer": {
-    "jobComplete": true,
-    "rows": [
-     {
-      "f": [
-       {
-        "v": "Coast"
-       },
-       {
-        "v": "132.0"
-       }
-      ]
-     },
-     {
-      "f": [
-       {
-        "v": "No region"
-       },
-       {
-        "v": "57.0"
-       }
-      ]
-     },
-     {
-      "f": [
-       {
-        "v": "O'Neil, \"x\""
-       },
-       {
-        "v": "0.0"
-       }
-      ]
-     }
-    ],
-    "schema": {
-     "fields": [
-      {
-       "name": "region_group"
-      },
-      {
-       "name": "sum_of_sales"
-      }
-     ]
-    },
-    "totalRows": "3"
-   },
-   "columns": [
-    {
-     "label": "Region (group)",
-     "name": "region_group",
-     "role": "dimension",
-     "type": "string"
-    },
-    {
-     "label": "Sum of Sales",
-     "name": "sum_of_sales",
-     "role": "measure",
-     "type": "real"
-    }
-   ]
-  },
   "M1 Measure Names filter": {
    "answer": {
     "jobComplete": true,

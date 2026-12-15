@@ -172,14 +172,6 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 | 13945.5 | 2025-11-01 00:00:00 |
 | 14761.75 | 2025-12-01 00:00:00 |
 
-**G1 Group**
-
-| Region (group) | Sum of Sales |
-|---|---|
-| Coast | 132.0 |
-| No region | 57.0 |
-| O'Neil, "x" | 0.0 |
-
 **M1 Measure Names filter**
 
 | Sum of Sales | Category |
