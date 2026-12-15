@@ -461,7 +461,15 @@ def workbook_three(project: str) -> str:
         + column("order_id", "integer", "dimension", "Order Id")
         + column("region", "string", "dimension", "Region")
         + column("sales", "real", "measure", "Sales")
-        + group_and_sets() + "</datasource>"
+        + group_and_sets()
+        # Tableau declares the field an "Exclude" of marks filters on: without
+        # it, Tableau drops the filter (found in the session, 15 Dec 2026).
+        + "<group hidden='true' name='[Exclusions (region,category)]' name-style='unqualified' "
+          "user:auto-column='exclude'><groupfilter function='crossjoin'>"
+          "<groupfilter function='level-members' level='[none:region:nk]' />"
+          "<groupfilter function='level-members' level='[none:category:nk]' />"
+          "</groupfilter></group>"
+        + "</datasource>"
         f"<datasource caption='Demo sales 3' inline='true' name='{S}' version='18.1'>"
         f"<connection class='federated'><named-connections>{connection('bigquery.sales03', project, 'sales')}"
         f"</named-connections><relation connection='bigquery.sales03' name='orders' "
