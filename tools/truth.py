@@ -148,6 +148,15 @@ def answers() -> None:
     print(TRUTH / "ANSWERS.md")
 
 
+def sheet_of(f: Path) -> str:
+    """The sheet an export is of. Tableau's View Data download adds
+    "_Summary" (or "_Full Data") to the name it suggests."""
+    for tail in ("_Summary", "_Full Data"):
+        if f.stem.endswith(tail):
+            return f.stem[: -len(tail)]
+    return f.stem
+
+
 def compare(folder: Path) -> None:
     ours = json.loads((TRUTH / "answers.json").read_text())
     by_sheet = {name: s for sheets in ours.values() for name, s in sheets.items()}
@@ -155,7 +164,7 @@ def compare(folder: Path) -> None:
              "| Sheet | Outcome | Rows | Differences |", "|---|---|---|---|"]
     found = 0
     for f in sorted(folder.glob("*.csv")):
-        name = f.stem
+        name = sheet_of(f)
         if name not in by_sheet:
             lines.append(f"| {name} | Not one of ours | | |")
             continue
@@ -169,7 +178,7 @@ def compare(folder: Path) -> None:
         diffs = "; ".join(f"{m['row']} {m['column'] or 'row'}: ours {m['ours']}, Tableau {m['tableau']}"
                           for m in got.get("mismatches", [])[:5]) or got.get("detail", "")
         lines.append(f"| {name} | {got['outcome']} | {got.get('rows', '')} | {diffs} |")
-    missing = sorted(set(by_sheet) - {f.stem for f in folder.glob('*.csv')})
+    missing = sorted(set(by_sheet) - {sheet_of(f) for f in folder.glob('*.csv')})
     if missing:
         lines += ["", "No export for: " + ", ".join(missing) + "."]
     text = "\n".join(lines) + "\n"
