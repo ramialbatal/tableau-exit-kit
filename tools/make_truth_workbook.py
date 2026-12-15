@@ -368,13 +368,16 @@ def worksheets_two() -> list:
         return (f"<column-instance column='[sales]' derivation='Sum' name='[{name}]' pivot='key' "
                 f"type='quantitative'>{inner}</column-instance>")
 
-    pct_rows = calc_instance("pcto:sum:sales:qk", "Sum", "q", "<table-calc ordering-type='Rows' type='PctTotal' />")
-    pct_cols = calc_instance("pcto:sum:sales:qk", "Sum", "q", "<table-calc ordering-type='Columns' type='PctTotal' />")
+    # Tableau's ordering-type names the direction the calculation moves along:
+    # 'Columns' is Table (down), 'Rows' is Table (across). Found in the
+    # session of 15 Dec 2026, where the two had been the wrong way round.
+    pct_rows = calc_instance("pcto:sum:sales:qk", "Sum", "q", "<table-calc ordering-type='Columns' type='PctTotal' />")
+    pct_cols = calc_instance("pcto:sum:sales:qk", "Sum", "q", "<table-calc ordering-type='Rows' type='PctTotal' />")
     running = calc_instance("cum:sum:sales:qk", "Sum", "q",
-                            "<table-calc aggregation='Sum' ordering-type='Rows' type='CumTotal' />")
+                            "<table-calc aggregation='Sum' ordering-type='Columns' type='CumTotal' />")
     rank = (column("Calculation_rank", "integer", "measure", "Sales rank", "RANK(SUM([sales]))")
             + "<column-instance column='[Calculation_rank]' derivation='User' name='[usr:Calculation_rank:qk]' "
-              "pivot='key' type='quantitative'><table-calc ordering-type='Rows' /></column-instance>")
+              "pivot='key' type='quantitative'><table-calc ordering-type='Columns' /></column-instance>")
     sum_inst = instance("sales", "Sum", "sum:sales:qk", "quantitative")
     return [
         text_sheet("R1 Sales by segment (relationship)", R, "Truth relationship", seg + sales,
