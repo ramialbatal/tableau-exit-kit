@@ -306,3 +306,9 @@ def test_an_english_month_in_an_export_meets_our_date():
         assert parity._key(shown, col) == iso
     for left in ("1/2/2025", "Mayhem 2025", "2025"):
         assert parity._key(left, col) == left
+
+
+def test_a_set_shown_as_in_and_out_meets_our_true_and_false():
+    from exitkit import parity
+    col = {"type": "boolean"}
+    assert [parity._key(v, col) for v in ("In", "Out", "True", "false")] == ["true", "false", "true", "false"]

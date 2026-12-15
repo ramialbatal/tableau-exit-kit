@@ -262,6 +262,9 @@ def _key(cell, column) -> str | None:
         n = number(t)
         if n is not None:
             return str(n[0].normalize())
+    if column["type"] == "boolean":
+        # A set shows its members as In and Out; a boolean field as True and False.
+        return {"in": "true", "out": "false"}.get(t.lower(), t.lower())
     if column["type"] in ("date", "datetime", "timestamp"):
         return _date(re.sub(r"[T ]00:00:00(\.0+)?$", "", t))
     return t
