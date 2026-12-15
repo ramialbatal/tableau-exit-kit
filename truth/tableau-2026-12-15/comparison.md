@@ -2,10 +2,10 @@
 
 | Sheet | Outcome | Rows | Differences |
 |---|---|---|---|
-| C1 Percent of total, down | Not one of ours | | |
-| C2 Percent of total, across | Not one of ours | | |
-| C3 Running total | Not one of ours | | |
-| C4 Rank | Not one of ours | | |
+| C1 Percent of total, down | verified | 2 |  |
+| C2 Percent of total, across | verified | 2 |  |
+| C3 Running total | verified | 4 |  |
+| C4 Rank | verified | 4 |  |
 | Customers | verified | 1 |  |
 | F1 Top 1 of East and West | verified | 1 |  |
 | F2 Exclude combinations | verified | 5 |  |
@@ -20,9 +20,9 @@
 | L8 AVG of INCLUDE in a formula | verified | 4 |  |
 | L9 ATTR of a finer FIXED | verified | 4 |  |
 | Loose Sheet | verified | 3 |  |
-| M1 Measure Names filter | not_readable |  | 3 columns in Tableau's numbers, 2 in the query |
+| M1 Measure Names filter | verified | 2 |  |
 | Monthly Sales | verified | 12 |  |
-| P1 Pages | not_readable |  | 3 columns in Tableau's numbers, 2 in the query |
+| P1 Pages | not_readable |  | two rows for ['B'] |
 | Profit Ratio by Size | verified | 2 |  |
 | Q1 A quote written twice | verified | 3 |  |
 | R1 Sales by segment (relationship) | Not one of ours | | |

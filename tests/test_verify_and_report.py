@@ -320,3 +320,14 @@ def test_tableau_s_star_for_attr_meets_our_null():
             {"name": "m", "role": "measure", "type": "real", "label": "M"}]
     r = parity.compare(cols, (["r", "m"], [["East", None]]), (["R", "M"], [["East", "*"]]))
     assert r["outcome"] == "verified", r
+
+
+def test_an_export_with_a_column_the_view_hides():
+    from exitkit import parity
+    cols = [{"name": "c", "role": "dimension", "type": "string", "label": "Category"},
+            {"name": "s", "role": "measure", "type": "real", "label": "Sum of Sales"}]
+    r = parity.compare(cols, (["c", "s"], [["A", "114"]]),
+                       (["Category", "Count of Order Id", "Sales"], [["A", "5", "114"]]))
+    assert r["outcome"] == "verified"
+    with pytest.raises(parity.NotReadable):
+        parity.compare(cols, (["c", "s"], [["A", "114"]]), (["Category", "X", "Y"], [["A", "5", "114"]]))

@@ -168,7 +168,7 @@ def line_up(columns: list, header: list) -> list:
     """For each of the query's columns, the index of Tableau's column with
     the same name (ignoring case, signs and a total's prefix), else, when
     the counts match, the one in the same place among those left."""
-    if len(header) != len(columns):
+    if len(header) < len(columns):
         raise NotReadable(f"{len(header)} columns in Tableau's numbers, {len(columns)} in the query")
     normed = [_norm(h) for h in header]
     out, taken = [None] * len(columns), set()
@@ -180,6 +180,11 @@ def line_up(columns: list, header: list) -> list:
                 taken.add(hits[0])
                 break
     left = [j for j in range(len(header)) if j not in taken]
+    if len(header) > len(columns) and None in out:
+        # Tableau's View Data also lists fields the view does not show (a
+        # measure Measure Names hides): only names can say which is which.
+        raise NotReadable(f"{len(header)} columns in Tableau's numbers, {len(columns)} in the query, "
+                          "and not every one of the query's found by name")
     for i in range(len(columns)):
         if out[i] is None:
             out[i] = left.pop(0)

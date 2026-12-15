@@ -123,13 +123,37 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 ## truth-2.twb
 
-**C1 Percent of total, down**: not migrated in this version. Tableau's numbers are what is needed to build it.
+**C1 Percent of total, down**
 
-**C2 Percent of total, across**: not migrated in this version. Tableau's numbers are what is needed to build it.
+| Category | Sum of Sales | % of Total Sales |
+|---|---|---|
+| A | 114.0 | 0.6031746031746031 |
+| B | 75.0 | 0.3968253968253968 |
 
-**C3 Running total**: not migrated in this version. Tableau's numbers are what is needed to build it.
+**C2 Percent of total, across**
 
-**C4 Rank**: not migrated in this version. Tableau's numbers are what is needed to build it.
+| Category | Sum of Sales | % of Total Sales |
+|---|---|---|
+| A | 114.0 | 1.0 |
+| B | 75.0 | 1.0 |
+
+**C3 Running total**
+
+| Region | Sum of Sales | Running Sum of Sales |
+|---|---|---|
+| Null | 57.0 | 57.0 |
+| East | 27.0 | 84.0 |
+| O'Neil, "x" | 0.0 | 84.0 |
+| West | 105.0 | 189.0 |
+
+**C4 Rank**
+
+| Region | Sum of Sales | Sales rank |
+|---|---|---|
+| Null | 57.0 | 2 |
+| East | 27.0 | 3 |
+| O'Neil, "x" | 0.0 | 4 |
+| West | 105.0 | 1 |
 
 **R1 Sales by segment (relationship)**: not migrated in this version. Tableau's numbers are what is needed to build it.
 

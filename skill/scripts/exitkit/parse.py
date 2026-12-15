@@ -498,7 +498,7 @@ class Parser:
                        "role": "dimension", "type": "nominal", "aggregation": None,
                        "default_format": None, "hidden": False, "semantic_role": None,
                        "auto_column": None, "formula": formula, "functions": [], "references": [],
-                       "lod": [], "aliases": [], "set": True}
+                       "lod": [], "aliases": [], "set": True, "table_calcs": []}
                 self._scan_formula(col, {"kind": "column", "datasource": name, "name": gname}, p + "/group")
                 ds["columns"].append(col)
                 return
@@ -890,7 +890,7 @@ class Parser:
             "aggregation": a.get("aggregation"), "default_format": a.get("default-format"),
             "hidden": a.get("hidden") == "true", "semantic_role": a.get("semantic-role"),
             "auto_column": a.get("user:auto-column"),
-            "formula": None, "functions": [], "references": [], "lod": [],
+            "formula": None, "functions": [], "references": [], "lod": [], "table_calcs": [],
             "aliases": [],
         }
 
@@ -932,8 +932,8 @@ class Parser:
                 self.flag("TEK-F002", scope, pp + "/calculation", "calculation@scope-isolation")
             col["formula"] = ca.get("formula") or ""
             self._scan_formula(col, scope, pp)
-            self.each(c, {"table-calc": lambda _t: self.flag(
-                "TEK-F020", scope, pp + "/calculation", "table calculation")},
+            self.each(c, {"table-calc": lambda t: col["table_calcs"].append(
+                self.table_calc(t, scope, pp + "/calculation/table-calc"))},
                 scope, pp + "/calculation")
 
         def aliases(al):
@@ -954,13 +954,37 @@ class Parser:
         self.each(el, spec, scope, pp)
         return col
 
+    def table_calc(self, t, scope, path: str) -> dict:
+        """How a table calculation is worked out: the settings stage 4 reads
+        (DESIGN.md 20). Whether they can be built is decided there."""
+        a = self.take(t, {"ordering-type", "ordering-field", "type", "aggregation", "rank-options",
+                          "diff-options", "field", "from", "to", "window-options",
+                          "level-address"}, scope, path)
+        tc = {"ordering": a.get("ordering-type"), "ordering_field": field_ref(a.get("ordering-field")),
+              "type": a.get("type"), "aggregation": a.get("aggregation"),
+              "rank": a.get("rank-options"), "diff": a.get("diff-options"),
+              "nested": a.get("field"),
+              "other": sorted(k for k in ("from", "to", "window-options", "level-address") if k in a),
+              "order": [], "address": []}
+
+        def order(o):
+            tc["order"].append(field_ref(self.take(o, {"field"}, scope, path + "/order").get("field")))
+
+        def address(ad):
+            def value(v):
+                self.take(v, set(), scope, path + "/address/value")
+                tc["address"].append((v.text or "").strip())
+            self.each(ad, {"value": value}, scope, path + "/address")
+        self.each(t, {"order": order, "address": address}, scope, path)
+        return tc
+
     def _scan_formula(self, col: dict, scope, pp: str) -> None:
         s = formula.scan(col["formula"])
         col["functions"] = list(s.functions)
         col["references"] = [{"qualifier": q, "name": n} for q, n in s.fields]
         col["lod"] = list(s.lod)
         fns = set(s.functions)
-        hit = sorted(fns & formula.TABLE_CALC_FUNCTIONS)
+        hit = sorted(fns & (formula.TABLE_CALC_FUNCTIONS - formula.TABLE_CALC_BUILT))
         if hit:
             self.flag("TEK-F020", scope, pp, ", ".join(hit))
         hit = sorted(fns & formula.USER_FUNCTIONS)
@@ -1245,8 +1269,9 @@ class Parser:
                         "column": unbracket(ca.get("column")),
                         "derivation": ca.get("derivation"), "type": ca.get("type"),
                         "pivot": ca.get("pivot")}
-                self.each(ci, {"table-calc": lambda _t: self.flag(
-                    "TEK-F020", scope, dp + "/column-instance", inst["name"] or "")},
+                inst["table_calcs"] = []
+                self.each(ci, {"table-calc": lambda t: inst["table_calcs"].append(
+                    self.table_calc(t, scope, dp + "/column-instance/table-calc"))},
                     scope, dp + "/column-instance")
                 if inst["derivation"] not in SUPPORTED_DERIVATIONS:
                     self.flag("TEK-F022", scope, dp + "/column-instance",
@@ -1523,7 +1548,7 @@ def build_inventory(loaded, provided=()) -> dict:
                        "role": None, "type": None, "aggregation": None,
                        "default_format": None, "hidden": False, "semantic_role": None,
                        "auto_column": None, "formula": None, "functions": [],
-                       "references": [], "lod": [], "aliases": []}
+                       "references": [], "lod": [], "aliases": [], "table_calcs": []}
                 ds["columns"].append(col)
             if col["formula"] is None:
                 col["formula"] = calc["formula"] or ""
@@ -1583,7 +1608,7 @@ def build_inventory(loaded, provided=()) -> dict:
                        "type": "quantitative", "aggregation": None, "default_format": None,
                        "hidden": True, "semantic_role": None, "auto_column": None,
                        "formula": f["expression"], "functions": [], "references": [], "lod": [],
-                       "aliases": []}
+                       "aliases": [], "table_calcs": []}
                 parser._scan_formula(col, {"kind": "column", "datasource": ds["name"], "name": name},
                                      f"{path}/filter")
                 ds["columns"].append(col)

@@ -82,6 +82,8 @@ def test_fields_follow_calculated_fields(demo_sales):
 
 
 def test_table_calculation_blocks_only_the_sheet_that_uses_it(demo_sales):
+    # The demo's running total is written with PREVIOUS_VALUE, which this
+    # version does not build. RUNNING_SUM would migrate (DESIGN.md 20).
     inv = build(demo_sales)
     assert sheet(inv, "Running Total")["blocking"] == ["TEK-F020"]
     assert all(w["blocking"] == [] for w in inv["worksheets"] if w["name"] != "Running Total")
@@ -112,7 +114,7 @@ def test_dashboard_zones_and_sheets(demo_sales):
     ("Blend", ["TEK-F010", "TEK-F011", "TEK-F013"]),
     ("Related", ["TEK-F012"]),
     ("My Rows", ["TEK-F026"]),
-    ("Top Countries", ["TEK-F020"]),         # its Top 5 filter migrates; its table calculation does not
+    ("Top Countries", []),                   # its Top 5 filter and its table calculation migrate
     ("Mystery", ["TEK-F001"]),
     ("By Country", []),
 ])

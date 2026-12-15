@@ -889,7 +889,328 @@
    ]
   }
  },
- "truth-2.twb": {},
+ "truth-2.twb": {
+  "C1 Percent of total, down": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "114.0"
+       },
+       {
+        "v": "0.6031746031746031"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "75.0"
+       },
+       {
+        "v": "0.3968253968253968"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "of_total_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "% of Total Sales",
+     "name": "of_total_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "C2 Percent of total, across": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "A"
+       },
+       {
+        "v": "114.0"
+       },
+       {
+        "v": "1.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "B"
+       },
+       {
+        "v": "75.0"
+       },
+       {
+        "v": "1.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "category"
+      },
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "of_total_sales"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Category",
+     "name": "category",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "% of Total Sales",
+     "name": "of_total_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "C3 Running total": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "57.0"
+       },
+       {
+        "v": "57.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "27.0"
+       },
+       {
+        "v": "84.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       },
+       {
+        "v": "84.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "105.0"
+       },
+       {
+        "v": "189.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "running_sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "Running Sum of Sales",
+     "name": "running_sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "C4 Rank": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "57.0"
+       },
+       {
+        "v": "2"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "East"
+       },
+       {
+        "v": "27.0"
+       },
+       {
+        "v": "3"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "O'Neil, \"x\""
+       },
+       {
+        "v": "0.0"
+       },
+       {
+        "v": "4"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "West"
+       },
+       {
+        "v": "105.0"
+       },
+       {
+        "v": "1"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "region"
+      },
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "sales_rank"
+      }
+     ]
+    },
+    "totalRows": "4"
+   },
+   "columns": [
+    {
+     "label": "Region",
+     "name": "region",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "Sales rank",
+     "name": "sales_rank",
+     "role": "measure",
+     "type": "integer"
+    }
+   ]
+  }
+ },
  "truth-3.twb": {
   "F1 Top 1 of East and West": {
    "answer": {

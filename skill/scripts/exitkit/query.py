@@ -11,7 +11,8 @@ the query Tableau would run, keeping Tableau's order of operations (section
               filters, at the view's dimensions plus or minus its own
     __totalN  a total of level of detail values, at its grain
     result    base joined to the steps, after dimension filters, grouped by
-              the worksheet's dimensions, after measure filters
+              the worksheet's dimensions, after measure filters; table
+              calculations are windows over its rows (DESIGN.md 20)
 
 A FIXED value is its own grouped step, joined back on its dimensions, so
 ordinary dimension filters never change it.
@@ -33,7 +34,7 @@ from . import rules
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
-from .parse import GENERATED_GEO_FIELDS, bracket_parts, member
+from .parse import GENERATED_GEO_FIELDS, bracket_parts, field_ref, member
 
 QUERIES_SCHEMA_VERSION = 1
 
@@ -59,6 +60,13 @@ CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", 
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
 TOTAL_MARK = "\x00total{}\x00"       # a total of level of detail values, until built
 _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
+# Table calculations (DESIGN.md 20). Tableau's names for the directions it
+# can move in: Columns is Table (down), Rows is Table (across), Field is
+# along the fields it lists.
+TC_DIRECTIONS = ("Rows", "Columns", "Field")
+QUICK_RUNNING = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX"}
+# The total over the partition of a mark's own total, by its aggregation.
+QUICK_TOTAL = {"Sum": "SUM", "Count": "SUM", "Min": "MIN", "Max": "MAX"}
 # The most places one map sheet's check reads; more is not a map to draw.
 MAX_PLACES = 5000
 # Tableau's filter cards that pick one value. Every other card picks several.
@@ -344,7 +352,126 @@ class Worksheet:
         return out
 
     def resolve(self, ref: dict) -> dict:
-        """A field on a shelf, card or filter -> its SQL, role and type."""
+        """A field on a shelf, card or filter -> its SQL, role and type. A
+        table calculation's SQL holds markers for its window, filled in by
+        build() once the view's dimensions are known."""
+        r = self._resolve(ref)
+        inst = self.instances.get((ref["datasource"], ref["name"])) or {}
+        calcs = inst.get("table_calcs") or []
+        quick = [t for t in calcs if t.get("type")]
+        if quick:
+            if len(calcs) != 1:
+                raise NotCompiled("TEK-F020", "a quick table calculation with more settings")
+            r = self._quick(r, quick[0], inst["derivation"])
+        if rules.TC_PART not in r["sql"] and rules.TC_ORDER not in r["sql"]:
+            return r
+        if not calcs:
+            column = inst.get("column") or split_instance(ref["name"])[1]
+            col = next((c for c in self.ds["columns"] if c["name"] == column), None)
+            calcs = (col or {}).get("table_calcs") or []
+        if len(calcs) > 1:
+            raise NotCompiled("TEK-F020", "settings for several nested table calculations")
+        # With no setting saved, Tableau computes along Table (across).
+        tc = calcs[0] if calcs else {"ordering": "Rows", "ordering_field": None, "order": []}
+        if tc.get("nested") or tc.get("other"):
+            raise NotCompiled("TEK-F020", "a table calculation with settings for nested calculations "
+                              "or a window of its own")
+        if tc.get("ordering") not in TC_DIRECTIONS:
+            raise NotCompiled("TEK-F020", f"a table calculation computed using {tc.get('ordering')}")
+        return dict(r, table_calc=tc)
+
+    def _quick(self, r: dict, tc: dict, derivation: str | None) -> dict:
+        """A quick table calculation on a mark's total."""
+        if r["role"] != "measure":
+            raise NotCompiled("TEK-F020", "a quick table calculation on a dimension")
+        x, label = r["sql"], r["label"]
+        if derivation == "Sum" and label.startswith("Sum of "):
+            label = label[len("Sum of "):]          # Tableau's "% of Total Sales"
+        if rules.TC_PART in x or rules.TC_ORDER in x:
+            raise NotCompiled("TEK-F020", "a quick table calculation on a table calculation")
+        part, order = rules.TC_PART, rules.TC_ORDER
+        kind = tc["type"]
+        if kind == "PctTotal":
+            fn = QUICK_TOTAL.get(derivation)
+            if fn is None:
+                raise NotCompiled("TEK-F020", f"percent of total of {derivation or 'a calculation'}")
+            return dict(r, sql=f"SAFE_DIVIDE({x}, {fn}({x}) OVER ({part}))", type="real",
+                        label=f"% of Total {label}")
+        if kind == "CumTotal":
+            fn = QUICK_RUNNING.get(tc.get("aggregation") or "Sum")
+            if fn is None:
+                raise NotCompiled("TEK-F020", f"a running {tc.get('aggregation')}")
+            if fn in ("SUM", "AVG") and r["type"] not in rules.NUMERIC:
+                raise NotCompiled("TEK-F020", f"a running total of a {r['type']}")
+            out = "real" if fn == "AVG" and r["type"] != "decimal" else r["type"]
+            word = {"SUM": "Sum", "AVG": "Average", "MIN": "Minimum", "MAX": "Maximum"}[fn]
+            return dict(r, sql=f"{fn}({x}) OVER ({part} {order} ROWS BETWEEN UNBOUNDED PRECEDING "
+                               "AND CURRENT ROW)", type=out, label=f"Running {word} of {label}")
+        if kind == "Rank":
+            opts = set((tc.get("rank") or "Competition,Descending").split(","))
+            way = "ASC" if "Ascending" in opts else "DESC"
+            if "Competition" in opts:
+                over = f"RANK() OVER ({part} ORDER BY {x} {way} NULLS LAST)"
+            elif "Dense" in opts:
+                over = f"DENSE_RANK() OVER ({part} ORDER BY {x} {way} NULLS LAST)"
+            elif "Modified" in opts and r["type"] in rules.NUMERIC:
+                over = (f"COUNT({x}) OVER ({part} ORDER BY {x} {way} NULLS LAST "
+                        "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)")
+            else:
+                raise NotCompiled("TEK-F020", f"a rank of kind {tc.get('rank')}")
+            return dict(r, sql=f"IF({x} IS NULL, NULL, {over})", type="integer", label=f"Rank of {label}")
+        if kind in ("Difference", "PctDiff"):
+            if (tc.get("diff") or "Relative") != "Relative" or len(tc["address"]) != 1 \
+                    or not re.fullmatch(r"-?[1-9]\d*", tc["address"][0]):
+                raise NotCompiled("TEK-F020", "a difference from the first, the last or no mark")
+            if r["type"] not in rules.NUMERIC:
+                raise NotCompiled("TEK-F020", f"a difference of a {r['type']}")
+            n = int(tc["address"][0])
+            other = f"{'LAG' if n < 0 else 'LEAD'}({x}, {abs(n)}) OVER ({part} {order})"
+            if kind == "Difference":
+                return dict(r, sql=f"{x} - {other}", label=f"Difference in {label}")
+            return dict(r, sql=f"SAFE_DIVIDE({x} - {other}, ABS({other}))", type="real",
+                        label=f"% Difference in {label}")
+        raise NotCompiled("TEK-F020", f"a quick table calculation of kind {kind}")
+
+    def _window(self, columns: list) -> None:
+        """Fills in each table calculation's partition and order: the
+        view's dimensions it moves along, in their order, and the rest."""
+        ws = self.ws
+        on_rows = {(r or {}).get("name") for r in ws["rows"]["fields"]}
+        on_cols = {(r or {}).get("name") for r in ws["cols"]["fields"]}
+        dims = [c for c in columns if c["role"] == "dimension"]
+        sorted_fields = {(field_ref((s_.get("settings") or {}).get("column")) or {}).get("name")
+                         for s_ in ws.get("sorts") or []}
+        for c in columns:
+            tc = c.pop("table_calc", None)
+            if tc is None:
+                continue
+            way = tc["ordering"]
+            if way == "Columns":
+                along = [d for d in dims if d["field"] in on_rows]
+            elif way == "Rows":
+                along = [d for d in dims if d["field"] in on_cols]
+            else:
+                wanted = [f for f in ([tc["ordering_field"]] if tc.get("ordering_field") else tc["order"]) if f]
+                if not wanted or any(f.get("datasource") != self.ds["name"] for f in wanted):
+                    raise NotCompiled("TEK-F020", "a table calculation along fields of another data source")
+                along = []
+                for f in wanted:
+                    hits = [d for d in dims if f["name"] in (d["field"], d["column"]) and d not in along]
+                    along += hits
+                if not along:
+                    raise NotCompiled("TEK-F020", "a table calculation along a field not in the view")
+            rest = [d for d in dims if d not in along]
+            if rules.TC_ORDER in c["sql"] and any(d["field"] in sorted_fields for d in along):
+                raise NotCompiled("TEK-F020", "a table calculation along a sorted field")
+            part = ("PARTITION BY " + ", ".join(d["sql"] for d in rest)) if rest else ""
+            # Along the fields in their order, as Tableau draws them: NULL first.
+            order = "ORDER BY " + (", ".join(f"{d['sql']} ASC NULLS FIRST" for d in along)
+                                   if along else "NULL")
+            c["sql"] = c["sql"].replace(rules.TC_PART, part).replace(rules.TC_ORDER, order)
+
+    def _resolve(self, ref: dict) -> dict:
         if ref is None or ref.get("datasource") != self.ds["name"]:
             raise NotCompiled("TEK-T102", "a field from another data source")
         inst = self.instances.get((ref["datasource"], ref["name"]))
@@ -824,9 +951,11 @@ class Worksheet:
         columns, taken = [], set()
         for ref in shown:
             r = self.resolve(ref)
+            inst = self.instances.get((ref["datasource"], ref["name"]))
             columns.append({"alias": alias_for(r["label"], taken), "field": ref["name"],
+                            "column": inst["column"] if inst else split_instance(ref["name"])[1],
                             "role": r["role"], "type": r["type"], "sql": r["sql"],
-                            "label": r["label"]})
+                            "label": r["label"], "table_calc": r.get("table_calc")})
 
         # Filters, each at its place in Tableau's order.
         base, rows, totals, filters, latest, controls = [], [], [], [], [], []
@@ -1035,6 +1164,15 @@ class Worksheet:
             else:
                 total_joins += f"\nCROSS JOIN `{nm}`"
 
+        steps = [str(v) for st in self.fixed_steps + self.top_steps + self.set_steps + self.lod_steps
+                 for v in st.values()]
+        if any(m in x for x in base + rows + totals + steps for m in (rules.TC_PART, rules.TC_ORDER)):
+            # Tableau filters on a table calculation last, over the marks.
+            raise NotCompiled("TEK-F020", "a filter, a set or a level of detail expression "
+                              "on a table calculation")
+        if any(c["role"] == "dimension" and c.get("table_calc") for c in columns):
+            raise NotCompiled("TEK-F020", "a table calculation used as a dimension")
+        self._window(columns)
         select = ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in columns)
         sql = ("WITH " + ",\n".join(ctes) + "\n") if ctes else ""
         sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{where_clause(keep)}"
@@ -1053,7 +1191,7 @@ class Worksheet:
         the_map = self._map(columns, sql)
 
         for c in columns:
-            del c["sql"]
+            del c["sql"], c["column"]
         return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
                 "parameters": sorted(self.parameters),
                 "controls": sorted(controls, key=lambda c: c["blank"])}

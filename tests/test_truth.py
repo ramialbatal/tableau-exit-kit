@@ -27,3 +27,26 @@ def test_stored_answers_are_the_code_s_answers():
         for name, s in sheets.items():
             if name not in DATED:
                 assert now[wb][name] == s, f"{wb}: {name}"
+
+
+# Tableau's own numbers, exported in the session of 15 December 2026.
+SESSION = ROOT / "truth" / "tableau-2026-12-15"
+# P1: View Data lists every page, and ours is the page the sheet was saved
+# on; it was checked by hand. F3 depends on today's date.
+BY_HAND = {"P1 Pages", "F3 Last year by month"}
+
+
+def test_every_migrated_sheet_matches_tableau():
+    from exitkit import parity
+    stored = json.loads((ROOT / "truth" / "answers.json").read_text())
+    ours = {n: s for sheets in stored.values() for n, s in sheets.items()}
+    seen = set()
+    for f in sorted(SESSION.glob("*.csv")):
+        name = truth.sheet_of(f)
+        if name not in ours or name in BY_HAND:
+            continue
+        seen.add(name)
+        got = parity.check(ours[name]["columns"], ours[name]["answer"],
+                           {"kind": "export", "text": parity.decode(f.read_bytes())})
+        assert got["outcome"] in ("verified", "matches_as_displayed"), (name, got)
+    assert len(seen) >= 37

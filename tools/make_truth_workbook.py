@@ -485,7 +485,6 @@ def workbook_three(project: str) -> str:
         + "</datasource></datasources>")
     cat = column("category", "string", "dimension", "Category") + instance("category", "None", "none:category:nk", "nominal")
     reg = column("region", "string", "dimension", "Region") + instance("region", "None", "none:region:nk", "nominal")
-    reg_col = column("region", "string", "dimension", "Region")
     sales = column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative")
     io = lambda n: instance(n, "InOut", f"io:{n}:nk", "nominal")
     mem = lambda lvl, v: f"<groupfilter function='member' level='[{lvl}]' member='{v}' />"

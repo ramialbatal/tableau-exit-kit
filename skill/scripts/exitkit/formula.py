@@ -13,6 +13,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 # Functions whose result depends on the layout of the worksheet.
+# The table calculation functions stage 4 builds, as window functions over
+# the view's marks (DESIGN.md 20). The rest of TABLE_CALC_FUNCTIONS block.
+TABLE_CALC_BUILT = frozenset({
+    "FIRST", "INDEX", "LAST", "LOOKUP", "RANK", "RANK_DENSE", "RANK_MODIFIED",
+    "RUNNING_AVG", "RUNNING_COUNT", "RUNNING_MAX", "RUNNING_MIN", "RUNNING_SUM",
+    "SIZE", "TOTAL", "WINDOW_AVG", "WINDOW_COUNT", "WINDOW_MAX", "WINDOW_MIN",
+    "WINDOW_SUM",
+})
 TABLE_CALC_FUNCTIONS = frozenset({
     "FIRST", "INDEX", "LAST", "LOOKUP", "PREVIOUS_VALUE", "RANK", "RANK_DENSE",
     "RANK_MODIFIED", "RANK_PERCENTILE", "RANK_UNIQUE", "RUNNING_AVG",

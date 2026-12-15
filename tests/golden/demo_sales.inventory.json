@@ -177,6 +177,7 @@
           ],
           "role": "measure",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -207,6 +208,7 @@
           ],
           "role": "measure",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -233,6 +235,7 @@
           ],
           "role": "dimension",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -257,6 +260,7 @@
           ],
           "role": "dimension",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -266,9 +270,9 @@
           "caption": "Running Sales",
           "datatype": "real",
           "default_format": null,
-          "formula": "RUNNING_SUM(SUM([sales]))",
+          "formula": "PREVIOUS_VALUE(0) + SUM([sales])",
           "functions": [
-            "RUNNING_SUM",
+            "PREVIOUS_VALUE",
             "SUM"
           ],
           "hidden": false,
@@ -282,6 +286,7 @@
           ],
           "role": "measure",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -299,6 +304,7 @@
           "references": [],
           "role": "dimension",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -316,6 +322,7 @@
           "references": [],
           "role": "dimension",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "ordinal"
         },
         {
@@ -333,6 +340,7 @@
           "references": [],
           "role": "dimension",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "ordinal"
         },
         {
@@ -350,6 +358,7 @@
           "references": [],
           "role": "measure",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -376,6 +385,7 @@
           "references": [],
           "role": "dimension",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -393,6 +403,7 @@
           "references": [],
           "role": "measure",
           "semantic_role": null,
+          "table_calcs": [],
           "type": "quantitative"
         }
       ],
@@ -493,7 +504,7 @@
     },
     {
       "code": "TEK-F020",
-      "detail": "RUNNING_SUM",
+      "detail": "PREVIOUS_VALUE",
       "path": "workbook/datasources/datasource[federated.demo0001]/column[Calculation_1005]",
       "scope": {
         "datasource": "federated.demo0001",
@@ -561,7 +572,7 @@
   "source": {
     "file": "demo_sales.twb",
     "packaged": false,
-    "sha256": "sha256:6eec65e532bf5c18fd1318bc244342b6de33ca3b91f4aedeb3c0bfacbbdb5e7f"
+    "sha256": "sha256:8bd201c182ff71ee22bb0045f463ed32e1a24d8a86cd1223420d0cd5e3b67fe8"
   },
   "summary": {
     "dashboards": 1,
@@ -621,6 +632,7 @@
           "derivation": "CountD",
           "name": "ctd:customer_id:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         }
       ],
@@ -701,6 +713,7 @@
           "derivation": "Avg",
           "name": "avg:Calculation_1002:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -709,6 +722,7 @@
           "derivation": "None",
           "name": "none:category:nk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "nominal"
         }
       ],
@@ -820,6 +834,7 @@
           "derivation": "None",
           "name": "none:order_date:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -828,6 +843,7 @@
           "derivation": "None",
           "name": "none:region:nk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -836,6 +852,7 @@
           "derivation": "Sum",
           "name": "sum:sales:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -844,6 +861,7 @@
           "derivation": "Month-Trunc",
           "name": "tmn:order_date:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         }
       ],
@@ -932,6 +950,7 @@
           "derivation": "None",
           "name": "none:Calculation_1003:nk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -940,6 +959,7 @@
           "derivation": "User",
           "name": "usr:Calculation_1001:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         }
       ],
@@ -1019,6 +1039,7 @@
           "derivation": "Month-Trunc",
           "name": "tmn:order_date:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         },
         {
@@ -1027,6 +1048,7 @@
           "derivation": "User",
           "name": "usr:Calculation_1005:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         }
       ],
@@ -1128,6 +1150,7 @@
           "derivation": "None",
           "name": "none:category:nk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -1136,6 +1159,7 @@
           "derivation": "None",
           "name": "none:region:nk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "nominal"
         },
         {
@@ -1144,6 +1168,7 @@
           "derivation": "Sum",
           "name": "sum:sales:qk",
           "pivot": "key",
+          "table_calcs": [],
           "type": "quantitative"
         }
       ],

@@ -195,7 +195,7 @@ def test_table_calculation_inside_a_calculation(tmp_path):
         deps="<column-instance column='[c]' derivation='User' name='[usr:c:qk]' "
              "pivot='key' type='quantitative'/>",
         cols="[ds].[usr:c:qk]")
-    assert ws["blocking"] == ["TEK-F020"]
+    assert ws["blocking"] == []      # read; stage 4 builds it
 
 
 def test_cosmetic_parts_seen_in_real_files_are_skipped(tmp_path):

@@ -12,9 +12,9 @@ def test_census_counts(tmp_path, capsys):
     c = json.loads((tmp_path / "census.json").read_text())
     assert c["workbooks"] == {"total": 3, "read": 2, "stopped": 1}
     assert c["stops"] == {"TEK-S005": 1}
-    assert c["worksheets"] == {"flagged": 7, "ok": 6, "empty": 1}
+    assert c["worksheets"] == {"flagged": 6, "ok": 7, "empty": 1}
     # One code alone keeps each of these sheets from migrating.
-    assert c["sole_blocker"]["TEK-F020"] == 2     # Running Total, and Top Countries now that its Top 5 migrates
+    assert c["sole_blocker"]["TEK-F020"] == 1     # Running Total, by PREVIOUS_VALUE; Top Countries migrates
     assert c["sole_blocker"]["TEK-F001"] == 1
     assert c["details"]["TEK-F001 feature-from-the-future"] == 1
     assert c["datasource_traits"]["published"] == 1

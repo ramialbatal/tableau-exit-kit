@@ -44,6 +44,17 @@ _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
 
 
+# A table calculation is a window over the view's marks. Its partition and
+# its order depend on the view, so the catalogue writes these markers and
+# stage 4 fills them in for each worksheet (DESIGN.md 20).
+TC_PART = "\x00tcpart"
+TC_ORDER = "\x00tcorder"
+# The aggregate each total becomes inside TOTAL(): the total over the
+# partition, worked out from the marks' own totals.
+TOTAL_OF = {"SUM({})": "SUM({}) OVER ({p})", "COUNT({})": "SUM({}) OVER ({p})",
+            "MIN({})": "MIN({}) OVER ({p})", "MAX({})": "MAX({}) OVER ({p})"}
+
+
 class Untranslatable(Exception):
     def __init__(self, code: str, detail: str = ""):
         super().__init__(f"{code} {detail}".strip())
@@ -71,6 +82,7 @@ class Context:
     stack: list = field(default_factory=list)
     in_lod: bool = False
     row_level: bool = False     # a column is used outside any LOD expression
+    in_total: bool = False      # inside TOTAL(): totals become totals over the partition
 
 
 @dataclass(frozen=True)
@@ -459,6 +471,14 @@ class Translator:
         if kinds:
             self._need(x, kinds, node.name)
         kind = result(x.kind) if callable(result) else result
+        if ctx.in_total:
+            if template == "AVG({})":
+                return Sql(f"SAFE_DIVIDE(SUM(SUM({x.text})) OVER ({TC_PART}), "
+                           f"SUM(COUNT({x.text})) OVER ({TC_PART}))", kind, True, True, False)
+            if template not in TOTAL_OF:
+                raise Untranslatable("TEK-T001", f"{node.name} inside TOTAL")
+            inner = template.format(x.text)
+            return Sql(TOTAL_OF[template].format(inner, p=TC_PART), kind, True, True, False)
         lods = [f for f in ctx.fixed[first_step:] if f.get("kind") is None]
         if lods and not row_arg and not ctx.in_lod:
             # A total of level of detail values only, like AVG({FIXED ...}):
@@ -470,6 +490,148 @@ class Translator:
             return Sql(f"`{step}`", kind, True, True, False)
         return Sql(template.format(x.text), kind, True, True, False)
 
+    # table calculations: windows over the view's marks (DESIGN.md 20)
+    def _over(self, node, ctx: Context, low: int = 1, high: int | None = None) -> Sql:
+        """The function's first argument: a total, or a constant."""
+        if ctx.in_lod:
+            raise Untranslatable("TEK-T005", f"{node.name} inside a level of detail expression")
+        if ctx.in_total:
+            raise Untranslatable("TEK-T005", f"{node.name} inside TOTAL")
+        high = low if high is None else high
+        if not low <= len(node.args) <= high:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        x = self.expr(node.args[0], ctx)
+        if not x.agg:
+            # Tableau's rule: a table calculation works on the marks' totals.
+            raise Untranslatable("TEK-T005", f"{node.name} of a row value")
+        if TC_PART in x.text:
+            raise Untranslatable("TEK-T005", "a table calculation of a table calculation")
+        return x
+
+    _RUNNING = {"RUNNING_SUM": "SUM", "RUNNING_AVG": "AVG", "RUNNING_MIN": "MIN",
+                "RUNNING_MAX": "MAX", "RUNNING_COUNT": "COUNT"}
+
+    def _running(self, node, ctx):
+        x = self._over(node, ctx)
+        fn = self._RUNNING[node.name]
+        if fn in ("SUM", "AVG"):
+            self._need(x, NUMERIC, node.name)
+        kind = "integer" if fn == "COUNT" else "real" if fn == "AVG" and x.kind != "decimal" else x.kind
+        return Sql(f"{fn}({x.text}) OVER ({TC_PART} {TC_ORDER} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)",
+                   kind, True, True, False)
+
+    _fn_running_sum = _fn_running_avg = _fn_running_min = _fn_running_max = _fn_running_count = _running
+
+    @staticmethod
+    def _bound(node, end: bool) -> str:
+        """A window's start or end: a whole number of marks from this one,
+        FIRST() or LAST()."""
+        if isinstance(node, calc.Call) and not node.args and node.name in ("FIRST", "LAST"):
+            if (node.name == "FIRST") == end:
+                raise Untranslatable("TEK-T002", f"a window that ends at {node.name}()")
+            return "UNBOUNDED FOLLOWING" if end else "UNBOUNDED PRECEDING"
+        n = literal_int(node)
+        if n is None:
+            raise Untranslatable("TEK-T002", "a window whose size is not a whole number")
+        return "CURRENT ROW" if n == 0 else f"{-n} PRECEDING" if n < 0 else f"{n} FOLLOWING"
+
+    _WINDOW = {"WINDOW_SUM": "SUM", "WINDOW_AVG": "AVG", "WINDOW_MIN": "MIN",
+               "WINDOW_MAX": "MAX", "WINDOW_COUNT": "COUNT"}
+
+    def _window(self, node, ctx):
+        if len(node.args) == 2:
+            raise Untranslatable("TEK-T002", f"{node.name} with 2 arguments")
+        x = self._over(node, ctx, 1, 3)
+        fn = self._WINDOW[node.name]
+        if fn in ("SUM", "AVG"):
+            self._need(x, NUMERIC, node.name)
+        kind = "integer" if fn == "COUNT" else "real" if fn == "AVG" and x.kind != "decimal" else x.kind
+        if len(node.args) == 1:
+            return Sql(f"{fn}({x.text}) OVER ({TC_PART})", kind, True, True, False)
+        start, end = self._bound(node.args[1], False), self._bound(node.args[2], True)
+        return Sql(f"{fn}({x.text}) OVER ({TC_PART} {TC_ORDER} ROWS BETWEEN {start} AND {end})",
+                   kind, True, True, False)
+
+    _fn_window_sum = _fn_window_avg = _fn_window_min = _fn_window_max = _fn_window_count = _window
+
+    def _fn_total(self, node, ctx):
+        if ctx.in_lod or ctx.in_total:
+            raise Untranslatable("TEK-T005", "TOTAL inside a level of detail expression or TOTAL")
+        if len(node.args) != 1:
+            raise Untranslatable("TEK-T002", f"TOTAL with {len(node.args)} arguments")
+        first = len(ctx.fixed)
+        ctx.in_total = True
+        try:
+            x = self.expr(node.args[0], ctx)
+        finally:
+            ctx.in_total = False
+        if len(ctx.fixed) != first:
+            raise Untranslatable("TEK-T005", "a level of detail expression inside TOTAL")
+        if not x.agg:
+            raise Untranslatable("TEK-T005", "TOTAL of a row value")
+        return x
+
+    def _rank(self, node, ctx, fn: str) -> Sql:
+        x = self._over(node, ctx, 1, 2)
+        direction = "DESC"
+        if len(node.args) == 2:
+            d = node.args[1]
+            if not isinstance(d, calc.Str) or d.value.lower() not in ("asc", "desc"):
+                raise Untranslatable("TEK-T002", f"{node.name} with an order that is not 'asc' or 'desc'")
+            direction = d.value.upper()
+        if fn == "MODIFIED":
+            # Modified competition ranking: the number of marks up to and
+            # level with this one.
+            self._need(x, NUMERIC, node.name)
+            over = (f"COUNT({x.text}) OVER ({TC_PART} ORDER BY {x.text} {direction} NULLS LAST "
+                    "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)")
+        else:
+            over = f"{fn}() OVER ({TC_PART} ORDER BY {x.text} {direction} NULLS LAST)"
+        # A mark with no value has no rank.
+        return Sql(f"IF({x.text} IS NULL, NULL, {over})", "integer", True, True, False)
+
+    def _fn_rank(self, node, ctx):
+        return self._rank(node, ctx, "RANK")
+
+    def _fn_rank_dense(self, node, ctx):
+        return self._rank(node, ctx, "DENSE_RANK")
+
+    def _fn_rank_modified(self, node, ctx):
+        return self._rank(node, ctx, "MODIFIED")
+
+    def _position(self, node, ctx) -> None:
+        if node.args:
+            raise Untranslatable("TEK-T002", f"{node.name} with arguments")
+        if ctx.in_lod or ctx.in_total:
+            raise Untranslatable("TEK-T005", f"{node.name} inside a level of detail expression or TOTAL")
+
+    def _fn_index(self, node, ctx):
+        self._position(node, ctx)
+        return Sql(f"ROW_NUMBER() OVER ({TC_PART} {TC_ORDER})", "integer", True, True, False)
+
+    def _fn_size(self, node, ctx):
+        self._position(node, ctx)
+        return Sql(f"COUNT(*) OVER ({TC_PART})", "integer", True, True, False)
+
+    def _fn_first(self, node, ctx):
+        self._position(node, ctx)
+        return Sql(f"(1 - ROW_NUMBER() OVER ({TC_PART} {TC_ORDER}))", "integer", True, True, False)
+
+    def _fn_last(self, node, ctx):
+        self._position(node, ctx)
+        return Sql(f"(COUNT(*) OVER ({TC_PART}) - ROW_NUMBER() OVER ({TC_PART} {TC_ORDER}))",
+                   "integer", True, True, False)
+
+    def _fn_lookup(self, node, ctx):
+        x = self._over(node, ctx, 2)
+        n = literal_int(node.args[1])
+        if n is None:
+            raise Untranslatable("TEK-T002", "LOOKUP by an offset that is not a whole number")
+        if n == 0:
+            return x
+        fn = "LAG" if n < 0 else "LEAD"
+        return Sql(f"{fn}({x.text}, {abs(n)}) OVER ({TC_PART} {TC_ORDER})", x.kind, True, True, False)
+
     def _fn_sum(self, node, ctx):
         return self._aggregate(node, ctx, "SUM({})", NUMERIC, lambda k: k)
 
@@ -480,6 +642,8 @@ class Translator:
     def _fn_count(self, node, ctx):
         if len(node.args) == 1 and isinstance(node.args[0], calc.Field) \
                 and node.args[0].qualifier == OBJECT_ID:
+            if ctx.in_total:
+                return Sql(f"SUM(COUNT(*)) OVER ({TC_PART})", "integer", True, True, False)
             return Sql("COUNT(*)", "integer", True, True, False)    # rows of the table
         return self._aggregate(node, ctx, "COUNT({})", None, "integer")
 
