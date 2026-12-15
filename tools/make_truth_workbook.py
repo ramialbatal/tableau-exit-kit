@@ -23,6 +23,18 @@ Q = "&quot;"
 REMOTE_TYPE = {"string": 129, "integer": 20, "real": 5, "date": 7}
 
 
+# Tableau's schema wants every window to hold its cards (the shelves and
+# cards around the view), then an optional viewpoint.
+CARDS = ("<cards><edge name='left'><strip size='160'><card type='pages' /><card type='filters' />"
+         "<card type='marks' /></strip></edge><edge name='top'><strip size='2147483647'>"
+         "<card type='columns' /></strip><strip size='2147483647'><card type='rows' /></strip>"
+         "<strip size='31'><card type='title' /></strip></edge></cards>")
+
+
+def window(name: str, inner: str = "") -> str:
+    return f"<window class='worksheet' name={name}>{CARDS}{inner}</window>"
+
+
 def attr(v: str) -> str:
     return quoteattr(v)
 
@@ -271,7 +283,7 @@ def worksheets() -> list:
 def workbook(project: str) -> str:
     sheets = worksheets()
     names = [s.split("name=", 1)[1].split(">", 1)[0] for s in sheets]
-    windows = "".join(f"<window class='worksheet' name={n} />" for n in names)
+    windows = "".join(window(n) for n in names)
     return ("<?xml version='1.0' encoding='utf-8' ?>\n"
             "<!-- Truth workbook for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
             "<workbook original-version='18.1' source-build='2023.2.4 (20232.23.1215.0350)' "
@@ -385,7 +397,7 @@ def worksheets_two() -> list:
 def workbook_two(project: str) -> str:
     sheets = worksheets_two()
     names = [s.split("name=", 1)[1].split(">", 1)[0] for s in sheets]
-    windows = "".join(f"<window class='worksheet' name={n} />" for n in names)
+    windows = "".join(window(n) for n in names)
     truth_orders = datasources(project).split("<datasource caption='Truth orders'")[1].split("</datasource>")[0]
     return ("<?xml version='1.0' encoding='utf-8' ?>\n"
             "<!-- Truth workbook 2 for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
@@ -510,10 +522,9 @@ def workbook_three(project: str) -> str:
     ]
     names_ = [s_.split("name=", 1)[1].split(">", 1)[0] for s_ in sheets]
     windows = "".join(
-        f"<window class='worksheet' name={n}>"
-        + ("<viewpoint><current-page><multibucket><bucket>&quot;West&quot;</bucket></multibucket></current-page></viewpoint>"
-           if "P1 Pages" in n else "")
-        + "</window>" for n in names_)
+        window(n, "<viewpoint><current-page><multibucket><bucket>&quot;West&quot;</bucket></multibucket>"
+                  "</current-page></viewpoint>" if "P1 Pages" in n else "")
+        for n in names_)
     return ("<?xml version='1.0' encoding='utf-8' ?>\n"
             "<!-- Truth workbook 3 for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
             "<workbook original-version='18.1' source-build='2023.2.4 (20232.23.1215.0350)' "
@@ -612,7 +623,7 @@ def workbook_four(project: str) -> str:
                   f"[{V}].[none:Pivot Field Names:nk]", f"[{V}].[cnt:order_id:qk]"),
     ]
     names_ = [s_.split("name=", 1)[1].split(">", 1)[0] for s_ in sheets]
-    windows = "".join(f"<window class='worksheet' name={n}></window>" for n in names_)
+    windows = "".join(window(n) for n in names_)
     return ("<?xml version='1.0' encoding='utf-8' ?>\n"
             "<!-- Truth workbook 4 for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
             "<workbook original-version='18.1' source-build='2023.2.4 (20232.23.1215.0350)' "
