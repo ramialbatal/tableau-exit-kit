@@ -516,7 +516,7 @@ def workbook_three(project: str) -> str:
         worksheet("F3 Last year by month", S, "Demo sales 3", month,
                   f"[{S}].[sum:sales:qk]", f"[{S}].[tmn:order_date:qk]",
                   f"<filter class='relative-date' column='[{S}].[none:order_date:qk]' first-period='-1' "
-                  "include-future='true' include-null='false' last-period='-1' period-type-v2='year' />", mark="Line"),
+                  "include-future='true' include-null='false' last-period='-1' period-type='year' />", mark="Line"),
         worksheet("M1 Measure Names filter", T, "Truth orders 3", cat + sales + count,
                   f"([{T}].[sum:sales:qk] + [{T}].[cnt:order_id:qk])", f"[{T}].[none:category:nk]", names),
         worksheet("P1 Pages", T, "Truth orders 3", cat + reg + sales,
