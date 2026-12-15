@@ -63,8 +63,8 @@ def read_export(text: str) -> tuple[list, list]:
         raise NotReadable("an empty export")
     first = lines[0]
     delim = max(("\t", ",", ";"), key=first.count)
-    if first.count(delim) == 0 and len(lines) > 1:
-        raise NotReadable("an export with one column and no separator")
+    if first.count(delim) == 0:
+        delim = ","             # one column: a row that splits fails the check below
     rows = list(csv.reader(io.StringIO("\n".join(lines)), delimiter=delim))
     header, body = [h.strip() for h in rows[0]], rows[1:]
     if any(len(r) != len(header) for r in body):
@@ -263,8 +263,32 @@ def _key(cell, column) -> str | None:
         if n is not None:
             return str(n[0].normalize())
     if column["type"] in ("date", "datetime", "timestamp"):
-        return re.sub(r"[T ]00:00:00(\.0+)?$", "", t)
+        return _date(re.sub(r"[T ]00:00:00(\.0+)?$", "", t))
     return t
+
+
+MONTHS = {m: i for i, m in enumerate(
+    ("january", "february", "march", "april", "may", "june", "july", "august",
+     "september", "october", "november", "december"), 1)}
+
+
+def _date(t: str) -> str:
+    """A date as Tableau shows it in an export, in English, as ISO: "January
+    2025" (a month) is 2025-01-01, "15 January 2025" and "January 15, 2025"
+    are 2025-01-15. Anything else (ISO, or numbers whose order depends on
+    the locale) is left as it is."""
+    words = t.replace(",", " ").split()
+    month = [w for w in words if w.lower() in MONTHS or w.lower()[:3] in
+             {m[:3] for m in MONTHS} and w.isalpha() and len(w) == 3]
+    nums = [w for w in words if w.isdigit()]
+    if len(month) != 1 or len(words) != len(nums) + 1 or not 1 <= len(nums) <= 2:
+        return t
+    m = next(i for name, i in MONTHS.items() if name.startswith(month[0].lower()[:3]))
+    year = [n for n in nums if len(n) == 4]
+    day = [n for n in nums if len(n) <= 2]
+    if len(year) != 1 or len(day) != len(nums) - 1 or (day and not 1 <= int(day[0]) <= 31):
+        return t
+    return f"{year[0]}-{m:02d}-{int(day[0]) if day else 1:02d}"
 
 
 def _sort_key(k):

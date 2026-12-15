@@ -291,3 +291,18 @@ def test_a_crosstab_number_is_compared_to_the_places_it_shows():
            "totalRows": "1", "rows": [{"f": [{"v": "A"}, {"v": "46.33"}]}]}
     assert parity.check(cols, ours, {"kind": "answer", "answer": raw})["outcome"] == parity.FAILED
     assert parity.check(cols, ours, export("Category,Value\nA,46.34\n"))["outcome"] == parity.FAILED
+
+
+def test_a_one_column_export_is_read():
+    from exitkit import parity
+    assert parity.read_export("Distinct count of Customer Id\n40\n") == (["Distinct count of Customer Id"], [["40"]])
+
+
+def test_an_english_month_in_an_export_meets_our_date():
+    from exitkit import parity
+    col = {"type": "date"}
+    for shown, iso in [("January 2025", "2025-01-01"), ("Sep 2025", "2025-09-01"),
+                       ("15 March 2025", "2025-03-15"), ("March 15, 2025", "2025-03-15")]:
+        assert parity._key(shown, col) == iso
+    for left in ("1/2/2025", "Mayhem 2025", "2025"):
+        assert parity._key(left, col) == left
