@@ -303,6 +303,72 @@ Known limits, each one reported per filter:
   workbook saved as selected, so an empty table does not leave a filter with
   no values.
 
+### 7.4 Table calculations
+
+A table calculation works on the marks, after every filter, so it is a
+window function over the query's grouped rows, in the same `SELECT` as the
+`GROUP BY`. BigQuery allows a window over a total there
+(`SUM(SUM(x)) OVER (...)`). The catalogue writes the window with two markers
+for its partition and its order, because those depend on the view; stage 4
+fills them in for each worksheet.
+
+Which dimensions it moves along (Tableau's "Compute using"):
+
+| Setting | Moves along | Restarts at |
+|---|---|---|
+| Table (down), `ordering-type='Columns'` | the dimensions on Rows | those on Columns and the Marks card |
+| Table (across), `ordering-type='Rows'` | the dimensions on Columns | those on Rows and the Marks card |
+| Specific dimensions, `ordering-type='Field'` | the fields it names, in order | the other dimensions |
+| no setting saved | as Table (across), Tableau's default | |
+
+It moves along them in ascending order, NULL first, as Tableau draws them.
+Checked against Tableau on 15 December 2026 (C1 to C4 of `truth-2.twb`).
+
+Built: the quick calculations percent of total (of a sum, a count, a
+minimum or a maximum), running total, rank (competition, dense, modified),
+difference and percent difference from the previous or a later mark; and
+in formulas `RUNNING_SUM`, `_AVG`, `_MIN`, `_MAX`, `_COUNT`, `WINDOW_SUM`,
+`_AVG`, `_MIN`, `_MAX`, `_COUNT` (whole or between fixed offsets), `TOTAL`,
+`RANK`, `RANK_DENSE`, `RANK_MODIFIED`, `INDEX`, `SIZE`, `FIRST`, `LAST` and
+`LOOKUP` with a fixed offset. `TOTAL` of an expression is that expression
+with each total over the partition (`TOTAL(AVG(x))` is the partition's sum
+over its count, not an average of averages).
+
+Refused with TEK-F020 and the reason: Pane and Cell directions; settings for
+nested calculations; a filter, set or level of detail expression on a table
+calculation (Tableau filters on one last; not built yet); a calculation
+whose result depends on the order of marks along a field the sheet sorts;
+percent of total of an average, a distinct count or a calculated field
+(Tableau's total of those is not the sum of the marks); `PREVIOUS_VALUE`,
+`RANK_PERCENTILE`, `RANK_UNIQUE` and the statistics windows.
+
+### 7.5 Relationships
+
+Tableau's relationships (2020.2 and later) are not joins. Each measure is a
+total over the rows of its own table, so a table is never repeated by
+another. A worksheet on a relationship model becomes:
+
+- For each table that has a measure in the view: that table, with the
+  view's dimensions of each related table brought to its rows (a `LEFT
+  JOIN` to that table's distinct values), grouped by the dimensions. A row
+  with no match keeps its values and gets NULL for the other table's
+  dimensions. A measure is repeated for each value of a related dimension.
+- The tables' results side by side for each mark (`UNION ALL`, then one row
+  per mark). A mark one table has and another does not keeps the first's
+  values; a count over no rows is 0.
+- With only dimensions, the values that exist together (an inner join).
+
+Checked against Tableau on 15 December 2026 (R1 to R3 of `truth-2.twb`):
+orders with no customer kept their sales under Null, and showed 0
+customers.
+
+Refused with TEK-F012 and the reason: a dimension of a table related to the
+measure's table only through another; a field mixing columns of several
+tables; a filter on a field of another table that is not in the view; and,
+on a relationship model, level of detail expressions, sets, Top N filters,
+filters on totals and table calculations. A logical table that is itself a
+join, union or pivot is refused too.
+
 ## 8. Translation
 
 Translation turns one Tableau formula into one BigQuery expression. It works
@@ -484,11 +550,13 @@ unlabelled.
 - Filters and parameters of the kinds in section 7.3
 - Bar, line, area, table and KPI charts
 
+**In since v0.20**
+
+- Table calculations, as in section 7.4
+- Relationships between tables, as in section 7.5
+
 **Flagged, not migrated**
 
-- Table calculations (running totals, rank, percent of total), including the
-  quick ones set on a field without a formula
-- Relationships between tables
 - Data blending across sources
 - Top N and conditional filters, free-text and wildcard filters
 - Sources that are not BigQuery, extracted or not
@@ -755,6 +823,22 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook |
 
 ## 19. Changes since v0.1
+
+### v0.20 (the Tableau session; table calculations and relationships)
+
+- The Tableau session of 15 December 2026: 36 of 36 migrated sheets
+  showed Tableau's numbers. Tableau's exports are kept in
+  `truth/tableau-2026-12-15/`; `tests/test_truth.py` compares every
+  migrated sheet with them.
+- Table calculations (section 7.4) and relationships (section 7.5) are
+  built, and checked against the session (C1 to C4, R1 to R3).
+- Stage 7 reads Tableau's View Data downloads: one-column files, English
+  month names, a set's In and Out, `*` for ATTR, and columns the view hides.
+- The truth workbooks are written the way Tableau writes them (window
+  cards, the exclusions field, `period-type`, directions of table
+  calculations); four mistakes found in the session.
+- `tools/coverage_compiled.py` counts the sheets that compile through stage
+  4, with the column types each workbook records.
 
 ### v0.19 (ready for the Tableau session)
 

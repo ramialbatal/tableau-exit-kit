@@ -177,14 +177,34 @@
         "objects": [
           {
             "caption": "customers",
-            "id": "customers_B2"
+            "id": "customers_B2",
+            "relation": null
           },
           {
             "caption": "orders",
-            "id": "orders_A1"
+            "id": "orders_A1",
+            "relation": null
           }
         ],
-        "relationships": 1
+        "relationships": [
+          {
+            "expression": {
+              "args": [
+                {
+                  "args": [],
+                  "op": "[customer_id]"
+                },
+                {
+                  "args": [],
+                  "op": "[id]"
+                }
+              ],
+              "op": "="
+            },
+            "first": "orders_A1",
+            "second": "customers_B2"
+          }
+        ]
       },
       "provided_file": null,
       "repository_id": null
@@ -584,7 +604,7 @@
     },
     {
       "code": "TEK-F012",
-      "detail": "2 tables",
+      "detail": "2 tables, in a form not read",
       "path": "workbook/datasources/datasource[federated.rel0001]/object-graph",
       "scope": {
         "kind": "datasource",

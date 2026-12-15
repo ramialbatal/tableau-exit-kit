@@ -25,9 +25,9 @@
 | P1 Pages | not_readable |  | two rows for ['B'] |
 | Profit Ratio by Size | verified | 2 |  |
 | Q1 A quote written twice | verified | 3 |  |
-| R1 Sales by segment (relationship) | Not one of ours | | |
-| R2 Customers by segment (relationship) | Not one of ours | | |
-| R3 Sales and customers by segment | Not one of ours | | |
+| R1 Sales by segment (relationship) | verified | 3 |  |
+| R2 Customers by segment (relationship) | verified | 2 |  |
+| R3 Sales and customers by segment | verified | 3 |  |
 | S1 Listed set | verified | 4 |  |
 | S2 Top N set | verified | 4 |  |
 | S3 Condition set | verified | 4 |  |

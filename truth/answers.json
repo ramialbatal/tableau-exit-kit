@@ -1209,6 +1209,200 @@
      "type": "integer"
     }
    ]
+  },
+  "R1 Sales by segment (relationship)": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "47.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Corporate"
+       },
+       {
+        "v": "12.0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Retail"
+       },
+       {
+        "v": "130.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "segment"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "3"
+   },
+   "columns": [
+    {
+     "label": "Segment",
+     "name": "segment",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
+  "R2 Customers by segment (relationship)": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "Corporate"
+       },
+       {
+        "v": "1"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Retail"
+       },
+       {
+        "v": "2"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "segment"
+      },
+      {
+       "name": "number_of_customers"
+      }
+     ]
+    },
+    "totalRows": "2"
+   },
+   "columns": [
+    {
+     "label": "Segment",
+     "name": "segment",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Number of customers",
+     "name": "number_of_customers",
+     "role": "measure",
+     "type": "integer"
+    }
+   ]
+  },
+  "R3 Sales and customers by segment": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": null
+       },
+       {
+        "v": "47.0"
+       },
+       {
+        "v": "0"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Corporate"
+       },
+       {
+        "v": "12.0"
+       },
+       {
+        "v": "1"
+       }
+      ]
+     },
+     {
+      "f": [
+       {
+        "v": "Retail"
+       },
+       {
+        "v": "130.0"
+       },
+       {
+        "v": "2"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "segment"
+      },
+      {
+       "name": "sum_of_sales"
+      },
+      {
+       "name": "number_of_customers"
+      }
+     ]
+    },
+    "totalRows": "3"
+   },
+   "columns": [
+    {
+     "label": "Segment",
+     "name": "segment",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    },
+    {
+     "label": "Number of customers",
+     "name": "number_of_customers",
+     "role": "measure",
+     "type": "integer"
+    }
+   ]
   }
  },
  "truth-3.twb": {

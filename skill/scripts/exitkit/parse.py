@@ -737,26 +737,55 @@ class Parser:
         ds["extract"] = ex
 
     def _object_graph(self, el, ds: dict, scope, p: str) -> None:
+        """Tableau's relationships (2020.2 and later): the tables, and how
+        each pair is related. Stage 4 builds them (DESIGN.md 7.5); anything
+        not read here blocks every worksheet on the data source."""
         objects, relationships = [], []
+        readable = True
 
         def read_objects(o):
+            nonlocal readable
             for t, c in kids(o):
-                if t == "object":
-                    ca = attrs(c)
-                    objects.append({"id": ca.get("id"), "caption": ca.get("caption")})
-                else:
+                if t != "object":
                     self.flag("TEK-F001", scope, p + "/objects", t)
+                    continue
+                ca = attrs(c)
+                # The live table; an extract's copy has a properties of its own.
+                live = [props for _t, props in kids(c)
+                        if _t == "properties" and attrs(props).get("context") in (None, "")]
+                rels = [attrs(r).get("name") for props in live for tt, r in kids(props) if tt == "relation"]
+                if len(rels) != 1 or any(_t != "properties" for _t, _ in kids(c)):
+                    readable = False
+                objects.append({"id": ca.get("id"), "caption": ca.get("caption"),
+                                "relation": rels[0] if len(rels) == 1 else None})
 
         def read_relationships(r):
-            relationships.extend(c for t, c in kids(r) if t == "relationship")
+            nonlocal readable
+            for t, c in kids(r):
+                if t != "relationship":
+                    self.flag("TEK-F001", scope, p + "/relationships", t)
+                    continue
+                rel = {"first": None, "second": None, "expression": None}
+                for tt, x in kids(c):
+                    if tt == "expression":
+                        rel["expression"] = self._expression(x, scope, p + "/relationships")
+                    elif tt == "first-end-point":
+                        rel["first"] = attrs(x).get("object-id")
+                    elif tt == "second-end-point":
+                        rel["second"] = attrs(x).get("object-id")
+                    else:
+                        readable = False    # performance options and the like: not read yet
+                if None in rel.values() or attrs(c):
+                    readable = False
+                relationships.append(rel)
 
         self.each(el, {"objects": read_objects, "relationships": read_relationships}, scope, p)
         ds["object_graph"] = {
             "objects": sorted(objects, key=lambda o: (o["id"] or "", o["caption"] or "")),
-            "relationships": len(relationships),
+            "relationships": relationships,
         }
-        if len(objects) > 1 or relationships:
-            self.flag("TEK-F012", scope, p, f"{len(objects)} tables")
+        if (len(objects) > 1 or relationships) and not readable:
+            self.flag("TEK-F012", scope, p, f"{len(objects)} tables, in a form not read")
 
     # -- columns and parameters ---------------------------------------------------
 
@@ -956,7 +985,7 @@ class Parser:
 
     def table_calc(self, t, scope, path: str) -> dict:
         """How a table calculation is worked out: the settings stage 4 reads
-        (DESIGN.md 20). Whether they can be built is decided there."""
+        (DESIGN.md 7.4). Whether they can be built is decided there."""
         a = self.take(t, {"ordering-type", "ordering-field", "type", "aggregation", "rank-options",
                           "diff-options", "field", "from", "to", "window-options",
                           "level-address"}, scope, path)

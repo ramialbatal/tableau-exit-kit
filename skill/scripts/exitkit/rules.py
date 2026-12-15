@@ -46,7 +46,7 @@ _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
 
 # A table calculation is a window over the view's marks. Its partition and
 # its order depend on the view, so the catalogue writes these markers and
-# stage 4 fills them in for each worksheet (DESIGN.md 20).
+# stage 4 fills them in for each worksheet (DESIGN.md 7.4).
 TC_PART = "\x00tcpart"
 TC_ORDER = "\x00tcorder"
 # The aggregate each total becomes inside TOTAL(): the total over the
@@ -490,7 +490,7 @@ class Translator:
             return Sql(f"`{step}`", kind, True, True, False)
         return Sql(template.format(x.text), kind, True, True, False)
 
-    # table calculations: windows over the view's marks (DESIGN.md 20)
+    # table calculations: windows over the view's marks (DESIGN.md 7.4)
     def _over(self, node, ctx: Context, low: int = 1, high: int | None = None) -> Sql:
         """The function's first argument: a total, or a constant."""
         if ctx.in_lod:

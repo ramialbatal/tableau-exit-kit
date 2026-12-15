@@ -83,7 +83,7 @@ def test_fields_follow_calculated_fields(demo_sales):
 
 def test_table_calculation_blocks_only_the_sheet_that_uses_it(demo_sales):
     # The demo's running total is written with PREVIOUS_VALUE, which this
-    # version does not build. RUNNING_SUM would migrate (DESIGN.md 20).
+    # version does not build. RUNNING_SUM would migrate (DESIGN.md 7.4).
     inv = build(demo_sales)
     assert sheet(inv, "Running Total")["blocking"] == ["TEK-F020"]
     assert all(w["blocking"] == [] for w in inv["worksheets"] if w["name"] != "Running Total")

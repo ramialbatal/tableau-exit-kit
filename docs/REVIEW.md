@@ -18,7 +18,7 @@ the fixes, and what is still not proven.
 | `skill/scripts/exitkit/` (19 modules) | 7,130 | The engine, Python standard library only |
 | `skill/scripts/exitkit/charts.js` | 444 | Charts and maps on the dashboard page (d3) |
 | `skill/scripts/*.py` (8 scripts) | 600 | One command line per stage |
-| `tests/` (17 files) | 4,240 | 1,044 tests |
+| `tests/` (20 files) | 4,637 | 1,072 tests |
 | `tools/` | | Truth workbooks, map data, coverage, sandbox data, packaging |
 
 The runtime needs nothing beyond Python 3.11. Tests use pytest, sqlglot and
@@ -48,7 +48,7 @@ with its saved values filled in, before anything runs.
 | Check | Result |
 |---|---|
 | Tests | 1,044 pass, on Python 3.11 and 3.13 |
-| Line and branch coverage | 92% overall. Lowest: `cli.py` 81% (the crash handler), `parity.py` 85%, `verify.py` 86%, `query.py` 87%; `params.py` now 99%, `report.py` 95% |
+| Line and branch coverage | 94% overall (15 December). Before: 92%. Lowest: `cli.py` 81% (the crash handler), `parity.py` 85%, `verify.py` 86%, `query.py` 87%; `params.py` now 99%, `report.py` 95% |
 | Lint (pyflakes, bugbear) | Clean, but for one harmless default argument (a frozen dataclass) |
 | Damaged workbooks | 12,000 real workbooks with parts removed or changed, every source made BigQuery, through stages 2 to 6 (10,000 sheets compiled): no crash. 120 of them run on every CI push |
 | Dead code | Two unused constants, removed |
@@ -97,26 +97,40 @@ it, with its licence text. The other 355 are listed by URL. See
 
 ## Results
 
-If the data were in BigQuery, these would migrate as they are:
+If the data were in BigQuery, nothing at stage 2 would stop these
+(`tools/coverage.py`; 15 December 2026, after table calculations and
+relationships):
 
-| Set | Worksheets | Whole workbooks |
-|---|---|---|
-| GitHub, all 402 | 60% | 85 |
-| Expert | 58% | 12 |
-| BigQuery set (the 25 in `evaluation/`) | 85% | 10 |
+| Set | Worksheets | Whole workbooks | Before (14 December) |
+|---|---|---|---|
+| GitHub, all 402 | 89% | 247 | 60%, 85 |
+| Expert | 81% | 19 | 58%, 12 |
 
-The sole blockers left, by worksheets: relationships between tables (505),
-table calculations (466), maps not drawn yet (72), sets, groups and bins in
-forms not covered (33).
+Compiled through stage 4, with the column types each workbook records
+(`tools/coverage_compiled.py`, a lower bound): GitHub 68% (124 whole),
+expert 44% (4 whole). What stage 4 still refuses most: relationship sheets
+with a level of detail expression, a set or a Top N filter (44), with a
+table calculation (32), or with a filter on another table (25); percent of
+total of a calculated field (14).
+
+The sole blockers left at stage 2: maps not drawn yet (61 GitHub, 24
+expert), sets, groups and bins in forms not covered (47, 10), table
+calculations Tableau writes in ways not read (28, 11).
+
+## Checked against Tableau
+
+The session of 15 December 2026, in Tableau Desktop on the sandbox data:
+all 43 sheets the skill migrates in the four truth workbooks show Tableau's
+numbers (P1, a sheet with pages, checked by hand: View Data lists every
+page). Tableau's exports are in `truth/tableau-2026-12-15/`, and
+`tests/test_truth.py` compares every sheet with them. Found in the session
+and fixed: four ways the generated test workbooks differed from Tableau's
+own, and four ways stage 7 misread Tableau's downloads.
 
 ## What is not proven yet
 
-- **No number has been compared with Tableau's own.** Every answer is
-  checked against hand-worked numbers and against BigQuery, but the hand
-  numbers follow Tableau's documentation, not Tableau. The three truth
-  workbooks are ready for a session in Tableau Desktop. Until then every
-  migrated dashboard says "unverified". The checks that most need it: totals
-  of level of detail values, a pivot's empty values, Top N ties, week numbers.
+- **G1 (a group) was not checked**: the generated workbook did not open in
+  Tableau; it needs a group made in Tableau itself.
 - **No real company workbook has been run.** All workbooks so far are public.
 - **The page has been tested in a browser by one person only.** A viewer
   with a different account has not opened a shared dashboard yet.

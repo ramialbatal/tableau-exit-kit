@@ -39,20 +39,30 @@ What migrates today: bar, line and text charts and headline numbers;
 calculated fields, including FIXED; filters of every common kind, including
 Top N, conditions and relative dates; groups, sets and bins; parameters and
 Tableau's filter controls, as dashboard filters; maps of countries and US
-states. What does not yet: relationships and table calculations (waiting on
-a check against Tableau itself), maps of cities or of shapes from spatial
-files, and a few rarer features. Every sheet that does not migrate gets a
+states; table calculations (running totals, rank, percent of total and
+most table functions) and relationships between tables. What does not yet:
+maps of cities or of shapes from spatial files, blending, and a few rarer
+features. Every sheet that does not migrate gets a
 card on the dashboard that says why.
 
 What it has been tried on: about 490 public workbooks (19 of Tableau's own
 samples, 71 from expert Tableau books and 402 from GitHub), written by
-Tableau 8.2 to 2026.3. If their data were in BigQuery, 60% of the sheets in
-the GitHub set would migrate as they are (85 workbooks whole), and 58% in
-the expert set. The generated SQL is tested against a
-small dataset where every answer was worked out by hand, and run on a real
-BigQuery project. It has not yet been compared with Tableau's own numbers on
-the same data; that check is next, and [`truth/`](truth/README.md) has
-everything it needs. The 214 of those workbooks whose licences allow it
+Tableau 8.2 to 2026.3. If their data were in BigQuery, nothing in 89% of the
+sheets in the GitHub set would stop them (247 workbooks whole), and in 81%
+in the expert set (19 whole); `tools/coverage.py` counts this. Compiling
+them through to SQL, with the column types each workbook records, 68% and
+44% come out (`tools/coverage_compiled.py`; a lower bound, as those types
+are a guess where the workbook records none).
+
+**Checked against Tableau itself.** On 15 December 2026 four test
+workbooks were opened in Tableau Desktop on the same BigQuery data, and
+every sheet's numbers exported: all 43 sheets the skill migrates show
+Tableau's numbers (one, a sheet with pages, checked by hand), including level of detail totals, sets, pivots, table
+calculations and relationships. The workbooks, Tableau's exports and the
+comparison are in [`truth/`](truth/README.md); a test compares them on
+every change.
+
+The 214 public workbooks whose licences allow it
 are in [`evaluation/`](evaluation/README.md), with their sources pinned and
 their licences alongside, so anyone can rerun the numbers.
 

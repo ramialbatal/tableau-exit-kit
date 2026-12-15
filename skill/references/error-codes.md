@@ -29,12 +29,12 @@ The worksheet that owns the item is not migrated.
 | TEK-F002 | A known part carries a setting this version does not understand. | Report the setting named in the detail so a handler can be added. |
 | TEK-F010 | The data source is not BigQuery. | Move the data to BigQuery, or rebuild these charts by hand. |
 | TEK-F011 | The data source is published on Tableau Server and its file was not provided. | Download the data source from Tableau Server (.tds or .tdsx) and run again with it. |
-| TEK-F012 | The data source uses relationships between tables. | Not migrated in this version. Replace the relationship with a join or a custom SQL query. |
+| TEK-F012 | The data source uses relationships between tables in a way this version does not migrate. | The detail says what. Relationships are migrated for measures of one table by dimensions of a related one; for the rest, use a join or a custom SQL query. |
 | TEK-F013 | The worksheet blends more than one data source. | Not migrated in this version. Combine the sources in one query. |
 | TEK-F014 | The connection runs initial SQL. | Not migrated. Move what the initial SQL does into the tables or a view. |
 | TEK-F015 | The connection uses BigQuery legacy SQL. | Switch the connection to standard SQL in Tableau and export again. |
 | TEK-F016 | The data source combines tables in a way this version does not migrate. | Unions and pivots are not migrated. Use a custom SQL query. |
-| TEK-F020 | The worksheet uses a table calculation. | Not migrated in this version (running totals, rank, percent of total). |
+| TEK-F020 | The worksheet uses a table calculation this version does not migrate. | The detail says what. Running totals, rank, percent of total, differences and most table functions are migrated. |
 | TEK-F021 | The worksheet uses a filter kind this version does not migrate. | Top N, conditional and wildcard filters are not migrated. |
 | TEK-F022 | A field is aggregated or split in a way this version does not migrate. | The detail names the aggregation. |
 | TEK-F023 | The worksheet uses Measure Names or Measure Values. | Not migrated in this version. |

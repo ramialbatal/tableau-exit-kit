@@ -12,7 +12,7 @@ the query Tableau would run, keeping Tableau's order of operations (section
     __totalN  a total of level of detail values, at its grain
     result    base joined to the steps, after dimension filters, grouped by
               the worksheet's dimensions, after measure filters; table
-              calculations are windows over its rows (DESIGN.md 20)
+              calculations are windows over its rows (DESIGN.md 7.4)
 
 A FIXED value is its own grouped step, joined back on its dimensions, so
 ordinary dimension filters never change it.
@@ -34,7 +34,7 @@ from . import rules
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
-from .parse import GENERATED_GEO_FIELDS, bracket_parts, field_ref, member
+from .parse import GENERATED_GEO_FIELDS, bracket_parts, field_ref, member, unbracket
 
 QUERIES_SCHEMA_VERSION = 1
 
@@ -60,7 +60,7 @@ CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", 
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
 TOTAL_MARK = "\x00total{}\x00"       # a total of level of detail values, until built
 _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
-# Table calculations (DESIGN.md 20). Tableau's names for the directions it
+# Table calculations (DESIGN.md 7.4). Tableau's names for the directions it
 # can move in: Columns is Table (down), Rows is Table (across), Field is
 # along the fields it lists.
 TC_DIRECTIONS = ("Rows", "Columns", "Field")
@@ -225,6 +225,59 @@ def source_sql(ds: dict) -> str:
 # --------------------------------------------------------------------------
 # One worksheet
 # --------------------------------------------------------------------------
+
+# --------------------------------------------------------------------------
+# Relationships (DESIGN.md 7.5)
+# --------------------------------------------------------------------------
+
+_TABLE_OF = re.compile(r"`((?:[^`\\]|\\.)+)`\.`")
+
+
+def _is_related(ds: dict) -> bool:
+    rel = ds["connection"]["relation"]
+    return bool(rel) and rel.get("type") == "collection"
+
+
+def tables_of(sql: str) -> set:
+    """The tables an expression's columns come from, in a data source whose
+    columns are written `table`.`column`."""
+    return set(_TABLE_OF.findall(sql or ""))
+
+
+def _relationship_edges(ds: dict) -> dict:
+    """(table, table) -> the condition relating them, both ways round."""
+    objects = {o["id"]: o["relation"] for o in ds["object_graph"]["objects"]}
+    meta = {m["local_name"]: m for m in ds["metadata"] if m.get("local_name")}
+
+    def side(e: dict) -> tuple[str, str]:
+        if e.get("args"):
+            raise NotCompiled("TEK-F012", "a relationship on an expression")
+        m = meta.get(unbracket(e.get("op")) or "")
+        if not m or not m.get("parent_name") or not m.get("remote_name"):
+            raise NotCompiled("TEK-F012", "a relationship on a field not found")
+        return m["parent_name"], f"{rules.quote_identifier(m['parent_name'])}.{rules.quote_identifier(m['remote_name'])}"
+
+    def condition(e: dict, a: str, b: str) -> str:
+        op = e.get("op") or ""
+        if op.upper() == "AND" and len(e.get("args") or []) >= 2:
+            return " AND ".join(f"({condition(x, a, b)})" for x in e["args"])
+        if op not in ("=", "==") or len(e.get("args") or []) != 2:
+            raise NotCompiled("TEK-F012", f"a relationship with {op or 'no operator'}")
+        (ta, x), (tb, y) = (side(x) for x in e["args"])
+        if {ta, tb} != {a, b}:
+            raise NotCompiled("TEK-F012", "a relationship whose fields are not of its two tables")
+        return f"{x} = {y}"
+
+    out = {}
+    for r in ds["object_graph"]["relationships"]:
+        a, b = objects.get(r["first"]), objects.get(r["second"])
+        if not a or not b or a == b:
+            raise NotCompiled("TEK-F012", "a relationship between tables not found")
+        if (a, b) in out:
+            raise NotCompiled("TEK-F012", "two relationships between the same two tables")
+        out[(a, b)] = out[(b, a)] = condition(r["expression"], a, b)
+    return out
+
 
 class Worksheet:
     def __init__(self, ws: dict, ds: dict, fields: dict, controls: dict, blanks: dict | None = None,
@@ -505,9 +558,16 @@ class Worksheet:
         if e["type"] == "table":
             if derivation not in ("Count", "Sum"):
                 raise NotCompiled("TEK-T102", f"{derivation} of a table")
+            out = {"sql": "COUNT(*)", "role": "measure", "type": "integer", "label": f"Number of {label}"}
+            if _is_related(self.ds):
+                # A table of a relationship model: the rows of that table.
+                hit = [o for o in self.ds["object_graph"]["objects"] if o["id"] and o["id"] in column]
+                if len(hit) != 1 or not hit[0]["relation"]:
+                    raise NotCompiled("TEK-F012", "a row count of a table not found in the relationships")
+                return dict(out, table=hit[0]["relation"])
             if len(_relations(self.ds["connection"]["relation"])) != 1:
                 raise NotCompiled("TEK-T102", "a row count over joined tables")
-            return {"sql": "COUNT(*)", "role": "measure", "type": "integer", "label": f"Number of {label}"}
+            return out
 
         sql, kind = self._row_sql(e), e["type"]
         if e["aggregate"]:
@@ -800,6 +860,130 @@ class Worksheet:
         match = " OR ".join(f"({b})" for b in boxes) if len(boxes) > 1 else boxes[0]
         return match if f["mode"] == "include" else f"NOT ({match})"
 
+    def _related(self, columns: list, filters: list, conds: list, totals: list, latest: list,
+                 controls: list) -> dict:
+        """A worksheet on Tableau's relationships (DESIGN.md 7.5). Each
+        measure is a total over its own table's rows, with the dimensions
+        of related tables brought to those rows; the totals of the tables
+        are then put side by side for each mark. A mark one table has and
+        another does not keeps the first's values, as in Tableau."""
+        def no(why: str):
+            raise NotCompiled("TEK-F012", why + ", on tables related by relationships")
+        if self.fixed_steps or self.lod_steps or self.totals or self.top_steps or self.set_steps:
+            no("a level of detail expression, a set or a Top N filter")
+        if totals or latest:
+            no("a filter on a total or on the latest value")
+        if any(c.get("table_calc") for c in columns):
+            no("a table calculation")
+        if any(rules.TC_PART in x or rules.TC_ORDER in x for x in conds):
+            no("a filter on a table calculation")
+        rels = {r.get("name"): r for r in _relations(self.ds["connection"]["relation"])}
+        if None in rels or any(r["type"] not in ("table", "text") for r in rels.values()):
+            no("a table made of a join, a union or a pivot")
+        conns = connections(self.ds)
+        edges = _relationship_edges(self.ds)
+
+        def table_of(sql: str, given: str | None = None) -> str:
+            found = {given} if given else tables_of(sql)
+            if len(found) != 1 or next(iter(found)) not in rels:
+                no("a field made of columns of several tables, or of none")
+            return next(iter(found))
+
+        dims = [c for c in columns if c["role"] == "dimension"]
+        meas = [c for c in columns if c["role"] != "dimension"]
+        for c in columns:
+            c["table"] = table_of(c["sql"], c.pop("row_table", None))
+        cond_tables = [(x, table_of(x)) for x in conds]
+        dim_tables = list(dict.fromkeys(c["table"] for c in dims))
+        dim_cols = {}
+        for c in dims:
+            dim_cols.setdefault(c["table"], set()).update(
+                x for t, x in re.findall(r"`((?:[^`\\]|\\.)+)`\.`((?:[^`\\]|\\.)+)`", c["sql"]) if t == c["table"])
+
+        def from_table(name: str) -> str:
+            return _one_relation(rels[name], conns, True)
+
+        def joined(home: str, others: list) -> str:
+            """The home table, with the columns of each related table that
+            the view uses, one row per distinct value."""
+            out = from_table(home)
+            for t in others:
+                on = edges.get((home, t))
+                if on is None:
+                    no("fields of two tables that are not related directly")
+                keys = {x for tt, x in re.findall(r"`((?:[^`\\]|\\.)+)`\.`((?:[^`\\]|\\.)+)`", on) if tt == t}
+                picks = ", ".join(rules.quote_identifier(x) for x in sorted(keys | dim_cols.get(t, set())))
+                out += (f"\nLEFT JOIN (\nSELECT DISTINCT {picks}\nFROM {from_table(t)}\n) AS "
+                        f"{rules.quote_identifier(t)}\n  ON {on}")
+            return out
+
+        def where_clause(cs: list) -> str:
+            return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in cs)) if cs else ""
+
+        dpos = ", ".join(str(i) for i in range(1, len(dims) + 1))
+        if not meas:
+            # Only dimensions: the values that exist together.
+            tables = list(dict.fromkeys(dim_tables + [t for _, t in cond_tables]))
+            home, rest = tables[0], tables[1:]
+            src = from_table(home)
+            for t in rest:
+                on = edges.get((home, t))
+                if on is None:
+                    no("fields of two tables that are not related directly")
+                src += f"\nINNER JOIN {from_table(t)}\n  ON {on}"
+            sql = ("SELECT\n  " + ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in dims)
+                   + f"\nFROM {src}{where_clause(conds)}\nGROUP BY {dpos}\nORDER BY {dpos}\n")
+        else:
+            homes = list(dict.fromkeys(c["table"] for c in meas))
+            parts = []
+            for home in homes:
+                mine = [c for c in meas if c["table"] == home]
+                keep = []
+                for x, t in cond_tables:
+                    # A filter on another table's field restricts these rows
+                    # only through the view's dimensions of that table.
+                    used = {f for tt, f in re.findall(r"`((?:[^`\\]|\\.)+)`\.`((?:[^`\\]|\\.)+)`", x) if tt == t}
+                    if t != home and not used <= dim_cols.get(t, set()):
+                        no("a filter on a field of another table that is not in the view")
+                    keep.append(x)
+                others = [t for t in dim_tables if t != home]
+                sel = [f"{c['sql']} AS `{c['alias']}`" for c in dims]
+                sel += [f"{c['sql'] if c in mine else 'NULL'} AS `{c['alias']}`" for c in meas]
+                parts.append("SELECT\n  " + ",\n  ".join(sel) + f"\nFROM {joined(home, others)}"
+                             + where_clause(keep) + (f"\nGROUP BY {dpos}" if dims else ""))
+            if len(parts) == 1:
+                sql = parts[0] + (f"\nORDER BY {dpos}" if dims else "") + "\n"
+            else:
+                outer = [f"`{c['alias']}`" for c in dims]
+                for c in meas:
+                    # One row per table for each mark: its value is the one there.
+                    # A count over no rows is 0, as Tableau shows it.
+                    v = f"MAX(`{c['alias']}`)"
+                    outer.append(f"{'COALESCE(' + v + ', 0)' if c['sql'].startswith('COUNT(') else v} "
+                                 f"AS `{c['alias']}`")
+                sql = ("SELECT\n  " + ",\n  ".join(outer) + "\nFROM (\n"
+                       + "\nUNION ALL\n".join(parts) + "\n)"
+                       + (f"\nGROUP BY {dpos}\nORDER BY {dpos}" if dims else "") + "\n")
+
+        for c in controls:
+            # The values a card offers come from its field's own table.
+            own = "{{" + c["blank"] + "}}"
+            x = c.pop("x", None)
+            sql_c, where = c.pop("sql"), c.pop("where")
+            del sql_c, where
+            if c["kind"] == "list" and x is not None:
+                t = table_of(x)
+                same = [y for y, tt in cond_tables if tt == t and own not in y]
+                c["values_sql"] = (f"SELECT DISTINCT {x} AS `value`\nFROM {from_table(t)}"
+                                   f"{where_clause(same)}\nORDER BY 1\nLIMIT {params_mod.MAX_CHOICES + 1}\n")
+        the_map = self._map(columns, sql)
+        for c in columns:
+            del c["sql"], c["column"], c["table"]
+            c.pop("table_calc", None)
+        return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
+                "parameters": sorted(self.parameters),
+                "controls": sorted(controls, key=lambda c: c["blank"])}
+
     def _map(self, columns: list, sql: str) -> dict | None:
         """A map sheet: which columns hold its places (or its latitude and
         longitude), and, for each place column, a query for the names it
@@ -956,6 +1140,8 @@ class Worksheet:
                             "column": inst["column"] if inst else split_instance(ref["name"])[1],
                             "role": r["role"], "type": r["type"], "sql": r["sql"],
                             "label": r["label"], "table_calc": r.get("table_calc")})
+            if r.get("table"):
+                columns[-1]["row_table"] = r["table"]
 
         # Filters, each at its place in Tableau's order.
         base, rows, totals, filters, latest, controls = [], [], [], [], [], []
@@ -1045,6 +1231,8 @@ class Worksheet:
             # Tableau works out FIXED after context filters, so a context
             # filter cannot depend on one.
             raise NotCompiled("TEK-T103", "a context or data source filter on a FIXED field")
+        if _is_related(self.ds):
+            return self._related(columns, filters, base + rows, totals, latest, controls)
         src = source_sql(self.ds)
         dims = [c for c in columns if c["role"] == "dimension"]
         view = list(dict.fromkeys(c["sql"] for c in dims))

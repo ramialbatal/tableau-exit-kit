@@ -1,4 +1,4 @@
-"""Table calculations (DESIGN.md 20): windows over the view's marks.
+"""Table calculations (DESIGN.md 7.4): windows over the view's marks.
 
 The numbers are checked against Tableau's own in tests/test_truth.py (the
 session of 15 December 2026). These pin down the SQL: which dimensions a

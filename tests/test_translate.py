@@ -325,7 +325,7 @@ def test_the_rule_list_matches_the_design():
         "YEAR", "QUARTER", "MONTH", "DAY", "DATE",
         "CONTAINS", "LEFT", "RIGHT", "MID", "LEN", "UPPER", "LOWER", "TRIM", "REPLACE",
         "ROUND", "ABS", "CEILING", "FLOOR", "DIV", "INT", "FLOAT",
-        # table calculations (DESIGN.md 20)
+        # table calculations (DESIGN.md 7.4)
         "RUNNING_SUM", "RUNNING_AVG", "RUNNING_MIN", "RUNNING_MAX", "RUNNING_COUNT",
         "WINDOW_SUM", "WINDOW_AVG", "WINDOW_MIN", "WINDOW_MAX", "WINDOW_COUNT",
         "TOTAL", "RANK", "RANK_DENSE", "RANK_MODIFIED", "INDEX", "SIZE", "FIRST", "LAST", "LOOKUP",

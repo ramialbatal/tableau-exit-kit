@@ -155,11 +155,28 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 | O'Neil, "x" | 0.0 | 4 |
 | West | 105.0 | 1 |
 
-**R1 Sales by segment (relationship)**: not migrated in this version. Tableau's numbers are what is needed to build it.
+**R1 Sales by segment (relationship)**
 
-**R2 Customers by segment (relationship)**: not migrated in this version. Tableau's numbers are what is needed to build it.
+| Segment | Sum of Sales |
+|---|---|
+| Null | 47.0 |
+| Corporate | 12.0 |
+| Retail | 130.0 |
 
-**R3 Sales and customers by segment**: not migrated in this version. Tableau's numbers are what is needed to build it.
+**R2 Customers by segment (relationship)**
+
+| Segment | Number of customers |
+|---|---|
+| Corporate | 1 |
+| Retail | 2 |
+
+**R3 Sales and customers by segment**
+
+| Segment | Sum of Sales | Number of customers |
+|---|---|---|
+| Null | 47.0 | 0 |
+| Corporate | 12.0 | 1 |
+| Retail | 130.0 | 2 |
 
 ## truth-3.twb
 
