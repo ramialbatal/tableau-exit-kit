@@ -312,3 +312,11 @@ def test_a_set_shown_as_in_and_out_meets_our_true_and_false():
     from exitkit import parity
     col = {"type": "boolean"}
     assert [parity._key(v, col) for v in ("In", "Out", "True", "false")] == ["true", "false", "true", "false"]
+
+
+def test_tableau_s_star_for_attr_meets_our_null():
+    from exitkit import parity
+    cols = [{"name": "r", "role": "dimension", "type": "string", "label": "R"},
+            {"name": "m", "role": "measure", "type": "real", "label": "M"}]
+    r = parity.compare(cols, (["r", "m"], [["East", None]]), (["R", "M"], [["East", "*"]]))
+    assert r["outcome"] == "verified", r

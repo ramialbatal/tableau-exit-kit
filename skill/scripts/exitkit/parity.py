@@ -232,7 +232,9 @@ def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> d
             a, b = mine[k][i], tableau[k][where[i]]
             na, nb = number(a), number(b, shown)
             if na is None and nb is None:
-                if text(a) != text(b):
+                # Tableau draws "*" where ATTR finds more than one value; our
+                # query returns NULL there.
+                if text(a) != text(b) and not (text(a) is None and text(b) == "*"):
                     bad.append(_miss(k, columns[i], a, b))
                 continue
             if na is None or nb is None:
