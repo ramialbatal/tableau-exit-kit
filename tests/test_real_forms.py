@@ -311,3 +311,12 @@ def test_percentage_of_is_read(tmp_path):
     assert ws["blocking"] == [] and ws["percentages"] == "column"     # built at stage 4
     _, ws = book(tmp_path, table_extra="<percentages enabled='false' mode='row'/>")
     assert ws["percentages"] is None
+
+
+def test_measure_names_filter_of_all(tmp_path):
+    # "All" hides nothing. With Measure Values, the measures are those the
+    # view depends on.
+    flt = ("<filter class='categorical' column='[ds].[:Measure Names]'>"
+           "<groupfilter function='level-members' level='[:Measure Names]'/></filter>")
+    _, ws = book(tmp_path, view_extra=flt, rows="[ds].[:Measure Names]", cols="[ds].[sum:n:qk]")
+    assert ws["blocking"] == [], ws

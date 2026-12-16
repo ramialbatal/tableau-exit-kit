@@ -59,6 +59,8 @@ CITY_ROLES = frozenset({"[City].[Name]"})
 LATITUDE_ROLES = frozenset({"[Geographical].[Latitude]"})
 LONGITUDE_ROLES = frozenset({"[Geographical].[Longitude]"})
 POINT_MARKS = frozenset({"Circle", "Shape", "Square"})
+# The aggregations a measure on Measure Values is shown with.
+AGGREGATE_DERIVATIONS = frozenset({"Sum", "Avg", "Count", "CountD", "Min", "Max", "Attribute", "User"})
 ENCODING_CHANNELS = frozenset({
     "color", "size", "text", "lod", "tooltip", "shape", "path",
     "wedge-size",       # the measure that sizes a pie's slices
@@ -1676,7 +1678,19 @@ def build_inventory(loaded, provided=()) -> dict:
         # Names filter keeps, in the order of its manual sort if it has one.
         measure_values = None
         names_filter = [f for f in view["filters"] if (f["field"] or {}).get("name") == ":Measure Names"]
-        if len(names_filter) == 1 and names_filter[0]["kind"] == "include":
+        values_wanted = any(r and r["name"] == "Multiple Values" for r in refs)
+        if len(names_filter) == 1 and names_filter[0]["kind"] == "all":
+            # "All" keeps every measure: nothing hidden. With Measure Values,
+            # those are the measures the view depends on, as Tableau lists them.
+            names_filter = []
+            if values_wanted:
+                filtered = {(f["field"] or {}).get("name") for f in view["filters"]}
+                listed = [{"datasource": i["datasource"], "name": i["name"]} for i in view["instances"]
+                          if i.get("derivation") in AGGREGATE_DERIVATIONS and i["name"] not in filtered]
+                if listed:
+                    measure_values = listed
+                    refs += listed
+        elif len(names_filter) == 1 and names_filter[0]["kind"] == "include":
             listed = [field_ref(m["value"]) for m in names_filter[0]["members"] if m["type"] == "string"]
             order = next((s["order"] for s in view["sorts"] if s["kind"] == "manual-sort"
                           and field_ref(s["settings"].get("column")) == names_filter[0]["field"]), None)
