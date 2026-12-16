@@ -108,6 +108,27 @@ OK = [
     ("IIF([n] > 0, 'p', 'q')", "CASE WHEN `n` > 0 THEN 'p' WHEN NOT (`n` > 0) THEN 'q' END", "string"),
     ("IIF([b], 1, 2, 3)", "CASE WHEN `b` THEN 1 WHEN NOT `b` THEN 2 ELSE 3 END", "integer"),
     ("IFNULL([s], 'x')", "IFNULL(`s`, 'x')", "string"),
+    # --- more functions (v0.22) ----------------------------------------------------------
+    ("[n] % 3", "IF(3 = 0, NULL, MOD(`n`, 3))", "integer"),
+    ("STR([n])", "CAST(`n` AS STRING)", "string"),
+    ("STR([d])", "CAST(`d` AS STRING)", "string"),
+    ("STR([s])", "`s`", "string"),
+    ("MID([s], FIND([s], '-') + 1)", "SUBSTR(`s`, GREATEST(STRPOS(`s`, '-') + 1, 1))", "string"),
+    ("LEFT([s], LEN([s]) - 2)", "LEFT(`s`, GREATEST(LENGTH(`s`) - 2, 0))", "string"),
+    ("MID([s], 0, 3)", "SUBSTR(`s`, 1, 3)", "string"),
+    ("FIND([s], 'a', 3)", "INSTR(`s`, 'a', 3)", "integer"),
+    ("FINDNTH([s], '/', 2)", "INSTR(`s`, '/', 1, 2)", "integer"),
+    ("STARTSWITH([s], 'a')", "STARTS_WITH(`s`, 'a')", "boolean"),
+    ("SPLIT([s], ',', 2)", "IF(`s` IS NULL, NULL, IFNULL(SPLIT(`s`, ',')[SAFE_OFFSET(1)], ''))", "string"),
+    ("SPLIT([s], ',', -1)",
+     "IF(`s` IS NULL, NULL, IFNULL(ARRAY_REVERSE(SPLIT(`s`, ','))[SAFE_OFFSET(0)], ''))", "string"),
+    ("DATEPARSE('yyyy-MM-dd', [s])", "SAFE.PARSE_DATETIME('%Y-%m-%d', `s`)", "datetime"),
+    ("DATEPARSE('MMM yyyy', [s])", "SAFE.PARSE_DATETIME('%b %Y', `s`)", "datetime"),
+    ("DATENAME('month', [d])", "FORMAT_DATE('%B', `d`)", "string"),
+    ("MAKEDATE([n], 1, 1)", "SAFE.DATE(`n`, 1, 1)", "date"),
+    ("SQRT([x])", "SAFE.SQRT(`x`)", "real"),
+    ("POWER([n], 2)", "SAFE.POW(`n`, 2)", "real"),
+    ("LOG([x])", "SAFE.LOG10(`x`)", "real"),
     ("IFNULL([d], [ts])", "IFNULL(TIMESTAMP(`d`), `ts`)", "timestamp"),
     ("ZN([x])", "IFNULL(`x`, 0)", "real"),
     ("ZN(SUM([x]))", "IFNULL(SUM(`x`), 0)", "real"),
@@ -198,7 +219,7 @@ FAIL = [
     ("RANK_PERCENTILE(SUM([n]))", "TEK-T001"),
     ("MEDIAN([n])", "TEK-T001"),
     ("ATTR([s])", "TEK-T001"),
-    ("[n] % 2", "TEK-T001"),
+    ("[x] % 2", "TEK-T003"),                 # modulo of a number with decimals
     ("[n] ^ 2", "TEK-T001"),
     # cannot be read
     ("", "TEK-T002"),
@@ -246,9 +267,11 @@ FAIL = [
     ("DATETRUNC([s], [d])", "TEK-T005"),
     ("DATETRUNC('week', [d], 'someday')", "TEK-T005"),
     ("#1/2/2025#", "TEK-T005"),                       # day first or month first?
-    ("LEFT([s], [n])", "TEK-T005"),
-    ("LEFT([s], -1)", "TEK-T005"),
-    ("MID([s], 0)", "TEK-T005"),
+    ("STR([x])", "TEK-T003"),                # how Tableau writes decimals is not confirmed
+    ("SPLIT([s], ',', [n])", "TEK-T005"),
+    ("DATEPARSE('yyyyQQQ', [s])", "TEK-T005"),
+    ("DATEPARSE([s], [s2])", "TEK-T005"),
+    ("DATENAME('quarter', [d])", "TEK-T005"),
     ("ROUND([x], [n])", "TEK-T005"),
     ("[other].[field]", "TEK-T005"),
     ("[__tableau_internal_object_id__].[t_ABC]", "TEK-T005"),
@@ -329,6 +352,10 @@ def test_the_rule_list_matches_the_design():
         "RUNNING_SUM", "RUNNING_AVG", "RUNNING_MIN", "RUNNING_MAX", "RUNNING_COUNT",
         "WINDOW_SUM", "WINDOW_AVG", "WINDOW_MIN", "WINDOW_MAX", "WINDOW_COUNT",
         "TOTAL", "RANK", "RANK_DENSE", "RANK_MODIFIED", "INDEX", "SIZE", "FIRST", "LAST", "LOOKUP",
+        # v0.22
+        "STR", "FIND", "FINDNTH", "STARTSWITH", "ENDSWITH", "LTRIM", "RTRIM", "SPACE", "SPLIT",
+        "POWER", "SQRT", "SQUARE", "LN", "EXP", "LOG", "SIGN", "PI", "MAKEDATE", "WEEK",
+        "DATENAME", "DATEPARSE",
     }
 
 

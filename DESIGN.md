@@ -824,6 +824,30 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.22 (more functions)
+
+- Translated now: STR (of whole numbers, text, dates and date-times),
+  FIND with a start, FINDNTH, STARTSWITH, ENDSWITH, LTRIM, RTRIM, SPACE,
+  SPLIT (a fixed token, from the left or the right; an empty string past
+  the last), DATEPARSE (a fixed pattern whose letters mean the same in ICU
+  and BigQuery; NULL when the text does not fit), DATENAME (year, month,
+  weekday), MAKEDATE, WEEK, POWER, SQRT, SQUARE, LN, LOG, EXP, SIGN, PI and
+  the `%` of whole numbers. LEFT, RIGHT and MID take computed lengths and
+  positions, kept at 0 or more (a position at 1 or more), so BigQuery never
+  sees a negative one.
+- Where Tableau gives NULL and BigQuery an error (a square root of a
+  negative, a modulo by zero, 30 February), the SQL gives NULL (SAFE.).
+  Every new form was run on BigQuery on 16 December 2026.
+- Still refused, as Tableau's answer is not confirmed: STR of a number with
+  decimals or of a true/false, DATENAME of other parts, DATEPARSE of
+  quarters. To check in the next Tableau session, with these: MID from
+  position 0, SPLIT past the last token, and a city name several cities
+  share with no country (see v0.21).
+- Sheets compiling through stage 4 (`tools/coverage_compiled.py`): GitHub
+  69.9% to 71.5% (2,089 to 2,139), expert 57.3% to 58.7%. The tool now
+  leaves out sheets with nothing on them; before, they counted as not
+  migrated.
+
 ### v0.21 (maps of cities)
 
 - Maps of cities migrate, as points on the world's outlines. The cities:

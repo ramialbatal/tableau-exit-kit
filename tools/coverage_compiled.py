@@ -55,9 +55,10 @@ for f in sys.argv[3:]:
         stats["crash " + type(e).__name__] += 1
         continue
     ok = total = 0
+    empty = {w["name"] for w in inv["worksheets"] if w["parse_status"] == "empty"}
     for w in q["worksheets"]:
-        if w["status"] == "empty":
-            continue
+        if w["name"] in empty:
+            continue            # nothing on it to migrate
         total += 1
         if w["status"] == "compiled":
             ok += 1

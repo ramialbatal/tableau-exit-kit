@@ -170,6 +170,39 @@ def literal_int(node) -> int | None:
     return None
 
 
+# Tableau's DATEPARSE patterns (ICU) as BigQuery's (strftime). Only the
+# letters whose meaning is the same in both; anything else is refused.
+ICU = {"yyyy": "%Y", "yy": "%y", "y": "%Y", "MMMM": "%B", "MMM": "%b", "MM": "%m", "M": "%m",
+       "dd": "%d", "d": "%d", "HH": "%H", "H": "%H", "hh": "%I", "h": "%I", "mm": "%M", "m": "%M",
+       "ss": "%S", "s": "%S", "a": "%p", "EEEE": "%A", "EEE": "%a"}
+
+
+def icu_to_strftime(pattern: str) -> str | None:
+    out, i = [], 0
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "'":
+            j = pattern.find("'", i + 1)
+            if j < 0:
+                return None
+            out.append(pattern[i + 1:j].replace("%", "%%") if j > i + 1 else "'")
+            i = j + 1
+            continue
+        if ch.isalpha():
+            j = i
+            while j < len(pattern) and pattern[j] == ch:
+                j += 1
+            code = ICU.get(pattern[i:j])
+            if code is None:
+                return None
+            out.append(code)
+            i = j
+            continue
+        out.append("%%" if ch == "%" else ch)
+        i += 1
+    return "".join(out)
+
+
 class Translator:
     """Translates the formulas of one data source."""
 
@@ -298,7 +331,14 @@ class Translator:
             (left, right), _ = together([left, right], "a comparison")
             return Sql(f"{b(left)} {op} {b(right)}", "boolean", agg, False, const)
 
-        if op in ("%", "^"):
+        if op == "%":
+            # Tableau's modulo of whole numbers: the sign of the first, as MOD;
+            # NULL for a modulo by zero, where BigQuery raises an error.
+            self._need(left, ("integer", "null"), "%")
+            self._need(right, ("integer", "null"), "%")
+            return Sql(f"IF({b(right)} = 0, NULL, MOD({left.text}, {right.text}))", "integer",
+                       agg, True, const)
+        if op == "^":
             raise Untranslatable("TEK-T001", f"operator {op}")
 
         lk, rk = left.kind, right.kind
@@ -774,6 +814,46 @@ class Translator:
     def _fn_day(self, node, ctx):
         return self._simple_part(node, ctx, "day")
 
+    def _fn_makedate(self, node, ctx):
+        y, m, d = self._args(node, ctx, 3)
+        for x in (y, m, d):
+            self._need(x, ("integer",), "MAKEDATE")
+        # NULL for a day that does not exist, where BigQuery raises an error.
+        return Sql(f"SAFE.DATE({y.text}, {m.text}, {d.text})", "date", mixing([y, m, d]), True,
+                   y.const and m.const and d.const)
+
+    def _fn_week(self, node, ctx):
+        if not 1 <= len(node.args) <= 2:
+            raise Untranslatable("TEK-T002", f"WEEK with {len(node.args)} arguments")
+        d = self.expr(node.args[0], ctx)
+        self._need(d, TEMPORAL, "WEEK")
+        start = self._week(node, 1)[5:-1].lower()
+        return Sql(week_number(d.text, d.kind, start), "integer", d.agg, True, d.const)
+
+    def _fn_datename(self, node, ctx):
+        """A date part's name: the month's and weekday's in English, the
+        year's digits. Other parts' names are not confirmed."""
+        if len(node.args) != 2:
+            raise Untranslatable("TEK-T002", f"DATENAME with {len(node.args)} arguments")
+        part = self._part(node, ("year", "month", "weekday"))
+        d = self.expr(node.args[1], ctx)
+        self._need(d, TEMPORAL, "DATENAME")
+        fmt = {"year": "%Y", "month": "%B", "weekday": "%A"}[part]
+        prefix = TYPE_PREFIX.get(d.kind, "DATE")
+        return Sql(f"FORMAT_{prefix}('{fmt}', {d.text})", "string", d.agg, True, d.const)
+
+    def _fn_dateparse(self, node, ctx):
+        """Text read as a date-time by a fixed Tableau (ICU) pattern; NULL
+        when it does not fit, as in Tableau."""
+        if len(node.args) != 2 or not isinstance(node.args[0], calc.Str):
+            raise Untranslatable("TEK-T005", "DATEPARSE without a fixed pattern")
+        fmt = icu_to_strftime(node.args[0].value)
+        if fmt is None:
+            raise Untranslatable("TEK-T005", f"DATEPARSE pattern {node.args[0].value!r}")
+        s = self.expr(node.args[1], ctx)
+        self._need(s, ("string",), "DATEPARSE")
+        return Sql(f"SAFE.PARSE_DATETIME({quote_string(fmt)}, {s.text})", "datetime", s.agg, True, s.const)
+
     def _fn_dateadd(self, node, ctx):
         if len(node.args) != 3:
             raise Untranslatable("TEK-T002", f"DATEADD with {len(node.args)} arguments")
@@ -861,21 +941,27 @@ class Translator:
         return Sql(f"REPLACE({s.text}, {old.text}, {new.text})", "string",
                    mixing([s, old, new]), True, s.const and old.const and new.const)
 
-    def _count_arg(self, node, index: int, lowest: int) -> int:
-        """LEFT, RIGHT and MID take a fixed whole number here. What Tableau
-        does with a negative or computed length is not confirmed, so those
-        are not translated."""
+    def _count_arg(self, node, index: int, lowest: int, ctx: Context) -> tuple[str, list]:
+        """A position or a length for LEFT, RIGHT and MID: a fixed whole
+        number as it is; a computed one kept at `lowest` or more, so BigQuery
+        never sees a negative length (an error there). Tableau's MID from
+        position 0 starts at the first character, as BigQuery's does."""
         n = literal_int(node.args[index])
-        if n is None or n < lowest:
-            raise Untranslatable("TEK-T005", f"{node.name} with a length that is not a fixed whole number")
-        return n
+        if n is not None:
+            return str(max(n, lowest)), []
+        x = self.expr(node.args[index], ctx)
+        self._need(x, NUMERIC, f"the length in {node.name}")
+        whole = x.text if x.kind == "integer" else f"SAFE_CAST(TRUNC({x.text}) AS INT64)"
+        return f"GREATEST({whole}, {lowest})", [x]
 
     def _side(self, node, ctx, fn: str) -> Sql:
         if len(node.args) != 2:
             raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
         s = self.expr(node.args[0], ctx)
         self._need(s, ("string",), node.name)
-        return Sql(f"{fn}({s.text}, {self._count_arg(node, 1, 0)})", "string", s.agg, True, s.const)
+        n, used = self._count_arg(node, 1, 0, ctx)
+        return Sql(f"{fn}({s.text}, {n})", "string", mixing([s] + used), True,
+                   s.const and all(x.const for x in used))
 
     def _fn_left(self, node, ctx):
         return self._side(node, ctx, "LEFT")
@@ -888,10 +974,94 @@ class Translator:
             raise Untranslatable("TEK-T002", f"MID with {len(node.args)} arguments")
         s = self.expr(node.args[0], ctx)
         self._need(s, ("string",), "MID")
-        parts = [s.text, str(self._count_arg(node, 1, 1))]
+        start, used = self._count_arg(node, 1, 1, ctx)
+        parts = [s.text, start]
         if len(node.args) == 3:
-            parts.append(str(self._count_arg(node, 2, 0)))
-        return Sql(f"SUBSTR({', '.join(parts)})", "string", s.agg, True, s.const)
+            length, more = self._count_arg(node, 2, 0, ctx)
+            parts.append(length)
+            used += more
+        return Sql(f"SUBSTR({', '.join(parts)})", "string", mixing([s] + used), True,
+                   s.const and all(x.const for x in used))
+
+    def _fn_find(self, node, ctx):
+        """The position of the first match, from 1; 0 when there is none."""
+        if not 2 <= len(node.args) <= 3:
+            raise Untranslatable("TEK-T002", f"FIND with {len(node.args)} arguments")
+        s, sub = self.expr(node.args[0], ctx), self.expr(node.args[1], ctx)
+        self._need(s, ("string",), "FIND")
+        self._need(sub, ("string",), "FIND")
+        if len(node.args) == 2:
+            return Sql(f"STRPOS({s.text}, {sub.text})", "integer", mixing([s, sub]), True,
+                       s.const and sub.const)
+        start, used = self._count_arg(node, 2, 1, ctx)
+        return Sql(f"INSTR({s.text}, {sub.text}, {start})", "integer", mixing([s, sub] + used), True,
+                   s.const and sub.const and all(x.const for x in used))
+
+    def _fn_findnth(self, node, ctx):
+        if len(node.args) != 3:
+            raise Untranslatable("TEK-T002", f"FINDNTH with {len(node.args)} arguments")
+        s, sub = self.expr(node.args[0], ctx), self.expr(node.args[1], ctx)
+        self._need(s, ("string",), "FINDNTH")
+        self._need(sub, ("string",), "FINDNTH")
+        n = literal_int(node.args[2])
+        if n is None or n < 1:
+            raise Untranslatable("TEK-T005", "FINDNTH of an occurrence that is not a fixed whole number")
+        return Sql(f"INSTR({s.text}, {sub.text}, 1, {n})", "integer", mixing([s, sub]), True,
+                   s.const and sub.const)
+
+    def _fn_startswith(self, node, ctx):
+        s, sub = self._strings(node, ctx, 2)
+        return Sql(f"STARTS_WITH({s.text}, {sub.text})", "boolean", mixing([s, sub]), True,
+                   s.const and sub.const)
+
+    def _fn_endswith(self, node, ctx):
+        s, sub = self._strings(node, ctx, 2)
+        return Sql(f"ENDS_WITH({s.text}, {sub.text})", "boolean", mixing([s, sub]), True,
+                   s.const and sub.const)
+
+    def _fn_ltrim(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"LTRIM({s.text})", "string", s.agg, True, s.const)
+
+    def _fn_rtrim(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"RTRIM({s.text})", "string", s.agg, True, s.const)
+
+    def _fn_space(self, node, ctx):
+        (n,) = self._args(node, ctx, 1)
+        self._need(n, ("integer",), "SPACE")
+        return Sql(f"REPEAT(' ', GREATEST({n.text}, 0))", "string", n.agg, True, n.const)
+
+    def _fn_split(self, node, ctx):
+        """The token at a fixed place, counted from the left (1, 2, ...) or
+        from the right (-1, -2, ...); an empty string past the last one."""
+        if len(node.args) != 3:
+            raise Untranslatable("TEK-T002", f"SPLIT with {len(node.args)} arguments")
+        s, sep = self.expr(node.args[0], ctx), self.expr(node.args[1], ctx)
+        self._need(s, ("string",), "SPLIT")
+        self._need(sep, ("string",), "SPLIT")
+        n = literal_int(node.args[2])
+        if n is None or n == 0:
+            raise Untranslatable("TEK-T005", "SPLIT of a token that is not a fixed whole number")
+        if isinstance(node.args[1], calc.Str) and node.args[1].value == "":
+            raise Untranslatable("TEK-T005", "SPLIT on an empty separator")
+        parts = f"SPLIT({s.text}, {sep.text})"
+        if n < 0:
+            parts = f"ARRAY_REVERSE({parts})"
+        token = f"{parts}[SAFE_OFFSET({abs(n) - 1})]"
+        return Sql(f"IF({b(s)} IS NULL, NULL, IFNULL({token}, ''))", "string", mixing([s, sep]), True,
+                   s.const and sep.const)
+
+    def _fn_str(self, node, ctx):
+        """Text of a value. Whole numbers, text, dates and date-times only:
+        how Tableau writes a number with decimals, or a true or false, is
+        not confirmed."""
+        (x,) = self._args(node, ctx, 1)
+        if x.kind == "string":
+            return x
+        if x.kind in ("integer", "date", "datetime", "null"):
+            return Sql(f"CAST({x.text} AS STRING)", "string", x.agg, True, x.const)
+        raise Untranslatable("TEK-T003", f"STR of a {x.kind} value")
 
     # numbers
     def _fn_abs(self, node, ctx):
@@ -933,6 +1103,43 @@ class Translator:
         # NULL for a division by zero, as Tableau gives.
         return Sql(f"IF({b(c)} = 0, NULL, DIV({a.text}, {c.text}))", "integer",
                    mixing([a, c]), True, a.const and c.const)
+
+    def _math(self, node, ctx, text: str, count: int = 1, kind: str = "real") -> Sql:
+        items = self._args(node, ctx, count)
+        for x in items:
+            self._need(x, NUMERIC, node.name)
+        return Sql(text.format(*(x.text for x in items)), kind, mixing(items), True,
+                   all(x.const for x in items))
+
+    # NULL where the answer is not a number (Tableau's), where BigQuery raises an error.
+    def _fn_power(self, node, ctx):
+        return self._math(node, ctx, "SAFE.POW({}, {})", 2)
+
+    def _fn_sqrt(self, node, ctx):
+        return self._math(node, ctx, "SAFE.SQRT({})")
+
+    def _fn_square(self, node, ctx):
+        return self._math(node, ctx, "SAFE.POW({}, 2)")
+
+    def _fn_ln(self, node, ctx):
+        return self._math(node, ctx, "SAFE.LN({})")
+
+    def _fn_exp(self, node, ctx):
+        return self._math(node, ctx, "SAFE.EXP({})")
+
+    def _fn_log(self, node, ctx):
+        if len(node.args) == 2:
+            return self._math(node, ctx, "SAFE.LOG({}, {})", 2)
+        return self._math(node, ctx, "SAFE.LOG10({})")
+
+    def _fn_sign(self, node, ctx):
+        (x,) = self._args(node, ctx, 1)
+        self._need(x, NUMERIC, "SIGN")
+        return Sql(f"CAST(SIGN({x.text}) AS INT64)", "integer", x.agg, True, x.const)
+
+    def _fn_pi(self, node, ctx):
+        self._args(node, ctx, 0)
+        return Sql("ACOS(-1)", "real", const=True)
 
     def _fn_int(self, node, ctx):
         (x,) = self._args(node, ctx, 1)
