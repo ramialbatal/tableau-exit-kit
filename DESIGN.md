@@ -836,6 +836,16 @@ workbooks whole. All 553 queries run on the data, and BigQuery accepts all
 has not (Global Superstore's Market, Shipping Cost), the others the known
 gaps (TEK-F020, F024, T102...).
 
+The numbers, against Tableau: four of these workbooks (LOD calculations,
+Top N, parameters, quarters, joins of Orders, People and Returns, maps,
+bins, ranks) opened in Tableau Desktop 2026.3 on the same Superstore file,
+and every migrated sheet's View Data compared (superstore_eval.py compare):
+34 of 34 match. The exports are not stored: the data is Tableau's and the
+workbooks carry no licence. What the comparing changed: parity tells apart
+two columns of one name by their aggregation, allows float's error at the
+rounding edge (149.68499999999997 shown as 149.69), and reads "2023 Q1";
+a table's row count is headed "Count of Orders", as Tableau heads it.
+
 BigQuery refused two forms DuckDB had let through; both fixed:
 
 - A table calculation along a computed field (a running total along
