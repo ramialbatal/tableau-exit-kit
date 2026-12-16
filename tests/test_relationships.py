@@ -121,10 +121,29 @@ def test_a_filter_on_the_measure_s_own_table(tmp_path):
     assert run(w["sql"]) == sorted([("Corporate", 5.0), ("Retail", 10.0), (None, 7.0)], key=str)
 
 
-def test_what_is_refused(tmp_path):
+def test_a_table_two_steps_away(tmp_path):
+    """Sales by region, orders -> customers -> regions: customers 1 and 3
+    are North (orders 10 + 20), 2 South (5); the orders of no customer, or
+    of one not in the table, have no region (7 + 1). 17 public sheets."""
     w = workbook(tmp_path, SALES + inst("region"), "[ds].[none:region:nk]", "[ds].[sum:sales:qk]")
-    assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-F012"
-    assert "not related directly" in w["reason"]["detail"]
+    assert w["status"] == "compiled", w.get("reason")
+    assert sorted(run(w["sql"]), key=str) == sorted([("North", 30.0), ("South", 5.0), (None, 8.0)], key=str)
+
+
+def test_dimensions_two_steps_apart(tmp_path):
+    """Only dimensions: the kinds of order and regions that go together."""
+    w = workbook(tmp_path, inst("kind") + inst("region"), "([ds].[none:kind:nk] / [ds].[none:region:nk])", "")
+    assert w["status"] == "compiled", w.get("reason")
+    assert sorted(run(w["sql"]), key=str) == sorted([("a", "North"), ("a", "South"), ("b", "North")], key=str)
+
+
+def test_a_filter_two_steps_away(tmp_path):
+    """Sales by kind, only orders of customers in the North: 10 (a), 20 (b)."""
+    flt = ("<filter class='categorical' column='[ds].[none:region:nk]'><groupfilter function='member' "
+           "level='[none:region:nk]' member='&quot;North&quot;'/></filter>")
+    w = workbook(tmp_path, SALES + inst("kind") + inst("region"), "[ds].[none:kind:nk]", "[ds].[sum:sales:qk]", flt)
+    assert w["status"] == "compiled", w.get("reason")
+    assert sorted(run(w["sql"]), key=str) == [("a", 10.0), ("b", 20.0)]
 
 
 def test_a_filter_on_a_related_table_not_in_the_view(tmp_path):
@@ -162,3 +181,25 @@ def test_a_top_n_on_relationships(tmp_path):
     w = workbook(tmp_path, SALES + inst("segment"), "[ds].[none:segment:nk]", "[ds].[sum:sales:qk]", top)
     assert w["status"] == "compiled", w.get("reason")
     assert run(w["sql"]) == [("Retail", 30.0)]
+
+
+def test_a_filter_on_a_total_on_relationships(tmp_path):
+    """Sales by segment (Corporate 5, Retail 30, none 8), totals of 8 and
+    more kept: over the marks, as Tableau filters measures."""
+    flt = ("<filter class='quantitative' column='[ds].[sum:sales:qk]' included-values='in-range'>"
+           "<min>8</min></filter>")
+    w = workbook(tmp_path, SALES + inst("segment"), "[ds].[none:segment:nk]", "[ds].[sum:sales:qk]", flt)
+    assert w["status"] == "compiled", w.get("reason")
+    assert sorted(run(w["sql"]), key=str) == sorted([("Retail", 30.0), (None, 8.0)], key=str)
+
+
+def test_a_filter_on_a_parameter_test_on_relationships(tmp_path):
+    """A field made of no column (1 = 1): true for every row of every table."""
+    calc = ("<column caption='always' name='[always]' datatype='boolean' role='dimension' type='nominal'>"
+            "<calculation class='tableau' formula='1 = 1'/></column>")
+    flt = ("<filter class='categorical' column='[ds].[none:always:nk]'><groupfilter function='member' "
+           "level='[none:always:nk]' member='true'/></filter>")
+    w = workbook(tmp_path, SALES + inst("segment") + inst("always"), "[ds].[none:segment:nk]",
+                 "[ds].[sum:sales:qk]", flt, extra_columns=calc)
+    assert w["status"] == "compiled", w.get("reason")
+    assert sorted(run(w["sql"]), key=str) == sorted([("Corporate", 5.0), ("Retail", 30.0), (None, 8.0)], key=str)

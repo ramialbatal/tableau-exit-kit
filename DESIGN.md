@@ -391,6 +391,10 @@ joins) blends them: Tableau's own help, "Blend Your Data", is the source.
   links shows its link's value. A secondary dimension shows its one value
   for the mark, or none ("*" in Tableau).
 - Measure Values lists measures of either source, each from its own.
+- Links switched on or off by hand are in the worksheet
+  (join-lod-include-overrides, join-lod-exclude-overrides, naming the
+  secondary field): off drops the link; on, for a field not on the
+  sheet, is refused.
 - Not migrated (TEK-F013, TEK-F020, TEK-F024): table calculations on
   secondary fields, filters on a secondary source's totals, Top N or sets
   on secondary fields, pages of a secondary field, maps of blended data,
@@ -853,6 +857,30 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook |
 
 ## 19. Changes since v0.1
+
+### v0.30 (relationship variants)
+
+Coverage of all public sheets 77.9% -> 79.0% (2,792 of 3,533); Superstore
+workbooks on BigQuery 77.9% -> 78.2% (574 of 734, 45 whole workbooks),
+every query running, the 34 sheets checked against Tableau still matching.
+
+- Tables related through others (orders -> customers -> regions): joined
+  along the path, each table's distinct keys and fields once, nearest
+  first; a filter on a far table's field is an EXISTS over the path; only
+  dimensions, the inner join along it (7.5).
+- A filter on a total, on relationships: over the finished marks, each
+  total by its column; a total not on the sheet is refused.
+- A condition of no table's columns (a parameter's test) goes on every
+  table's rows.
+- The join-lod-include/exclude-overrides elements are a blend's links
+  switched on or off by hand (by the secondary source's field), not
+  relationships, as this file used to say. Off: the link is dropped. On,
+  for a field not on the sheet: refused (Tableau then blends at that
+  finer level and totals back up; how it totals non-additive measures is
+  not confirmed).
+- Still refused here: a logical table made of a join (10 sheets), level
+  of detail expressions on relationships (19), Tableau's "Table"
+  direction.
 
 ### v0.29 (table calculation variants)
 

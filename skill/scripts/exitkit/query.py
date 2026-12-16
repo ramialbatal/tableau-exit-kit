@@ -1120,8 +1120,8 @@ class Worksheet:
                 no(what)
         if self.top_steps:
             conds = conds + [self._related_top(step) for step in self.top_steps]
-        if totals or latest:
-            no("a filter on a total or on the latest value")
+        if latest:
+            no("a filter on the latest value")
         if self.ws.get("percentages"):
             no("percentages")
         if any(rules.TC_PART in x or rules.TC_ORDER in x for x in conds):
@@ -1154,7 +1154,9 @@ class Worksheet:
         for c in columns:
             c["table"] = table_of(c["sql"], c.pop("row_table", None), constant_ok=True)
         # A Top N's condition is on the table of the field it keeps values of.
-        cond_tables = [(x, table_of(self._top_keys.get(x, x))) for x in conds]
+        # A condition of no table's columns (a parameter's test) holds or
+        # not for every row alike: it goes on each table's rows.
+        cond_tables = [(x, table_of(self._top_keys.get(x, x), constant_ok=True)) for x in conds]
         dim_tables = list(dict.fromkeys(c["table"] for c in dims if c["table"]))
         if meas and all(c["table"] is None for c in meas):
             if not dim_tables:
@@ -1179,17 +1181,59 @@ class Worksheet:
                 no("fields of two tables that are not related directly")
             return on
 
+        def path(a: str, b: str) -> list:
+            """The tables from a to b along the relationships, a left out:
+            Tableau relates two tables through the ones between them."""
+            prev, todo = {a: None}, [a]
+            while todo:
+                x = todo.pop(0)
+                for (p, q) in sorted(edges):
+                    if p == x and q not in prev:
+                        prev[q] = x
+                        todo.append(q)
+            if b not in prev:
+                no("fields of two tables that are not related")
+            out = []
+            while b != a:
+                out.append(b)
+                b = prev[b]
+            return out[::-1]
+
+        def tree(home: str, targets: list) -> list:
+            """(table, the table it hangs from) for every table between home
+            and the targets, each once, nearest first."""
+            out = {}
+            for t in targets:
+                parent = home
+                for x in path(home, t):
+                    out.setdefault(x, parent)
+                    parent = x
+            return list(out.items())
+
         def joined(home: str, others: list) -> str:
             """The home table, with the columns of each related table that
-            the view uses, one row per distinct value."""
+            the view uses, one row per distinct value; a table further away
+            through the ones between."""
             out = from_table(home)
-            for t in others:
-                on = edge(home, t)
-                picks = ", ".join(rules.quote_identifier(x)
-                                  for x in sorted(columns_of(on, t) | dim_cols.get(t, set())))
+            hops = tree(home, others)
+            for t, parent in hops:
+                on = edge(parent, t)
+                need = columns_of(on, t) | dim_cols.get(t, set())
+                for u, up in hops:
+                    if up == t:
+                        need |= columns_of(edge(t, u), t)       # the key to the next table
+                picks = ", ".join(rules.quote_identifier(x) for x in sorted(need))
                 out += (f"\nLEFT JOIN (\nSELECT DISTINCT {picks}\nFROM {from_table(t)}\n) AS "
                         f"{rules.quote_identifier(t)}\n  ON {on}")
             return out
+
+        def related_rows(home: str, t: str) -> str:
+            """FROM and WHERE of the rows of t (and the tables between)
+            related to a row of home."""
+            hops = tree(home, [t])
+            src = " JOIN ".join(from_table(x) if i == 0 else f"{from_table(x)} ON {edge(up, x)}"
+                                for i, (x, up) in enumerate(hops))
+            return f"{src}\nWHERE {edge(hops[0][1], hops[0][0])}"
 
         def where_clause(cs: list) -> str:
             return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in cs)) if cs else ""
@@ -1198,13 +1242,13 @@ class Worksheet:
         dpos = ", ".join(str(i) for i, c in enumerate(columns, 1) if c["role"] == "dimension")
         if not meas:
             # Only dimensions: the values that exist together.
-            tables = list(dict.fromkeys(dim_tables + [t for _, t in cond_tables]))
+            tables = list(dict.fromkeys(dim_tables + [t for _, t in cond_tables if t]))
             if not tables:
                 no("only constants")
             home, rest = tables[0], tables[1:]
             src = from_table(home)
-            for t in rest:
-                src += f"\nINNER JOIN {from_table(t)}\n  ON {edge(home, t)}"
+            for t, parent in tree(home, rest):
+                src += f"\nINNER JOIN {from_table(t)}\n  ON {edge(parent, t)}"
             sql = ("SELECT\n  " + ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in dims)
                    + f"\nFROM {src}{where_clause(conds)}\nGROUP BY {dpos}\nORDER BY {dpos}\n")
         else:
@@ -1214,12 +1258,12 @@ class Worksheet:
                 mine = [c for c in meas if c["table"] == home]
                 keep = []
                 for x, t in cond_tables:
-                    if t == home or columns_of(self._top_keys.get(x, x), t) <= dim_cols.get(t, set()):
+                    if t is None or t == home or columns_of(self._top_keys.get(x, x), t) <= dim_cols.get(t, set()):
                         keep.append(x)      # on this table's rows, or on a related one's in the view
                     else:
                         # A filter on a related table's field not in the view:
                         # the rows related to one that passes it.
-                        keep.append(f"EXISTS (\nSELECT 1 FROM {from_table(t)}\nWHERE {edge(home, t)} AND ({x})\n)")
+                        keep.append(f"EXISTS (\nSELECT 1 FROM {related_rows(home, t)} AND ({x})\n)")
                 others = [t for t in dim_tables if t != home]
                 sel = [f"{c['sql'] if c['role'] == 'dimension' or c in mine else 'NULL'} AS `{c['alias']}`"
                        for c in columns]
@@ -1241,6 +1285,20 @@ class Worksheet:
                 sql = ("SELECT\n  " + ",\n  ".join(outer) + "\nFROM (\n"
                        + "\nUNION ALL\n".join(parts) + "\n)"
                        + (f"\nGROUP BY {dpos}\nORDER BY {dpos}" if dims else "") + "\n")
+
+        if totals:
+            # Filters on totals: over the marks, each total by its column.
+            late = []
+            shown = sorted(meas, key=lambda c: -len(c["sql"]))
+            for x in totals:
+                for c in shown:
+                    x = x.replace(c["sql"], f"`{c['alias']}`")
+                if re.search(r"\b(SUM|AVG|MIN|MAX|COUNT|ANY_VALUE)\s*\(", x, re.I):
+                    no("a filter on a total that is not on the sheet")
+                late.append(x)
+            sql = (f"SELECT *\nFROM (\n{sql})\nWHERE " + "\n  AND ".join(f"({x})" for x in late)
+                   + (f"\nORDER BY {', '.join(p + ' NULLS FIRST' for p in dpos.split(', '))}" if dims else "")
+                   + "\n")
 
         for c in controls:
             # The values a card offers come from its field's own table.
@@ -1886,8 +1944,15 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
         mine = [r for r in shown if r["datasource"] == other]
         if not mine:
             continue
+        over = b.get("overrides") or {}
+        off = {r["name"] for r in over.get("exclude", []) if r["datasource"] == other}
+        on = {r["name"] for r in over.get("include", []) if r["datasource"] == other}
         links = [pr for pr in b.get("pairs", []) if pr["secondary"]["datasource"] == other
-                 and pr["primary"] in p_dims]
+                 and pr["primary"] in p_dims and pr["secondary"]["column"] not in off]
+        if on - {pr["secondary"]["column"] for pr in links}:
+            # A link switched on by hand for a field not on the sheet: Tableau
+            # blends at that finer level and totals back up.
+            raise NotCompiled("TEK-F013", "a blend link switched on for a field not on the sheet")
         if not links:
             raise NotCompiled("TEK-F013", "a secondary data source with no active link")
         link_refs, link_inst = [], []

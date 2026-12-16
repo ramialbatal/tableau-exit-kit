@@ -138,3 +138,18 @@ def test_a_link_the_author_drew(tmp_path):
     assert w["status"] == "compiled", w["reason"]
     # Segment A matches no owner; B neither: no targets.
     assert run(w["sql"]) == [("A", None), ("B", None)]
+
+
+def test_a_link_switched_off_by_hand(tmp_path):
+    """Region is on the sheet but its link is switched off (exclude
+    overrides): no active link left, as Tableau would say."""
+    off = "<join-lod-exclude-overrides><column>[g].[area]</column></join-lod-exclude-overrides>"
+    path_rows = "[o].[none:region:nk]"
+    xml_w = blended(tmp_path, path_rows, "[g].[sum:target:qk]", deps("o", REGION) + deps("g", TARGET))
+    assert xml_w["status"] == "compiled"
+    path = tmp_path / "b.twb"
+    path.write_text(path.read_text(encoding="utf-8").replace("</cols>", "</cols>" + off), encoding="utf-8")
+    inv = parse.build_inventory(loader.load(path))
+    assert inv["worksheets"][0]["blend"]["overrides"] == {"exclude": [{"datasource": "g", "name": "area"}]}
+    w = query.build_queries(inv, catalogue.build_catalogue(inv, SCHEMA))["worksheets"][0]
+    assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-F013"

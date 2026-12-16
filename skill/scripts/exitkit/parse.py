@@ -1487,9 +1487,12 @@ class Parser:
                 # of the row's, column's or table's (stage 4).
                 "percentages": lambda pc: ws.update(percentages=(
                     attrs(pc).get("mode") if attrs(pc).get("enabled") == "true" else None)),
-                # Which fields of related tables a chart joins on: relationships.
-                "join-lod-include-overrides": lambda _j: self.flag("TEK-F012", scope, tp),
-                "join-lod-exclude-overrides": lambda _j: self.flag("TEK-F012", scope, tp),
+                # A blend's links switched on or off by hand, by the
+                # secondary source's field (DESIGN.md 7.6).
+                "join-lod-include-overrides": lambda j: ws.setdefault("link_overrides", {}).setdefault(
+                    "include", []).extend(field_ref(c.text) for c in j.findall("column") if c.text),
+                "join-lod-exclude-overrides": lambda j: ws.setdefault("link_overrides", {}).setdefault(
+                    "exclude", []).extend(field_ref(c.text) for c in j.findall("column") if c.text),
                 # Shows empty bins or dates on an axis. No number changes.
                 "show-full-range": IGNORE,
                 "forecast-specification": lambda f: forecast(f, tp),
@@ -1839,6 +1842,7 @@ def build_inventory(loaded, provided=()) -> dict:
         if why:
             parser.flag("TEK-F024", scope, path, why)
         if blend:
+            blend["overrides"] = {k: [r for r in v if r] for k, v in sorted((ws.get("link_overrides") or {}).items())}
             blend["pairs"] = _blend_pairs(ws, blend, instances, datasources)
             for pr in blend["pairs"]:
                 fields.add((pr["secondary"]["datasource"], pr["secondary"]["column"]))
