@@ -1303,7 +1303,7 @@
        "name": "segment"
       },
       {
-       "name": "number_of_customers"
+       "name": "count_of_customers"
       }
      ]
     },
@@ -1317,8 +1317,8 @@
      "type": "string"
     },
     {
-     "label": "Number of customers",
-     "name": "number_of_customers",
+     "label": "Count of customers",
+     "name": "count_of_customers",
      "role": "measure",
      "type": "integer"
     }
@@ -1377,7 +1377,7 @@
        "name": "sum_of_sales"
       },
       {
-       "name": "number_of_customers"
+       "name": "count_of_customers"
       }
      ]
     },
@@ -1397,8 +1397,8 @@
      "type": "real"
     },
     {
-     "label": "Number of customers",
-     "name": "number_of_customers",
+     "label": "Count of customers",
+     "name": "count_of_customers",
      "role": "measure",
      "type": "integer"
     }
@@ -10369,7 +10369,7 @@
        "name": "segment"
       },
       {
-       "name": "number_of_customers"
+       "name": "count_of_customers"
       }
      ]
     },
@@ -10383,8 +10383,8 @@
      "type": "string"
     },
     {
-     "label": "Number of customers",
-     "name": "number_of_customers",
+     "label": "Count of customers",
+     "name": "count_of_customers",
      "role": "measure",
      "type": "integer"
     }

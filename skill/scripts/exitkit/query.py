@@ -687,7 +687,9 @@ class Worksheet:
         if e["type"] == "table":
             if derivation not in ("Count", "Sum"):
                 raise NotCompiled("TEK-T102", f"{derivation} of a table")
-            out = {"sql": "COUNT(*)", "role": "measure", "type": "integer", "label": f"Number of {label}"}
+            # "Count of Orders", as Tableau 2026.3 heads it (the field is
+            # "Orders (Count)").
+            out = {"sql": "COUNT(*)", "role": "measure", "type": "integer", "label": f"Count of {label}"}
             if _is_related(self.ds):
                 # A table of a relationship model: the rows of that table.
                 hit = [o for o in self.ds["object_graph"]["objects"] if o["id"] and o["id"] in column]

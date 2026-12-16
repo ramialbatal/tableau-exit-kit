@@ -165,14 +165,14 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **R2 Customers by segment (relationship)**
 
-| Segment | Number of customers |
+| Segment | Count of customers |
 |---|---|
 | Corporate | 1 |
 | Retail | 2 |
 
 **R3 Sales and customers by segment**
 
-| Segment | Sum of Sales | Number of customers |
+| Segment | Sum of Sales | Count of customers |
 |---|---|---|
 | Null | 47.0 | 0 |
 | Corporate | 12.0 | 1 |
@@ -955,7 +955,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **RF1 Customers with an East order**
 
-| Segment | Number of customers |
+| Segment | Count of customers |
 |---|---|
 | Retail | 1 |
 
