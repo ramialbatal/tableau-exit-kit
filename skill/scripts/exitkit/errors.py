@@ -155,6 +155,13 @@ _CODES = [
          "Its values could not be read as a list a viewer can pick from. The detail says why."),
     Code("TEK-N011", "note", "Totals and subtotals are left out.",
          "The other numbers are unchanged. Add totals by hand on the new dashboard if needed."),
+    Code("TEK-N015", "note", "Weeks start on Sunday: the workbook does not say.",
+         "Neither the data source nor the workbook's locale sets a week start, so Tableau takes it from "
+         "the computer that opens the workbook. The migration uses Sunday, as Tableau does in English (US). "
+         "Set the week start in Tableau (Date Properties) before migrating if the dashboard's weeks start on Monday."),
+    Code("TEK-N014", "note", "A dashboard part that a value shows or hides is always shown.",
+         "Tableau shows or hides it by a parameter or a field (dynamic zone visibility); "
+         "the new dashboard shows it. Its numbers are unchanged."),
     # --- bugs ------------------------------------------------------------
     Code("TEK-B001", "bug", "The skill failed in a way it should not.",
          "This is a bug in the skill. Report the code and the step. Do not write the missing output by hand."),

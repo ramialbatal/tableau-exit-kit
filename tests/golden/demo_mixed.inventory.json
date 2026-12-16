@@ -142,7 +142,9 @@
           "type": "collection"
         }
       },
-      "date_options": {},
+      "date_options": {
+        "start_of_week": "sunday"
+      },
       "extract": {
         "enabled": true,
         "filters": [
@@ -399,7 +401,9 @@
           "type": "text"
         }
       },
-      "date_options": {},
+      "date_options": {
+        "start_of_week": "sunday"
+      },
       "extract": null,
       "filters": [],
       "geo_defaults": {},
@@ -473,7 +477,9 @@
           "type": "table"
         }
       },
-      "date_options": {},
+      "date_options": {
+        "start_of_week": "sunday"
+      },
       "extract": null,
       "filters": [],
       "geo_defaults": {},
@@ -538,7 +544,9 @@
         },
         "relation": null
       },
-      "date_options": {},
+      "date_options": {
+        "start_of_week": "sunday"
+      },
       "extract": null,
       "filters": [],
       "geo_defaults": {},

@@ -57,6 +57,34 @@ COUNTRY_ROLES = frozenset({"[Country].[ISO3166_2]", "[Country].[Name]"})
 STATE_ROLES = frozenset({"[State].[Name]"})
 CITY_ROLES = frozenset({"[City].[Name]"})
 LATITUDE_ROLES = frozenset({"[Geographical].[Latitude]"})
+# Countries whose weeks start on Sunday (Unicode CLDR week data); the
+# others start them on Monday.
+SUNDAY_FIRST = frozenset(
+    "AG AS BD BR BS BT BW BZ CA CN CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT "
+    "MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW".split())
+
+
+def week_start_of(locale: str | None) -> str | None:
+    """The first day of the week in a workbook locale ("en_US", "en-GB",
+    "fr_FR"); None when there is no country in it."""
+    m = re.match(r"^[A-Za-z]{2,3}[_-](?:[A-Za-z]{4}[_-])?([A-Za-z]{2})\b", locale or "")
+    if not m:
+        return None
+    return "sunday" if m.group(1).upper() in SUNDAY_FIRST else "monday"
+
+
+def _uses_weeks(root) -> bool:
+    """Whether the workbook asks for weeks anywhere: a week on a shelf, a
+    week in a formula, a relative week filter."""
+    for el in root.iter():
+        for k, v in el.attrib.items():
+            if (k in ("name", "column", "level") and re.search(r"\[t?wk:", v)) \
+                    or (k == "formula" and re.search(r"['\"]week['\"]", v, re.I)) \
+                    or (k in ("period-type", "period-type-v2") and v == "week"):
+                return True
+    return False
+
+
 LONGITUDE_ROLES = frozenset({"[Geographical].[Longitude]"})
 POINT_MARKS = frozenset({"Circle", "Shape", "Square"})
 # The aggregations a measure on Measure Values is shown with.
@@ -96,6 +124,7 @@ RELATION_ATTRS = frozenset({
 })
 FILTER_ATTRS = frozenset({
     "class", "column", "context", "filter-group", "included-values",
+    "logical-table-scoped",     # a data source filter on one table of a relationship model
     "kind",                 # read below: only "hide" is known
     "first-period", "last-period", "period-type", "period-type-v2",
     "include-future", "include-null",
@@ -437,6 +466,19 @@ class Parser:
                 if wa.get("name") and len(buckets) == 1:
                     st["current_pages"][wa["name"]] = buckets[0]
 
+        def datagraph(el):
+            # Tableau's wiring of a value to a part of the page: an axis
+            # title written from a parameter (look only), or a dashboard
+            # zone shown or hidden by one (TEK-N014). Other kinds of node
+            # are not known.
+            for node in el.iter():
+                kind = node.tag.split("...")[-1]
+                if kind.endswith("-node") and kind not in ("single-value-field-node", "axis-title-node"):
+                    if kind == "dashboard-zone-visibility-node":
+                        self.flag("TEK-N014", WORKBOOK, p + "/datagraph", "dynamic zone visibility")
+                    else:
+                        self.flag("TEK-F001", WORKBOOK, p + "/datagraph", kind)
+
         def actions(el):
             if kids(el):
                 self.flag("TEK-N008", WORKBOOK, p + "/actions", str(len(kids(el))))
@@ -455,12 +497,28 @@ class Parser:
             # zone by zone (TEK-N002); device layouts and the execution graph
             # change no query.
             "datasource-relationships": IGNORE, "referenced-extensions": IGNORE,
-            "data-orientation": IGNORE,
+            "data-orientation": IGNORE, "datagraph": datagraph,
             "datasources": datasources, "worksheets": worksheets,
             "dashboards": dashboards, "windows": windows, "actions": actions,
             "shared-views": shared_views,
         }, WORKBOOK, p)
+        self._week_starts(st, a.get("locale"), root)
         return st
+
+    def _week_starts(self, st, locale, root) -> None:
+        """A data source with no week start of its own starts the week as
+        Tableau then does: by the workbook's locale, else the computer's
+        (help: Date Properties for a Data Source). The computer's is not in
+        the file: Sunday, Tableau's English (US) default, with a note
+        (TEK-N015) when the workbook uses weeks."""
+        start = week_start_of(locale)
+        assumed = False
+        for ds in st["datasources"]:
+            if not ds["date_options"].get("start_of_week"):
+                ds["date_options"]["start_of_week"] = start or "sunday"
+                assumed = assumed or start is None
+        if assumed and _uses_weeks(root):
+            self.flag("TEK-N015", WORKBOOK, "workbook", "Sunday")
 
     # -- data sources -----------------------------------------------------------
 
@@ -498,6 +556,11 @@ class Parser:
                 # Not a set or a group the author made. Tableau adds one of
                 # these for each dashboard action and tooltip link.
                 ds["action_fields"].append(gname)
+                return
+            if ga.get("user:auto-column") in ("exclude", "include"):
+                # "Exclude" or "Keep Only" on marks: the combinations are in
+                # the sheet's filter, which is read there (DESIGN.md v0.10).
+                # The group itself only names the fields.
                 return
             formula = self._set_formula(g, {"kind": "column", "datasource": name, "name": gname}, p + "/group")
             if formula is not None:
@@ -559,6 +622,12 @@ class Parser:
             "datasource-dependencies": IGNORE, "column-instance": IGNORE,
         }, scope, p)
 
+        # A data source filter "scoped" to one logical table filters that
+        # table only. With one table that is the whole data source; with
+        # several it would need the relationships' own way of filtering.
+        objects = (ds["object_graph"] or {}).get("objects") or []
+        if len(objects) > 1 and any(attrs(f).get("logical-table-scoped") == "true" for f in el.findall("filter")):
+            self.flag("TEK-F012", scope, p + "/filter", "a data source filter on one table of several")
         st["datasources"].append(ds)
         return ds
 

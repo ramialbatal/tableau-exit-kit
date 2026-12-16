@@ -358,6 +358,23 @@ def _atom(sql: str) -> str:
     return sql
 
 
+def _as_dates(field: str, members: list) -> list:
+    """A discrete Month / Year or exact date's values as Tableau saves them,
+    numbers (202107 is July 2021, 20210715 the 15th), as dates."""
+    kind = field.split(":", 1)[0]
+    if kind not in ("my", "mdy"):
+        return members
+    out = []
+    for m in members:
+        v = str(m.get("value"))
+        if m["type"] == "number" and kind == "my" and re.fullmatch(r"\d{6}", v):
+            m = dict(m, type="date", value=f"{v[:4]}-{v[4:]}-01")
+        elif m["type"] == "number" and kind == "mdy" and re.fullmatch(r"\d{8}", v):
+            m = dict(m, type="date", value=f"{v[:4]}-{v[4:6]}-{v[6:]}")
+        out.append(m)
+    return out
+
+
 def _grouped(sql: str) -> str:
     """A grouped expression as a window's PARTITION BY or ORDER BY may name
     it. BigQuery takes a column there, but not an expression of one, even
@@ -814,7 +831,7 @@ class Worksheet:
                 if where != "row" or _uses_a_step(x):
                     raise NotCompiled("TEK-T103", "a latest-value filter on a total or a FIXED field")
                 return ("__latest__", x), where
-            values, null = self._members(f["members"], r["type"])
+            values, null = self._members(_as_dates(f["field"]["name"], f["members"]), r["type"])
             inside = [f"{x} IN ({', '.join(values)})"] if values else []
             for rg in f.get("ranges", []):
                 if not rg.get("from") and not rg.get("to"):

@@ -320,3 +320,46 @@ def test_measure_names_filter_of_all(tmp_path):
            "<groupfilter function='level-members' level='[:Measure Names]'/></filter>")
     _, ws = book(tmp_path, view_extra=flt, rows="[ds].[:Measure Names]", cols="[ds].[sum:n:qk]")
     assert ws["blocking"] == [], ws
+
+
+def test_the_group_exclude_on_marks_makes_is_not_a_set(tmp_path):
+    """Tableau adds a hidden group for "Exclude" (and "Keep Only") on marks;
+    the combinations are in the sheet's filter, so the group is no blocker
+    (22 such groups in the public workbooks)."""
+    grp = ("<group hidden='true' name='[Exclusions (a,n)]' name-style='unqualified' user:auto-column='exclude'>"
+           "<groupfilter function='crossjoin'><groupfilter function='level-members' level='[none:a:nk]'/>"
+           "<groupfilter function='level-members' level='[none:n:ok]'/></groupfilter></group>")
+    inv, ws = book(tmp_path, columns=grp)
+    assert ws["parse_status"] == "ok"
+    assert not [f for f in inv["flags"] if f["code"] == "TEK-F025"]
+
+
+def _workbook_with(tmp_path, extra: str):
+    path = tmp_path / "g.twb"
+    path.write_text(f"<workbook {NS} version='18.1'><datasources/><worksheets/>{extra}</workbook>", encoding="utf-8")
+    return parse.build_inventory(loader.load(path))
+
+
+def test_datagraph_wiring_a_title_to_a_parameter_is_read(tmp_path):
+    """Tableau 2023.2 on: an axis title written from a parameter (seen in
+    three public workbooks, which it blocked whole)."""
+    inv = _workbook_with(tmp_path, "<datagraph><graph><nodes>"
+                         "<single-value-field-node fieldname='[Parameters].[P]' node-guid='a'/>"
+                         "<_.fcp.DatagraphNodeAxisTitle.true...axis-title-node fieldname='[x].[y]' node-guid='b'/>"
+                         "</nodes><edges/></graph></datagraph>")
+    assert not inv["flags"]
+    inv = _workbook_with(tmp_path, "<datagraph><graph><nodes>"
+                         "<dashboard-zone-visibility-node node-guid='c'/></nodes></graph></datagraph>")
+    assert [f["code"] for f in inv["flags"]] == ["TEK-N014"]
+    inv = _workbook_with(tmp_path, "<datagraph><graph><nodes><new-kind-node/></nodes></graph></datagraph>")
+    assert [f["code"] for f in inv["flags"]] == ["TEK-F001"]
+
+
+def test_a_data_source_filter_scoped_to_its_only_table(tmp_path):
+    """Tableau 2023 on writes data source filters "scoped" to a logical
+    table; with one table that is the data source (nine public sheets)."""
+    flt = ("<filter _.fcp.ObjectFiltersUI.true...logical-table-scoped='true' class='quantitative' "
+           "column='[n]' filter-group='2' included-values='in-range'><min>2011</min></filter>")
+    inv, ws = book(tmp_path, ds_extra=flt)
+    assert ws["parse_status"] == "ok"
+    assert not [f for f in inv["flags"] if f["code"] in ("TEK-F002", "TEK-F012")]

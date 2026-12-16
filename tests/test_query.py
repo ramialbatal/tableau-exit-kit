@@ -271,14 +271,18 @@ def test_aggregate_measures_off_refuses_counts(tmp_path):
     assert out["status"] == "not_compiled" and out["reason"]["code"] == "TEK-T101"
 
 
-def test_week_without_a_week_start_is_not_compiled(tmp_path):
+def test_week_without_a_week_start_starts_on_sunday_with_a_note(tmp_path):
+    """No week start in the data source or a locale: Tableau takes the
+    computer's; the migration uses Sunday (English, US) and says so."""
     cols = COLUMNS + "<column name='[d]' datatype='date' role='dimension' type='ordinal'/>"
     inst = INSTANCES + ("<column-instance column='[d]' derivation='Week-Trunc' "
                         "name='[twk:d:qk]' pivot='key' type='quantitative'/>")
-    _, w = compile_book(tmp_path, rows="[ds].[twk:d:qk]", cols="[ds].[sum:sales:qk]",
-                        columns=cols, instances=inst,
-                        tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
-    assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-T102"
+    inv, w = compile_book(tmp_path, rows="[ds].[twk:d:qk]", cols="[ds].[sum:sales:qk]",
+                          columns=cols, instances=inst,
+                          tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
+    assert w["status"] == "compiled", w.get("reason")
+    assert "DATE_TRUNC(`d`, WEEK(SUNDAY))" in w["sql"]
+    assert [f["code"] for f in inv["flags"] if f["code"] == "TEK-N015"] == ["TEK-N015"]
 
 
 def test_custom_sql_with_a_parameter_is_not_compiled():
@@ -879,11 +883,18 @@ def test_relative_dates(tmp_path, attrs, expected):
     assert run_dated(w["sql"], rows) == [(float(expected),)]
 
 
-def test_a_relative_week_needs_a_week_start(tmp_path):
+def test_a_relative_week_with_no_week_start_starts_on_sunday(tmp_path):
     flt = ("<filter class='relative-date' column='[ds].[none:d:qk]' first-period='-1' include-future='true' "
            "include-null='false' last-period='0' period-type-v2='week'/>")
     _, w = dated_book(tmp_path, flt)
-    assert w["status"] == "not_compiled" and "week start" in w["reason"]["detail"]
+    assert w["status"] == "compiled", w.get("reason")
+    assert "WEEK(SUNDAY)" in w["sql"]
+
+
+def test_the_week_start_follows_the_workbook_locale():
+    assert parse.week_start_of("en_US") == "sunday" and parse.week_start_of("en_GB") == "monday"
+    assert parse.week_start_of("fr-FR") == "monday" and parse.week_start_of("ja_JP") == "sunday"
+    assert parse.week_start_of("zh_Hant_TW") == "sunday" and parse.week_start_of(None) is None
 
 
 def test_a_date_and_time_range_card(tmp_path):
@@ -1466,3 +1477,16 @@ def test_a_filter_on_a_comparison_is_kept_in_parentheses(tmp_path):
     w = query.build_queries(inv, catalogue.build_catalogue(inv, schema))["worksheets"][0]
     assert w["status"] == "compiled", w.get("reason")
     assert "(`n` = 2) IN (TRUE)" in w["sql"]
+
+
+def test_a_month_year_filter_saved_as_a_number(tmp_path):
+    """A discrete Month / Year keeps July 2021 as 202107 (seen in a public
+    Superstore workbook)."""
+    cols = COLUMNS + "<column name='[d]' datatype='date' role='dimension' type='ordinal'/>"
+    inst = INSTANCES + "<column-instance column='[d]' derivation='MY' name='[my:d:ok]' pivot='key' type='ordinal'/>"
+    flt = ("<filter class='categorical' column='[ds].[my:d:ok]'><groupfilter function='member' level='[my:d:ok]' "
+           "member='202107' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'/></filter>")
+    _, w = compile_book(tmp_path, rows="[ds].[my:d:ok]", cols="[ds].[sum:sales:qk]", columns=cols, instances=inst,
+                        filters=flt, tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
+    assert w["status"] == "compiled", w.get("reason")
+    assert "DATE_TRUNC(`d`, MONTH) IN (DATE '2021-07-01')" in w["sql"]

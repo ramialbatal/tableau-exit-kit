@@ -84,6 +84,8 @@ The item is left out or changed. The worksheet still migrates.
 | TEK-N012 | A trend line is left out. | The chart's own numbers are unchanged. Add the line by hand on the new dashboard if needed. |
 | TEK-N013 | A filter card stays at the choice saved in the workbook. | Its values could not be read as a list a viewer can pick from. The detail says why. |
 | TEK-N011 | Totals and subtotals are left out. | The other numbers are unchanged. Add totals by hand on the new dashboard if needed. |
+| TEK-N015 | Weeks start on Sunday: the workbook does not say. | Neither the data source nor the workbook's locale sets a week start, so Tableau takes it from the computer that opens the workbook. The migration uses Sunday, as Tableau does in English (US). Set the week start in Tableau (Date Properties) before migrating if the dashboard's weeks start on Monday. |
+| TEK-N014 | A dashboard part that a value shows or hides is always shown. | Tableau shows or hides it by a parameter or a field (dynamic zone visibility); the new dashboard shows it. Its numbers are unchanged. |
 
 ## Bugs
 

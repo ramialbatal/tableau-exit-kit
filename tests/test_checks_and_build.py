@@ -487,4 +487,6 @@ def test_a_week_start_that_is_not_a_day_is_dropped():
     inv = parse.build_inventory(loader.Loaded(kind="workbook", root=root, file_name="w.twb", sha256="0",
                                               packaged=False))
     opts = {d["name"]: d["date_options"] for d in inv["datasources"]}
-    assert opts == {"d": {}, "e": {"start_of_week": "sunday"}}
+    # d's is dropped, and d starts its weeks as Tableau would with none set:
+    # by the locale, here none, so Sunday (TEK-N015 when weeks are used).
+    assert opts == {"d": {"start_of_week": "sunday"}, "e": {"start_of_week": "sunday"}}

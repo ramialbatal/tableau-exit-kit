@@ -825,6 +825,27 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.27 (small gaps)
+
+Coverage of all public sheets 75.0% -> 76.6% (2,707 of 3,533); of the
+Superstore ones on BigQuery 75.3% -> 77.5%.
+
+- Weeks with no week start in the data source: Tableau takes the
+  workbook's locale, else the computer's (help: Date Properties). The
+  locale's country decides (Unicode CLDR: Sunday in the US, Canada,
+  Japan...; Monday in most of Europe); with no locale, Sunday, Tableau's
+  English (US) default, and TEK-N015 says so when the workbook uses weeks.
+- The hidden groups "Exclude" and "Keep Only" on marks make
+  (user:auto-column) are no blocker: their combinations are in the
+  sheet's filter.
+- The datagraph element (Tableau 2023.2 on) is read: an axis title from a
+  parameter is look only; a dashboard zone shown or hidden by a value is
+  shown (TEK-N014); another kind of node is still TEK-F001.
+- A discrete Month / Year filter saves July 2021 as 202107 (and an exact
+  date as 20210715): read as dates.
+- A data source filter scoped to a logical table is read when the source
+  has one table; with several, TEK-F012.
+
 ### v0.26 (other people's Superstore workbooks on BigQuery)
 
 Pathway step 2. Tableau's Superstore sample data (10,194 orders) loaded into
