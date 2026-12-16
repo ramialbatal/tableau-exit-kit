@@ -345,3 +345,25 @@ def test_repeated_rows_against_ours_are_a_difference():
     from exitkit import parity
     out = parity.check(COLS, OURS, export("Region,Sales\nEast,1\nEast,2\n"))
     assert out["outcome"] == parity.FAILED
+
+
+def test_parity_tells_columns_apart_by_aggregation():
+    """Tableau's View Data of a public Superstore sheet: the same field twice,
+    averaged and summed, and Avg. Sales twice, in another order than the
+    query's (16 December 2026)."""
+    from exitkit import parity
+    cols = [{"name": "a", "label": "Avg of Sales"}, {"name": "b", "label": "Avg of INCLUDE LOD"},
+            {"name": "c", "label": "Avg of Sales"}, {"name": "d", "label": "Sum of INCLUDE LOD"}]
+    header = ["Avg. INCLUDE LOD", "Avg. Sales", "Avg. Sales", "INCLUDE LOD"]
+    assert parity.line_up(cols, header) == [1, 0, 2, 3]
+
+
+def test_parity_allows_float_error_at_the_rounding_edge():
+    """149.685 summed in floating point is 149.68499999999997; Tableau shows
+    149.69. Within half a cent, as shown."""
+    from exitkit import parity
+    cols = [{"name": "v", "label": "Avg of Sales", "role": "measure", "type": "real"}]
+    ans = {"schema": {"fields": [{"name": "v"}]}, "rows": [{"f": [{"v": "149.68499999999997"}]}], "totalRows": "1",
+           "jobComplete": True}
+    res = parity.compare(cols, parity.read_answer(ans), (["Avg. Sales"], [["$149.69"]]))
+    assert res["outcome"] == parity.AS_DISPLAYED, res

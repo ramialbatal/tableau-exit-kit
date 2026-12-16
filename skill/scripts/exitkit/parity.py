@@ -164,21 +164,39 @@ def _norm(name: str) -> str:
     return re.sub(r"[^0-9a-z]+", "", s.lower())
 
 
+_SAME_AGG = {"average": "avg", "cnt": "count", "distinct count": "countd"}
+
+
+def _norm_agg(name: str) -> str:
+    """The name with its aggregation kept, written one way: "Avg. Sales",
+    "AVG(Sales)" and "Avg of Sales" are one name, "Sales" another."""
+    s = (name or "").strip()
+    m = _AGG.match(s)
+    agg = _SAME_AGG.get(m.group(1).lower(), m.group(1).lower()) if m else ""
+    return agg + "|" + _norm(s)
+
+
 def line_up(columns: list, header: list) -> list:
     """For each of the query's columns, the index of Tableau's column with
     the same name (ignoring case, signs and a total's prefix), else, when
     the counts match, the one in the same place among those left."""
     if len(header) < len(columns):
         raise NotReadable(f"{len(header)} columns in Tableau's numbers, {len(columns)} in the query")
-    normed = [_norm(h) for h in header]
     out, taken = [None] * len(columns), set()
-    for i, c in enumerate(columns):
-        for key in (_norm(c["label"]), _norm(c["name"])):
-            hits = [j for j, n in enumerate(normed) if n == key and j not in taken]
-            if len(hits) == 1:
-                out[i] = hits[0]
-                taken.add(hits[0])
-                break
+    # By name with the aggregation first ("Avg. Sales" beside "Sales"), then
+    # without, so that a name two of Tableau's columns share is decided by
+    # the aggregation, or by the columns already taken.
+    for norm, keys in ((_norm_agg, lambda c: (c["label"],)), (_norm, lambda c: (c["label"], c["name"]))):
+        normed = [norm(h) for h in header]
+        for i, c in enumerate(columns):
+            if out[i] is not None:
+                continue
+            for key in map(norm, keys(c)):
+                hits = [j for j, n in enumerate(normed) if n == key and j not in taken]
+                if len(hits) == 1:
+                    out[i] = hits[0]
+                    taken.add(hits[0])
+                    break
     left = [j for j in range(len(header)) if j not in taken]
     if len(header) > len(columns) and None in out:
         # Tableau's View Data also lists fields the view does not show (a
@@ -302,7 +320,10 @@ def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> d
                     bad.append(_miss(k, columns[i], a, b))
             elif _close(va, vb):
                 pass
-            elif abs(va - vb) <= half:
+            elif abs(va - vb) <= half + TOLERANCE * max(abs(va), abs(vb)):
+                # Half a unit of the last digit shown, and float's own error:
+                # 149.685 is 149.68499999999997 once summed, and Tableau,
+                # rounding the decimal, shows 149.69.
                 displayed = True
             else:
                 bad.append(_miss(k, columns[i], a, b))

@@ -14,6 +14,10 @@ other source not on BigQuery.
 Usage: superstore_eval.py OUT_DIR FILES...
 Writes OUT_DIR/summary.json (sheets compiled, refusal reasons) and
 OUT_DIR/queries.json (each compiled sheet's SQL, to run on BigQuery).
+
+       superstore_eval.py compare CSV_DIR EXPORT_DIR FILE
+Compares one workbook's sheets, run on the Superstore CSV files (DuckDB,
+the BigQuery SQL turned into DuckDB's), with Tableau's View Data downloads.
 """
 import collections
 import html
@@ -193,5 +197,40 @@ def main(out: Path, files: list) -> None:
     print(json.dumps({k: summary[k] for k in summary if k != "examples"}, indent=1))
 
 
+def compare(csv_dir: Path, exports: Path, f: Path) -> dict:
+    """Sheet -> parity outcome, for each export of this workbook's sheets."""
+    import duckdb
+    sys.path.insert(0, str(ROOT / "tools"))
+    import truth
+    from exitkit import parity
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA superstore")
+    for t in TABLES:
+        con.execute(f"CREATE TABLE superstore.{t} AS SELECT * FROM read_csv_auto(?, header=true, all_varchar=false)",
+                    [str(csv_dir / f"{t}.csv")])
+    con.execute("ALTER TABLE superstore.orders ALTER Postal_Code TYPE VARCHAR")
+    text, _ = repoint(read_text(f))
+    inv = parse.build_inventory(load_text(text))
+    cat = catalogue.build_catalogue(inv, schema(inv))
+    q = query.build_queries(inv, cat)
+    plan = {w["name"]: w for w in checks.plan(inv, cat, q, PROJECT)["worksheets"]}
+    out = {}
+    for w in q["worksheets"]:
+        e = exports / f"{w['name']}_Summary.csv"
+        if not e.exists():
+            e = exports / f"{w['name']}.csv"
+        if w["status"] != "compiled" or not e.exists():
+            continue
+        cols = [{"name": c["alias"], "label": c["label"], "role": c["role"], "type": c["type"]}
+                for c in w["columns"]]
+        ans = truth.run(con, plan[w["name"]]["run_sql"])
+        out[w["name"]] = parity.check(cols, ans, {"kind": "export", "text": parity.decode(e.read_bytes())})
+    return out
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), sys.argv[2:])
+    if sys.argv[1] == "compare":
+        for name, res in compare(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])).items():
+            print(f"{res['outcome']:22} {name}  {res.get('mismatches', '') or res.get('detail', '')}"[:400])
+    else:
+        main(Path(sys.argv[1]), sys.argv[2:])
