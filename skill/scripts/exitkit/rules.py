@@ -49,6 +49,9 @@ _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
 # stage 4 fills them in for each worksheet (DESIGN.md 7.4).
 TC_PART = "\x00tcpart"
 TC_ORDER = "\x00tcorder"
+# The fields a table calculation moves along, as a tie-break after an
+# ORDER BY of its own (", `a` ASC NULLS FIRST"), or nothing.
+TC_THEN = "\x00tcthen"
 # The aggregate each total becomes inside TOTAL(): the total over the
 # partition, worked out from the marks' own totals.
 TOTAL_OF = {"SUM({})": "SUM({}) OVER ({p})", "COUNT({})": "SUM({}) OVER ({p})",
@@ -613,7 +616,8 @@ class Translator:
 
     def _rank(self, node, ctx, fn: str) -> Sql:
         x = self._over(node, ctx, 1, 2)
-        direction = "DESC"
+        # RANK_PERCENTILE alone is ascending unless told otherwise.
+        direction = "ASC" if fn == "PERCENTILE" else "DESC"
         if len(node.args) == 2:
             d = node.args[1]
             if not isinstance(d, calc.Str) or d.value.lower() not in ("asc", "desc"):
@@ -621,10 +625,24 @@ class Translator:
             direction = d.value.upper()
         if fn == "MODIFIED":
             # Modified competition ranking: the number of marks up to and
-            # level with this one.
+            # level with this one. No NULLS LAST: BigQuery refuses it with
+            # an ascending RANGE window, and COUNT leaves Null marks out.
             self._need(x, NUMERIC, node.name)
-            over = (f"COUNT({x.text}) OVER ({TC_PART} ORDER BY {x.text} {direction} NULLS LAST "
+            over = (f"COUNT({x.text}) OVER ({TC_PART} ORDER BY {x.text} {direction} "
                     "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)")
+        elif fn == "PERCENTILE":
+            # The share of the other marks at or before this one: Tableau's
+            # help gives 6, 9, 9, 14 -> 0, 0.67, 0.67, 1 (the modified rank,
+            # less one, over the marks less one).
+            self._need(x, NUMERIC, node.name)
+            upto = (f"COUNT({x.text}) OVER ({TC_PART} ORDER BY {x.text} {direction} "
+                    "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)")
+            over = f"SAFE_DIVIDE({upto} - 1, COUNT({x.text}) OVER ({TC_PART}) - 1)"
+            return Sql(f"IF({x.text} IS NULL, NULL, {over})", "real", True, True, False)
+        elif fn == "ROW_NUMBER":
+            # RANK_UNIQUE: ties are numbered in the order the calculation
+            # walks its partition.
+            over = f"ROW_NUMBER() OVER ({TC_PART} ORDER BY {x.text} {direction} NULLS LAST{TC_THEN})"
         else:
             over = f"{fn}() OVER ({TC_PART} ORDER BY {x.text} {direction} NULLS LAST)"
         # A mark with no value has no rank.
@@ -638,6 +656,12 @@ class Translator:
 
     def _fn_rank_modified(self, node, ctx):
         return self._rank(node, ctx, "MODIFIED")
+
+    def _fn_rank_percentile(self, node, ctx):
+        return self._rank(node, ctx, "PERCENTILE")
+
+    def _fn_rank_unique(self, node, ctx):
+        return self._rank(node, ctx, "ROW_NUMBER")
 
     def _position(self, node, ctx) -> None:
         if node.args:

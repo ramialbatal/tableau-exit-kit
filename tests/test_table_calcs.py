@@ -111,8 +111,8 @@ def test_no_setting_is_table_across(tmp_path):
 
 
 @pytest.mark.parametrize("kw, why", [
-    ({"deps": quick("PctTotal", "CellInPane")}, "computed using CellInPane"),
-    ({"deps": quick("WindowTotal")}, "of kind WindowTotal"),
+    ({"deps": quick("PctTotal", "Table")}, "computed using Table"),
+    ({"deps": quick("WindowTotal")}, "a moving calculation (no total) with options none"),
     ({"deps": quick("PctTotal", extra="", prefix="pcto").replace("derivation='Sum'", "derivation='Avg'")
               .replace("sum:n", "avg:n")}, "percent of total of Avg"),
 ])
@@ -123,9 +123,10 @@ def test_what_is_refused(tmp_path, kw, why):
     assert why in w["reason"]["detail"]
 
 
-def test_a_filter_on_a_table_calculation_is_refused(tmp_path):
+def test_a_context_filter_on_a_table_calculation_is_refused(tmp_path):
+    """Context filters come before table calculations in Tableau's order."""
     col, inst = calc("r", "RANK(SUM([n]))", "Columns")
-    flt = ("<filter class='quantitative' column='[ds].[usr:r:qk]' included-values='in-range'>"
+    flt = ("<filter class='quantitative' column='[ds].[usr:r:qk]' context='true' included-values='in-range'>"
            "<min>1</min><max>2</max></filter>")
     w = compiled(tmp_path, columns=col, deps=inst, cols="[ds].[usr:r:qk]", view_extra=flt)
     assert w["status"] == "not_compiled" and w["reason"]["code"] in ("TEK-F020", "TEK-T103")
@@ -169,3 +170,117 @@ def test_a_window_along_a_computed_field_names_it_as_bigquery_accepts(tmp_path):
     assert w["status"] == "compiled", w.get("reason")
     assert "ORDER BY ANY_VALUE(UPPER(`a`)) ASC NULLS FIRST" in w["sql"]
     assert sorted(run(w["sql"]), key=str) == sorted([(None, 5), ("X", 8), ("Y", 15)], key=str)
+
+
+def test_percent_of_total_of_an_aggregate_calculation(tmp_path):
+    """Percent of total of AVG-like calculations divides by TOTAL of the
+    calculation over the partition, not by the sum of the marks: the
+    share of a's ratio SUM(n)/COUNT(n) against the whole table's, 15/5.
+    x: (1+2)/2 = 1.5 -> 0.5; y: 3.5 -> 7/6; Null: 5 -> 5/3 (14 public
+    sheets had a percent of total of a calculation)."""
+    col, _ = calc("r", "SUM([n]) / COUNT([n])")
+    inst = ("<column-instance column='[r]' derivation='User' name='[pcto:usr:r:qk]' pivot='key' "
+            "type='quantitative'><table-calc ordering-type='Columns' type='PctTotal'/></column-instance>")
+    w = compiled(tmp_path, columns=col, deps=inst, cols="[ds].[pcto:usr:r:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"]), key=str) == sorted([("x", 0.5), ("y", 3.5 / 3), (None, 5 / 3)], key=str)
+
+
+def test_rank_unique_and_rank_percentile(tmp_path):
+    """Down the table (marks x 3, y 7, Null 5). RANK_UNIQUE numbers ties by
+    the order it walks; RANK_PERCENTILE, ascending: 3 -> 0, 5 -> 0.5, 7 -> 1."""
+    cu, iu = calc("u", "RANK_UNIQUE(SUM([n]))", "Columns")
+    cp, ip = calc("p", "RANK_PERCENTILE(SUM([n]))", "Columns")
+    w = compiled(tmp_path, columns=cu + cp, deps=iu + ip, cols="([ds].[usr:u:qk] + [ds].[usr:p:qk])")
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"]), key=str) == sorted([("x", 3, 0.0), ("y", 1, 1.0), (None, 2, 0.5)], key=str)
+
+
+def test_rank_unique_numbers_ties_in_walking_order(tmp_path):
+    """Every mark the same value (COUNT is 1 per b... per a here): ties, so
+    the numbers follow the field it moves along, Null first."""
+    cu, iu = calc("u", "RANK_UNIQUE(MIN(1))", "Columns")
+    w = compiled(tmp_path, columns=cu, deps=iu, cols="[ds].[usr:u:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"]), key=str) == sorted([(None, 1), ("x", 2), ("y", 3)], key=str)
+
+
+def test_percent_of_the_previous_mark(tmp_path):
+    """Percent of, relative to the previous mark, down the table (a by Null,
+    x, y: 5, 3, 7): Null has none; x 3/5; y 7/3."""
+    inst = quick("PctValue", extra="diff-options='Relative'").replace(
+        "/></column-instance>", "><address><value>-1</value></address></table-calc></column-instance>")
+    w = compiled(tmp_path, deps=inst, cols="[ds].[pcto:sum:n:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [(None, None), ("x", 0.6), ("y", 7 / 3)] or \
+        sorted(run(w["sql"]), key=str) == sorted([(None, None), ("x", 0.6), ("y", 7 / 3)], key=str)
+
+
+def test_a_moving_average_of_the_marks_around(tmp_path):
+    """From one before to one after (5, 3, 7): 4, 5, 5."""
+    inst = quick("WindowTotal", extra="aggregation='Avg' from='-1' to='1' window-options='IncludeCurrent'")
+    w = compiled(tmp_path, deps=inst, cols="[ds].[pcto:sum:n:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"]), key=str) == sorted([(None, 4.0), ("x", 5.0), ("y", 5.0)], key=str)
+
+
+def test_a_moving_calculation_without_the_mark_is_refused(tmp_path):
+    inst = quick("WindowTotal", extra="aggregation='Avg' from='-2' to='-1'")
+    w = compiled(tmp_path, deps=inst, cols="[ds].[pcto:sum:n:qk]")
+    assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-F020"
+
+
+def test_percentile_of_the_marks(tmp_path):
+    """Ascending (3, 5, 7): 0, 0.5, 1."""
+    inst = quick("PctRank", extra="rank-options='Competition,Ascending'")
+    w = compiled(tmp_path, deps=inst, cols="[ds].[pcto:sum:n:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"]), key=str) == sorted([("x", 0.0), (None, 0.5), ("y", 1.0)], key=str)
+
+
+def test_difference_from_a_chosen_mark(tmp_path):
+    """Relative to the mark where a is "x" (3): Null 5-3, x 0, y 7-3."""
+    inst = ("<column-instance column='[n]' derivation='Sum' name='[pcto:sum:n:qk]' pivot='key' type='quantitative'>"
+            "<table-calc diff-options='Fixed' ordering-field='[ds].[none:a:nk]' ordering-type='Field' "
+            "type='Difference'><address><value>&quot;x&quot;</value></address></table-calc></column-instance>")
+    w = compiled(tmp_path, deps=inst, cols="[ds].[pcto:sum:n:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert sorted(run(w["sql"]), key=str) == sorted([(None, 2), ("x", 0), ("y", 4)], key=str)
+
+
+def test_compute_using_cell_and_pane(tmp_path):
+    """a then b on Rows. Cell: each mark is its own total (100%). Pane
+    (down): along b, the innermost, within each a: x p 1/3, x q 2/3."""
+    rows = "([ds].[none:a:nk] / [ds].[none:b:nk])"
+    w = compiled(tmp_path, deps=quick("PctTotal", "CellInPane"), rows=rows, cols="[ds].[pcto:sum:n:qk]")
+    assert w["status"] == "compiled", w["reason"]
+    assert {r[2] for r in run(w["sql"])} == {1.0}
+    w = compiled(tmp_path, deps=quick("PctTotal", "ColumnInPane"), rows=rows, cols="[ds].[pcto:sum:n:qk]")
+    got = {(a, b): v for a, b, v in run(w["sql"])}
+    assert got[("x", "p")] == pytest.approx(1 / 3) and got[("y", "q")] == pytest.approx(4 / 7)
+    assert got[(None, "p")] == 1.0
+
+
+def test_a_filter_on_a_table_calculation_hides_marks_last(tmp_path):
+    """Rank (x 3, y 7, Null 5 -> 3, 1, 2) kept from 1 to 2, and the running
+    total down the table keeps its numbers for the marks left (Null 5,
+    x 8, y 15: x is hidden, y still 15)."""
+    cr, ir = calc("r", "RANK(SUM([n]))", "Columns")
+    cu, iu = calc("u", "RUNNING_SUM(SUM([n]))", "Columns")
+    flt = ("<filter class='quantitative' column='[ds].[usr:r:qk]' included-values='in-range'>"
+           "<min>1</min><max>2</max></filter>")
+    w = compiled(tmp_path, columns=cr + cu, deps=ir + iu, cols="[ds].[usr:u:qk]", view_extra=flt)
+    assert w["status"] == "compiled", w["reason"]
+    assert [c["label"] for c in w["columns"]] == ["b", "u"] or len(w["columns"]) == 2
+    assert sorted(run(w["sql"]), key=str) == sorted([(None, 5), ("y", 15)], key=str)
+
+
+def test_no_range_window_says_nulls_last(tmp_path):
+    """BigQuery: "NULLS LAST not supported with ascending sort order in
+    RANGE clauses of analytic functions" (found 16 December 2026)."""
+    cm, im = calc("m", "RANK_MODIFIED(SUM([n]), 'asc')", "Columns")
+    cp, ip = calc("p", "RANK_PERCENTILE(SUM([n]))", "Columns")
+    w = compiled(tmp_path, columns=cm + cp, deps=im + ip, cols="([ds].[usr:m:qk] + [ds].[usr:p:qk])")
+    assert w["status"] == "compiled", w["reason"]
+    assert "RANGE BETWEEN" in w["sql"] and "NULLS LAST RANGE" not in w["sql"]
+    assert sorted(run(w["sql"]), key=str) == sorted([("x", 1, 0.0), (None, 2, 0.5), ("y", 3, 1.0)], key=str)

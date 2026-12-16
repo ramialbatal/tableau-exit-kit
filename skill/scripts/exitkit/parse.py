@@ -1097,6 +1097,7 @@ class Parser:
               "rank": a.get("rank-options"), "diff": a.get("diff-options"),
               "nested": a.get("field"),
               "other": sorted(k for k in ("from", "to", "window-options", "level-address") if k in a),
+              "from": a.get("from"), "to": a.get("to"), "window": a.get("window-options"),
               "order": [], "address": []}
 
         def order(o):

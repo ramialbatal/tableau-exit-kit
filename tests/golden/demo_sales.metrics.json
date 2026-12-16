@@ -28,6 +28,7 @@
       "sql": "SAFE_DIVIDE(SUM(`profit`), SUM(`sales`))",
       "status": "translated",
       "tableau_formula": "SUM([profit]) / SUM([sales])",
+      "total_sql": "SAFE_DIVIDE(SUM(SUM(`profit`)) OVER (\u0000tcpart), SUM(SUM(`sales`)) OVER (\u0000tcpart))",
       "type": "real",
       "used_in": [
         "Profit Ratio by Size"
@@ -71,6 +72,7 @@
       "sql": "`__fixed_1`",
       "status": "translated",
       "tableau_formula": "{ FIXED [customer_id] : SUM([sales]) }",
+      "total_sql": null,
       "type": "real",
       "used_in": [
         "Loose Sheet"
@@ -101,6 +103,7 @@
       "sql": "CASE WHEN `sales` >= SAFE_CAST(TRUNC({{parameter_1}}) AS INT64) THEN 'Big' ELSE 'Small' END",
       "status": "translated",
       "tableau_formula": "// big or small\nIF [sales] >= [Parameters].[Parameter 1] THEN \"Big\" ELSE \"Small\" END",
+      "total_sql": null,
       "type": "string",
       "used_in": [
         "Profit Ratio by Size"
@@ -129,6 +132,7 @@
       "sql": "`category`",
       "status": "translated",
       "tableau_formula": null,
+      "total_sql": null,
       "type": "string",
       "used_in": [
         "Loose Sheet",
@@ -158,6 +162,7 @@
       "sql": "`customer_id`",
       "status": "translated",
       "tableau_formula": null,
+      "total_sql": null,
       "type": "integer",
       "used_in": [
         "Customers",
@@ -187,6 +192,7 @@
       "sql": "`order_date`",
       "status": "translated",
       "tableau_formula": null,
+      "total_sql": null,
       "type": "date",
       "used_in": [
         "Monthly Sales"
@@ -215,6 +221,7 @@
       "sql": "`profit`",
       "status": "translated",
       "tableau_formula": null,
+      "total_sql": null,
       "type": "real",
       "used_in": [
         "Profit Ratio by Size"
@@ -243,6 +250,7 @@
       "sql": "`region`",
       "status": "translated",
       "tableau_formula": null,
+      "total_sql": null,
       "type": "string",
       "used_in": [
         "Monthly Sales",
@@ -272,6 +280,7 @@
       "sql": "`sales`",
       "status": "translated",
       "tableau_formula": null,
+      "total_sql": null,
       "type": "real",
       "used_in": [
         "Loose Sheet",

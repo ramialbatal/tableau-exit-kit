@@ -66,7 +66,9 @@ ROW_VALUE = frozenset({"Sum", "Avg", "Min", "Max", "Attribute"})
 # Table calculations (DESIGN.md 7.4). Tableau's names for the directions it
 # can move in: Columns is Table (down), Rows is Table (across), Field is
 # along the fields it lists.
-TC_DIRECTIONS = ("Rows", "Columns", "Field")
+# Compute using: Table (across), Table (down), specific fields, Cell, Pane
+# (down), Pane (across), as Tableau writes them.
+TC_DIRECTIONS = ("Rows", "Columns", "Field", "CellInPane", "ColumnInPane", "RowInPane")
 QUICK_RUNNING = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX"}
 # The total over the partition of a mark's own total, by its aggregation.
 QUICK_TOTAL = {"Sum": "SUM", "Count": "SUM", "Min": "MIN", "Max": "MAX"}
@@ -401,6 +403,7 @@ class Worksheet:
         # Aggregate Measures off: one mark per row, each measure its row's value.
         self.rows_only = ws.get("aggregated") is False
         self._top_keys: dict = {}     # a Top N condition on relationships -> its field
+        self._late: list = []         # filters on table calculations, over the marks
         self.parameters: set = set()
 
     # -- fields ---------------------------------------------------------------
@@ -522,7 +525,7 @@ class Worksheet:
         if quick:
             if len(calcs) != 1:
                 raise NotCompiled("TEK-F020", "a quick table calculation with more settings")
-            r = self._quick(r, quick[0], inst["derivation"])
+            r = self._quick(r, quick[0], inst["derivation"], inst.get("column"))
         if rules.TC_PART not in r["sql"] and rules.TC_ORDER not in r["sql"]:
             return r
         if not calcs:
@@ -533,14 +536,16 @@ class Worksheet:
             raise NotCompiled("TEK-F020", "settings for several nested table calculations")
         # With no setting saved, Tableau computes along Table (across).
         tc = calcs[0] if calcs else {"ordering": "Rows", "ordering_field": None, "order": []}
-        if tc.get("nested") or tc.get("other"):
+        moving = quick and quick[0]["type"] == "WindowTotal"
+        if tc.get("nested") or (tc.get("other") and not (moving and set(tc["other"]) <= {
+                "from", "to", "window-options"})):
             raise NotCompiled("TEK-F020", "a table calculation with settings for nested calculations "
                               "or a window of its own")
         if tc.get("ordering") not in TC_DIRECTIONS:
             raise NotCompiled("TEK-F020", f"a table calculation computed using {tc.get('ordering')}")
         return dict(r, table_calc=tc)
 
-    def _quick(self, r: dict, tc: dict, derivation: str | None) -> dict:
+    def _quick(self, r: dict, tc: dict, derivation: str | None, column: str | None = None) -> dict:
         """A quick table calculation on a mark's total."""
         if r["role"] != "measure":
             raise NotCompiled("TEK-F020", "a quick table calculation on a dimension")
@@ -553,6 +558,14 @@ class Worksheet:
         kind = tc["type"]
         if kind == "PctTotal":
             fn = QUICK_TOTAL.get(derivation)
+            if fn is None and derivation == "User" and column:
+                # An aggregate calculation: divided by TOTAL of it, the
+                # calculation over the partition (SUM(a)/SUM(b) is
+                # SUM of a's totals over SUM of b's), not a sum of marks.
+                total = self._entry(column).get("total_sql")
+                if total:
+                    return dict(r, sql=f"SAFE_DIVIDE({x}, {total})", type="real",
+                                label=f"% of Total {label}")
             if fn is None:
                 raise NotCompiled("TEK-F020", f"percent of total of {derivation or 'a calculation'}")
             return dict(r, sql=f"SAFE_DIVIDE({x}, {fn}({x}) OVER ({part}))", type="real",
@@ -575,24 +588,97 @@ class Worksheet:
             elif "Dense" in opts:
                 over = f"DENSE_RANK() OVER ({part} ORDER BY {x} {way} NULLS LAST)"
             elif "Modified" in opts and r["type"] in rules.NUMERIC:
-                over = (f"COUNT({x}) OVER ({part} ORDER BY {x} {way} NULLS LAST "
+                over = (f"COUNT({x}) OVER ({part} ORDER BY {x} {way} "
                         "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)")
             else:
                 raise NotCompiled("TEK-F020", f"a rank of kind {tc.get('rank')}")
             return dict(r, sql=f"IF({x} IS NULL, NULL, {over})", type="integer", label=f"Rank of {label}")
-        if kind in ("Difference", "PctDiff"):
-            if (tc.get("diff") or "Relative") != "Relative" or len(tc["address"]) != 1 \
-                    or not re.fullmatch(r"-?[1-9]\d*", tc["address"][0]):
-                raise NotCompiled("TEK-F020", "a difference from the first, the last or no mark")
+        if kind in ("Difference", "PctDiff", "PctValue"):
             if r["type"] not in rules.NUMERIC:
                 raise NotCompiled("TEK-F020", f"a difference of a {r['type']}")
-            n = int(tc["address"][0])
-            other = f"{'LAG' if n < 0 else 'LEAD'}({x}, {abs(n)}) OVER ({part} {order})"
+            other = self._other_mark(x, tc)
             if kind == "Difference":
                 return dict(r, sql=f"{x} - {other}", label=f"Difference in {label}")
+            if kind == "PctValue":
+                # "Percent of": the mark's value over the other mark's.
+                return dict(r, sql=f"SAFE_DIVIDE({x}, {other})", type="real", label=f"% of {label}")
             return dict(r, sql=f"SAFE_DIVIDE({x} - {other}, ABS({other}))", type="real",
                         label=f"% Difference in {label}")
+        if kind == "WindowTotal":
+            # A moving calculation: the marks from `from` to `to` around this one.
+            fn = QUICK_RUNNING.get(tc.get("aggregation") or "Sum")
+            if fn is None or (tc.get("window") or "") != "IncludeCurrent":
+                raise NotCompiled("TEK-F020", f"a moving calculation ({tc.get('aggregation') or 'no total'}) "
+                                              f"with options {tc.get('window') or 'none'}")
+            try:
+                lo, hi = int(tc.get("from") or 0), int(tc.get("to") or 0)
+            except ValueError:
+                raise NotCompiled("TEK-F020", "a moving calculation with no window") from None
+            if lo > 0 or hi < 0:
+                raise NotCompiled("TEK-F020", "a moving calculation that leaves out the mark itself")
+            if fn in ("SUM", "AVG") and r["type"] not in rules.NUMERIC:
+                raise NotCompiled("TEK-F020", f"a moving total of a {r['type']}")
+            frame = (f"ROWS BETWEEN {-lo} PRECEDING AND {hi} FOLLOWING")
+            out = "real" if fn == "AVG" and r["type"] != "decimal" else r["type"]
+            word = {"SUM": "Sum", "AVG": "Average", "MIN": "Minimum", "MAX": "Maximum"}[fn]
+            return dict(r, sql=f"{fn}({x}) OVER ({part} {order} {frame})", type=out,
+                        label=f"Moving {word} of {label}")
+        if kind == "PctRank":
+            # Percentile: RANK_PERCENTILE, ascending unless the options say.
+            if r["type"] not in rules.NUMERIC:
+                raise NotCompiled("TEK-F020", f"a percentile of a {r['type']}")
+            way = "DESC" if "Descending" in (tc.get("rank") or "") else "ASC"
+            upto = (f"COUNT({x}) OVER ({part} ORDER BY {x} {way} "
+                    "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)")
+            return dict(r, sql=f"IF({x} IS NULL, NULL, SAFE_DIVIDE({upto} - 1, COUNT({x}) OVER ({part}) - 1))",
+                        type="real", label=f"Percentile of {label}")
         raise NotCompiled("TEK-F020", f"a quick table calculation of kind {kind}")
+
+    def _late_filter(self, f: dict, origin: str, columns: list) -> str | None:
+        """A worksheet filter on a table calculation, as a condition on a
+        hidden column of the marks (Tableau filters table calculations
+        last: the marks it hides, the others' numbers unchanged). None for
+        any other filter."""
+        if origin not in ("worksheet", "shared") or f["kind"] not in ("include", "exclude", "range") \
+                or not f.get("field"):
+            return None
+        try:
+            r = self.resolve(f["field"])
+        except NotCompiled:
+            return None
+        if rules.TC_PART not in r["sql"] and rules.TC_ORDER not in r["sql"]:
+            return None
+        if f.get("context"):
+            raise NotCompiled("TEK-F020", "a context filter on a table calculation")
+        name = f"__tcf{len(self._late) + 1}"
+        columns.append({"alias": name, "field": f["field"]["name"], "column": f["field"]["name"],
+                        "role": "measure", "type": r["type"], "sql": r["sql"], "label": name,
+                        "table_calc": r.get("table_calc"), "hidden": True})
+        cond, _ = self.filter_sql(f)
+        if cond is None:
+            columns.pop()
+            return None
+        x = _atom(r["sql"])
+        if x not in cond:
+            raise NotCompiled("TEK-F020", "a filter on a table calculation of an unknown form")
+        return cond.replace(x, f"`{name}`")
+
+    def _other_mark(self, x: str, tc: dict) -> str:
+        """The value a difference or percent compares a mark with: the one
+        so many marks before or after ("Relative", -1 for the previous), or
+        the mark whose field has a given value ("Fixed")."""
+        diff = tc.get("diff") or "Relative"
+        if diff == "Relative" and len(tc["address"]) == 1 and re.fullmatch(r"-?[1-9]\d*", tc["address"][0]):
+            n = int(tc["address"][0])
+            return f"{'LAG' if n < 0 else 'LEAD'}({x}, {abs(n)}) OVER ({rules.TC_PART} {rules.TC_ORDER})"
+        if diff == "Fixed" and len(tc["address"]) == 1 and tc.get("ordering") == "Field" \
+                and tc.get("ordering_field"):
+            f = self.resolve(tc["ordering_field"])
+            if f["role"] != "dimension" or rules.TC_PART in f["sql"]:
+                raise NotCompiled("TEK-F020", "a difference from a mark of a field that is not a dimension")
+            value = self._literal(member(tc["address"][0]), f["type"])
+            return f"MAX(IF({_grouped(f['sql'])} = {value}, {x}, NULL)) OVER ({rules.TC_PART})"
+        raise NotCompiled("TEK-F020", f"a difference from a mark given as {diff}")
 
     def _percentages(self, columns: list) -> None:
         """Analysis > Percentage of: each measure as a share of the total of
@@ -640,6 +726,14 @@ class Worksheet:
                 along = [d for d in dims if d["field"] in on_rows]
             elif way == "Rows":
                 along = [d for d in dims if d["field"] in on_cols]
+            elif way == "CellInPane":
+                along = []          # each mark alone
+            elif way in ("ColumnInPane", "RowInPane"):
+                # A pane: down (or across) the innermost field of Rows (or
+                # Columns), restarting at each value of the outer ones.
+                shelf = ws["rows" if way == "ColumnInPane" else "cols"]["fields"]
+                inner = [d for d in dims if d["field"] in {(r or {}).get("name") for r in shelf}]
+                along = inner[-1:]
             else:
                 wanted = [f for f in ([tc["ordering_field"]] if tc.get("ordering_field") else tc["order"]) if f]
                 if not wanted or any(f.get("datasource") != self.ds["name"] for f in wanted):
@@ -651,13 +745,15 @@ class Worksheet:
                 if not along:
                     raise NotCompiled("TEK-F020", "a table calculation along a field not in the view")
             rest = [d for d in dims if d not in along]
-            if rules.TC_ORDER in c["sql"] and any(d["field"] in sorted_fields for d in along):
+            if (rules.TC_ORDER in c["sql"] or rules.TC_THEN in c["sql"]) and any(d["field"] in sorted_fields for d in along):
                 raise NotCompiled("TEK-F020", "a table calculation along a sorted field")
             part = ("PARTITION BY " + ", ".join(_grouped(d["sql"]) for d in rest)) if rest else ""
             # Along the fields in their order, as Tableau draws them: NULL first.
             order = "ORDER BY " + (", ".join(f"{_grouped(d['sql'])} ASC NULLS FIRST" for d in along)
                                    if along else "NULL")
-            c["sql"] = c["sql"].replace(rules.TC_PART, part).replace(rules.TC_ORDER, order)
+            then = "".join(f", {_grouped(d['sql'])} ASC NULLS FIRST" for d in along)
+            c["sql"] = (c["sql"].replace(rules.TC_PART, part).replace(rules.TC_ORDER, order)
+                        .replace(rules.TC_THEN, then))
 
     def _resolve(self, ref: dict) -> dict:
         if ref is None or ref.get("datasource") != self.ds["name"]:
@@ -1446,6 +1542,14 @@ class Worksheet:
                 if f["field"].get("datasource") is None:
                     # A data source's own filter names its field without the source.
                     f = dict(f, field=dict(f["field"], datasource=self.ds["name"]))
+            late = self._late_filter(f, origin, columns)
+            if late is not None:
+                # A filter on a table calculation: last, over the marks.
+                self._late.append(late)
+                ref = f.get("field") or {}
+                filters.append({"field": ref.get("name"), "kind": f["kind"], "origin": origin,
+                                "step": "table calculation", "applied": True, "control": False})
+                continue
             made = self._control(f, origin)
             if made is not None and not (f.get("context") and made["where"] == "total"):
                 step = "base" if f.get("context") else "having" if made["where"] == "total" else "where"
@@ -1475,6 +1579,9 @@ class Worksheet:
             # Tableau works out FIXED after context filters, so a context
             # filter cannot depend on one.
             raise NotCompiled("TEK-T103", "a context or data source filter on a FIXED field")
+        if self._late and (_is_related(self.ds) or self.rows_only):
+            raise NotCompiled("TEK-F020", "a filter on a table calculation, on tables related by "
+                              "relationships or with Aggregate Measures off")
         if _is_related(self.ds):
             self._context = list(base)       # what a Top N is worked out after
             return self._related(columns, filters, base + rows, totals, latest, controls)
@@ -1636,6 +1743,14 @@ class Worksheet:
             sql = sql.replace(t["mark"], f"ANY_VALUE(`{t['name']}`.`{t['name']}_v`)")
         if mark in sql:
             raise BugError("TEK-B002", "a total of a level of detail expression left unbuilt")
+        if self._late:
+            # Filters on table calculations: over the finished marks.
+            shown = [c for c in columns if not c.get("hidden")]
+            order = [str(shown.index(c) + 1) + " NULLS FIRST" for c in shown if c["role"] == "dimension"]
+            sql = (f"SELECT\n  " + ",\n  ".join(f"`{c['alias']}`" for c in shown) + f"\nFROM (\n{sql})\nWHERE "
+                   + "\n  AND ".join(f"({c})" for c in self._late)
+                   + (f"\nORDER BY {', '.join(order)}" if order else "") + "\n")
+            columns[:] = shown
         the_map = self._map(columns, sql)
 
         for c in columns:

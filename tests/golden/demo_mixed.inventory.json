@@ -1401,13 +1401,16 @@
               "address": [],
               "aggregation": null,
               "diff": null,
+              "from": null,
               "nested": null,
               "order": [],
               "ordering": "Rows",
               "ordering_field": null,
               "other": [],
               "rank": null,
-              "type": "PctTotal"
+              "to": null,
+              "type": "PctTotal",
+              "window": null
             }
           ],
           "type": "quantitative"

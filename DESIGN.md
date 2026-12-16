@@ -329,7 +329,7 @@ minimum or a maximum), running total, rank (competition, dense, modified),
 difference and percent difference from the previous or a later mark; and
 in formulas `RUNNING_SUM`, `_AVG`, `_MIN`, `_MAX`, `_COUNT`, `WINDOW_SUM`,
 `_AVG`, `_MIN`, `_MAX`, `_COUNT` (whole or between fixed offsets), `TOTAL`,
-`RANK`, `RANK_DENSE`, `RANK_MODIFIED`, `INDEX`, `SIZE`, `FIRST`, `LAST` and
+`RANK`, `RANK_DENSE`, `RANK_MODIFIED`, `RANK_UNIQUE`, `RANK_PERCENTILE`, `INDEX`, `SIZE`, `FIRST`, `LAST` and
 `LOOKUP` with a fixed offset. `TOTAL` of an expression is that expression
 with each total over the partition (`TOTAL(AVG(x))` is the partition's sum
 over its count, not an average of averages).
@@ -853,6 +853,32 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook |
 
 ## 19. Changes since v0.1
+
+### v0.29 (table calculation variants)
+
+Coverage of all public sheets 77.0% -> 77.9% (2,752 of 3,533). Each new
+form checked on hand-worked numbers in DuckDB and its SQL run on BigQuery.
+
+- Percent of total of an aggregate calculation: divided by TOTAL of the
+  calculation (the catalogue keeps TOTAL of each aggregate calculation),
+  as Tableau's quick calculation does; not the sum of the marks.
+- RANK_UNIQUE (ties numbered in the order the calculation walks its
+  partition) and RANK_PERCENTILE (ascending: the modified rank less one
+  over the marks less one; Tableau's help: 6, 9, 9, 14 -> 0, 0.67, 0.67,
+  1). The quick Percentile is the same.
+- Quick calculations: Percent of (the previous mark, or another), a moving
+  calculation (from and to, the mark included), a difference, percent
+  difference or percent of a mark chosen by its value ("Fixed").
+- Compute using Cell, Pane (down) and Pane (across): along nothing, or the
+  innermost field of Rows or Columns. "Table" (11 sheets) is still refused.
+- A filter on a table calculation: last, over the finished marks (an outer
+  query); the others' numbers are unchanged. A context filter on one is
+  refused.
+- BigQuery refuses NULLS LAST in an ascending RANGE window: left out
+  there (COUNT skips Null marks, so no number changes).
+- To confirm in Tableau (session 3): Pane = the innermost field; the order
+  RANK_UNIQUE numbers ties in; RANK_PERCENTILE of a single mark (here
+  Null); a moving calculation's options.
 
 ### v0.28 (blends)
 

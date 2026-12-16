@@ -219,7 +219,7 @@ OK = [
 FAIL = [
     # outside the rules
     ("REGEXP_MATCH([s], 'a')", "TEK-T001"),
-    ("RANK_PERCENTILE(SUM([n]))", "TEK-T001"),
+    ("WINDOW_MEDIAN(SUM([n]))", "TEK-T001"),
     ("MEDIAN([n])", "TEK-T001"),
     ("ATTR([s])", "TEK-T001"),
     ("[x] % 2", "TEK-T003"),                 # modulo of a number with decimals
@@ -353,6 +353,7 @@ def test_the_rule_list_matches_the_design():
         "RUNNING_SUM", "RUNNING_AVG", "RUNNING_MIN", "RUNNING_MAX", "RUNNING_COUNT",
         "WINDOW_SUM", "WINDOW_AVG", "WINDOW_MIN", "WINDOW_MAX", "WINDOW_COUNT",
         "TOTAL", "RANK", "RANK_DENSE", "RANK_MODIFIED", "INDEX", "SIZE", "FIRST", "LAST", "LOOKUP",
+        "RANK_UNIQUE", "RANK_PERCENTILE",       # v0.29
         # v0.22
         "STR", "FIND", "FINDNTH", "STARTSWITH", "ENDSWITH", "LTRIM", "RTRIM", "SPACE", "SPLIT",
         "POWER", "SQRT", "SQUARE", "LN", "EXP", "LOG", "SIGN", "PI", "MAKEDATE", "WEEK",

@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import re
 
-from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, canon, parse, rules
+from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, calc, canon, parse, rules
 from .errors import CATALOGUE, BugError, StopError
 
 CATALOGUE_SCHEMA_VERSION = 2       # 2: row_level, and INCLUDE, EXCLUDE and totals as steps
@@ -167,6 +167,22 @@ def _pivot_table(pivot: dict, tables: dict) -> dict:
     return {pivot.get("name") or "": {"columns": cols}} if pivot["pivoted"] else {}
 
 
+def _total_of(tr, col_name: str) -> str | None:
+    """TOTAL() of an aggregate calculation: the calculation worked out over
+    a table calculation's partition, as a percent of total of it needs
+    (Tableau's quick "Percent of Total" divides by TOTAL of the field).
+    None when TOTAL of it does not translate."""
+    ctx = rules.Context()
+    try:
+        tree = calc.parse("TOTAL([" + col_name.replace("]", "]]") + "])")
+        out = tr.expr(tree, ctx)
+    except (rules.Untranslatable, calc.FormulaError):
+        return None
+    if ctx.fixed or ctx.parameters:
+        return None
+    return out.text
+
+
 def _resolve_one(name, declared, meta, mapped, tables, several) -> rules.Column:
     if meta and meta.get("remote_name"):
         table, remote = meta.get("parent_name"), meta["remote_name"]
@@ -286,6 +302,7 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
             "origin": None, "status": "untranslated", "sql": None, "type": None,
             "aggregate": False, "fixed": [], "parameters": [], "fields": {},
             "functions": [], "uses_clock": False, "row_level": False, "formula_hash": None, "reason": None,
+            "total_sql": None,
             "used_in": sorted(set(sheets)),
         }
         tr = translators.get(ds_name)
@@ -301,6 +318,8 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
                 entry.update(
                     origin="rules" if declared.get("formula") is not None else "column",
                     status="translated", sql=out.text, type=out.kind, aggregate=out.agg)
+                if out.agg and declared.get("formula") is not None:
+                    entry["total_sql"] = _total_of(tr, col_name)
         except rules.Untranslatable as e:
             entry["reason"] = {"code": e.code, "message": CATALOGUE[e.code].message,
                                "action": CATALOGUE[e.code].action, "detail": e.detail}
@@ -314,7 +333,7 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
         if declared.get("formula") is not None:
             entry["formula_hash"] = _formula_hash(declared["formula"], entry["fields"])
         if entry["status"] != "translated":
-            entry.update(sql=None, type=None, aggregate=False, fixed=[])
+            entry.update(sql=None, type=None, aggregate=False, fixed=[], total_sql=None)
         used_parameters |= set(entry["parameters"])
         status_of[(ds_name, col_name)] = entry
         entries.append(entry)
