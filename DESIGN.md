@@ -362,11 +362,12 @@ Checked against Tableau on 15 December 2026 (R1 to R3 of `truth-2.twb`):
 orders with no customer kept their sales under Null, and showed 0
 customers.
 
-Refused with TEK-F012 and the reason: a dimension of a table related to the
-measure's table only through another; a field mixing columns of several
-tables; a filter on a field of another table that is not in the view; and,
-on a relationship model, level of detail expressions, sets, Top N filters,
-filters on totals and table calculations. A logical table that is itself a
+A filter on a related table's field that is not in the view keeps the rows
+related to one that passes it. Table calculations are windows over the
+result. Refused with TEK-F012 and the reason: a dimension of a table related
+to the measure's table only through another; a field mixing columns of
+several tables; and, on a relationship model, level of detail expressions,
+sets by a total, Top N filters and filters on totals. A logical table that is itself a
 join, union or pivot is refused too.
 
 ## 8. Translation
@@ -845,8 +846,15 @@ Answered since v0.1:
   share with no country (see v0.21).
 - Joins whose condition holds a constant: Tableau's join calculation
   `1 = 1` (every row with every row) and a column against a fixed value.
+- Relationships, more of them: a constant field (a label, a parameter,
+  SUM(0)) sits on the measure's table; a filter on a related table's field
+  that is not in the view keeps the rows related to one that passes it
+  (`EXISTS`); table calculations are windows over the relationship query,
+  each total inside them a hidden column of it. Columns now come out in the
+  view's order. To check in the next Tableau session: the filter through
+  the relationship, and percent of total on a relationship model.
 - Sheets compiling through stage 4 (`tools/coverage_compiled.py`): GitHub
-  69.9% to 73.2% (2,089 to 2,189), expert 57.3% to 58.9%. The tool now
+  69.9% to 75.1% (2,089 to 2,246), expert 57.3% to 59.9%. The tool now
   leaves out sheets with nothing on them; before, they counted as not
   migrated.
 

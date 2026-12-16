@@ -23,7 +23,7 @@ DATA = {"orders": [(1, 1, 10.0, "a"), (2, 1, 20.0, "b"), (3, 2, 5.0, "a"), (4, N
         "regions": [(1, "North"), (2, "South")]}
 
 
-def workbook(tmp_path, deps, rows, cols, filters=""):
+def workbook(tmp_path, deps, rows, cols, filters="", extra_columns=""):
     metas = "".join(
         f"<metadata-record class='column'><remote-name>{c}</remote-name><local-name>[{c}]</local-name>"
         f"<parent-name>[{t}]</parent-name><local-type>{'string' if k == 'STRING' else 'real'}</local-type>"
@@ -48,7 +48,7 @@ def workbook(tmp_path, deps, rows, cols, filters=""):
 <connection class='federated'><named-connections><named-connection name='bq'>
 <connection class='bigquery' CATALOG='p' schema='s' connection-dialect='google-sql'/></named-connection>
 </named-connections><relation type='collection'>{rels}</relation><metadata-records>{metas}</metadata-records>
-</connection>{cols_xml}{count}{graph}</datasource></datasources>
+</connection>{cols_xml}{count}{extra_columns}{graph}</datasource></datasources>
 <worksheets><worksheet name='W'><table><view><datasources><datasource name='ds'/></datasources>
 <datasource-dependencies datasource='ds'>{deps}</datasource-dependencies>{filters}
 <aggregation value='true'/></view><panes><pane><mark class='Automatic'/></pane></panes>
@@ -72,6 +72,7 @@ COUNT = ("<column-instance column='[__tableau_internal_object_id__].[customers_I
 def run(sql):
     con = duckdb.connect()
     con.execute("CREATE SCHEMA s")
+    con.execute("CREATE MACRO safe_divide(a, b) AS CASE WHEN b = 0 THEN NULL ELSE a / b END")
     for t, cols in TABLES.items():
         kinds = {"INT64": "BIGINT", "FLOAT64": "DOUBLE", "STRING": "VARCHAR"}
         con.execute(f"CREATE TABLE s.{t} ({', '.join(f'{c} {kinds[k]}' for c, k in cols.items())})")
@@ -120,15 +121,33 @@ def test_a_filter_on_the_measure_s_own_table(tmp_path):
     assert run(w["sql"]) == sorted([("Corporate", 5.0), ("Retail", 10.0), (None, 7.0)], key=str)
 
 
-@pytest.mark.parametrize("deps, rows, cols, flt, why", [
-    (SALES + inst("region"), "[ds].[none:region:nk]", "[ds].[sum:sales:qk]", "", "not related directly"),
-    (COUNT + inst("segment"), "[ds].[none:segment:nk]", "[ds].[__tableau_internal_object_id__].[cnt:customers_ID:qk]",
-     "<filter class='categorical' column='[ds].[none:kind:nk]'><groupfilter function='member' "
-     "level='[none:kind:nk]' member='&quot;a&quot;'/></filter>", "another table that is not in the view"),
-])
-def test_what_is_refused(tmp_path, deps, rows, cols, flt, why):
-    if "kind" in flt:
-        deps += inst("kind")
-    w = workbook(tmp_path, deps, rows, cols, flt)
+def test_what_is_refused(tmp_path):
+    w = workbook(tmp_path, SALES + inst("region"), "[ds].[none:region:nk]", "[ds].[sum:sales:qk]")
     assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-F012"
-    assert why in w["reason"]["detail"]
+    assert "not related directly" in w["reason"]["detail"]
+
+
+def test_a_filter_on_a_related_table_not_in_the_view(tmp_path):
+    # Customers by segment, kept to those with an order of kind a.
+    flt = ("<filter class='categorical' column='[ds].[none:kind:nk]'><groupfilter function='member' "
+           "level='[none:kind:nk]' member='&quot;a&quot;'/></filter>")
+    w = workbook(tmp_path, COUNT + inst("segment") + inst("kind"), "[ds].[none:segment:nk]",
+                 "[ds].[__tableau_internal_object_id__].[cnt:customers_ID:qk]", flt)
+    assert w["status"] == "compiled", w.get("reason")
+    assert "EXISTS" in w["sql"]
+    assert run(w["sql"]) == sorted([("Corporate", 1), ("Retail", 1)], key=str)
+
+
+def test_a_table_calculation_on_relationships(tmp_path):
+    pct = ("<column-instance column='[sales]' derivation='Sum' name='[pcto:sum:sales:qk]' pivot='key' "
+           "type='quantitative'><table-calc ordering-type='Columns' type='PctTotal'/></column-instance>")
+    w = workbook(tmp_path, pct + inst("segment"), "[ds].[none:segment:nk]", "[ds].[pcto:sum:sales:qk]")
+    assert w["status"] == "compiled", w.get("reason")
+    got = dict(run(w["sql"]))
+    assert got == pytest.approx({"Corporate": 5 / 43, "Retail": 30 / 43, None: 8 / 43})
+
+
+def test_columns_keep_the_view_s_order(tmp_path):
+    w = workbook(tmp_path, SALES + inst("segment"), "[ds].[sum:sales:qk]", "[ds].[none:segment:nk]")
+    assert [c["role"] for c in w["columns"]] == ["measure", "dimension"]
+    assert run(w["sql"]) == sorted([(5.0, "Corporate"), (30.0, "Retail"), (8.0, None)], key=str)
