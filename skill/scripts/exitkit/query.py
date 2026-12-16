@@ -1114,7 +1114,6 @@ class Worksheet:
         filters (as Tableau), kept as a condition on that field."""
         if "having" in step:
             raise NotCompiled("TEK-F012", "a condition on a total, on tables related by relationships")
-        nm = step["name"]
         key = {"alias": "k", "field": "__k", "column": "__k", "role": "dimension", "type": "string",
                "label": "k", "sql": step["key"]}
         by = {"alias": "v", "field": "__v", "column": "__v", "role": "measure", "type": "real",
