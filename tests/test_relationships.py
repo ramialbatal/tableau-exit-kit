@@ -151,3 +151,14 @@ def test_columns_keep_the_view_s_order(tmp_path):
     w = workbook(tmp_path, SALES + inst("segment"), "[ds].[sum:sales:qk]", "[ds].[none:segment:nk]")
     assert [c["role"] for c in w["columns"]] == ["measure", "dimension"]
     assert run(w["sql"]) == sorted([(5.0, "Corporate"), (30.0, "Retail"), (8.0, None)], key=str)
+
+
+def test_a_top_n_on_relationships(tmp_path):
+    # Top 1 segment by sales: Retail (30), worked out across the relationship.
+    top = ("<filter class='categorical' column='[ds].[none:segment:nk]'><groupfilter count='1' end='top' "
+           "function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>"
+           "<groupfilter direction='DESC' expression='SUM([sales])' function='order' user:ui-marker='order'>"
+           "<groupfilter function='level-members' level='[none:segment:nk]'/></groupfilter></groupfilter></filter>")
+    w = workbook(tmp_path, SALES + inst("segment"), "[ds].[none:segment:nk]", "[ds].[sum:sales:qk]", top)
+    assert w["status"] == "compiled", w.get("reason")
+    assert run(w["sql"]) == [("Retail", 30.0)]

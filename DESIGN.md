@@ -825,6 +825,21 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.24 (Percentage of, Measure Names "All", Top N on relationships)
+
+- Analysis > Percentage of (column, row, table): each sum or count as a
+  share of the total of the marks with the same fields on Columns, on Rows,
+  or of all. An average, a distinct count, a measure with a table
+  calculation and the pane modes are refused with TEK-F020.
+- A Measure Names filter of "All" hides nothing. With Measure Values, the
+  measures it shows are those the view depends on (not counting the ones
+  only filtered on).
+- A Top N filter on a relationship model: the N values with the highest
+  total, worked out on the relationships after the context filters, kept
+  as a condition on the field. Not a correlated subquery, as BigQuery
+  joins those on equality only; NULL can be one of the N. Run on BigQuery.
+- Sheets compiling through stage 4: GitHub 75.9% to 77.1%, expert 60.8% to 61.0%.
+
 ### v0.23 (one mark per row; scatter plots)
 
 - A sheet with Aggregate Measures off migrates: no grouping, each measure

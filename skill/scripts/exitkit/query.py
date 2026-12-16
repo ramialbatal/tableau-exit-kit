@@ -349,6 +349,7 @@ class Worksheet:
         self.totals: list = []        # totals of level of detail values, built at the end
         # Aggregate Measures off: one mark per row, each measure its row's value.
         self.rows_only = ws.get("aggregated") is False
+        self._top_keys: dict = {}     # a Top N condition on relationships -> its field
         self.parameters: set = set()
 
     # -- fields ---------------------------------------------------------------
@@ -961,10 +962,11 @@ class Worksheet:
         def no(why: str):
             raise NotCompiled("TEK-F012", why + ", on tables related by relationships")
         for steps, what in ((self.fixed_steps, "a FIXED expression"), (self.lod_steps, "an INCLUDE or EXCLUDE"),
-                            (self.totals, "a total of level of detail values"), (self.top_steps, "a Top N filter"),
-                            (self.set_steps, "a set by a total")):
+                            (self.totals, "a total of level of detail values"), (self.set_steps, "a set by a total")):
             if steps:
                 no(what)
+        if self.top_steps:
+            conds = conds + [self._related_top(step) for step in self.top_steps]
         if totals or latest:
             no("a filter on a total or on the latest value")
         if self.ws.get("percentages"):
@@ -998,7 +1000,8 @@ class Worksheet:
         meas = [c for c in columns if c["role"] != "dimension"]
         for c in columns:
             c["table"] = table_of(c["sql"], c.pop("row_table", None), constant_ok=True)
-        cond_tables = [(x, table_of(x)) for x in conds]
+        # A Top N's condition is on the table of the field it keeps values of.
+        cond_tables = [(x, table_of(self._top_keys.get(x, x))) for x in conds]
         dim_tables = list(dict.fromkeys(c["table"] for c in dims if c["table"]))
         if meas and all(c["table"] is None for c in meas):
             if not dim_tables:
@@ -1058,7 +1061,7 @@ class Worksheet:
                 mine = [c for c in meas if c["table"] == home]
                 keep = []
                 for x, t in cond_tables:
-                    if t == home or columns_of(x, t) <= dim_cols.get(t, set()):
+                    if t == home or columns_of(self._top_keys.get(x, x), t) <= dim_cols.get(t, set()):
                         keep.append(x)      # on this table's rows, or on a related one's in the view
                     else:
                         # A filter on a related table's field not in the view:
@@ -1104,6 +1107,33 @@ class Worksheet:
         return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
                 "parameters": sorted(self.parameters),
                 "controls": sorted(controls, key=lambda c: c["blank"])}
+
+    def _related_top(self, step: dict) -> str:
+        """A Top N on relationships: the N values of its field with the
+        highest total, worked out on the relationships after the context
+        filters (as Tableau), kept as a condition on that field."""
+        if "having" in step:
+            raise NotCompiled("TEK-F012", "a condition on a total, on tables related by relationships")
+        nm = step["name"]
+        key = {"alias": "k", "field": "__k", "column": "__k", "role": "dimension", "type": "string",
+               "label": "k", "sql": step["key"]}
+        by = {"alias": "v", "field": "__v", "column": "__v", "role": "measure", "type": "real",
+              "label": "v", "sql": step["by"]}
+        saved, self.top_steps = self.top_steps, []
+        try:
+            inner = self._related([key, by], [], self._context + ([step["within"]] if step.get("within") else []),
+                                  [], [], [])
+        finally:
+            self.top_steps = saved
+        order = "DESC" if step["desc"] else "ASC"
+        top = (f"SELECT `k` FROM (\nSELECT `k`, ROW_NUMBER() OVER (ORDER BY `v` {order} NULLS LAST, `k`) AS `r`\n"
+               f"FROM (\n{inner['sql']})\n)\nWHERE `r` <= {step['n']}")
+        # Not a correlated subquery: BigQuery joins those on equality only,
+        # and NULL can be among the N values.
+        cond = (f"{step['key']} IN (\nSELECT `k` FROM (\n{top}\n) WHERE `k` IS NOT NULL\n)"
+                f" OR ({step['key']} IS NULL AND EXISTS (\nSELECT 1 FROM (\n{top}\n) WHERE `k` IS NULL\n))")
+        self._top_keys[cond] = step["key"]
+        return cond
 
     def _related_windows(self, columns: list, filters: list, conds: list, controls: list) -> dict:
         """Table calculations on relationships: each total inside a table
@@ -1390,6 +1420,7 @@ class Worksheet:
             # filter cannot depend on one.
             raise NotCompiled("TEK-T103", "a context or data source filter on a FIXED field")
         if _is_related(self.ds):
+            self._context = list(base)       # what a Top N is worked out after
             return self._related(columns, filters, base + rows, totals, latest, controls)
         src = source_sql(self.ds)
         dims = [c for c in columns if c["role"] == "dimension"]
