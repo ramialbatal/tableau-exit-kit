@@ -278,7 +278,7 @@ def test_a_filter_on_a_table_calculation_hides_marks_last(tmp_path):
 def test_no_range_window_says_nulls_last(tmp_path):
     """BigQuery: "NULLS LAST not supported with ascending sort order in
     RANGE clauses of analytic functions" (found 16 December 2026)."""
-    cm, im = calc("m", "RANK_MODIFIED(SUM([n]), 'asc')", "Columns")
+    cm, im = calc("m", "RANK_MODIFIED(SUM([n]), &apos;asc&apos;)", "Columns")
     cp, ip = calc("p", "RANK_PERCENTILE(SUM([n]))", "Columns")
     w = compiled(tmp_path, columns=cm + cp, deps=im + ip, cols="([ds].[usr:m:qk] + [ds].[usr:p:qk])")
     assert w["status"] == "compiled", w["reason"]
