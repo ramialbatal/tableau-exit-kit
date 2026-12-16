@@ -358,7 +358,10 @@ def _date(t: str) -> str:
     """A date as Tableau shows it in an export, in English, as ISO: "January
     2025" (a month) is 2025-01-01, "15 January 2025" and "January 15, 2025"
     are 2025-01-15. Anything else (ISO, or numbers whose order depends on
-    the locale) is left as it is."""
+    the locale) is left as it is. A quarter, "2025 Q2", is 2025-04-01."""
+    q = re.fullmatch(r"(\d{4})\s*Q([1-4])", t.strip())
+    if q:
+        return f"{q.group(1)}-{3 * int(q.group(2)) - 2:02d}-01"
     words = t.replace(",", " ").split()
     month = [w for w in words if w.lower() in MONTHS or w.lower()[:3] in
              {m[:3] for m in MONTHS} and w.isalpha() and len(w) == 3]

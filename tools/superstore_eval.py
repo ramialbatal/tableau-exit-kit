@@ -216,9 +216,11 @@ def compare(csv_dir: Path, exports: Path, f: Path) -> dict:
     plan = {w["name"]: w for w in checks.plan(inv, cat, q, PROJECT)["worksheets"]}
     out = {}
     for w in q["worksheets"]:
-        e = exports / f"{w['name']}_Summary.csv"
-        if not e.exists():
-            e = exports / f"{w['name']}.csv"
+        # Tableau names the download after the sheet; a "/" in the name
+        # leaves only what follows it (macOS).
+        names = (w["name"], w["name"].rsplit("/", 1)[-1])
+        e = next((exports / f"{n}{end}" for n in names for end in ("_Summary.csv", ".csv")
+                  if (exports / f"{n}{end}").exists()), exports / "-")
         if w["status"] != "compiled" or not e.exists():
             continue
         cols = [{"name": c["alias"], "label": c["label"], "role": c["role"], "type": c["type"]}

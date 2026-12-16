@@ -367,3 +367,8 @@ def test_parity_allows_float_error_at_the_rounding_edge():
            "jobComplete": True}
     res = parity.compare(cols, parity.read_answer(ans), (["Avg. Sales"], [["$149.69"]]))
     assert res["outcome"] == parity.AS_DISPLAYED, res
+
+
+def test_parity_reads_a_quarter_as_tableau_exports_it():
+    from exitkit import parity
+    assert parity._date("2023 Q1") == "2023-01-01" and parity._date("2025 Q4") == "2025-10-01"
