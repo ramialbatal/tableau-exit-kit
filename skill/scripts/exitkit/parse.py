@@ -1397,8 +1397,10 @@ class Parser:
                 "tooltip-style": IGNORE, "mark-labels": IGNORE, "annotations": IGNORE,
                 "table-calculations": IGNORE,   # only table calculations read it
                 # "Percentage of" in the Analysis menu: a table calculation.
-                "percentages": lambda pc: (attrs(pc).get("enabled") == "true"
-                                           and self.flag("TEK-F020", scope, tp, "percentage of")),
+                # "Percentage of" in the Analysis menu: each total as a share
+                # of the row's, column's or table's (stage 4).
+                "percentages": lambda pc: ws.update(percentages=(
+                    attrs(pc).get("mode") if attrs(pc).get("enabled") == "true" else None)),
                 # Which fields of related tables a chart joins on: relationships.
                 "join-lod-include-overrides": lambda _j: self.flag("TEK-F012", scope, tp),
                 "join-lod-exclude-overrides": lambda _j: self.flag("TEK-F012", scope, tp),
@@ -1767,7 +1769,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "instances": sorted(view["instances"], key=lambda i: (i["datasource"] or "", i["name"] or "")),
             "filters": view["filters"], "shared_filters": shared_filters,
             "slices": view["slices"], "aggregated": view["aggregated"],
-            "sorts": view["sorts"],
+            "sorts": view["sorts"], "percentages": ws.get("percentages"),
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],
             "parameters_used": sorted(params),

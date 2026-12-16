@@ -306,6 +306,8 @@ def test_look_only_parts_from_public_workbooks(tmp_path):
     assert ws["notes"] == ["TEK-N012"]
 
 
-def test_percentage_of_blocks(tmp_path):
+def test_percentage_of_is_read(tmp_path):
     _, ws = book(tmp_path, table_extra="<percentages enabled='true' mode='column'/>")
-    assert ws["blocking"] == ["TEK-F020"]
+    assert ws["blocking"] == [] and ws["percentages"] == "column"     # built at stage 4
+    _, ws = book(tmp_path, table_extra="<percentages enabled='false' mode='row'/>")
+    assert ws["percentages"] is None

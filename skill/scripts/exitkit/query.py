@@ -542,6 +542,30 @@ class Worksheet:
                         label=f"% Difference in {label}")
         raise NotCompiled("TEK-F020", f"a quick table calculation of kind {kind}")
 
+    def _percentages(self, columns: list) -> None:
+        """Analysis > Percentage of: each measure as a share of the total of
+        its column (the marks with the same fields on Columns), its row or
+        the whole table. Totals that add up only: sums and counts."""
+        mode = self.ws.get("percentages")
+        if not mode:
+            return
+        if mode not in ("column", "row", "table") or self.rows_only:
+            raise NotCompiled("TEK-F020", f"percentages of {mode}"
+                              + (", with Aggregate Measures off" if self.rows_only else ""))
+        shelf = {"column": self.ws["cols"], "row": self.ws["rows"]}.get(mode)
+        names = {(r or {}).get("name") for r in shelf["fields"]} if shelf else set()
+        part = [c["sql"] for c in columns if c["role"] == "dimension" and c["field"] in names]
+        over = ("PARTITION BY " + ", ".join(part)) if part else ""
+        for c in columns:
+            if c["role"] != "measure":
+                continue
+            inst = self.instances.get((self.ds["name"], c["field"])) or {}
+            derivation = inst.get("derivation") or split_instance(c["field"])[0]
+            if c.get("table_calc") or derivation not in ("Sum", "Count") or c["type"] not in rules.NUMERIC:
+                raise NotCompiled("TEK-F020", f"percentages of {derivation or 'a calculation'}")
+            c["sql"] = f"SAFE_DIVIDE({c['sql']}, SUM({c['sql']}) OVER ({over}))"
+            c["type"] = "real"
+
     def _window(self, columns: list) -> None:
         """Fills in each table calculation's partition and order: the
         view's dimensions it moves along, in their order, and the rest."""
@@ -943,6 +967,8 @@ class Worksheet:
                 no(what)
         if totals or latest:
             no("a filter on a total or on the latest value")
+        if self.ws.get("percentages"):
+            no("percentages")
         if any(rules.TC_PART in x or rules.TC_ORDER in x for x in conds):
             no("a filter on a table calculation")
         if any(c.get("table_calc") for c in columns):
@@ -1492,6 +1518,7 @@ class Worksheet:
                               "on a table calculation")
         if any(c["role"] == "dimension" and c.get("table_calc") for c in columns):
             raise NotCompiled("TEK-F020", "a table calculation used as a dimension")
+        self._percentages(columns)
         self._window(columns)
         select = ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in columns)
         sql = ("WITH " + ",\n".join(ctes) + "\n") if ctes else ""

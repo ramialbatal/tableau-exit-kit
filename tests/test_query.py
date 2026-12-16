@@ -1419,3 +1419,30 @@ def test_a_join_on_constants():
     assert query._join_condition(cond, {"a", "b"}) == "(1 = 1) AND (`b`.`state` = 'Washington')"
     with pytest.raises(query.NotCompiled):
         query._join_condition({"op": "=", "args": [{"op": "[c].[x]"}, {"op": "1"}]}, {"a", "b"})
+
+
+@pytest.mark.parametrize("mode", ["table", "column", "row"])
+def test_percentage_of(tmp_path, mode):
+    # Category on rows, region on columns, sales as text.
+    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[none:region:nk]",
+                          pane="<mark class='Text'/><encodings><text column='[ds].[sum:sales:qk]'/></encodings>",
+                          pages=f"<percentages enabled='true' mode='{mode}'/>")
+    assert w["status"] == "compiled", w["reason"]
+    got = {(c, r): v for c, r, v in run(w["sql"])}
+    sales = {}
+    for _, r, c, _, v in ORDERS:
+        sales[(c, r)] = sales.get((c, r), 0) + v
+    def share(keep):
+        tot = {}
+        for k, v in sales.items():
+            tot[keep(k)] = tot.get(keep(k), 0) + v
+        return {k: (v / tot[keep(k)] if tot[keep(k)] else None) for k, v in sales.items()}
+    want = share({"table": lambda k: 0, "column": lambda k: k[1], "row": lambda k: k[0]}[mode])
+    assert got == pytest.approx(want)
+
+
+def test_percentage_of_an_average_is_refused(tmp_path):
+    avg = "<column-instance column='[sales]' derivation='Avg' name='[avg:sales:qk]' pivot='key' type='quantitative'/>"
+    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[avg:sales:qk]",
+                          instances=INSTANCES + avg, pages="<percentages enabled='true' mode='table'/>")
+    assert w["status"] == "not_compiled" and "percentages of Avg" in w["reason"]["detail"]

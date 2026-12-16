@@ -754,6 +754,7 @@
       "panes": [],
       "parameters_used": [],
       "parse_status": "empty",
+      "percentages": null,
       "row_level_rules": false,
       "rows": {
         "fields": [],
@@ -835,6 +836,7 @@
       ],
       "parameters_used": [],
       "parse_status": "flagged",
+      "percentages": null,
       "row_level_rules": false,
       "rows": {
         "fields": [
@@ -919,6 +921,7 @@
       ],
       "parameters_used": [],
       "parse_status": "ok",
+      "percentages": null,
       "row_level_rules": false,
       "rows": {
         "fields": [
@@ -1027,6 +1030,7 @@
       ],
       "parameters_used": [],
       "parse_status": "flagged",
+      "percentages": null,
       "row_level_rules": true,
       "rows": {
         "fields": [],
@@ -1107,6 +1111,7 @@
       ],
       "parameters_used": [],
       "parse_status": "flagged",
+      "percentages": null,
       "row_level_rules": false,
       "rows": {
         "fields": [
@@ -1190,6 +1195,7 @@
       ],
       "parameters_used": [],
       "parse_status": "flagged",
+      "percentages": null,
       "row_level_rules": false,
       "rows": {
         "fields": [
@@ -1275,6 +1281,7 @@
       ],
       "parameters_used": [],
       "parse_status": "flagged",
+      "percentages": null,
       "row_level_rules": false,
       "rows": {
         "fields": [
@@ -1396,6 +1403,7 @@
       ],
       "parameters_used": [],
       "parse_status": "ok",
+      "percentages": null,
       "row_level_rules": false,
       "rows": {
         "fields": [
