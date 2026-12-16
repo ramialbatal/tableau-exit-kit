@@ -843,8 +843,10 @@ Answered since v0.1:
   quarters. To check in the next Tableau session, with these: MID from
   position 0, SPLIT past the last token, and a city name several cities
   share with no country (see v0.21).
+- Joins whose condition holds a constant: Tableau's join calculation
+  `1 = 1` (every row with every row) and a column against a fixed value.
 - Sheets compiling through stage 4 (`tools/coverage_compiled.py`): GitHub
-  69.9% to 71.5% (2,089 to 2,139), expert 57.3% to 58.7%. The tool now
+  69.9% to 73.2% (2,089 to 2,189), expert 57.3% to 58.9%. The tool now
   leaves out sheets with nothing on them; before, they counted as not
   migrated.
 

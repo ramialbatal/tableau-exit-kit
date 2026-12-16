@@ -176,6 +176,12 @@ def _join_condition(expr: dict, names: set) -> str:
     op = expr.get("op") or ""
     args = expr.get("args") or []
     if not args:
+        # A constant: a join on 1 = 1 (every row with every row), or a
+        # column against a fixed value.
+        if re.fullmatch(r"-?\d+(\.\d+)?", op):
+            return op
+        if len(op) >= 2 and op[0] == op[-1] == '"' and '"' not in op[1:-1]:
+            return rules.quote_string(op[1:-1])
         parts = bracket_parts(op)
         if len(parts) != 2 or parts[0] not in names:
             raise NotCompiled("TEK-T104", "a join on something other than two columns")

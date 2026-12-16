@@ -1389,3 +1389,14 @@ def test_attr_of_a_finer_fixed_is_empty_where_it_differs(tmp_path):
     assert w["status"] == "compiled", w["reason"]
     assert by_region(run(w["sql"])) == by_region(
         [(None, None), ("East", None), ("O'Neil, \"x\"", -3.0), ("West", None)])
+
+
+def test_a_join_on_constants():
+    # Tableau's join calculation 1 = 1 (every row with every row), and a
+    # column against a fixed value.
+    cond = {"op": "AND", "args": [
+        {"op": "=", "args": [{"op": "1"}, {"op": "1"}]},
+        {"op": "=", "args": [{"op": "[b].[state]"}, {"op": '"Washington"'}]}]}
+    assert query._join_condition(cond, {"a", "b"}) == "(1 = 1) AND (`b`.`state` = 'Washington')"
+    with pytest.raises(query.NotCompiled):
+        query._join_condition({"op": "=", "args": [{"op": "[c].[x]"}, {"op": "1"}]}, {"a", "b"})
