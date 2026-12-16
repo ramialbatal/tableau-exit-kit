@@ -104,8 +104,8 @@ _CODES = [
     Code("TEK-T007", "block", "A pivot turns columns of different types into one column.",
          "BigQuery needs one type for the turned columns. Pivot only columns of one type, or cast them in a custom SQL query."),
     # --- blocks found while building the query (stage 4) ------------------
-    Code("TEK-T101", "block", "The worksheet shows rows without totals (Aggregate Measures is off).",
-         "Not migrated in this version."),
+    Code("TEK-T101", "block", "The worksheet shows one mark per row (Aggregate Measures is off) with something this version does not migrate that way.",
+         "The detail says what: a count, a total calculation, a level of detail value, a Top N, a set or a table calculation."),
     Code("TEK-T102", "block", "A field on the worksheet cannot be written as part of a query.",
          "The detail names the field or how it is totalled."),
     Code("TEK-T103", "block", "A filter on the worksheet cannot be written as SQL.",

@@ -66,6 +66,23 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
 
     if q.get("map"):
         return spec | map_spec(ws_inv, q)
+    on_cols = {f["name"] for f in ws_inv["cols"]["fields"] if f}
+    across = [m for m in meas if m["field"] in on_cols]
+    up = [m for m in meas if m["field"] in on_rows]
+    if len(across) == 1 and len(up) == 1 and mark in ("Automatic", "Circle", "Shape", "Square", None):
+        # A measure on Columns against one on Rows: Tableau's scatter plot.
+        colour = next((e["field"]["name"] for p in ws_inv["panes"] for e in p["encodings"]
+                       if e["channel"] == "color" and e["field"]), None)
+        by_field = {c["field"]: c for c in cols}
+        c = by_field.get(colour)
+        return spec | {"kind": "scatter", "x": across[0]["alias"], "y": up[0]["alias"],
+                       "xLabel": across[0]["label"], "yLabel": up[0]["label"],
+                       "color": c["alias"] if c and c["role"] == "dimension" else None,
+                       "tips": [{"name": x["alias"], "label": x["label"], "type": _kind(x["type"])}
+                                for x in cols]}
+    if q.get("rows_only"):
+        # One mark per row, not a scatter plot: its rows, as a table.
+        return spec | {"kind": "table"}
     if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
         return spec | {"kind": "kpi", "y": meas[0]["alias"], "yType": "number"}
     if not dims and len(meas) > 1 and mark in ("Automatic", "Text", None):

@@ -167,3 +167,15 @@ def test_a_city_map_is_points_with_its_country_and_state_as_context():
     spec = build.map_spec(ws, q)
     assert spec["style"] == "points" and spec["context"] == {"us_state": "state"}
     assert spec["defaults"] == {"country": "USA", "us_state": None}
+
+
+def test_a_measure_against_a_measure_is_a_scatter_plot():
+    inv = {"name": "W", "title": None, "rows": {"fields": [{"datasource": "d", "name": "sum:profit:qk"}]},
+           "cols": {"fields": [{"datasource": "d", "name": "sum:sales:qk"}]},
+           "panes": [{"mark": "Automatic", "encodings": [
+               {"channel": "color", "field": {"datasource": "d", "name": "none:state:nk"}}]}]}
+    spec = build.chart_spec(inv, {"columns": COLS, "map": None}, "src")
+    assert spec["kind"] == "scatter" and (spec["x"], spec["y"], spec["color"]) == ("sales", "profit", "state")
+    rows = build.chart_spec(dict(inv, rows={"fields": []}), {"columns": COLS[:2], "map": None,
+                                                             "rows_only": True}, "src")
+    assert rows["kind"] == "table"

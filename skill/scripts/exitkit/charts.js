@@ -464,6 +464,56 @@
     el.replaceChildren(box);
   }
 
+  // A measure against a measure: one point per mark, coloured by a field
+  // when the sheet colours by one, as Tableau draws it.
+  function scatter(el, s, rows) {
+    const w = Math.max(el.clientWidth || 600, 240);
+    const h = 300;
+    const pts = rows.filter((r) => typeof r[s.x] === 'number' && typeof r[s.y] === 'number');
+    const ext = (k) => {
+      const [a, b] = d3.extent(pts, (r) => r[k]);
+      return a === undefined ? [0, 1] : a === b ? [a - 1, b + 1] : [Math.min(0, a), Math.max(0, b)];
+    };
+    const yTicks = d3.scaleLinear().domain(ext(s.y)).nice().ticks(5).map((v) => fmt(v, 'number'));
+    const m = { t: 8, r: 16, b: 40, l: 16 + (d3.max(measure(el, yTicks)) || 20) };
+    const iw = Math.max(40, w - m.l - m.r);
+    const ih = h - m.t - m.b;
+    const x = d3.scaleLinear().domain(ext(s.x)).nice().range([0, iw]);
+    const y = d3.scaleLinear().domain(ext(s.y)).nice().range([ih, 0]);
+    const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
+      .attr('aria-label', s.label);
+    const g = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+    const box = document.createElement('div');
+    box.className = 'tek-chart-box';
+    const tip = tooltip(box);
+    g.append('g').attr('transform', `translate(0,${ih})`)
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(iw / 80))).tickFormat((v) => fmt(v, 'number')))
+      .call(styleAxis);
+    g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat((v) => fmt(v, 'number'))).call(styleAxis);
+    g.append('text').attr('x', iw).attr('y', ih + 34).attr('text-anchor', 'end')
+      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.xLabel);
+    g.append('text').attr('x', 4).attr('y', 0).attr('dy', '0.8em')
+      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.yLabel);
+    const cats = s.color ? [...new Set(pts.map((r) => fmt(r[s.color], 'text')))] : [];
+    const pick = new Map(cats.map((c, i) => [c, dash.colors[i % dash.colors.length]]));
+    const describe = (r) => [...(s.tips || []).map((c) => `${c.label}: ${fmt(r[c.name], c.type)}`)].join('\n');
+    g.selectAll('circle').data(pts).join('circle').attr('r', 3.5)
+      .attr('cx', (r) => x(r[s.x])).attr('cy', (r) => y(r[s.y]))
+      .style('fill', (r) => (s.color ? pick.get(fmt(r[s.color], 'text')) : dash.colors[0]))
+      .style('fill-opacity', 0.75)
+      .attr('aria-label', describe)
+      .on('pointermove pointerdown', (ev, r) => tip.show(ev, describe(r)))
+      .on('pointerleave', (ev) => tip.hide(ev));
+    box.prepend(svg.node());
+    if (cats.length > 1) {
+      const legend = document.createElement('div');
+      legend.className = 'tek-legend';
+      legend.textContent = cats.slice(0, 12).map((c) => `● ${c}`).join('   ') + (cats.length > 12 ? '   …' : '');
+      box.appendChild(legend);
+    }
+    el.replaceChildren(box);
+  }
+
   SPECS.forEach((s, name) => {
     dash.draw(name, (el) => {
       const d = dash.data(s.source);
@@ -471,6 +521,7 @@
       if (s.kind === 'kpi') kpi(el, s, d.data);
       else if (s.kind === 'table') table(el, s, d.data);
       else if (s.kind === 'map') map(el, s, d.data);
+      else if (s.kind === 'scatter') scatter(el, s, d.data);
       else chart(el, s, d.data);
     });
   });

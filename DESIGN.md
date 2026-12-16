@@ -825,6 +825,19 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.23 (one mark per row; scatter plots)
+
+- A sheet with Aggregate Measures off migrates: no grouping, each measure
+  its row's value (a sum, average, minimum, maximum or ATTR of one row is
+  that row's value), a filter on a measure kept on its row. Counts, total
+  calculations, level of detail values, Top N, sets and table calculations
+  on such a sheet are refused with TEK-T101 and the reason.
+- A measure on Columns against one on Rows is drawn as Tableau does, a
+  scatter plot (coloured by the colour field), aggregated or not. A sheet
+  of one mark per row that is not a scatter plot is drawn as a table of its
+  rows. Checked by drawing one in a simulated page.
+- Sheets compiling through stage 4: GitHub 75.1% to 75.9%, expert 59.9% to 60.8%.
+
 ### v0.22 (more functions)
 
 - Translated now: STR (of whole numbers, text, dates and date-times),

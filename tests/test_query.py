@@ -241,15 +241,34 @@ def test_data_source_filter_applies_before_fixed(tmp_path):
     assert run(w["sql"]) == [("A", pytest.approx(34 / 3)), ("B", 40.0)]
 
 
-def test_aggregate_measures_off_is_not_compiled(tmp_path):
-    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]")
-    ws = inv["worksheets"][0]
-    ws["aggregated"] = False
+def rows_only(tmp_path, **kw):
+    inv, _ = compile_book(tmp_path, **kw)
+    inv["worksheets"][0]["aggregated"] = False
     cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {
         "ds": {"tables": {"orders": {"columns": ORDERS_SCHEMA}}}}})
-    out = query.build_queries(inv, cat)["worksheets"][0]
+    return query.build_queries(inv, cat)["worksheets"][0]
+
+
+def test_aggregate_measures_off_is_one_mark_per_row(tmp_path):
+    out = rows_only(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]")
+    assert out["status"] == "compiled", out["reason"]
+    assert "GROUP BY" not in out["sql"]
+    assert sorted(run(out["sql"]), key=str) == sorted([(c, v) for _, _, c, _, v in ORDERS], key=str)
+
+
+def test_aggregate_measures_off_with_a_measure_filter_on_rows(tmp_path):
+    flt = ("<filter class='quantitative' column='[ds].[sum:sales:qk]' included-values='in-range'>"
+           "<min>10</min></filter>")
+    out = rows_only(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]", filters=flt)
+    assert out["status"] == "compiled", out["reason"]
+    assert sorted(v for _, v in run(out["sql"])) == [10.0, 20.0, 50.0, 100.0]
+
+
+def test_aggregate_measures_off_refuses_counts(tmp_path):
+    cnt = "<column-instance column='[sales]' derivation='Count' name='[cnt:sales:qk]' pivot='key' type='quantitative'/>"
+    out = rows_only(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[cnt:sales:qk]",
+                    instances=INSTANCES + cnt)
     assert out["status"] == "not_compiled" and out["reason"]["code"] == "TEK-T101"
-    assert out["sql"] is None
 
 
 def test_week_without_a_week_start_is_not_compiled(tmp_path):

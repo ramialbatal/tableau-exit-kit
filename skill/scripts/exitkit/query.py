@@ -61,6 +61,8 @@ CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", 
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
 TOTAL_MARK = "\x00total{}\x00"       # a total of level of detail values, until built
 _PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
+# With Aggregate Measures off, these aggregations of one row are its value.
+ROW_VALUE = frozenset({"Sum", "Avg", "Min", "Max", "Attribute"})
 # Table calculations (DESIGN.md 7.4). Tableau's names for the directions it
 # can move in: Columns is Table (down), Rows is Table (across), Field is
 # along the fields it lists.
@@ -345,6 +347,8 @@ class Worksheet:
         self.set_steps: list = []
         self.lod_steps: list = []     # INCLUDE and EXCLUDE, at this view's dimensions
         self.totals: list = []        # totals of level of detail values, built at the end
+        # Aggregate Measures off: one mark per row, each measure its row's value.
+        self.rows_only = ws.get("aggregated") is False
         self.parameters: set = set()
 
     # -- fields ---------------------------------------------------------------
@@ -585,6 +589,17 @@ class Worksheet:
             derivation, column = split_instance(ref["name"])
         e = self._entry(column)
         label = e["label"]
+        if self.rows_only and derivation not in (None, "None", "InOut") and derivation in ROW_VALUE:
+            # Aggregate Measures off: a measure is its row's value; a total
+            # of one row is that row's value, whatever the aggregation.
+            if e["aggregate"] or e["type"] == "table" or e["fixed"]:
+                raise NotCompiled("TEK-T101", "a total, a row count or a level of detail value, "
+                                              "with Aggregate Measures off")
+            return {"sql": self._row_sql(e), "role": "measure", "type": e["type"], "label": label}
+        if self.rows_only and (derivation in TOTALS or derivation in ("CountD", "Count")
+                               or e["aggregate"] or e["type"] == "table"):
+            raise NotCompiled("TEK-T101", f"{'a total' if e['aggregate'] else derivation} "
+                                          "with Aggregate Measures off")
         lods = [f for f in e["fixed"] if f.get("kind") is None and f.get("lod") != "total"]
         if lods and not e["aggregate"] and not e["row_level"] \
                 and (derivation in TOTALS or derivation in ("CountD", "Attribute")):
@@ -1212,8 +1227,6 @@ class Worksheet:
 
     def build(self) -> dict:
         ws = self.ws
-        if ws.get("aggregated") is False:
-            raise NotCompiled("TEK-T101")
 
         # The fields the chart shows, in shelf order. Measure Values stands
         # for the measures it lists; Measure Names is which of them a value
@@ -1482,6 +1495,20 @@ class Worksheet:
         self._window(columns)
         select = ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in columns)
         sql = ("WITH " + ",\n".join(ctes) + "\n") if ctes else ""
+        if self.rows_only:
+            # One mark per row: no grouping; a filter on a measure is on its row.
+            if self.top_steps or self.set_steps or self.lod_steps or built or any(
+                    c.get("table_calc") for c in columns) or rules.TC_PART in select:
+                raise NotCompiled("TEK-T101", "a Top N, a set, a level of detail expression or a "
+                                              "table calculation, with Aggregate Measures off")
+            keep = keep + totals
+            sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{where_clause(keep)}\n"
+            the_map = self._map(columns, sql)
+            for c in columns:
+                del c["sql"], c["column"]
+            return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
+                    "parameters": sorted(self.parameters), "rows_only": True,
+                    "controls": sorted(controls, key=lambda c: c["blank"])}
         sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{where_clause(keep)}"
         if dims:
             sql += "\nGROUP BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
