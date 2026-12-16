@@ -111,7 +111,7 @@ def test_dashboard_zones_and_sheets(demo_sales):
 
 @pytest.mark.parametrize("name, expected", [
     ("Published", ["TEK-F011"]),
-    ("Blend", ["TEK-F010", "TEK-F011", "TEK-F013"]),
+    ("Blend", ["TEK-F010", "TEK-F011"]),     # the blend itself migrates (DESIGN.md 7.6)
     ("Related", ["TEK-F012"]),
     ("My Rows", ["TEK-F026"]),
     ("Top Countries", []),                   # its Top 5 filter and its table calculation migrate

@@ -370,6 +370,35 @@ several tables; and, on a relationship model, level of detail expressions,
 sets by a total, Top N filters and filters on totals. A logical table that is itself a
 join, union or pivot is refused too.
 
+### 7.6 Blends
+
+A sheet with fields of two or more data sources (not relationships, not
+joins) blends them: Tableau's own help, "Blend Your Data", is the source.
+
+- The primary data source is the one the view lists first; the others are
+  secondary.
+- Linking fields: a field of the primary and one of a secondary with the
+  same name (as shown, case ignored), or a pair the author drew in Edit
+  Blend Relationships (the workbook's datasource-relationships). A link is
+  active when its primary field is a dimension of the view (on Rows,
+  Columns or the Marks card), at the same date level. A secondary source
+  with no active link fails in Tableau too: refused (TEK-F013).
+- The query: the primary source's part of the sheet compiled as a sheet of
+  its own (its filters, sets, Top N, table calculations); each secondary
+  source's fields totalled at its active links, after its own filters;
+  the secondary values joined to the primary marks on the links (LEFT
+  JOIN, `=`: a Null link value matches nothing). A mark finer than the
+  links shows its link's value. A secondary dimension shows its one value
+  for the mark, or none ("*" in Tableau).
+- Measure Values lists measures of either source, each from its own.
+- Not migrated (TEK-F013, TEK-F020, TEK-F024): table calculations on
+  secondary fields, filters on a secondary source's totals, Top N or sets
+  on secondary fields, pages of a secondary field, maps of blended data,
+  percentages, Aggregate Measures off.
+- To confirm in Tableau (truth session 3): the primary is the first
+  listed; a link on a field only on the Filters shelf is not active; Null
+  link values do not match; names link case-insensitively.
+
 ## 8. Translation
 
 Translation turns one Tableau formula into one BigQuery expression. It works
@@ -824,6 +853,16 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook |
 
 ## 19. Changes since v0.1
+
+### v0.28 (blends)
+
+Blending two or more data sources on a sheet migrates (DESIGN.md 7.6):
+the primary's marks, each secondary totalled at its active links and
+joined on them. Tested on small tables worked out by hand
+(tests/test_blend.py) and its SQL form run on BigQuery. In the public
+workbooks blends are rarer than the earlier count said (62 sheets, many
+blocked by something else as well): coverage 76.9% -> 77.0%. Four of
+its rules are guesses until a Tableau session confirms them (7.6).
 
 ### v0.27 (small gaps)
 

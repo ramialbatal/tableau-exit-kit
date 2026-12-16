@@ -674,16 +674,6 @@
       "severity": "note"
     },
     {
-      "code": "TEK-F013",
-      "detail": "2 data sources",
-      "path": "workbook/worksheets/worksheet[Blend]",
-      "scope": {
-        "kind": "worksheet",
-        "name": "Blend"
-      },
-      "severity": "block"
-    },
-    {
       "code": "TEK-N004",
       "detail": "",
       "path": "workbook/worksheets/worksheet[By Country]/table/panes/pane",
@@ -719,7 +709,7 @@
       "total": 4
     },
     "flags": {
-      "block": 6,
+      "block": 5,
       "note": 8
     },
     "worksheets": {
@@ -740,6 +730,7 @@
   "worksheets": [
     {
       "aggregated": null,
+      "blend": null,
       "blocking": [],
       "cols": {
         "fields": [],
@@ -776,10 +767,27 @@
     },
     {
       "aggregated": true,
+      "blend": {
+        "links": [],
+        "pairs": [
+          {
+            "primary": "none:team:nk",
+            "secondary": {
+              "column": "team",
+              "datasource": "federated.xls0001",
+              "derivation": "None",
+              "name": "none:team:nk"
+            }
+          }
+        ],
+        "primary": "sqlproxy.pub0001",
+        "secondaries": [
+          "federated.xls0001"
+        ]
+      },
       "blocking": [
         "TEK-F010",
-        "TEK-F011",
-        "TEK-F013"
+        "TEK-F011"
       ],
       "cols": {
         "fields": [
@@ -799,6 +807,10 @@
       "fields_used": [
         {
           "column": "budget",
+          "datasource": "federated.xls0001"
+        },
+        {
+          "column": "team",
           "datasource": "federated.xls0001"
         },
         {
@@ -863,6 +875,7 @@
     },
     {
       "aggregated": true,
+      "blend": null,
       "blocking": [],
       "cols": {
         "fields": [
@@ -948,6 +961,7 @@
     },
     {
       "aggregated": true,
+      "blend": null,
       "blocking": [
         "TEK-F026"
       ],
@@ -1052,6 +1066,7 @@
     },
     {
       "aggregated": true,
+      "blend": null,
       "blocking": [
         "TEK-F001"
       ],
@@ -1138,6 +1153,7 @@
     },
     {
       "aggregated": true,
+      "blend": null,
       "blocking": [
         "TEK-F011"
       ],
@@ -1222,6 +1238,7 @@
     },
     {
       "aggregated": true,
+      "blend": null,
       "blocking": [
         "TEK-F012"
       ],
@@ -1308,6 +1325,7 @@
     },
     {
       "aggregated": true,
+      "blend": null,
       "blocking": [],
       "cols": {
         "fields": [

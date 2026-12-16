@@ -1683,6 +1683,167 @@ def _file_name(name: str, taken: set) -> str:
     return out + ".sql"
 
 
+def _shown_refs(ws: dict) -> list:
+    """The fields on the sheet's shelves, in the order Worksheet.build takes them."""
+    refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
+    for channel in CHANNEL_ORDER:
+        for pane in ws["panes"]:
+            refs += [e["field"] for e in pane["encodings"] if e["channel"] == channel]
+    out, seen = [], set()
+    for r in refs:
+        key = (r.get("datasource"), r.get("name")) if r else None
+        if key and key not in seen and r["name"] != ":Measure Names" and r["name"] not in GENERATED_GEO_FIELDS:
+            seen.add(key)
+            out.append(r)
+    return out
+
+
+def _part(ws: dict, ds_name: str, rows: list, instances: list) -> dict:
+    """The sheet as one data source sees it: its own fields, filters and
+    pages; for a secondary source, its links and fields on Rows alone."""
+    def mine(r):
+        return bool(r) and r.get("datasource") == ds_name
+    part = dict(ws)
+    part.update(
+        rows={"fields": rows, "text": "", "operators": []},
+        cols={"fields": [], "text": "", "operators": []},
+        panes=[dict(p, encodings=[]) for p in ws["panes"]] or [{"encodings": []}],
+        filters=[f for f in ws["filters"] if mine(f.get("field"))],
+        shared_filters=[f for f in ws.get("shared_filters", []) if mine(f.get("field"))],
+        instances=list(ws["instances"]) + instances, datasources=[ds_name], blend=None,
+        page=ws.get("page") if ws.get("page") and mine(ws["page"]["field"]) else None,
+        sorts=[], measure_values=None, percentages=None)
+    return part
+
+
+def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: dict, shared: dict) -> dict:
+    """A blend (DESIGN.md 7.6). The primary data source's marks, as if the
+    sheet showed its fields alone; each secondary source's fields totalled
+    at its active links; the secondary values joined to the marks on the
+    links. A link is active when its primary field is a dimension of the
+    view; a sheet whose secondary source has none fails in Tableau too."""
+    b = ws["blend"]
+    primary = b["primary"]
+    if ws.get("aggregated") is False:
+        raise NotCompiled("TEK-T101", "a blend, with Aggregate Measures off")
+    if ws.get("percentages"):
+        raise NotCompiled("TEK-F020", "percentages, on blended data")
+    shown = _shown_refs(ws)
+    values = ws.get("measure_values") or []
+    if any(r["name"] == "Multiple Values" for r in shown):
+        # Measure Values: each measure it lists is a column, from its own source.
+        if not values:
+            raise NotCompiled("TEK-T102", "Measure Values with no list of measures")
+        at = next(i for i, r in enumerate(shown) if r["name"] == "Multiple Values")
+        shown = shown[:at] + [m for m in values if m not in shown] + shown[at + 1:]
+    elif values:
+        raise NotCompiled("TEK-F013", "a Measure Names filter on blended data")
+    p_values = [m for m in values if m["datasource"] == primary]
+    if ws.get("page") and ws["page"]["field"].get("datasource") != primary:
+        raise NotCompiled("TEK-F013", "pages of a secondary data source's field")
+    for f in ws["filters"] + ws.get("shared_filters", []):
+        if (f.get("field") or {}).get("datasource") not in (primary, None, "Parameters") \
+                and f["kind"] not in ("include", "exclude", "range", "relative_date"):
+            raise NotCompiled("TEK-F013", f"a {f['kind']} filter on a secondary data source's field")
+
+    # The primary source's own fields, laid out as the sheet lays them out.
+    def keep(r):
+        return bool(r) and (r["datasource"] == primary or (r["name"] == "Multiple Values" and p_values))
+    p_ws = dict(ws, blend=None, datasources=[primary], measure_values=p_values or None,
+                rows=dict(ws["rows"], fields=[r for r in ws["rows"]["fields"] if keep(r)]),
+                cols=dict(ws["cols"], fields=[r for r in ws["cols"]["fields"] if keep(r)]),
+                panes=[dict(p, encodings=[e for e in p["encodings"] if (e["field"] or {}).get("datasource")
+                                          in (primary, None)]) for p in ws["panes"]],
+                filters=[f for f in ws["filters"]
+                         if (f.get("field") or {}).get("datasource") in (primary, None, "Parameters")],
+                shared_filters=[f for f in ws.get("shared_filters", [])
+                                if (f.get("field") or {}).get("datasource") in (primary, None, "Parameters")])
+    p = Worksheet(p_ws, datasources[primary], fields, controls, blanks, shared).build()
+    if p.get("map"):
+        raise NotCompiled("TEK-F024", "a map of blended data")
+    p_dims = {c["field"]: c for c in p["columns"] if c["role"] == "dimension"}
+
+    taken, out_cols, joins, picks = set(), [], [], {}
+    for c in p["columns"]:
+        picks[(primary, c["field"])] = (f"`__p`.`{c['alias']}`", c)
+    parameters, filters, made = set(p["parameters"]), list(p["filters"]), list(p["controls"])
+    for n, other in enumerate(b["secondaries"], 1):
+        mine = [r for r in shown if r["datasource"] == other]
+        if not mine:
+            continue
+        links = [pr for pr in b.get("pairs", []) if pr["secondary"]["datasource"] == other
+                 and pr["primary"] in p_dims]
+        if not links:
+            raise NotCompiled("TEK-F013", "a secondary data source with no active link")
+        link_refs, link_inst = [], []
+        for pr in links:
+            sref = {"datasource": other, "name": pr["secondary"]["name"]}
+            link_refs.append(sref)
+            link_inst.append({"datasource": other, "name": sref["name"], "column": pr["secondary"]["column"],
+                              "derivation": pr["secondary"]["derivation"] or "None"})
+        linked = {(x["datasource"], x["name"]) for x in link_refs}
+        rows, attr = list(link_refs), {}
+        for r in mine:
+            if (r["datasource"], r["name"]) in linked:
+                continue
+            inst = next((i for i in ws["instances"] if (i["datasource"], i["name"]) == (r["datasource"], r["name"])),
+                        None)
+            if inst is not None and inst.get("derivation") in (None, "None") and inst["name"].startswith("none:"):
+                # A secondary source's dimension: Tableau shows its value
+                # when the mark has one, else "*" (ATTR).
+                a = {"datasource": other, "name": "attr:" + inst["name"][len("none:"):]}
+                link_inst.append({"datasource": other, "name": a["name"], "column": inst["column"],
+                                  "derivation": "Attribute"})
+                attr[(a["datasource"], a["name"])] = r
+                r = a
+            rows.append(r)
+        s = Worksheet(_part(ws, other, rows, link_inst), datasources[other], fields, controls, blanks,
+                      shared).build()
+        s_cols = s["columns"]
+        if any(c["role"] == "dimension" for c in s_cols[len(links):]):
+            raise NotCompiled("TEK-F013", "a dimension of a secondary data source that is not a link")
+        if rules.TC_PART in s["sql"] or " OVER (" in s["sql"]:
+            raise NotCompiled("TEK-F020", "a table calculation on a secondary data source")
+        al = f"__s{n}"
+        on = " AND ".join(f"`__p`.`{p_dims[pr['primary']]['alias']}` = `{al}`.`{sc['alias']}`"
+                          for pr, sc in zip(links, s_cols))
+        joins.append(f"LEFT JOIN (\n{s['sql']}) AS `{al}`\n  ON {on}")
+        for c in s_cols[len(links):]:
+            was = attr.get((other, c["field"]))
+            if was is not None:
+                c = dict(c, field=was["name"], role="dimension")
+            picks[(other, c["field"])] = (f"`{al}`.`{c['alias']}`", c)
+        parameters |= set(s["parameters"])
+        filters += s["filters"]
+        made += s["controls"]
+
+    select = []
+    for r in shown:
+        got = picks.get((r["datasource"], r["name"]))
+        if got is None:
+            continue
+        expr, c = got
+        col = {k: v for k, v in c.items() if k != "alias"}
+        col["alias"] = alias_for(c["label"], taken)
+        out_cols.append(col)
+        select.append(f"{expr} AS `{col['alias']}`")
+    for key, (expr, c) in picks.items():
+        if key[0] == primary and not any(oc["field"] == c["field"] for oc in out_cols):
+            # The primary source's own columns the shelves name otherwise
+            # (a field on Detail, say): kept, after the others.
+            col = {k: v for k, v in c.items() if k != "alias"}
+            col["alias"] = alias_for(c["label"], taken)
+            out_cols.append(col)
+            select.append(f"{expr} AS `{col['alias']}`")
+    dims = [i for i, c in enumerate(out_cols, 1) if c["role"] == "dimension"]
+    sql = (f"SELECT\n  " + ",\n  ".join(select) + f"\nFROM (\n{p['sql']}) AS `__p`\n" + "\n".join(joins)
+           + (("\nORDER BY " + ", ".join(f"{i} NULLS FIRST" for i in dims)) if dims else "") + "\n")
+    return {"sql": sql, "columns": out_cols, "filters": filters, "map": None,
+            "parameters": sorted(parameters),
+            "controls": sorted({c["blank"]: c for c in made}.values(), key=lambda c: c["blank"]),
+            "blend": {"primary": primary, "secondaries": [o for o in b["secondaries"]]}}
+
+
 def build_queries(inv: dict, cat: dict) -> dict:
     datasources = {ds["name"]: ds for ds in inv["datasources"]}
     fields = {(e["datasource"], e["column"]): e for e in cat["fields"]}
@@ -1701,11 +1862,15 @@ def build_queries(inv: dict, cat: dict) -> dict:
             out.append(entry)
             continue
         try:
-            if len(ws["datasources"]) != 1:
+            if ws.get("blend"):
+                built = _blend(ws, datasources, fields, controls.get(ws["name"], {}), blanks,
+                               controls[SHARED])
+            elif len(ws["datasources"]) != 1:
                 raise NotCompiled("TEK-T102", "more than one data source")
-            ds = datasources[ws["datasources"][0]]
-            built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
-                              controls[SHARED]).build()
+            else:
+                ds = datasources[ws["datasources"][0]]
+                built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
+                                  controls[SHARED]).build()
             entry.update(status="compiled", file=_file_name(ws["name"], taken), **built)
         except (rules.Untranslatable, NotCompiled) as e:
             entry["reason"] = _reason(e.code, e.detail)

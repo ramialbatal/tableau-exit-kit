@@ -434,6 +434,7 @@ class Parser:
             },
             "datasources": [], "parameters": [], "worksheets": [],
             "dashboards": [], "shared_views": [], "hidden_sheets": [], "current_pages": {},
+            "blend_links": [],
         }
         p = "workbook"
 
@@ -479,6 +480,19 @@ class Parser:
                     else:
                         self.flag("TEK-F001", WORKBOOK, p + "/datagraph", kind)
 
+        def blend_links(el):
+            # Blend links the author drew between fields of different names
+            # (Data > Edit Blend Relationships). Fields of one name link
+            # without one.
+            for r in el.findall("datasource-relationship"):
+                ra = attrs(r)
+                for m in r.iter("map"):
+                    ma = attrs(m)
+                    src, tgt = field_ref(ma.get("key")), field_ref(ma.get("value"))
+                    if src and tgt:
+                        st["blend_links"].append({"source": ra.get("source"), "target": ra.get("target"),
+                                                  "from": src, "to": tgt})
+
         def actions(el):
             if kids(el):
                 self.flag("TEK-N008", WORKBOOK, p + "/actions", str(len(kids(el))))
@@ -493,10 +507,10 @@ class Parser:
             "thumbnails": IGNORE, "mapsources": IGNORE, "style": IGNORE,
             "style-theme": IGNORE,      # the workbook's colour theme
             "external": IGNORE,         # embedded custom shape images
-            # Blends are found worksheet by worksheet (TEK-F013), extensions
+            # Blends are read worksheet by worksheet, extensions
             # zone by zone (TEK-N002); device layouts and the execution graph
             # change no query.
-            "datasource-relationships": IGNORE, "referenced-extensions": IGNORE,
+            "datasource-relationships": blend_links, "referenced-extensions": IGNORE,
             "data-orientation": IGNORE, "datagraph": datagraph,
             "datasources": datasources, "worksheets": worksheets,
             "dashboards": dashboards, "windows": windows, "actions": actions,
@@ -1698,9 +1712,14 @@ def build_inventory(loaded, provided=()) -> dict:
                               "slices": [], "aggregated": None, "sorts": []}
         scope = {"kind": "worksheet", "name": ws["name"]}
         path = f"workbook/worksheets/worksheet[{ws['name']}]"
-        ds_names = sorted(n for n in view["datasources"] if n and n != "Parameters")
+        in_order = [n for n in view["datasources"] if n and n != "Parameters"]
+        ds_names = sorted(in_order)
+        blend = None
         if len(ds_names) > 1:
-            parser.flag("TEK-F013", scope, path, f"{len(ds_names)} data sources")
+            # A blend: Tableau lists the primary data source first.
+            blend = {"primary": in_order[0], "secondaries": in_order[1:],
+                     "links": [lk for lk in st["blend_links"]
+                               if lk["source"] in ds_names and lk["target"] in ds_names]}
         for n in ds_names:
             if n not in datasources:
                 parser.flag("TEK-F030", scope, path, "data source")
@@ -1818,6 +1837,10 @@ def build_inventory(loaded, provided=()) -> dict:
         the_map, why = _map_of(ws, refs, instances, datasources)
         if why:
             parser.flag("TEK-F024", scope, path, why)
+        if blend:
+            blend["pairs"] = _blend_pairs(ws, blend, instances, datasources)
+            for pr in blend["pairs"]:
+                fields.add((pr["secondary"]["datasource"], pr["secondary"]["column"]))
 
         # Follow calculated fields to the fields they use. A field that is
         # neither defined in the data source nor a column of its tables is
@@ -1847,7 +1870,7 @@ def build_inventory(loaded, provided=()) -> dict:
         used_columns |= fields
 
         worksheets.append({
-            "name": ws["name"], "title": ws["title"], "datasources": ds_names,
+            "name": ws["name"], "title": ws["title"], "datasources": ds_names, "blend": blend,
             "rows": ws["rows"], "cols": ws["cols"], "panes": ws["panes"],
             "instances": sorted(view["instances"], key=lambda i: (i["datasource"] or "", i["name"] or "")),
             "filters": view["filters"], "shared_filters": shared_filters,
@@ -1943,6 +1966,67 @@ def build_inventory(loaded, provided=()) -> dict:
     }
     validate_inventory(inventory)
     return inventory
+
+
+def _field_names(ds: dict) -> dict:
+    """A data source's fields by the name a person sees (caption, else
+    name), lower case -> the field's name."""
+    out = {}
+    for m in ds["metadata"]:
+        if m.get("local_name"):
+            out.setdefault(m["local_name"].lower(), m["local_name"])
+    for c in ds["columns"]:
+        out[(c["caption"] or c["name"]).lower()] = c["name"]
+    return out
+
+
+def _blend_pairs(ws: dict, blend: dict, instances: dict, datasources: dict) -> list:
+    """The links a blend could use: for each field of the primary data
+    source shown on the sheet, the secondary field it links to, by a blend
+    relationship the author drew or by the same name (Tableau: "If the
+    linking field in the primary and secondary data sources have the same
+    name, Tableau automatically creates the relationship"). Stage 4 keeps
+    those whose primary field is a dimension of the view: a link is active
+    when its primary field is in the view."""
+    primary = blend["primary"]
+    shown = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"]) + [
+        e["field"] for pane in ws["panes"] for e in pane["encodings"]]
+    pds = datasources.get(primary)
+    if pds is None:
+        return []
+    p_names = {v: k for k, v in _field_names(pds).items()}
+    out, seen = [], set()
+    for ref in shown:
+        if not ref or ref.get("datasource") != primary or (primary, ref["name"]) in seen:
+            continue
+        seen.add((primary, ref["name"]))
+        inst = instances.get((primary, ref["name"]))
+        if inst is None or inst.get("derivation") in AGGREGATE_DERIVATIONS:
+            continue
+        col = inst["column"]
+        parts = ref["name"].split(":")
+        for other in sorted(set(ws_ds for ws_ds in blend["secondaries"])):
+            sds = datasources.get(other)
+            if sds is None:
+                continue
+            target = None
+            for lk in blend["links"]:
+                for a, b in (("from", "to"), ("to", "from")):
+                    if lk[a]["datasource"] == primary and lk[b]["datasource"] == other:
+                        a_inst = instances.get((primary, lk[a]["name"]))
+                        a_col = a_inst["column"] if a_inst else lk[a]["name"].split(":")[1:-1]
+                        if lk[a]["name"] == ref["name"] or a_col == col or a_col == [col]:
+                            target = lk[b]["name"].split(":")
+                            target = ":".join(target[1:-1]) if len(target) >= 3 else target[0]
+            if target is None:
+                target = _field_names(sds).get((p_names.get(col) or col).lower())
+            if target is None:
+                continue
+            name = ":".join([parts[0], target, parts[-1]]) if len(parts) >= 3 else target
+            out.append({"primary": ref["name"],
+                        "secondary": {"datasource": other, "name": name, "column": target,
+                                      "derivation": inst.get("derivation")}})
+    return out
 
 
 def validate_inventory(inv: dict) -> None:
