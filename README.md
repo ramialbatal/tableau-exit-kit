@@ -41,7 +41,7 @@ Top N, conditions and relative dates; groups, sets and bins; parameters and
 Tableau's filter controls, as dashboard filters; maps of countries, US
 states and cities; table calculations (running totals, rank, percent of total and
 most table functions) and relationships between tables. What does not yet:
-maps of cities or of shapes from spatial files, blending, and a few rarer
+maps of ZIP codes, counties or shapes from spatial files, blending, and a few rarer
 features. Every sheet that does not migrate gets a
 card on the dashboard that says why.
 
