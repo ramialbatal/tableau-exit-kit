@@ -223,6 +223,20 @@
     return s.startsWith('the ') ? s.slice(4) : s;
   };
 
+  // A city's key, looked for in the country and US state given; null for
+  // none or an ambiguous one. The same as city() in the skill's geo.py.
+  const DOMINANT = 10;
+  function cityKey(v, country, state) {
+    const c = (window.TEK_GEO || {}).city;
+    if (!c) return null;
+    let keys = c.aliases[normalize(v)] || [];
+    if (country) keys = keys.filter((k) => c.places[k].cc === country);
+    if (state) keys = keys.filter((k) => c.places[k].a1 === state);
+    if (keys.length === 1) return keys[0];
+    if (keys.length > 1 && c.places[keys[0]].pop >= DOMINANT * c.places[keys[1]].pop) return keys[0];
+    return null;
+  }
+
   // TopoJSON -> GeoJSON features, in the outlines' order (as topojson-client).
   const SHAPES = new Map();
   function shapes(level) {
@@ -261,7 +275,8 @@
   function map(el, s, rows) {
     const w = Math.max(el.clientWidth || 600, 240);
     const xy = s.level === 'xy';
-    const geo = shapes(xy ? 'country' : s.level);
+    const city = s.level === 'city';
+    const geo = shapes(xy || city ? 'country' : s.level);
     const box = document.createElement('div');
     box.className = 'tek-chart-box tek-map';
     if (!geo && !xy) {
@@ -285,6 +300,24 @@
       }
       const v = r[s.geo];
       if (v === null || v === undefined || v === '') return;
+      if (city) {
+        // The row's country and state, else Edit Locations' fixed ones.
+        const ctx = s.context || {}, dflt = s.defaults || {};
+        const pick = (level, alias) => {
+          if (!alias) return { key: dflt[level] || null, ok: true };
+          const x = r[alias];
+          if (x === null || x === undefined || x === '') return { key: null, ok: true };
+          const g = (window.TEK_GEO || {})[level];
+          const key = g ? g.aliases[normalize(x)] : null;
+          return { key: key || null, ok: !!key };
+        };
+        const cc = pick('country', ctx.country), st = pick('us_state', ctx.us_state);
+        const key = cc.ok && st.ok ? cityKey(v, cc.key, st.key) : null;
+        const place = key && window.TEK_GEO.city.places[key];
+        if (!place) { unknown.add(String(v)); return; }
+        marks.push({ r, key, shape: null, lonlat: place.c, name: String(v) });
+        return;
+      }
       const key = geo.g.aliases[normalize(v)];
       const place = key && geo.g.places[key];
       if (!place) { unknown.add(String(v)); return; }
@@ -359,7 +392,7 @@
     // Every outline, faint, for the setting; then the data.
     svg.append('g').selectAll('path').data(geo ? geo.features : []).join('path').attr('d', path)
       .style('fill', 'var(--color-panel)').style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5);
-    const filled = s.style === 'filled' && !xy;
+    const filled = s.style === 'filled' && !xy && !city;
     if (filled) {
       svg.append('g').selectAll('path').data(marks.filter((m) => m.shape)).join('path')
         .attr('d', (m) => path(m.shape)).style('fill', paint).style('fill-opacity', shade)

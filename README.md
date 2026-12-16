@@ -38,8 +38,8 @@ Early, but complete end to end: all eight steps are built.
 What migrates today: bar, line and text charts and headline numbers;
 calculated fields, including FIXED; filters of every common kind, including
 Top N, conditions and relative dates; groups, sets and bins; parameters and
-Tableau's filter controls, as dashboard filters; maps of countries and US
-states; table calculations (running totals, rank, percent of total and
+Tableau's filter controls, as dashboard filters; maps of countries, US
+states and cities; table calculations (running totals, rank, percent of total and
 most table functions) and relationships between tables. What does not yet:
 maps of cities or of shapes from spatial files, blending, and a few rarer
 features. Every sheet that does not migrate gets a
@@ -161,6 +161,11 @@ Census Bureau's cartographic boundaries (public domain), as packaged in
 TopoJSON by [world-atlas](https://github.com/topojson/world-atlas) and
 [us-atlas](https://github.com/topojson/us-atlas) (ISC licence, Mike Bostock).
 `tools/make_geo.py` rebuilds `skill/assets/geo` from those sources.
+
+Maps of cities place each city from [GeoNames](https://www.geonames.org/)
+(CC BY 4.0), cities of 15,000 people or more, as packaged by
+[geonamescache](https://github.com/yaph/geonamescache) (MIT licence, Ramiro
+Gómez). `tools/make_cities.py` rebuilds `skill/assets/geo/cities.json`.
 
 Tableau and the Tableau logo are trademarks of Salesforce. Claude and the Claude
 logo are trademarks of Anthropic. They appear here only to say which products this

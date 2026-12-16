@@ -35,7 +35,7 @@ DATE_TYPES = ("date", "datetime", "timestamp")
 CONTINUOUS = ("qk",)                    # Tableau's suffix for a continuous field
 CHARTS_JS = Path(__file__).with_name("charts.js")
 # The map files a page loads, by the kind of place: name in the dashboard -> source.
-GEO_FILES = {"country": "geo-world.js", "us_state": "geo-us.js"}
+GEO_FILES = {"country": "geo-world.js", "us_state": "geo-us.js", "city": "geo-cities.js"}
 OTHER_SHEETS = "Other sheets"
 
 
@@ -125,7 +125,11 @@ def map_spec(ws_inv: dict, q: dict) -> dict:
     # The place is the tooltip's title; its other place columns (the country
     # of a US state) say nothing more, so they are left out.
     shown = {m.get("lat"), m.get("lon")} | {g["alias"] for g in m["geo"]}
+    if m["level"] == "city":
+        style = "points"        # a city is a point, as Tableau draws it
+    context = {g["level"]: g["alias"] for g in m["geo"][1:] if g["level"] in ("country", "us_state")}
     return {"kind": "map", "level": m["level"], "style": style,
+            "context": context, "defaults": m.get("defaults") or {},
             "geo": m["geo"][0]["alias"] if m["geo"] else None, "lat": m.get("lat"), "lon": m.get("lon"),
             "color": color["alias"] if color else None, "colorType": _kind(color["type"]) if color else None,
             "colorLabel": color["label"] if color else None,
@@ -135,9 +139,16 @@ def map_spec(ws_inv: dict, q: dict) -> dict:
                      for c in q["columns"] if c["alias"] not in shown]}
 
 
-def geo_file(level: str) -> str:
-    """The map file a page loads: the outlines and names as a script."""
+def geo_file(level: str, countries=None) -> str:
+    """The map file a page loads: the outlines and names as a script. For
+    cities, those of the countries given."""
     from . import geo
+    if level == "city":
+        data = geo.city_subset(countries or [])
+        return ("// Cities for Tableau Exit Kit: GeoNames (CC BY 4.0, geonames.org), from\n"
+                "// geonamescache (MIT licence, Ramiro Gomez).\n"
+                "window.TEK_GEO = window.TEK_GEO || {};\nwindow.TEK_GEO.city = "
+                + json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + ";\n")
     data = geo.load(level)
     return ("// Map outlines and place names for Tableau Exit Kit. Natural Earth (public domain)\n"
             "// and US Census Bureau (public domain), as TopoJSON from world-atlas and us-atlas\n"
@@ -456,6 +467,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
     used_filters: set = set()
     draw_n = 0
     levels: set = set()
+    city_countries: set = set()
     for gname, names in groups:
         cards = []
         for n in names:
@@ -488,7 +500,15 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                 draw_n += 1
                 spec = chart_spec(ws_inv[n], q, ds_id)
                 if spec["kind"] == "map":
-                    levels.add("country" if spec["level"] == "xy" else spec["level"])
+                    # Points and cities are drawn on the world's outlines.
+                    levels.add("country" if spec["level"] in ("xy", "city") else spec["level"])
+                    if spec["level"] == "city":
+                        levels.add("city")
+                        if "us_state" in spec["context"]:
+                            levels.add("us_state")      # the names of a row's state
+                        city_countries.update(c_by[n].get("map_countries") or [])
+                        if spec.get("defaults", {}).get("country"):
+                            city_countries.add(spec["defaults"]["country"])
                 cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
@@ -524,7 +544,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
     docs = {"dash/meta": {"title": title}, "files/index.html": {"text": page},
             **({"dash/params": {b: filters[b]["default"] for b in sorted(used_filters)}} if used_filters else {}),
             "files/charts.js": {"text": CHARTS_JS.read_text(encoding="utf-8")},
-            **{f"files/{GEO_FILES[lv]}": {"text": geo_file(lv)} for lv in sorted(levels)}}
+            **{f"files/{GEO_FILES[lv]}": {"text": geo_file(lv, city_countries)} for lv in sorted(levels)}}
     for ds_id, body in datasets.items():
         docs[f"datasets/{ds_id}"] = body
     hashes = {p: "sha256:" + hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()

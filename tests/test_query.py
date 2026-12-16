@@ -1067,8 +1067,16 @@ def test_a_filled_map_of_states(tmp_path):
     assert sorted(v for (v,) in run(w["map"]["checks"][0]["sql"]) if v) == ["East", "O'Neil, \"x\"", "West"]
 
 
+def test_a_map_of_cities(tmp_path):
+    inv, w = map_book(tmp_path, role="[City].[Name]", mark="Automatic")
+    assert inv["worksheets"][0]["blocking"] == [], inv["flags"]
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["level"] == "city" and w["map"]["geo"] == [{"alias": "region", "level": "city"}]
+    assert w["map"]["defaults"] == {"country": None, "us_state": None}
+    assert w["map"]["checks"][0]["level"] == "city"
+
+
 @pytest.mark.parametrize("role,why", [
-    ("[City].[Name]", "a map of places of kind City"),
     ("[ZipCode].[Name]", "a map of places of kind ZipCode"),
 ])
 def test_maps_of_other_places_stay_blocked(tmp_path, role, why):

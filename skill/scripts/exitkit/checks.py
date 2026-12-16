@@ -234,6 +234,11 @@ def judge_maps(plan_doc: dict, values: dict) -> dict:
                 "TEK-T208", f"{len(missing)} of {len(names)} names: " + ", ".join(map(str, missing[:10])))}
             continue
         mine["unmatched"] = sorted(map(str, missing))[:50]
+        if m["level"] == "city":
+            # The page holds the cities of every country these names are in.
+            places, aliases = geo.load("city")["places"], geo.load("city")["aliases"]
+            mine["countries"] = sorted({places[k]["cc"] for v in found
+                                        for k in aliases[geo.normalize(v)]})
     return out
 
 
@@ -316,6 +321,8 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             continue
         if w["name"] in maps:
             entry["map_unmatched"] = maps[w["name"]]["unmatched"]
+            if "countries" in maps[w["name"]]:
+                entry["map_countries"] = maps[w["name"]]["countries"]
         entry["status"] = "passed"
         out.append(entry)
     statuses = [w["status"] for w in out]

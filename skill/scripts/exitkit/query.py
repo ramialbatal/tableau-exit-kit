@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import re
 
+from . import geo as geo_mod
 from . import params as params_mod
 from . import rules
 from .catalogue import _relations, _table_path, connections
@@ -999,17 +1000,28 @@ class Worksheet:
             return {"kind": "points", "level": "xy", "lat": lat, "lon": lon, "mark": m["mark"], "geo": [],
                     "checks": []}
         geo = []
-        for i, ref in enumerate(m["geo"]):
+        levels = m.get("levels") or [m["level"]] + ["country"] * (len(m["geo"]) - 1)
+        for ref, level in zip(m["geo"], levels, strict=True):
             a = alias.get(ref["name"])
             if a is None:
                 raise NotCompiled("TEK-T102", "a map whose places are not in the query")
-            # A US state map may also hold the country: it must be the US.
-            level = m["level"] if i == 0 else "country_usa"
+            if m["level"] == "us_state" and level == "country":
+                level = "country_usa"       # a US state map's country: it must be the US
             geo.append({"alias": a, "level": level})
+        # A city map's state and country only say where to look for each city.
+        checked = [g for g in geo if m["level"] != "city" or g["level"] == "city"]
         checks = [{"alias": g["alias"], "level": g["level"],
                    "sql": f"SELECT DISTINCT CAST(`{g['alias']}` AS STRING) AS `value`\nFROM (\n{sql})\n"
-                          f"LIMIT {MAX_PLACES + 1}\n"} for g in geo]
-        return {"kind": "places", "level": m["level"], "geo": geo, "mark": m["mark"], "checks": checks}
+                          f"LIMIT {MAX_PLACES + 1}\n"} for g in checked]
+        out = {"kind": "places", "level": m["level"], "geo": geo, "mark": m["mark"], "checks": checks}
+        if m["level"] == "city":
+            # Edit Locations' fixed country and state, for a view without them.
+            d = self.ds.get("geo_defaults") or {}
+            out["defaults"] = {
+                "country": geo_mod.match("country", [d["country"]])[0].get(d["country"]) if d.get("country") else None,
+                "us_state": geo_mod.match("us_state", [d["state"]])[0].get(d["state"]) if d.get("state") else None,
+            }
+        return out
 
     def _relative_date(self, f: dict, r: dict) -> str:
         """A relative date filter ("last 3 months"): whole periods counted

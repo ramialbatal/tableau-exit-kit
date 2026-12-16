@@ -824,6 +824,26 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.21 (maps of cities)
+
+- Maps of cities migrate, as points on the world's outlines. The cities:
+  GeoNames' 33,912 cities of 15,000 people or more (CC BY 4.0, from the
+  geonamescache package, MIT), the same kind of list Tableau holds;
+  tools/make_cities.py rebuilds skill/assets/geo/cities.json. A name is
+  matched as a country's is, and "St"/"Saint" and "New York"/"New York City"
+  are the same city.
+- Which city: the row's country and US state when the view has them, else
+  Edit Locations' fixed country and state (the data source's
+  semantic-values, now read). A name several cities share goes to the
+  largest only when it has ten times the people of the next (London,
+  England, not London, Ontario); otherwise it is ambiguous and not drawn,
+  and the map says so. This rule is ours: Tableau's own for an ambiguous
+  name without a country is to be checked in the next session.
+- The page holds only the cities of the countries the sheet's names were
+  found in at stage 5, so a US map carries about 200 KB of cities, not 3.7 MB.
+- tests/test_geo_js.py runs the page's own lookup in Node next to geo.py's,
+  for names and for cities with and without a country and state.
+
 ### v0.20 (the Tableau session; table calculations and relationships)
 
 - The Tableau session of 15 December 2026: 36 of 36 migrated sheets

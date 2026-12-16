@@ -437,6 +437,9 @@
       },
       "extract": null,
       "filters": [],
+      "geo_defaults": {
+        "country": "United States"
+      },
       "groups": [],
       "is_bigquery": true,
       "metadata": [

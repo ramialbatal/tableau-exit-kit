@@ -114,3 +114,56 @@ def test_the_tooltip_shows_the_other_columns():
     spec = build.map_spec(ws("Multipolygon", [("color", "sum:sales:qk")]), {"columns": COLS, "map": dict(MAP, mark="Multipolygon")})
     assert spec["color"] == "sales" and spec["colorType"] == "number"
     assert [t["name"] for t in spec["tips"]] == ["sales", "profit"]
+
+
+# --- cities ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name,country,state,want", [
+    ("London", None, None, ("London", "GBR")),           # ten times Ontario's London
+    ("London", "CAN", None, ("London", "CAN")),
+    ("Springfield", None, None, None),                   # several, none ten times the next
+    ("Springfield", "USA", "IL", ("Springfield", "USA")),
+    ("New York", None, None, ("New York City", "USA")),   # GeoNames' "... City"
+    ("Sao Paulo", None, None, ("São Paulo", "BRA")),
+    ("Saint Louis", "USA", None, ("St. Louis", "USA")),
+    ("Atlantis", None, None, ("Atlantis", "ZAF")),       # a real town in South Africa
+    ("Narnia", None, None, None),
+])
+def test_city_names(name, country, state, want):
+    k = geo.city(name, country, state)
+    got = (geo.load("city")["places"][k]["name"], geo.load("city")["places"][k]["cc"]) if k else None
+    assert got == want
+
+
+def test_every_city_is_in_a_country_on_the_map():
+    world = geo.load("country")["places"]
+    places = geo.load("city")["places"]
+    assert all(p["cc"] in world and len(p["c"]) == 2 for p in places.values())
+    assert all(k in places for keys in geo.load("city")["aliases"].values() for k in keys)
+
+
+def test_a_city_map_passes_with_the_countries_its_names_are_in():
+    plan = {"controls": [{"blank": "map:W:city", "map": {"worksheet": "W", "alias": "city", "level": "city"},
+                          "values_sql": "SELECT 1"}]}
+    names = ["London", "Paris", "Madrid", "Berlin", "Rome", "Lisbon", "Dublin", "Vienna", "Prague", "Narnia"]
+    out = checks.judge_maps(plan, {"map:W:city": answer(names)})
+    assert out["W"]["unmatched"] == ["Narnia"]
+    assert {"GBR", "FRA", "ESP", "DEU", "ITA", "PRT", "IRL", "AUT", "CZE", "CAN", "USA"} <= set(out["W"]["countries"])
+
+
+def test_the_page_holds_only_the_cities_of_its_countries():
+    text = build.geo_file("city", {"IRL"})
+    assert "Dublin" in text and "Springfield" not in text and "GeoNames" in text
+    assert len(text.encode()) < 100_000
+
+
+def test_a_city_map_is_points_with_its_country_and_state_as_context():
+    ws = {"panes": [{"encodings": []}]}
+    q = {"map": {"kind": "places", "level": "city", "mark": "Automatic", "checks": [],
+                 "defaults": {"country": "USA", "us_state": None},
+                 "geo": [{"alias": "city", "level": "city"}, {"alias": "state", "level": "us_state"}]},
+         "columns": [{"field": "c", "alias": "city", "label": "City", "type": "string", "role": "dimension"},
+                     {"field": "s", "alias": "state", "label": "State", "type": "string", "role": "dimension"}]}
+    spec = build.map_spec(ws, q)
+    assert spec["style"] == "points" and spec["context"] == {"us_state": "state"}
+    assert spec["defaults"] == {"country": "USA", "us_state": None}

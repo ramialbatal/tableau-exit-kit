@@ -55,6 +55,7 @@ MAP_MARKS = frozenset({"Multipolygon"})
 # Geographic roles drawn on a map, by the kind of place they name.
 COUNTRY_ROLES = frozenset({"[Country].[ISO3166_2]", "[Country].[Name]"})
 STATE_ROLES = frozenset({"[State].[Name]"})
+CITY_ROLES = frozenset({"[City].[Name]"})
 LATITUDE_ROLES = frozenset({"[Geographical].[Latitude]"})
 LONGITUDE_ROLES = frozenset({"[Geographical].[Longitude]"})
 POINT_MARKS = frozenset({"Circle", "Shape", "Square"})
@@ -318,20 +319,24 @@ def _map_of(ws: dict, refs: list, instances: dict, datasources: dict) -> tuple[d
         if not r or r["name"] in GENERATED_GEO_FIELDS:
             continue
         ro, derivation = role(r)
-        if ro in COUNTRY_ROLES | STATE_ROLES and derivation in (None, "None"):
+        if ro in COUNTRY_ROLES | STATE_ROLES | CITY_ROLES and derivation in (None, "None"):
             if r not in geo:
                 geo.append(r)
         elif ro and ro.startswith("[") and ro not in LATITUDE_ROLES | LONGITUDE_ROLES:
             other.add(ro.split("]")[0].strip("["))
     if other:
         return None, f"a map of places of kind {', '.join(sorted(other))}"
+    cities = [r for r in geo if role(r)[0] in CITY_ROLES]
     states = [r for r in geo if role(r)[0] in STATE_ROLES]
     countries = [r for r in geo if role(r)[0] in COUNTRY_ROLES]
-    if len(states) > 1 or len(countries) > 1 or not geo:
-        return None, ("a map with several countries or states fields" if geo
-                      else "a map whose places have no geographic role (country or state)")
-    level = "us_state" if states else "country"
-    return {"kind": "places", "level": level, "geo": states + countries, "mark": mark}, None
+    if len(cities) > 1 or len(states) > 1 or len(countries) > 1 or not geo:
+        return None, ("a map with several countries, states or cities fields" if geo
+                      else "a map whose places have no geographic role (country, state or city)")
+    # The finest place is drawn; the others say where to look for it.
+    level = "city" if cities else "us_state" if states else "country"
+    levels = ["city"] * len(cities) + ["us_state"] * len(states) + ["country"] * len(countries)
+    return {"kind": "places", "level": level, "geo": cities + states + countries, "levels": levels,
+            "mark": mark}, None
 
 
 def _formula_text(value: str) -> str | None:
@@ -479,6 +484,7 @@ class Parser:
             "columns": [], "metadata": [], "column_map": [],
             "extract": None, "filters": [], "object_graph": None,
             "date_options": {}, "groups": [], "action_fields": [],
+            "geo_defaults": {},
             "provided_file": provided_file,
             "repository_id": None,
         }
@@ -516,6 +522,18 @@ class Parser:
             else:
                 ds["date_options"].pop("start_of_week", None)
 
+        def semantic_values(sv):
+            # Edit Locations' fixed country and state: the place a city
+            # map's names are looked for in when the view does not say.
+            def one(v):
+                va = self.take(v, {"key", "value"}, scope, p + "/semantic-values")
+                key = (va.get("key") or "")
+                if key in ("[Country].[Name]", "[State].[Name]"):
+                    val = va.get("value")
+                    ds["geo_defaults"][key[1:key.index("]")].lower()] = (
+                        None if val in (None, "%null%") else val.strip('"'))
+            self.each(sv, {"semantic-value": one}, scope, p + "/semantic-values")
+
         def repository(r):
             # Only the published name. The server address is never read.
             ds["repository_id"] = attrs(r).get("id")
@@ -530,7 +548,7 @@ class Parser:
             "date-options": date_options,
             "repository-location": repository,
             "aliases": IGNORE, "layout": IGNORE, "style": IGNORE,
-            "semantic-values": IGNORE, "folders-common": IGNORE, "folder": IGNORE,
+            "semantic-values": semantic_values, "folders-common": IGNORE, "folder": IGNORE,
             "drill-paths": IGNORE, "default-sorts": IGNORE,
             "field-sort-info": IGNORE,  # the order of fields in the data pane
             "mapped-images": IGNORE,    # pictures used as mark shapes
