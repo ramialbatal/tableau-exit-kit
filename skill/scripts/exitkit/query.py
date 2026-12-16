@@ -332,6 +332,40 @@ def _relationship_edges(ds: dict) -> dict:
     return out
 
 
+
+_COLUMN_REF = re.compile(r"(`[^`]+`[.])?`[^`]+`")
+
+
+def _atom(sql: str) -> str:
+    """An expression made safe to put before IN, >= or IS NULL: in
+    parentheses when an operator stands outside any bracket or quote. BigQuery
+    reads `a = b IN (TRUE)` as an error, not as (a = b) IN (TRUE)."""
+    depth, quote = 0, None
+    for i, ch in enumerate(sql):
+        if quote:
+            if ch == "\\":
+                continue
+            if ch == quote and sql[i - 1] != "\\":
+                quote = None
+        elif ch in "'\"`":
+            quote = ch
+        elif ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        elif ch.isspace() and depth == 0:
+            return f"({sql})"
+    return sql
+
+
+def _grouped(sql: str) -> str:
+    """A grouped expression as a window's PARTITION BY or ORDER BY may name
+    it. BigQuery takes a column there, but not an expression of one, even
+    one the query groups by ("references column Order_Date which is neither
+    grouped nor aggregated", for EXTRACT(YEAR FROM Order_Date)); ANY_VALUE
+    of it is the group's own value."""
+    return sql if _COLUMN_REF.fullmatch(sql) else f"ANY_VALUE({sql})"
+
 class Worksheet:
     def __init__(self, ws: dict, ds: dict, fields: dict, controls: dict, blanks: dict | None = None,
                  shared: dict | None = None):
@@ -555,7 +589,7 @@ class Worksheet:
                               + (", with Aggregate Measures off" if self.rows_only else ""))
         shelf = {"column": self.ws["cols"], "row": self.ws["rows"]}.get(mode)
         names = {(r or {}).get("name") for r in shelf["fields"]} if shelf else set()
-        part = [c["sql"] for c in columns if c["role"] == "dimension" and c["field"] in names]
+        part = [_grouped(c["sql"]) for c in columns if c["role"] == "dimension" and c["field"] in names]
         over = ("PARTITION BY " + ", ".join(part)) if part else ""
         for c in columns:
             if c["role"] != "measure":
@@ -602,9 +636,9 @@ class Worksheet:
             rest = [d for d in dims if d not in along]
             if rules.TC_ORDER in c["sql"] and any(d["field"] in sorted_fields for d in along):
                 raise NotCompiled("TEK-F020", "a table calculation along a sorted field")
-            part = ("PARTITION BY " + ", ".join(d["sql"] for d in rest)) if rest else ""
+            part = ("PARTITION BY " + ", ".join(_grouped(d["sql"]) for d in rest)) if rest else ""
             # Along the fields in their order, as Tableau draws them: NULL first.
-            order = "ORDER BY " + (", ".join(f"{d['sql']} ASC NULLS FIRST" for d in along)
+            order = "ORDER BY " + (", ".join(f"{_grouped(d['sql'])} ASC NULLS FIRST" for d in along)
                                    if along else "NULL")
             c["sql"] = c["sql"].replace(rules.TC_PART, part).replace(rules.TC_ORDER, order)
 
@@ -771,7 +805,7 @@ class Worksheet:
             raise NotCompiled("TEK-T103", "a filter with no field")
         r = self.resolve(f["field"])
         where = "total" if r["role"] == "measure" else "row"
-        x = r["sql"]
+        x = _atom(r["sql"])
         if f["kind"] in ("include", "exclude"):
             if f.get("latest"):
                 # "Latest value on open": the newest value, not the saved one.

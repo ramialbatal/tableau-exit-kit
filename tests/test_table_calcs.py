@@ -153,3 +153,19 @@ def test_translations():
     assert fails("TOTAL(COUNTD([s]))") == "TEK-T001"
     assert fails("{ FIXED [s] : RANK(SUM([n])) }") == "TEK-T005"
     assert fails("LOOKUP(SUM([n]), [n2])") == "TEK-T002"
+
+
+def test_a_window_along_a_computed_field_names_it_as_bigquery_accepts(tmp_path):
+    """BigQuery refuses an expression of a column in a window's ORDER BY or
+    PARTITION BY, even one the query groups by ("references column ...
+    which is neither grouped nor aggregated"): ANY_VALUE of it is the
+    group's own value. Found running a Superstore workbook's running total
+    along YEAR(Order Date) on BigQuery, 16 December 2026."""
+    ua = ("<column caption='ua' name='[ua]' datatype='string' role='dimension' type='nominal'>"
+          "<calculation class='tableau' formula='UPPER([a])'/></column>")
+    ua_inst = "<column-instance column='[ua]' derivation='None' name='[none:ua:nk]' pivot='key' type='nominal'/>"
+    w = compiled(tmp_path, columns=ua, deps=ua_inst + quick("CumTotal", prefix="cum"),
+                 rows="[ds].[none:ua:nk]", cols="[ds].[cum:sum:n:qk]")
+    assert w["status"] == "compiled", w.get("reason")
+    assert "ORDER BY ANY_VALUE(UPPER(`a`)) ASC NULLS FIRST" in w["sql"]
+    assert sorted(run(w["sql"]), key=str) == sorted([(None, 5), ("X", 8), ("Y", 15)], key=str)

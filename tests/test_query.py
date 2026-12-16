@@ -1446,3 +1446,23 @@ def test_percentage_of_an_average_is_refused(tmp_path):
     inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[avg:sales:qk]",
                           instances=INSTANCES + avg, pages="<percentages enabled='true' mode='table'/>")
     assert w["status"] == "not_compiled" and "percentages of Avg" in w["reason"]["detail"]
+
+
+def test_a_filter_on_a_comparison_is_kept_in_parentheses(tmp_path):
+    """`a = b IN (TRUE)` is a syntax error in BigQuery (DuckDB reads it as
+    (a = b) IN (TRUE)). Found on a Superstore workbook's filter on
+    YEAR([Order Date]) = [Year], 16 December 2026."""
+    from exitkit import catalogue, query
+    from test_real_forms import book
+    calc = ("<column caption='big' name='[big]' datatype='boolean' role='dimension' type='nominal'>"
+            "<calculation class='tableau' formula='[n] = 2'/></column>")
+    inst = "<column-instance column='[big]' derivation='None' name='[none:big:nk]' pivot='key' type='nominal'/>"
+    flt = ("<filter class='categorical' column='[ds].[none:big:nk]'>"
+           "<groupfilter function='member' level='[none:big:nk]' member='true' "
+           "user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'/></filter>")
+    inv, _ = book(tmp_path, columns=calc, deps=inst, view_extra=flt)
+    schema = {"schema_version": 1, "datasources": {"ds": {"tables": {"t": {"columns": {
+        "a": "STRING", "n": "INT64"}}}}}}
+    w = query.build_queries(inv, catalogue.build_catalogue(inv, schema))["worksheets"][0]
+    assert w["status"] == "compiled", w.get("reason")
+    assert "(`n` = 2) IN (TRUE)" in w["sql"]

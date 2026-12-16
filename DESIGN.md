@@ -825,6 +825,28 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.26 (other people's Superstore workbooks on BigQuery)
+
+Pathway step 2. Tableau's Superstore sample data (10,194 orders) loaded into
+the sandbox (`superstore` dataset, tools/make_superstore_csv.py), and the 98
+public workbooks built on it repointed there as a company would
+(tools/superstore_eval.py). 553 of their 734 sheets (75%) compile; 37
+workbooks whole. All 553 queries run on the data, and BigQuery accepts all
+89 kinds of query among them. Of the rest, 78 need columns this Superstore
+has not (Global Superstore's Market, Shipping Cost), the others the known
+gaps (TEK-F020, F024, T102...).
+
+BigQuery refused two forms DuckDB had let through; both fixed:
+
+- A table calculation along a computed field (a running total along
+  YEAR(Order Date)): BigQuery refuses an expression of a column in a
+  window's ORDER BY or PARTITION BY, even one the query groups by. It is
+  now written ANY_VALUE(expression), the group's own value. 27 of the 553
+  queries had it.
+- A filter on a true or false formula (YEAR([Order Date]) = 2014): `a = b
+  IN (TRUE)` is a syntax error in BigQuery. A compound expression before
+  IN, >= or IS NULL is now in parentheses.
+
 ### v0.25 (the second Tableau session)
 
 Tableau Desktop 2026.3 on BigQuery, 16 December 2026 (truth/README.md).
