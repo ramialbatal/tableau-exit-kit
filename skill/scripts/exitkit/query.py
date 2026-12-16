@@ -560,6 +560,10 @@ class Worksheet:
         for c in columns:
             if c["role"] != "measure":
                 continue
+            if str(c["field"]).startswith("pcto:"):
+                # Tableau saves the setting twice: here, and as a percent of
+                # total on the measure itself, already worked out.
+                continue
             inst = self.instances.get((self.ds["name"], c["field"])) or {}
             derivation = inst.get("derivation") or split_instance(c["field"])[0]
             if c.get("table_calc") or derivation not in ("Sum", "Count") or c["type"] not in rules.NUMERIC:

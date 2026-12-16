@@ -229,5 +229,58 @@
   },
   "run": "BigQuery, 16 December 2026",
   "sql": "SELECT\n  CAST(SAFE.PARSE_DATETIME('%Y-%m-%d', '2025-3-7') AS STRING) AS `dateparse`,\n  CAST(IF(3 = 0, NULL, MOD(-7, 3)) AS STRING) AS `modulo`,\n  CAST(IF(0 = 0, NULL, MOD(7, 0)) AS STRING) AS `modulo_by_0`,\n  CASE WHEN (SAFE.SQRT(-1) IS NULL) THEN 'NULL' WHEN NOT (SAFE.SQRT(-1) IS NULL) THEN 'a number' END AS `sqrt_of_1`,\n  CAST(SAFE.DATE(2025, 2, 30) AS STRING) AS `makedate_30_feb`,\n  FORMAT_DATE('%B', DATE '2025-03-07') AS `datename_month`,\n  FORMAT_DATE('%A', DATE '2025-03-07') AS `datename_weekday`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `tableau-exit-kit.demo.orders`\nGROUP BY 1, 2, 3, 4, 5, 6, 7\nORDER BY 1, 2, 3, 4, 5, 6, 7\n"
+ },
+ "truth-5.twb/F3 Functions whose answer is not known": {
+  "answer": {
+   "jobComplete": true,
+   "rows": [
+    {
+     "f": [
+      {
+       "v": "1.5"
+      },
+      {
+       "v": "2"
+      },
+      {
+       "v": "true"
+      },
+      {
+       "v": "2"
+      },
+      {
+       "v": "2025-03-07 10:30:00"
+      },
+      {
+       "v": "189.0"
+      }
+     ]
+    }
+   ],
+   "schema": {
+    "fields": [
+     {
+      "name": "str_1_5"
+     },
+     {
+      "name": "str_2_0"
+     },
+     {
+      "name": "str_true"
+     },
+     {
+      "name": "datename_quarter"
+     },
+     {
+      "name": "str_of_a_date_time"
+     },
+     {
+      "name": "sum_of_sales"
+     }
+    ]
+   },
+   "totalRows": "1"
+  },
+  "sql": "SELECT\n  CAST(1.5 AS STRING) AS `str_1_5`,\n  CAST(2.0 AS STRING) AS `str_2_0`,\n  CAST(1 = 1 AS STRING) AS `str_true`,\n  CAST(EXTRACT(QUARTER FROM DATE '2025-04-15') AS STRING) AS `datename_quarter`,\n  CAST(DATETIME '2025-03-07 10:30:00' AS STRING) AS `str_of_a_date_time`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `tableau-exit-kit.demo.orders`\nGROUP BY 1, 2, 3, 4, 5\nORDER BY 1, 2, 3, 4, 5\n"
  }
 }

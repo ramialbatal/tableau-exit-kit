@@ -15,7 +15,8 @@ comparison with Tableau's own numbers (truth/README.md).
 
 The answers were also run on BigQuery on 14 December 2026, with the same
 numbers. A sheet whose query uses today's date (F3) is worked out on the
-day the answers are made.
+day the answers are made. A query whose answer BigQuery gave is in
+truth/answers-bigquery.json, and that answer is used.
 """
 
 from __future__ import annotations
@@ -140,15 +141,18 @@ def our_answers() -> tuple[dict, list]:
                 md += [f"**{w['name']}**: not migrated in this version. Tableau's numbers are what "
                        "is needed to build it.", ""]
                 continue
-            try:
-                ans = run(con, run_sql[w["name"]])
-            except Exception:          # noqa: BLE001 - SQL DuckDB cannot run (SAFE.)
-                # Answered by BigQuery itself, stored with the query it ran.
-                got = from_bigquery.get(f"{wb.name}/{w['name']}")
-                if not got or got["sql"] != run_sql[w["name"]]:
+            # BigQuery's own answer, stored with the query it ran, comes
+            # first: DuckDB writes some values otherwise (2.0 as text is
+            # "2.0" in DuckDB, "2" in BigQuery and Tableau).
+            got = from_bigquery.get(f"{wb.name}/{w['name']}")
+            if got and got["sql"] == run_sql[w["name"]]:
+                ans = got["answer"]
+            else:
+                try:
+                    ans = run(con, run_sql[w["name"]])
+                except Exception:          # noqa: BLE001 - SQL DuckDB cannot run (SAFE.)
                     missing.append((wb.name, w["name"], run_sql[w["name"]]))
                     continue
-                ans = got["answer"]
             cols = [{"name": c["alias"], "label": c["label"], "role": c["role"], "type": c["type"]}
                     for c in w["columns"]]
             sheets[w["name"]] = {"columns": cols, "answer": ans}

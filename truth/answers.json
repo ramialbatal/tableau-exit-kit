@@ -9383,6 +9383,96 @@
     }
    ]
   },
+  "F3 Functions whose answer is not known": {
+   "answer": {
+    "jobComplete": true,
+    "rows": [
+     {
+      "f": [
+       {
+        "v": "1.5"
+       },
+       {
+        "v": "2"
+       },
+       {
+        "v": "true"
+       },
+       {
+        "v": "2"
+       },
+       {
+        "v": "2025-03-07 10:30:00"
+       },
+       {
+        "v": "189.0"
+       }
+      ]
+     }
+    ],
+    "schema": {
+     "fields": [
+      {
+       "name": "str_1_5"
+      },
+      {
+       "name": "str_2_0"
+      },
+      {
+       "name": "str_true"
+      },
+      {
+       "name": "datename_quarter"
+      },
+      {
+       "name": "str_of_a_date_time"
+      },
+      {
+       "name": "sum_of_sales"
+      }
+     ]
+    },
+    "totalRows": "1"
+   },
+   "columns": [
+    {
+     "label": "STR 1.5",
+     "name": "str_1_5",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "STR 2.0",
+     "name": "str_2_0",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "STR TRUE",
+     "name": "str_true",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "DATENAME quarter",
+     "name": "datename_quarter",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "STR of a date-time",
+     "name": "str_of_a_date_time",
+     "role": "dimension",
+     "type": "string"
+    },
+    {
+     "label": "Sum of Sales",
+     "name": "sum_of_sales",
+     "role": "measure",
+     "type": "real"
+    }
+   ]
+  },
   "M1 Cities": {
    "answer": {
     "jobComplete": true,

@@ -1,0 +1,2075 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20263.26.1120.1648                               -->
+<workbook _.fcp.WorkbookFingerprinting.true...author-id='39221a572523e95df9455962782af98d5d863b8b39d47bbbd985951a9e1df62d' _.fcp.WorkbookFingerprinting.true...creator-author-id='39221a572523e95df9455962782af98d5d863b8b39d47bbbd985951a9e1df62d' _.fcp.WorkbookFingerprinting.true...creator-license-type='free' _.fcp.WorkbookFingerprinting.true...creator-machine-id='f7f57d577966eb0340e62494c18a829997074c23aecf271dab843b32d9747151' _.fcp.WorkbookFingerprinting.true...license-type='free' _.fcp.WorkbookFingerprinting.true...machine-id='f7f57d577966eb0340e62494c18a829997074c23aecf271dab843b32d9747151' original-version='18.1' source-build='2026.3.2 (20263.26.1120.1648)' source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <AnimationOnByDefault />
+    <MapboxVectorStylesAndLayers />
+    <MarkAnimation />
+    <ObjectModelEncapsulateLegacy />
+    <ObjectModelTableType />
+    <SchemaViewerObjectModel />
+    <SheetIdentifierTracking />
+    <WindowsPersistSimpleIdentifiers />
+    <_.fcp.WorkbookFingerprinting.true...WorkbookFingerprinting />
+  </document-format-change-manifest>
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <style>
+    <style-rule element='animation'>
+      <format attr='animation-on' value='ao-off' />
+    </style-rule>
+  </style>
+  <datasources>
+    <datasource caption='Truth orders 5' inline='true' name='federated.truth05' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='BigQuery' name='bigquery.truth05'>
+            <connection CATALOG='tableau-exit-kit' EXECCATALOG='tableau-exit-kit' authentication='oauth' class='bigquery' connection-dialect='google-sql' project='tableau-exit-kit' schema='demo' server-oauth='' username='' />
+          </named-connection>
+        </named-connections>
+        <relation connection='bigquery.truth05' name='orders' table='[tableau-exit-kit.demo].[orders]' type='table' />
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>order_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[order_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>order_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>region</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[region]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>region</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>category</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[category]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>category</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>customer_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[customer_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>customer_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>sales</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[sales]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>sales</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='DATENAME month' datatype='string' name='[Calculation_dnm]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='DATENAME(&apos;month&apos;, #2025-03-07#)' />
+      </column>
+      <column caption='DATENAME quarter' datatype='string' name='[Calculation_dnq]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='DATENAME(&apos;quarter&apos;, #2025-04-15#)' />
+      </column>
+      <column caption='DATENAME weekday' datatype='string' name='[Calculation_dnw]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='DATENAME(&apos;weekday&apos;, #2025-03-07#)' />
+      </column>
+      <column caption='DATEPARSE' datatype='string' name='[Calculation_dp]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(DATEPARSE(&apos;yyyy-MM-dd&apos;, &apos;2025-3-7&apos;))' />
+      </column>
+      <column caption='FIND from 2' datatype='string' name='[Calculation_find]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(FIND([region], &apos;e&apos;, 2))' />
+      </column>
+      <column caption='FINDNTH second e' datatype='string' name='[Calculation_fnth]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(FINDNTH([region], &apos;e&apos;, 2))' />
+      </column>
+      <column caption='Index' datatype='integer' name='[Calculation_ix]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='INDEX()'>
+          <table-calc ordering-type='Rows' />
+        </calculation>
+      </column>
+      <column caption='Previous' datatype='real' name='[Calculation_lk]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='LOOKUP(SUM([sales]), -1)'>
+          <table-calc ordering-type='Rows' />
+        </calculation>
+      </column>
+      <column caption='LEFT negative' datatype='string' name='[Calculation_lneg]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='LEFT([region], -1)' />
+      </column>
+      <column caption='MAKEDATE 30 Feb' datatype='string' name='[Calculation_md]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(MAKEDATE(2025, 2, 30))' />
+      </column>
+      <column caption='MID from 0' datatype='string' name='[Calculation_mid0]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='MID([region], 0, 2)' />
+      </column>
+      <column caption='MID computed' datatype='string' name='[Calculation_midc]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='MID([region], 2, LEN([region]) - 3)' />
+      </column>
+      <column caption='Modulo by 0' datatype='string' name='[Calculation_mod0]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(7 % 0)' />
+      </column>
+      <column caption='Modulo' datatype='string' name='[Calculation_mod]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(-7 % 3)' />
+      </column>
+      <column caption='Rank dense' datatype='integer' name='[Calculation_rd]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='RANK_DENSE(SUM([sales]))'>
+          <table-calc ordering-type='Rows' />
+        </calculation>
+      </column>
+      <column caption='Rank modified' datatype='integer' name='[Calculation_rm]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='RANK_MODIFIED(SUM([sales]))'>
+          <table-calc ordering-type='Rows' />
+        </calculation>
+      </column>
+      <column caption='STR 1.5' datatype='string' name='[Calculation_s15]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(1.5)' />
+      </column>
+      <column caption='STR 2.0' datatype='string' name='[Calculation_s20]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(2.0)' />
+      </column>
+      <column caption='STR TRUE' datatype='string' name='[Calculation_sbool]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(1 = 1)' />
+      </column>
+      <column caption='STR of a date-time' datatype='string' name='[Calculation_sdt]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='STR(#2025-03-07 10:30:00#)' />
+      </column>
+      <column caption='SPLIT third' datatype='string' name='[Calculation_sp3]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='SPLIT([region], &apos; &apos;, 3)' />
+      </column>
+      <column caption='SPLIT last' datatype='string' name='[Calculation_spl]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='SPLIT([region], &apos; &apos;, -1)' />
+      </column>
+      <column caption='SQRT of -1' datatype='string' name='[Calculation_sqrt]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='IIF(ISNULL(SQRT(-1)), &apos;NULL&apos;, &apos;a number&apos;)' />
+      </column>
+      <column caption='TOTAL of AVG' datatype='real' name='[Calculation_ta]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='TOTAL(AVG([sales]))'>
+          <table-calc ordering-type='Rows' />
+        </calculation>
+      </column>
+      <column caption='Moving average' datatype='real' name='[Calculation_wa]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_AVG(SUM([sales]), -1, 0)'>
+          <table-calc ordering-type='Rows' />
+        </calculation>
+      </column>
+      <column datatype='string' name='[Region (group)]' role='dimension' type='nominal'>
+        <calculation class='categorical-bin' column='[region]' new-bin='true'>
+          <bin default-name='true' value='&quot;East &amp; West&quot;'>
+            <value>&quot;East&quot;</value>
+            <value>&quot;West&quot;</value>
+          </bin>
+        </calculation>
+      </column>
+      <column caption='Category' datatype='string' name='[category]' role='dimension' type='nominal' />
+      <column caption='Customer Id' datatype='integer' name='[customer_id]' role='dimension' type='ordinal' />
+      <column caption='Order Id' datatype='integer' name='[order_id]' role='dimension' type='ordinal' />
+      <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+      <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;Ireland&quot;' />
+      </semantic-values>
+    </datasource>
+    <datasource caption='Truth relationship' inline='true' name='federated.rel001' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='BigQuery' name='bigquery.rel001'>
+            <connection CATALOG='tableau-exit-kit' EXECCATALOG='tableau-exit-kit' authentication='oauth' class='bigquery' connection-dialect='google-sql' project='tableau-exit-kit' schema='demo' server-oauth='' username='' />
+          </named-connection>
+        </named-connections>
+        <relation type='collection'>
+          <relation connection='bigquery.rel001' name='orders' table='[tableau-exit-kit.demo].[orders]' type='table' />
+          <relation connection='bigquery.rel001' name='customers' table='[tableau-exit-kit.demo].[customers]' type='table' />
+        </relation>
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>order_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[order_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>order_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>region</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[region]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>region</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>category</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[category]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>category</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>customer_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[customer_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>customer_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>sales</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[sales]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>sales</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[id]</local-name>
+            <parent-name>[customers]</parent-name>
+            <remote-alias>id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>segment</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[segment]</local-name>
+            <parent-name>[customers]</parent-name>
+            <remote-alias>segment</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9]</object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Label' datatype='string' name='[Calculation_label]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='&apos;Total&apos;' />
+      </column>
+      <column caption='customers' datatype='table' name='[__tableau_internal_object_id__].[customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9]' role='measure' type='quantitative' />
+      <column caption='orders' datatype='table' name='[__tableau_internal_object_id__].[orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4]' role='measure' type='quantitative' />
+      <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+      <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+      <column caption='Segment' datatype='string' name='[segment]' role='dimension' type='nominal' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;Ireland&quot;' />
+      </semantic-values>
+      <object-graph>
+        <objects>
+          <object caption='customers' id='customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9'>
+            <properties context=''>
+              <relation connection='bigquery.rel001' name='customers' table='[tableau-exit-kit.demo].[customers]' type='table' />
+            </properties>
+          </object>
+          <object caption='orders' id='orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4'>
+            <properties context=''>
+              <relation connection='bigquery.rel001' name='orders' table='[tableau-exit-kit.demo].[orders]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[customer_id]' />
+              <expression op='[id]' />
+            </expression>
+            <first-end-point object-id='orders_6F1C2A9E0B7D4E52A1C3D5E7F9A0B2C4' />
+            <second-end-point object-id='customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+    <datasource caption='Truth geo 5' inline='true' name='federated.geo05' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='BigQuery' name='bigquery.geo05'>
+            <connection CATALOG='tableau-exit-kit' EXECCATALOG='tableau-exit-kit' authentication='oauth' class='bigquery' connection-dialect='google-sql' project='tableau-exit-kit' schema='demo' server-oauth='' username='' />
+          </named-connection>
+        </named-connections>
+        <relation connection='bigquery.geo05' name='geo_sales' table='[tableau-exit-kit.demo].[geo_sales]' type='table' />
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>country</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[country]</local-name>
+            <parent-name>[geo_sales]</parent-name>
+            <remote-alias>country</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>state</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[state]</local-name>
+            <parent-name>[geo_sales]</parent-name>
+            <remote-alias>state</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>city</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[city]</local-name>
+            <parent-name>[geo_sales]</parent-name>
+            <remote-alias>city</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>sales</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[sales]</local-name>
+            <parent-name>[geo_sales]</parent-name>
+            <remote-alias>sales</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>profit</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[profit]</local-name>
+            <parent-name>[geo_sales]</parent-name>
+            <remote-alias>profit</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Ambiguous city' datatype='string' name='[Calculation_city]' role='dimension' semantic-role='[City].[Name]' type='nominal'>
+        <calculation class='tableau' formula='CASE [city] WHEN &apos;Austin&apos; THEN &apos;Springfield&apos; WHEN &apos;Boston&apos; THEN &apos;London&apos; WHEN &apos;Miami&apos; THEN &apos;Paris&apos; WHEN &apos;Seattle&apos; THEN &apos;Portland&apos; ELSE [city] END' />
+      </column>
+      <column caption='City' datatype='string' name='[city]' role='dimension' semantic-role='[City].[Name]' type='nominal' />
+      <column caption='Country' datatype='string' name='[country]' role='dimension' semantic-role='[Country].[Name]' type='nominal' />
+      <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+      <column caption='State' datatype='string' name='[state]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[City].[Name]' value='%null%' />
+        <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
+        <semantic-value key='[State].[Name]' value='%null%' />
+      </semantic-values>
+    </datasource>
+    <datasource caption='Truth sales 5' inline='true' name='federated.sales05' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='BigQuery' name='bigquery.sales05'>
+            <connection CATALOG='tableau-exit-kit' EXECCATALOG='tableau-exit-kit' authentication='oauth' class='bigquery' connection-dialect='google-sql' project='tableau-exit-kit' schema='sales' server-oauth='' username='' />
+          </named-connection>
+        </named-connections>
+        <relation connection='bigquery.sales05' name='orders' table='[tableau-exit-kit.sales].[orders]' type='table' />
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>order_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[order_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>order_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>order_date</remote-name>
+            <remote-type>7</remote-type>
+            <local-name>[order_date]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>order_date</remote-alias>
+            <local-type>date</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>region</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[region]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>region</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>category</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[category]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>category</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>customer_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[customer_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>customer_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>sales</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[sales]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>sales</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>profit</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[profit]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>profit</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Category' datatype='string' name='[category]' role='dimension' type='nominal' />
+      <column caption='Customer Id' datatype='integer' name='[customer_id]' role='dimension' type='ordinal' />
+      <column aggregation='Count' datatype='date' name='[order_date]' role='dimension' type='ordinal' />
+      <column caption='Profit' datatype='real' name='[profit]' role='measure' type='quantitative' />
+      <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;Ireland&quot;' />
+      </semantic-values>
+    </datasource>
+    <datasource caption='orders (sales)' inline='true' name='federated.119jtm00ad6kp41am9xy000m6y9h' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='BigQuery' name='bigquery.0ljaqrg1uw5fb614544xo1hddt15'>
+            <connection CATALOG='tableau-exit-kit' EXECCATALOG='tableau-exit-kit' authentication='oauth' class='bigquery' connection-dialect='google-sql' project='tableau-exit-kit' schema='sales' server-oauth='' username='' />
+          </named-connection>
+        </named-connections>
+        <relation connection='bigquery.0ljaqrg1uw5fb614544xo1hddt15' name='orders' table='[tableau-exit-kit.sales].[orders]' type='table' />
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>order_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[order_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>order_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_A1C0C65DCFF84CEDB95E56CF49C24674]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>order_date</remote-name>
+            <remote-type>7</remote-type>
+            <local-name>[order_date]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>order_date</remote-alias>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_A1C0C65DCFF84CEDB95E56CF49C24674]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>region</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[region]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>region</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_A1C0C65DCFF84CEDB95E56CF49C24674]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>category</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[category]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>category</remote-alias>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_A1C0C65DCFF84CEDB95E56CF49C24674]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>customer_id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[customer_id]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>customer_id</remote-alias>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_A1C0C65DCFF84CEDB95E56CF49C24674]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>sales</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[sales]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>sales</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_A1C0C65DCFF84CEDB95E56CF49C24674]</object-id>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>profit</remote-name>
+            <remote-type>5</remote-type>
+            <local-name>[profit]</local-name>
+            <parent-name>[orders]</parent-name>
+            <remote-alias>profit</remote-alias>
+            <local-type>real</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+            <object-id>[orders_A1C0C65DCFF84CEDB95E56CF49C24674]</object-id>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='orders' datatype='table' name='[__tableau_internal_object_id__].[orders_A1C0C65DCFF84CEDB95E56CF49C24674]' role='measure' type='quantitative' />
+      <column caption='Category' datatype='string' name='[category]' role='dimension' type='nominal' />
+      <column caption='Customer Id' datatype='integer' name='[customer_id]' role='dimension' type='ordinal' />
+      <column caption='Order Date' datatype='date' name='[order_date]' role='dimension' type='ordinal' />
+      <column caption='Order Id' datatype='integer' name='[order_id]' role='dimension' type='ordinal' />
+      <column caption='Profit' datatype='real' name='[profit]' role='measure' type='quantitative' />
+      <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+      <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;Ireland&quot;' />
+      </semantic-values>
+      <date-options start-of-week='monday' />
+      <object-graph>
+        <objects>
+          <object caption='orders' id='orders_A1C0C65DCFF84CEDB95E56CF49C24674'>
+            <properties context=''>
+              <relation connection='bigquery.0ljaqrg1uw5fb614544xo1hddt15' name='orders' table='[tableau-exit-kit.sales].[orders]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <mapsources>
+    <mapsource name='Tableau' />
+  </mapsources>
+  <worksheets>
+    <worksheet name='A1 One mark per row'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth sales 5' name='federated.sales05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sales05'>
+            <column caption='Category' datatype='string' name='[category]' role='dimension' type='nominal' />
+            <column-instance column='[category]' derivation='None' name='[none:category:nk]' pivot='key' type='nominal' />
+            <column caption='Profit' datatype='real' name='[profit]' role='measure' type='quantitative' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[profit]' derivation='Sum' name='[sum:profit:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='false' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.sales05].[none:category:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.sales05].[sum:profit:qk]</rows>
+        <cols>[federated.sales05].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{4D16CF85-C1E5-4667-89A3-4C59CE5586C1}' />
+    </worksheet>
+    <worksheet name='A2 Scatter, totals by customer'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth sales 5' name='federated.sales05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sales05'>
+            <column caption='Customer Id' datatype='integer' name='[customer_id]' role='dimension' type='ordinal' />
+            <column-instance column='[customer_id]' derivation='None' name='[none:customer_id:ok]' pivot='key' type='ordinal' />
+            <column caption='Profit' datatype='real' name='[profit]' role='measure' type='quantitative' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[profit]' derivation='Sum' name='[sum:profit:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.sales05].[none:customer_id:ok]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.sales05].[sum:profit:qk]</rows>
+        <cols>[federated.sales05].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{C59CAA97-AE12-46B2-8730-1DB8014B71AA}' />
+    </worksheet>
+    <worksheet name='F1 Text functions'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='FIND from 2' datatype='string' name='[Calculation_find]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='STR(FIND([region], &apos;e&apos;, 2))' />
+            </column>
+            <column caption='MID from 0' datatype='string' name='[Calculation_mid0]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='MID([region], 0, 2)' />
+            </column>
+            <column caption='MID computed' datatype='string' name='[Calculation_midc]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='MID([region], 2, LEN([region]) - 3)' />
+            </column>
+            <column caption='SPLIT third' datatype='string' name='[Calculation_sp3]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='SPLIT([region], &apos; &apos;, 3)' />
+            </column>
+            <column-instance column='[Calculation_find]' derivation='None' name='[none:Calculation_find:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_mid0]' derivation='None' name='[none:Calculation_mid0:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_midc]' derivation='None' name='[none:Calculation_midc:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_sp3]' derivation='None' name='[none:Calculation_sp3:nk]' pivot='key' type='nominal' />
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>([federated.truth05].[none:region:nk] / ([federated.truth05].[none:Calculation_mid0:nk] / ([federated.truth05].[none:Calculation_midc:nk] / ([federated.truth05].[none:Calculation_sp3:nk] / [federated.truth05].[none:Calculation_find:nk]))))</rows>
+        <cols>[federated.truth05].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{378D3BF5-DE6C-47CF-8075-6E89DFF26EB7}' />
+    </worksheet>
+    <worksheet name='F2 Functions with known answers'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='DATENAME month' datatype='string' name='[Calculation_dnm]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='DATENAME(&apos;month&apos;, #2025-03-07#)' />
+            </column>
+            <column caption='DATENAME weekday' datatype='string' name='[Calculation_dnw]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='DATENAME(&apos;weekday&apos;, #2025-03-07#)' />
+            </column>
+            <column caption='Modulo by 0' datatype='string' name='[Calculation_mod0]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='STR(7 % 0)' />
+            </column>
+            <column caption='Modulo' datatype='string' name='[Calculation_mod]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='STR(-7 % 3)' />
+            </column>
+            <column caption='SQRT of -1' datatype='string' name='[Calculation_sqrt]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='IIF(ISNULL(SQRT(-1)), &apos;NULL&apos;, &apos;a number&apos;)' />
+            </column>
+            <column-instance column='[Calculation_dnm]' derivation='None' name='[none:Calculation_dnm:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_dnw]' derivation='None' name='[none:Calculation_dnw:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_mod0]' derivation='None' name='[none:Calculation_mod0:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_mod]' derivation='None' name='[none:Calculation_mod:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_sqrt]' derivation='None' name='[none:Calculation_sqrt:nk]' pivot='key' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>([federated.truth05].[none:Calculation_mod:nk] / ([federated.truth05].[none:Calculation_mod0:nk] / ([federated.truth05].[none:Calculation_sqrt:nk] / ([federated.truth05].[none:Calculation_dnm:nk] / [federated.truth05].[none:Calculation_dnw:nk]))))</rows>
+        <cols>[federated.truth05].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{30C5B7F5-FF4C-4B0C-BDB6-305A7A4F5B30}' />
+    </worksheet>
+    <worksheet name='F3 Functions whose answer is not known'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='DATENAME quarter' datatype='string' name='[Calculation_dnq]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='DATENAME(&apos;quarter&apos;, #2025-04-15#)' />
+            </column>
+            <column caption='STR 1.5' datatype='string' name='[Calculation_s15]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='STR(1.5)' />
+            </column>
+            <column caption='STR 2.0' datatype='string' name='[Calculation_s20]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='STR(2.0)' />
+            </column>
+            <column caption='STR TRUE' datatype='string' name='[Calculation_sbool]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='STR(1 = 1)' />
+            </column>
+            <column caption='STR of a date-time' datatype='string' name='[Calculation_sdt]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='STR(#2025-03-07 10:30:00#)' />
+            </column>
+            <column-instance column='[Calculation_dnq]' derivation='None' name='[none:Calculation_dnq:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_s15]' derivation='None' name='[none:Calculation_s15:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_s20]' derivation='None' name='[none:Calculation_s20:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_sbool]' derivation='None' name='[none:Calculation_sbool:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_sdt]' derivation='None' name='[none:Calculation_sdt:nk]' pivot='key' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>([federated.truth05].[none:Calculation_s15:nk] / ([federated.truth05].[none:Calculation_s20:nk] / ([federated.truth05].[none:Calculation_sbool:nk] / ([federated.truth05].[none:Calculation_dnq:nk] / [federated.truth05].[none:Calculation_sdt:nk]))))</rows>
+        <cols>[federated.truth05].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{4701AA8D-8350-4FD5-ABCE-C9FF6FFC4B20}' />
+    </worksheet>
+    <worksheet name='M1 Cities'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth geo 5' name='federated.geo05' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.geo05'>
+            <column caption='City' datatype='string' name='[city]' role='dimension' semantic-role='[City].[Name]' type='nominal' />
+            <column-instance column='[city]' derivation='None' name='[none:city:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.geo05].[none:city:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.geo05].[Latitude (generated)]</rows>
+        <cols>[federated.geo05].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{59BE1B27-8B55-44FD-92FA-8D212836D43E}' />
+    </worksheet>
+    <worksheet name='M2 Ambiguous cities, no state'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth geo 5' name='federated.geo05' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.geo05'>
+            <column caption='Ambiguous city' datatype='string' name='[Calculation_city]' role='dimension' semantic-role='[City].[Name]' type='nominal'>
+              <calculation class='tableau' formula='CASE [city] WHEN &apos;Austin&apos; THEN &apos;Springfield&apos; WHEN &apos;Boston&apos; THEN &apos;London&apos; WHEN &apos;Miami&apos; THEN &apos;Paris&apos; WHEN &apos;Seattle&apos; THEN &apos;Portland&apos; ELSE [city] END' />
+            </column>
+            <column caption='City' datatype='string' name='[city]' role='dimension' semantic-role='[City].[Name]' type='nominal' />
+            <column-instance column='[Calculation_city]' derivation='None' name='[none:Calculation_city:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.geo05].[none:Calculation_city:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.geo05].[Latitude (generated)]</rows>
+        <cols>[federated.geo05].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{5B0572BB-F88A-4125-A75A-221A448262CB}' />
+    </worksheet>
+    <worksheet name='M3 Ambiguous cities with their state'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth geo 5' name='federated.geo05' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.geo05'>
+            <column caption='Ambiguous city' datatype='string' name='[Calculation_city]' role='dimension' semantic-role='[City].[Name]' type='nominal'>
+              <calculation class='tableau' formula='CASE [city] WHEN &apos;Austin&apos; THEN &apos;Springfield&apos; WHEN &apos;Boston&apos; THEN &apos;London&apos; WHEN &apos;Miami&apos; THEN &apos;Paris&apos; WHEN &apos;Seattle&apos; THEN &apos;Portland&apos; ELSE [city] END' />
+            </column>
+            <column caption='City' datatype='string' name='[city]' role='dimension' semantic-role='[City].[Name]' type='nominal' />
+            <column-instance column='[Calculation_city]' derivation='None' name='[none:Calculation_city:nk]' pivot='key' type='nominal' />
+            <column-instance column='[state]' derivation='None' name='[none:state:nk]' pivot='key' type='nominal' />
+            <column caption='State' datatype='string' name='[state]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.geo05].[none:Calculation_city:nk]' />
+              <lod column='[federated.geo05].[none:state:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.geo05].[Latitude (generated)]</rows>
+        <cols>[federated.geo05].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{14D67BA5-41BB-4BEF-9AE7-2879DCD7A756}' />
+    </worksheet>
+    <worksheet name='MV1 Measure Values of All'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Index' datatype='integer' name='[Calculation_ix]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column caption='Previous' datatype='real' name='[Calculation_lk]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='LOOKUP(SUM([sales]), -1)'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column caption='Rank dense' datatype='integer' name='[Calculation_rd]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='RANK_DENSE(SUM([sales]))'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column caption='Rank modified' datatype='integer' name='[Calculation_rm]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='RANK_MODIFIED(SUM([sales]))'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column caption='TOTAL of AVG' datatype='real' name='[Calculation_ta]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='TOTAL(AVG([sales]))'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column caption='Moving average' datatype='real' name='[Calculation_wa]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_AVG(SUM([sales]), -1, 0)'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_ix]' derivation='User' name='[usr:Calculation_ix:qk:1]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+            <column-instance column='[Calculation_lk]' derivation='User' name='[usr:Calculation_lk:qk:1]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+            <column-instance column='[Calculation_rd]' derivation='User' name='[usr:Calculation_rd:qk:1]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+            <column-instance column='[Calculation_rm]' derivation='User' name='[usr:Calculation_rm:qk:1]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+            <column-instance column='[Calculation_ta]' derivation='User' name='[usr:Calculation_ta:qk:1]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+            <column-instance column='[Calculation_wa]' derivation='User' name='[usr:Calculation_wa:qk:1]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.truth05].[:Measure Names]'>
+            <groupfilter function='level-members' level='[:Measure Names]' />
+          </filter>
+          <slices>
+            <column>[federated.truth05].[:Measure Names]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[Multiple Values]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.truth05].[none:region:nk] / [federated.truth05].[:Measure Names])</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{0B6F07CE-24CA-475B-8002-4B9A54B5EC13}' />
+    </worksheet>
+    <worksheet name='P1 Percentage of column'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Category' datatype='string' name='[category]' role='dimension' type='nominal' />
+            <column-instance column='[category]' derivation='None' name='[none:category:nk]' pivot='key' type='nominal' />
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[sales]' derivation='Sum' name='[pcto:sum:sales:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='PctTotal' />
+            </column-instance>
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[pcto:sum:sales:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:category:nk]</rows>
+        <cols>[federated.truth05].[none:region:nk]</cols>
+        <percentages enabled='true' mode='column' />
+      </table>
+      <simple-id uuid='{FBF51062-2510-4AAC-9FE1-9FEB0AE71FB6}' />
+    </worksheet>
+    <worksheet name='P2 Percentage of row'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Category' datatype='string' name='[category]' role='dimension' type='nominal' />
+            <column-instance column='[category]' derivation='None' name='[none:category:nk]' pivot='key' type='nominal' />
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[sales]' derivation='Sum' name='[pcto:sum:sales:qk:2]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[pcto:sum:sales:qk:2]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:category:nk]</rows>
+        <cols>[federated.truth05].[none:region:nk]</cols>
+        <percentages enabled='true' mode='row' />
+      </table>
+      <simple-id uuid='{806124CB-3B8D-48EF-A9FC-0F23DE6A0D45}' />
+    </worksheet>
+    <worksheet name='RC1 A label with sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth relationship' name='federated.rel001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.rel001'>
+            <column caption='Label' datatype='string' name='[Calculation_label]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='&apos;Total&apos;' />
+            </column>
+            <column-instance column='[Calculation_label]' derivation='None' name='[none:Calculation_label:nk]' pivot='key' type='nominal' />
+            <column-instance column='[segment]' derivation='None' name='[none:segment:nk]' pivot='key' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column caption='Segment' datatype='string' name='[segment]' role='dimension' type='nominal' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>([federated.rel001].[none:Calculation_label:nk] / [federated.rel001].[none:segment:nk])</rows>
+        <cols>[federated.rel001].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{A4074F57-AF5E-4D11-ADA3-EEDBAFE51AEB}' />
+    </worksheet>
+    <worksheet name='RF1 Customers with an East order'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth relationship' name='federated.rel001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.rel001'>
+            <column-instance column='[__tableau_internal_object_id__].[customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9]' derivation='Count' name='[__tableau_internal_object_id__].[cnt:customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9:qk]' pivot='key' type='quantitative' />
+            <column caption='customers' datatype='table' name='[__tableau_internal_object_id__].[customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9]' role='measure' type='quantitative' />
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[segment]' derivation='None' name='[none:segment:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Segment' datatype='string' name='[segment]' role='dimension' type='nominal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.rel001].[none:region:nk]'>
+            <groupfilter function='member' level='[none:region:nk]' member='&quot;East&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.rel001].[none:region:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.rel001].[__tableau_internal_object_id__].[cnt:customers_0A1B2C3D4E5F40718293A4B5C6D7E8F9:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.rel001].[none:segment:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{7F4B3893-78DD-455E-96B3-C70786FC2FA7}' />
+    </worksheet>
+    <worksheet name='RP1 Percent of total on relationships'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth relationship' name='federated.rel001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.rel001'>
+            <column-instance column='[segment]' derivation='None' name='[none:segment:nk]' pivot='key' type='nominal' />
+            <column-instance column='[sales]' derivation='Sum' name='[pcto:sum:sales:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='PctTotal' />
+            </column-instance>
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column caption='Segment' datatype='string' name='[segment]' role='dimension' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.rel001].[pcto:sum:sales:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.rel001].[none:segment:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{7B4CE4ED-D672-43C3-B0B7-B1803A2F3A98}' />
+    </worksheet>
+    <worksheet name='RT1 Top 1 segment by sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth relationship' name='federated.rel001' />
+          </datasources>
+          <datasource-dependencies datasource='federated.rel001'>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[segment]' derivation='None' name='[none:segment:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column caption='Segment' datatype='string' name='[segment]' role='dimension' type='nominal' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.rel001].[none:segment:nk]'>
+            <groupfilter count='1' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>
+              <groupfilter direction='DESC' expression='SUM([sales])' function='order' user:ui-marker='order'>
+                <groupfilter function='level-members' level='[none:segment:nk]' />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.rel001].[none:segment:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>([federated.rel001].[none:region:nk] / [federated.rel001].[none:segment:nk])</rows>
+        <cols>[federated.rel001].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{E931879B-088B-45A1-8120-8B4F4648783C}' />
+    </worksheet>
+    <worksheet name='Sheet 22'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='orders (sales)' name='federated.119jtm00ad6kp41am9xy000m6y9h' />
+          </datasources>
+          <datasource-dependencies datasource='federated.119jtm00ad6kp41am9xy000m6y9h'>
+            <column caption='Category' datatype='string' name='[category]' role='dimension' type='nominal' />
+            <column-instance column='[category]' derivation='None' name='[none:category:nk]' pivot='key' type='nominal' />
+            <column caption='Profit' datatype='real' name='[profit]' role='measure' type='quantitative' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[profit]' derivation='Sum' name='[sum:profit:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='false' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.119jtm00ad6kp41am9xy000m6y9h].[none:category:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.119jtm00ad6kp41am9xy000m6y9h].[sum:sales:qk]</rows>
+        <cols>[federated.119jtm00ad6kp41am9xy000m6y9h].[sum:profit:qk]</cols>
+      </table>
+      <simple-id uuid='{D9559306-7139-409C-BC97-30C4AC28BA43}' />
+    </worksheet>
+    <worksheet name='Sheet 23'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column datatype='string' name='[Region (group)]' role='dimension' type='nominal'>
+              <calculation class='categorical-bin' column='[region]' new-bin='true'>
+                <bin default-name='true' value='&quot;East &amp; West&quot;'>
+                  <value>&quot;East&quot;</value>
+                  <value>&quot;West&quot;</value>
+                </bin>
+              </calculation>
+            </column>
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[Region (group)]</rows>
+        <cols>[federated.truth05].[sum:sales:qk]</cols>
+      </table>
+      <simple-id uuid='{F718C3DD-09FF-47BC-AE9B-9C8EB3CDAAE8}' />
+    </worksheet>
+    <worksheet name='T1 Rank dense'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Rank dense' datatype='integer' name='[Calculation_rd]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='RANK_DENSE(SUM([sales]))'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_rd]' derivation='User' name='[usr:Calculation_rd:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[sum:sales:qk]' />
+              <text column='[federated.truth05].[usr:Calculation_rd:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{F933DFD7-6F93-472A-B75F-188C237D50DF}' />
+    </worksheet>
+    <worksheet name='T2 Rank modified'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Rank modified' datatype='integer' name='[Calculation_rm]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='RANK_MODIFIED(SUM([sales]))'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_rm]' derivation='User' name='[usr:Calculation_rm:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[sum:sales:qk]' />
+              <text column='[federated.truth05].[usr:Calculation_rm:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{D3F2EA94-6746-48A5-A41E-0139AC5C08D0}' />
+    </worksheet>
+    <worksheet name='T3 Moving average'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Moving average' datatype='real' name='[Calculation_wa]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_AVG(SUM([sales]), -1, 0)'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_wa]' derivation='User' name='[usr:Calculation_wa:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[sum:sales:qk]' />
+              <text column='[federated.truth05].[usr:Calculation_wa:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{F7E44A8F-9E14-4D1F-BC4D-D258B93F813D}' />
+    </worksheet>
+    <worksheet name='T4 TOTAL of AVG'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='TOTAL of AVG' datatype='real' name='[Calculation_ta]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='TOTAL(AVG([sales]))'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_ta]' derivation='User' name='[usr:Calculation_ta:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[sum:sales:qk]' />
+              <text column='[federated.truth05].[usr:Calculation_ta:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{532DD75C-3E53-4E37-B652-0A874A2B2C19}' />
+    </worksheet>
+    <worksheet name='T5 Index'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Index' datatype='integer' name='[Calculation_ix]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_ix]' derivation='User' name='[usr:Calculation_ix:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[sum:sales:qk]' />
+              <text column='[federated.truth05].[usr:Calculation_ix:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{271C934E-7C15-4791-BE47-4F7CCE5E18A2}' />
+    </worksheet>
+    <worksheet name='T6 Previous'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Truth orders 5' name='federated.truth05' />
+          </datasources>
+          <datasource-dependencies datasource='federated.truth05'>
+            <column caption='Previous' datatype='real' name='[Calculation_lk]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='LOOKUP(SUM([sales]), -1)'>
+                <table-calc ordering-type='Rows' />
+              </calculation>
+            </column>
+            <column-instance column='[region]' derivation='None' name='[none:region:nk]' pivot='key' type='nominal' />
+            <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+            <column caption='Sales' datatype='real' name='[sales]' role='measure' type='quantitative' />
+            <column-instance column='[sales]' derivation='Sum' name='[sum:sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_lk]' derivation='User' name='[usr:Calculation_lk:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.truth05].[sum:sales:qk]' />
+              <text column='[federated.truth05].[usr:Calculation_lk:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.truth05].[none:region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{73DBE568-1B97-4292-B0C2-8A102FDABF6A}' />
+    </worksheet>
+  </worksheets>
+  <windows source-height='114'>
+    <window class='worksheet' name='F1 Text functions'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{55A36AD4-F493-4A1F-8927-1E3BDEF130C8}' />
+    </window>
+    <window class='worksheet' name='F2 Functions with known answers'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{9FCB7764-6191-4178-ACDC-FB2B8997E18C}' />
+    </window>
+    <window class='worksheet' name='F3 Functions whose answer is not known'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{A62B8EE3-24EA-423E-A4C9-884C05B9BA60}' />
+    </window>
+    <window class='worksheet' name='T1 Rank dense'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{8C13ED73-D681-4272-97EC-E1CC00C834F5}' />
+    </window>
+    <window class='worksheet' name='T2 Rank modified'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{C6B12223-F8C0-407E-B161-76DE7B0E3BCD}' />
+    </window>
+    <window class='worksheet' name='T3 Moving average'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{95CB5007-7769-4293-9BC9-E6F1230C4CDF}' />
+    </window>
+    <window class='worksheet' name='T4 TOTAL of AVG'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{7475E646-B8E0-495F-BECF-F5FB5BB3CA25}' />
+    </window>
+    <window class='worksheet' name='T5 Index'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{F3ABF27A-CFE8-49DB-8662-2F5D13014593}' />
+    </window>
+    <window class='worksheet' name='T6 Previous'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{F12281C0-6FCE-4A4B-AA15-CFBB755F56C8}' />
+    </window>
+    <window class='worksheet' name='P1 Percentage of column'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{D6080EA3-F6D3-42BD-87C6-57092C420809}' />
+    </window>
+    <window class='worksheet' name='P2 Percentage of row'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{2C6C0552-3ACC-45CB-8C30-466158A11324}' />
+    </window>
+    <window class='worksheet' name='RF1 Customers with an East order'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{133D1534-E058-4418-AA0D-7E3789E5F367}' />
+    </window>
+    <window class='worksheet' name='RT1 Top 1 segment by sales'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{02D24528-85D8-4080-9E8D-7DE8340C9BED}' />
+    </window>
+    <window class='worksheet' name='RP1 Percent of total on relationships'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{D1714976-EC6D-4AB6-839C-988DF1C8A1C7}' />
+    </window>
+    <window class='worksheet' name='RC1 A label with sales'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{7AC5A519-9486-42DA-A7B7-A1EB6F612707}' />
+    </window>
+    <window class='worksheet' name='M1 Cities'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{31ABBC67-B5D6-485B-B377-D313C9402FBE}' />
+    </window>
+    <window class='worksheet' name='M2 Ambiguous cities, no state'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{54F9BCFE-BF4F-461E-81A1-806C15E21255}' />
+    </window>
+    <window class='worksheet' name='M3 Ambiguous cities with their state'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{02CB8804-8640-4059-AD24-C7797C2EF8D7}' />
+    </window>
+    <window class='worksheet' name='A1 One mark per row'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{B878CF46-0585-4810-A30D-4CC5D1644FA9}' />
+    </window>
+    <window class='worksheet' name='A2 Scatter, totals by customer'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{0F64CB13-A21E-44FF-9FB4-32771FDB0356}' />
+    </window>
+    <window class='worksheet' name='MV1 Measure Values of All'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{8A7C587E-E1E6-4ACB-BB9D-154DD762764F}' />
+    </window>
+    <window class='worksheet' name='Sheet 22'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card pane-specification-id='0' param='[federated.119jtm00ad6kp41am9xy000m6y9h].[none:category:nk]' type='color' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <highlight>
+          <color-one-way>
+            <field>[federated.119jtm00ad6kp41am9xy000m6y9h].[none:category:nk]</field>
+            <field>[federated.119jtm00ad6kp41am9xy000m6y9h].[none:customer_id:ok]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{093A3344-9CE5-4A36-8ABB-6DEC939B95BC}' />
+    </window>
+    <window class='worksheet' maximized='true' name='Sheet 23'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <highlight>
+          <color-one-way>
+            <field>[federated.truth05].[Region (group)]</field>
+          </color-one-way>
+        </highlight>
+      </viewpoint>
+      <simple-id uuid='{6272D1CF-DC47-49F2-8B98-A75FDAE2B2A6}' />
+    </window>
+  </windows>
+</workbook>

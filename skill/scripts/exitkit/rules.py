@@ -832,12 +832,15 @@ class Translator:
 
     def _fn_datename(self, node, ctx):
         """A date part's name: the month's and weekday's in English, the
-        year's digits. Other parts' names are not confirmed."""
+        year's and the quarter's digits ("2" for April, as Tableau answered
+        on 2026-12-16). Other parts' names are not confirmed."""
         if len(node.args) != 2:
             raise Untranslatable("TEK-T002", f"DATENAME with {len(node.args)} arguments")
-        part = self._part(node, ("year", "month", "weekday"))
+        part = self._part(node, ("year", "quarter", "month", "weekday"))
         d = self.expr(node.args[1], ctx)
         self._need(d, TEMPORAL, "DATENAME")
+        if part == "quarter":
+            return Sql(f"CAST(EXTRACT(QUARTER FROM {d.text}) AS STRING)", "string", d.agg, True, d.const)
         fmt = {"year": "%Y", "month": "%B", "weekday": "%A"}[part]
         prefix = TYPE_PREFIX.get(d.kind, "DATE")
         return Sql(f"FORMAT_{prefix}('{fmt}', {d.text})", "string", d.agg, True, d.const)
@@ -1053,13 +1056,13 @@ class Translator:
                    s.const and sep.const)
 
     def _fn_str(self, node, ctx):
-        """Text of a value. Whole numbers, text, dates and date-times only:
-        how Tableau writes a number with decimals, or a true or false, is
-        not confirmed."""
+        """Text of a value, as BigQuery's CAST writes it, which is what
+        Tableau showed on 2026-12-16: "1.5", "2" for 2.0, "true",
+        "2025-03-07 10:30:00"."""
         (x,) = self._args(node, ctx, 1)
         if x.kind == "string":
             return x
-        if x.kind in ("integer", "date", "datetime", "null"):
+        if x.kind in ("integer", "real", "boolean", "date", "datetime", "null"):
             return Sql(f"CAST({x.text} AS STRING)", "string", x.agg, True, x.const)
         raise Untranslatable("TEK-T003", f"STR of a {x.kind} value")
 

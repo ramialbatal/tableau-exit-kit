@@ -225,16 +225,22 @@
 
   // A city's key, looked for in the country and US state given; null for
   // none or an ambiguous one. The same as city() in the skill's geo.py.
-  const DOMINANT = 10;
+  // As geo.city: with a state, that state's city of the name; without, a
+  // name places in two regions share (small towns too) is drawn nowhere.
   function cityKey(v, country, state) {
     const c = (window.TEK_GEO || {}).city;
     if (!c) return null;
-    let keys = c.aliases[normalize(v)] || [];
-    if (country) keys = keys.filter((k) => c.places[k].cc === country);
-    if (state) keys = keys.filter((k) => c.places[k].a1 === state);
-    if (keys.length === 1) return keys[0];
-    if (keys.length > 1 && c.places[keys[0]].pop >= DOMINANT * c.places[keys[1]].pop) return keys[0];
-    return null;
+    const n = normalize(v);
+    let keys = (c.aliases[n] || []).filter((k) => !country || c.places[k].cc === country);
+    if (state) {
+      keys = keys.filter((k) => c.places[k].a1 === state);
+      return keys.length ? keys[0] : null;
+    }
+    const regions = new Set(keys.map((k) => c.places[k].cc + '\u0000' + c.places[k].r));
+    ((c.others || {})[n] || []).forEach((o) => {
+      if (!country || o[0] === country) regions.add(o[0] + '\u0000' + o[2]);
+    });
+    return keys.length && regions.size === 1 ? keys[0] : null;
   }
 
   // TopoJSON -> GeoJSON features, in the outlines' order (as topojson-client).

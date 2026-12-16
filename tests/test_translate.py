@@ -113,6 +113,9 @@ OK = [
     ("STR([n])", "CAST(`n` AS STRING)", "string"),
     ("STR([d])", "CAST(`d` AS STRING)", "string"),
     ("STR([s])", "`s`", "string"),
+    ("STR([x])", "CAST(`x` AS STRING)", "string"),           # "1.5", "2" for 2.0 (Tableau, 2026-12-16)
+    ("STR([n] = 1)", "CAST(`n` = 1 AS STRING)", "string"),   # "true"
+    ("DATENAME('quarter', [d])", "CAST(EXTRACT(QUARTER FROM `d`) AS STRING)", "string"),
     ("MID([s], FIND([s], '-') + 1)", "SUBSTR(`s`, GREATEST(STRPOS(`s`, '-') + 1, 1))", "string"),
     ("LEFT([s], LEN([s]) - 2)", "LEFT(`s`, GREATEST(LENGTH(`s`) - 2, 0))", "string"),
     ("MID([s], 0, 3)", "SUBSTR(`s`, 1, 3)", "string"),
@@ -267,11 +270,9 @@ FAIL = [
     ("DATETRUNC([s], [d])", "TEK-T005"),
     ("DATETRUNC('week', [d], 'someday')", "TEK-T005"),
     ("#1/2/2025#", "TEK-T005"),                       # day first or month first?
-    ("STR([x])", "TEK-T003"),                # how Tableau writes decimals is not confirmed
     ("SPLIT([s], ',', [n])", "TEK-T005"),
     ("DATEPARSE('yyyyQQQ', [s])", "TEK-T005"),
     ("DATEPARSE([s], [s2])", "TEK-T005"),
-    ("DATENAME('quarter', [d])", "TEK-T005"),
     ("ROUND([x], [n])", "TEK-T005"),
     ("[other].[field]", "TEK-T005"),
     ("[__tableau_internal_object_id__].[t_ABC]", "TEK-T005"),

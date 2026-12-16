@@ -825,6 +825,33 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.25 (the second Tableau session)
+
+Tableau Desktop 2026.3 on BigQuery, 16 December 2026 (truth/README.md).
+Every sheet of truth-5.twb matches, or was checked by hand where Tableau
+could not run the formula on BigQuery. What it changed:
+
+- Cities on a map, as Tableau places them: the map's country comes from a
+  country field or the data source's Edit Locations setting; with a state,
+  the city of that name in that state; without one, a name that places in
+  two regions share is placed nowhere, small towns counted. Tableau does
+  not pick the largest (Atlanta, Boston, Denver: not drawn, as small towns
+  share their names). Replaces the ten-times rule. The city list keeps
+  places of 15,000 people, plus the names smaller places (500 people or
+  more) share. Puerto Rico and the other territories count as US states.
+- STR of a decimal or a true or false, and DATENAME of a quarter, migrate:
+  "1.5", "2" for 2.0, "true", "2" for April; BigQuery's CAST writes them so.
+- Percentage of, as Tableau saves it (the setting, and the measure turned
+  into a percent of total): worked out once.
+- Measure Values of All: Tableau's save lists every measure of the data
+  source the sheet shows, so the rule (the measures the view depends on)
+  holds; the generated test file had listed only two.
+- A group made by hand (categorical-bin) and one mark per row matched.
+- Parity reads View Data of a Measure Values sheet (one row per measure).
+- Seen, not changed: on BigQuery, Tableau cannot run SPLIT with a negative
+  part, FINDNTH, MAKEDATE or DATEPARSE, and LEFT of a negative length
+  fails in BigQuery; such workbooks do not exist on BigQuery.
+
 ### v0.24 (Percentage of, Measure Names "All", Top N on relationships)
 
 - Analysis > Percentage of (column, row, table): each sum or count as a

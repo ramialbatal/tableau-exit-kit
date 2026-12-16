@@ -20,7 +20,12 @@ from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
 Q = "&quot;"
-REMOTE_TYPE = {"string": 129, "integer": 20, "real": 5, "date": 7}
+# As Tableau 2026.3 writes them for BigQuery (130: text; it rewrites 129).
+REMOTE_TYPE = {"string": 130, "integer": 20, "real": 5, "date": 7}
+# A column's default aggregation, as Tableau writes it. A date with "Count"
+# was the one difference in the "Truth sales 5" connection that Tableau
+# could not open on 2026-12-16 ("Unable to update relation").
+DEFAULT_AGG = {"integer": "Sum", "real": "Sum", "date": "Year"}
 
 
 # Tableau's schema wants every window to hold its cards (the shelves and
@@ -55,7 +60,7 @@ def metadata(cols: list) -> str:
             f"<remote-name>{name}</remote-name><remote-type>{REMOTE_TYPE[kind]}</remote-type>"
             f"<local-name>[{name}]</local-name><parent-name>[{table}]</parent-name>"
             f"<remote-alias>{name}</remote-alias><local-type>{kind}</local-type>"
-            f"<aggregation>{'Sum' if kind in ('integer', 'real') else 'Count'}</aggregation>"
+            f"<aggregation>{DEFAULT_AGG.get(kind, 'Count')}</aggregation>"
             "<contains-null>true</contains-null></metadata-record>")
     return "<metadata-records>" + "".join(out) + "</metadata-records>"
 
@@ -318,7 +323,7 @@ def relationship_datasource(project: str) -> str:
             f"<remote-name>{name}</remote-name><remote-type>{REMOTE_TYPE[kind]}</remote-type>"
             f"<local-name>[{name}]</local-name><parent-name>[{tbl}]</parent-name>"
             f"<remote-alias>{name}</remote-alias><local-type>{kind}</local-type>"
-            f"<aggregation>{'Sum' if kind in ('integer', 'real') else 'Count'}</aggregation>"
+            f"<aggregation>{DEFAULT_AGG.get(kind, 'Count')}</aggregation>"
             "<contains-null>true</contains-null>"
             f"<_.fcp.ObjectModelEncapsulateLegacy.true...object-id>[{oid}]</_.fcp.ObjectModelEncapsulateLegacy.true...object-id>"
             "</metadata-record>")
@@ -756,6 +761,11 @@ def workbook_five(project: str) -> str:
         + column("country", "string", "dimension", "Country").replace(" />", " semantic-role='[Country].[Name]' />")
         + column("state", "string", "dimension", "State").replace(" />", " semantic-role='[State].[Name]' />")
         + column("sales", "real", "measure", "Sales")
+        # Map > Edit Locations, Country/Region: United States. Without it
+        # Tableau takes the computer's own country (Ireland on 2026-12-16)
+        # and places no US city.
+        + "<semantic-values><semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />"
+          "</semantic-values>"
         + "</datasource>"
         f"<datasource caption='Truth sales 5' inline='true' name='{S}' version='18.1'>"
         f"<connection class='federated'><named-connections>{connection('bigquery.sales05', project, 'sales')}"
@@ -785,8 +795,15 @@ def workbook_five(project: str) -> str:
                           f"[{T}].[none:region:nk]", ["sum:sales:qk", f"usr:{n}:qk"])
 
     def pct(name, mode):
-        sheet = text_sheet(name, T, "Truth orders 5", reg + cat + sales_m, f"[{T}].[none:category:nk]",
-                           ["sum:sales:qk"], cols=f"[{T}].[none:region:nk]")
+        # As Tableau 2026.3 saves Analysis > Percentage of: the setting, and
+        # the measure turned into a percent of total along the other shelf.
+        # The setting alone was ignored when the file was opened (2026-12-16).
+        way = {"column": "Columns", "row": "Rows"}[mode]
+        pcto = (column("sales", "real", "measure", "Sales")
+                + f"<column-instance column='[sales]' derivation='Sum' name='[pcto:sum:sales:qk]' pivot='key' "
+                  f"type='quantitative'><table-calc ordering-type='{way}' type='PctTotal' /></column-instance>")
+        sheet = text_sheet(name, T, "Truth orders 5", reg + cat + pcto, f"[{T}].[none:category:nk]",
+                           ["pcto:sum:sales:qk"], cols=f"[{T}].[none:region:nk]")
         return sheet.replace("</cols></table>", f"</cols><percentages enabled='true' mode='{mode}' /></table>")
 
     seg = column("segment", "string", "dimension", "Segment") + instance("segment", "None", "none:segment:nk", "nominal")

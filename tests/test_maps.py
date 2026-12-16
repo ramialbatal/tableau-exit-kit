@@ -118,15 +118,24 @@ def test_the_tooltip_shows_the_other_columns():
 
 # --- cities ------------------------------------------------------------------------------
 
+# As Tableau answered in the 2026-12-16 session (truth/README.md): a name
+# that places in two regions share is drawn nowhere, even when one is much
+# larger, unless a state says which.
 @pytest.mark.parametrize("name,country,state,want", [
-    ("London", None, None, ("London", "GBR")),           # ten times Ontario's London
+    ("London", None, None, None),                        # London, Ontario too
+    ("London", "GBR", None, ("London", "GBR")),
     ("London", "CAN", None, ("London", "CAN")),
-    ("Springfield", None, None, None),                   # several, none ten times the next
+    ("London", "USA", "MA", None),                       # no London in Massachusetts
+    ("Springfield", None, None, None),
     ("Springfield", "USA", "IL", ("Springfield", "USA")),
-    ("New York", None, None, ("New York City", "USA")),   # GeoNames' "... City"
-    ("Sao Paulo", None, None, ("São Paulo", "BRA")),
-    ("Saint Louis", "USA", None, ("St. Louis", "USA")),
-    ("Atlantis", None, None, ("Atlantis", "ZAF")),       # a real town in South Africa
+    ("New York", "USA", None, ("New York City", "USA")),  # GeoNames' "... City"
+    ("Seattle", "USA", None, ("Seattle", "USA")),
+    ("Atlanta", "USA", None, None),                      # small Atlantas in Texas and elsewhere
+    ("Atlanta", "USA", "GA", ("Atlanta", "USA")),
+    ("San Juan", "USA", "PR", ("San Juan", "USA")),      # Puerto Rico counts as a state
+    ("Sao Paulo", "BRA", None, ("São Paulo", "BRA")),
+    ("Saint Louis", "USA", "MO", ("St. Louis", "USA")),
+    ("Atlantis", "ZAF", None, ("Atlantis", "ZAF")),      # a real town in South Africa
     ("Narnia", None, None, None),
 ])
 def test_city_names(name, country, state, want):

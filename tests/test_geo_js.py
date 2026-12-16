@@ -18,9 +18,9 @@ CHARTS = (ROOT / "skill" / "scripts" / "exitkit" / "charts.js").read_text(encodi
 
 
 def js_functions() -> str:
-    """normalize, DOMINANT and cityKey, as the page has them."""
+    """normalize and cityKey, as the page has them."""
     norm = re.search(r"  const normalize = \(t\) => \{.*?\n  \};\n", CHARTS, re.S).group(0)
-    city = re.search(r"  const DOMINANT = 10;\n  function cityKey.*?\n  \}\n", CHARTS, re.S).group(0)
+    city = re.search(r"  function cityKey.*?\n  \}\n", CHARTS, re.S).group(0)
     return norm + city
 
 
@@ -42,13 +42,20 @@ def test_normalize_is_the_same():
     assert got == [geo.normalize(t) for t in texts]
 
 
-def test_a_city_is_found_the_same_way():
+def test_a_city_is_found_the_same_way(monkeypatch):
     cases = [(n, c, s) for n in NAMES for c, s in CONTEXT]
     countries = {"USA", "CAN", "FRA", "GBR", "BRA", "MEX", "CHE", "NLD", "DEU", "JPN", "SEN", "PHL"}
     data = {"city": geo.city_subset(countries)}
     got = run_js(f"console.log(JSON.stringify({json.dumps(cases)}.map(([n, c, s]) => cityKey(n, c, s))));",
                  data)
+    # Python too, on the page's cities only: with no country, a name is
+    # ambiguous by the places the page knows.
+    monkeypatch.setattr(geo, "load", lambda level: data["city"])
+    assert got == [geo.city(n, c, s) for n, c, s in cases]
+    monkeypatch.undo()
     want = [geo.city(n, c, s) for n, c, s in cases]
-    assert got == want
-    assert want[NAMES.index("London") * len(CONTEXT)] is not None      # London, England
-    assert want[NAMES.index("Springfield") * len(CONTEXT)] is None      # ambiguous
+    at = lambda name, ctx: want[NAMES.index(name) * len(CONTEXT) + CONTEXT.index(ctx)]
+    assert at("London", ("GBR", None)) is not None      # London, England
+    assert at("London", (None, None)) is None           # London, Ontario too: ambiguous
+    assert at("Springfield", ("USA", None)) is None     # ambiguous
+    assert at("Portland", ("USA", "ME")) is not None    # the state says which

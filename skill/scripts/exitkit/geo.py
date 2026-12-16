@@ -20,10 +20,6 @@ from pathlib import Path
 
 GEO_DIR = Path(__file__).resolve().parent.parent.parent / "assets" / "geo"
 LEVELS = {"country": "world.json", "us_state": "us.json", "city": "cities.json"}
-# A city name several cities share goes to the largest when it has this many
-# times the people of the next (London, England over London, Ontario). Else
-# it is ambiguous, and not drawn, until the map's country or state says which.
-DOMINANT = 10
 # The least share of a map's values that must be places on its map. Below
 # it, the map would mislead (a "State" field of another country's states,
 # say), so the sheet is a placeholder instead.
@@ -48,21 +44,24 @@ def load(level: str) -> dict:
 def city(value, country: str | None = None, state: str | None = None) -> str | None:
     """A city's key, looked for in the country and US state given (their
     keys in world.json and us.json); None for no city, or an ambiguous one.
-    charts.js resolves the same way (a test runs both)."""
+
+    As Tableau does it (truth/README.md, session 2): with a state, the city
+    of that name in that state. Without one, a name that places in two
+    regions share, small towns included, is ambiguous and drawn nowhere:
+    Tableau does not pick the largest. charts.js resolves the same way (a
+    test runs both)."""
     if value is None:
         return None
     data = load("city")
-    keys = data["aliases"].get(normalize(value)) or []
+    n = normalize(value)
     places = data["places"]
-    if country:
-        keys = [k for k in keys if places[k]["cc"] == country]
+    keys = [k for k in data["aliases"].get(n) or [] if not country or places[k]["cc"] == country]
     if state:
         keys = [k for k in keys if places[k]["a1"] == state]
-    if len(keys) == 1:
-        return keys[0]
-    if len(keys) > 1 and places[keys[0]]["pop"] >= DOMINANT * places[keys[1]]["pop"]:
-        return keys[0]
-    return None
+        return keys[0] if keys else None
+    regions = {(places[k]["cc"], places[k]["r"]) for k in keys}
+    regions |= {(cc, r) for cc, _, r in data.get("others", {}).get(n, []) if not country or cc == country}
+    return keys[0] if keys and len(regions) == 1 else None
 
 
 def city_subset(countries) -> dict:
@@ -75,7 +74,8 @@ def city_subset(countries) -> dict:
         mine = [k for k in keys if k in places]
         if mine:
             aliases[n] = mine
-    return {"places": places, "aliases": aliases}
+    others = {n: [o for o in v if o[0] in wanted] for n, v in data.get("others", {}).items() if n in aliases}
+    return {"places": places, "aliases": aliases, "others": {n: v for n, v in others.items() if v}}
 
 
 def match(level: str, values: list) -> tuple[dict, list]:

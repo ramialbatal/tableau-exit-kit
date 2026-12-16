@@ -846,7 +846,11 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 |---|---|---|---|---|---|---|---|
 | 2025-03-07 00:00:00 | -1 | Null | NULL | Null | March | Friday | 189.0 |
 
-**F3 Functions whose answer is not known**: not migrated in this version. Tableau's numbers are what is needed to build it.
+**F3 Functions whose answer is not known**
+
+| STR 1.5 | STR 2.0 | STR TRUE | DATENAME quarter | STR of a date-time | Sum of Sales |
+|---|---|---|---|---|---|
+| 1.5 | 2 | true | 2 | 2025-03-07 10:30:00 | 189.0 |
 
 **M1 Cities**
 

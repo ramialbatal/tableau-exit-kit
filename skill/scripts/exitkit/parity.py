@@ -227,11 +227,32 @@ def _same_rows(columns, o_rows, t_rows, where, dims, meas, shown) -> dict:
             "mismatch_count": len(bad), "mismatches": bad[:MAX_MISMATCHES]}
 
 
+def _unpivot_measure_values(header: list, rows: list) -> tuple:
+    """Tableau's View Data lists a Measure Values sheet one measure per row
+    (the dimensions, Measure Names, Measure Values); the query has one
+    column per measure. Spread Tableau's rows out the same way."""
+    if "Measure Names" not in header or "Measure Values" not in header:
+        return header, rows
+    n, v = header.index("Measure Names"), header.index("Measure Values")
+    keep = [i for i in range(len(header)) if i not in (n, v)]
+    names, wide = [], {}
+    for r in rows:
+        if r[n] not in names:
+            names.append(r[n])
+        k = tuple(r[i] for i in keep)
+        cell = wide.setdefault(k, {})
+        if r[n] in cell:
+            raise NotReadable(f"two values of {r[n]} for {list(k)}")
+        cell[r[n]] = r[v]
+    return ([header[i] for i in keep] + names,
+            [list(k) + [cell.get(m) for m in names] for k, cell in wide.items()])
+
+
 def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> dict:
     """columns: the query's columns ({name, label, role, type}). ours and
     theirs: (header, rows). Returns {outcome, rows, mismatches, ...}."""
     o_header, o_rows = ours
-    t_header, t_rows = theirs
+    t_header, t_rows = _unpivot_measure_values(*theirs)
     if [c["name"] for c in columns] != o_header:
         raise NotReadable("the query's answer does not have the query's columns")
     where = line_up(columns, t_header)
@@ -332,7 +353,8 @@ def _date(t: str) -> str:
 
 
 def _sort_key(k):
-    return [(v is None, v or "") for v in k]
+    # Zero is falsy: never replace a value with "", or 0 meets text.
+    return [(v is None, type(v).__name__, "" if v is None else v) for v in k]
 
 
 def _miss(k, column, a, b) -> dict:

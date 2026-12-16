@@ -1,3 +1,28 @@
+# Session 2: results (16 December 2026)
+
+Tableau Desktop 2026.3, BigQuery. The exports and Tableau's own save of the
+workbook after the session (`truth-5-saved.twb`, sign-in name removed) are in
+`tableau-2026-12-16/`; tests/test_truth.py compares them with the code.
+
+- F1, F2: match. Tableau could not run SPLIT with a negative part, FINDNTH,
+  MAKEDATE or DATEPARSE on BigQuery (red pills), and LEFT of a negative
+  length failed in BigQuery; checked by hand without them.
+- F3, now known: STR(1.5) "1.5", STR(2.0) "2", STR(1 = 1) "true",
+  DATENAME('quarter') "2", STR of a date-time "2025-03-07 10:30:00".
+- T1 to T6, RF1, RT1, RP1, RC1, A1, A2: match.
+- P1, P2: Tableau ignored the generated "Percentage of" setting; set by hand,
+  the numbers match ours. It saves the setting and a percent of total.
+- M1 to M3: the guess was wrong. Tableau took the computer's country
+  (Ireland) and placed nothing; with United States, it placed only cities
+  whose name no other US place has (5 of 15), and with the state, every
+  real pair (11 of 15). It never picks the larger city.
+- MV1: Tableau showed every measure of the data source; its save lists them
+  all, and on that save ours match.
+- G1: a group of East and West; matches.
+- "Truth sales 5" did not open ("Unable to update relation"); A1 and A2 were
+  rebuilt on a new connection. The generator now writes a date's default
+  aggregation as Year, as Tableau does.
+
 # Session 2: what was built since, and the guesses
 
 `truth-5.twb`, 21 sheets, plus one group you make yourself in Tableau.
