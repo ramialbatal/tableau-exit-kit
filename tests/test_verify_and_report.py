@@ -85,7 +85,6 @@ def test_tableau_own_sql_answer():
 
 @pytest.mark.parametrize("truth,why", [
     (export("Region\nEast\n"), "column"),
-    (export("Region,Sales\nEast,1\nEast,2\n"), "two rows"),
     (export(""), "empty"),
     ({"kind": "answer", "answer": {"error": "x"}}, "no answer"),
 ])
@@ -331,3 +330,18 @@ def test_an_export_with_a_column_the_view_hides():
     assert r["outcome"] == "verified"
     with pytest.raises(parity.NotReadable):
         parity.compare(cols, (["c", "s"], [["A", "114"]]), (["Category", "X", "Y"], [["A", "5", "114"]]))
+
+
+def test_rows_that_repeat_their_dimensions_are_compared_as_rows():
+    from exitkit import parity
+    cols = [{"name": "c", "role": "dimension", "type": "string", "label": "Category"},
+            {"name": "s", "role": "measure", "type": "real", "label": "Sales"}]
+    ours = (["c", "s"], [["A", "1.5"], ["A", "2"], ["B", "3"]])
+    assert parity.compare(cols, ours, (["Category", "Sales"], [["A", "2"], ["B", "3"], ["A", "1.5"]]))["outcome"] == "verified"
+    assert parity.compare(cols, ours, (["Category", "Sales"], [["A", "2"], ["B", "3"], ["A", "1.6"]]))["outcome"] == "failed"
+
+
+def test_repeated_rows_against_ours_are_a_difference():
+    from exitkit import parity
+    out = parity.check(COLS, OURS, export("Region,Sales\nEast,1\nEast,2\n"))
+    assert out["outcome"] == parity.FAILED

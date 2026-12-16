@@ -1,3 +1,32 @@
+# Session 2: what was built since, and the guesses
+
+`truth-5.twb`, 21 sheets, plus one group you make yourself in Tableau.
+About 45 minutes. Exports go in a new folder, `tableau-exports-2`.
+
+| Sheets | What they check |
+|---|---|
+| F1 to F3 | Functions: MID from 0, computed MID, LEFT of a negative, SPLIT past the last part, FIND, FINDNTH, DATEPARSE, `%`, SQRT of -1, MAKEDATE of 30 February, DATENAME; and F3, whose answer we do not know yet (STR of 1.5, of 2.0, of true, of a date-time; DATENAME of a quarter) |
+| T1 to T6 | Table calculations: dense and modified rank, a moving average, TOTAL of an average, INDEX, LOOKUP |
+| P1, P2 | Analysis > Percentage of, column and row |
+| RF1, RT1, RP1, RC1 | Relationships: a filter on the other table, a Top N, a percent of total, a fixed label |
+| M1 to M3 | Maps of cities: plain, with names several cities share, and with their state |
+| A1, A2 | One mark per row (Aggregate Measures off), and a scatter plot |
+| MV1 | Measure Values with a Measure Names filter of All |
+| G1 (made by hand) | A group: what Tableau writes for one |
+
+Our guesses, to see confirmed or corrected: MID from 0 starts at the first
+character; SPLIT past the last part is empty; a city name shared by several
+cities goes to the one with ten times the people of the next, else is not
+drawn (M2: London is London, England; Springfield, Portland not drawn; Paris
+is Paris, France); a filter on the other table's field keeps the rows related
+to one that passes it (RF1); Measure Values of All shows the measures the
+view depends on (MV1).
+
+For the maps, View Data shows each city's latitude and longitude: that says
+which city Tableau chose.
+
+# Session 1
+
 # The Tableau session
 
 Four small workbooks, 44 sheets, each built so that one number shows whether

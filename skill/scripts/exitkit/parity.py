@@ -202,6 +202,31 @@ def _close(ours: Decimal, theirs: Decimal) -> bool:
     return abs(ours - theirs) <= TOLERANCE * big
 
 
+def _same_rows(columns, o_rows, t_rows, where, dims, meas, shown) -> dict:
+    def full(r, place, theirs):
+        k = [_key(r[place(i)], columns[i]) for i in dims]
+        for i in meas:
+            n = number(r[place(i)], shown and theirs)
+            # Rounded as Tableau shows it, when Tableau's has fewer places.
+            k.append(None if n is None else round(n[0], 6))
+        return tuple(k)
+    from collections import Counter
+    mine = Counter(full(r, lambda i: i, False) for r in o_rows)
+    tableau = Counter(full(r, lambda i: where[i], True) for r in t_rows)
+    if mine != tableau and shown:
+        # A crosstab shows fewer places: compare at Tableau's.
+        def places(x):
+            s_ = repr(x)
+            return len(s_.split(".")[1]) if "." in s_ else 0
+        digits = max((places(v) for k in tableau for v in k[len(dims):] if isinstance(v, float)), default=6)
+        mine = Counter(k[:len(dims)] + tuple(None if v is None else round(v, digits) for v in k[len(dims):])
+                       for k in mine.elements())
+    bad = [{"row": list(k), "column": None, "ours": f"{mine[k]} rows", "tableau": f"{tableau[k]} rows"}
+           for k in sorted(set(mine) | set(tableau), key=_sort_key) if mine[k] != tableau[k]]
+    return {"outcome": FAILED if bad else VERIFIED, "rows": len(o_rows), "rows_tableau": len(t_rows),
+            "mismatch_count": len(bad), "mismatches": bad[:MAX_MISMATCHES]}
+
+
 def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> dict:
     """columns: the query's columns ({name, label, role, type}). ours and
     theirs: (header, rows). Returns {outcome, rows, mismatches, ...}."""
@@ -224,8 +249,13 @@ def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> d
             out[k] = r
         return out
 
-    mine = keyed(o_rows, lambda i: i)
-    tableau = keyed(t_rows, lambda i: where[i])
+    try:
+        mine = keyed(o_rows, lambda i: i)
+        tableau = keyed(t_rows, lambda i: where[i])
+    except NotReadable:
+        # Rows that repeat their dimensions (one mark per row): the same
+        # rows, as many times each, measures and all.
+        return _same_rows(columns, o_rows, t_rows, where, dims, meas, shown)
     bad = []
     for k in sorted(set(mine) ^ set(tableau), key=_sort_key):
         bad.append({"row": list(k), "column": None,

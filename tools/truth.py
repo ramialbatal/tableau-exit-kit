@@ -39,7 +39,9 @@ TYPES = {"orders": {"order_id": "INTEGER", "region": "STRING", "category": "STRI
                           "category": "STRING", "customer_id": "INTEGER", "sales": "FLOAT",
                           "profit": "FLOAT"},
          "customers": {"id": "INTEGER", "segment": "STRING"},
-         "ties": {"name": "STRING", "value": "FLOAT"}}
+         "ties": {"name": "STRING", "value": "FLOAT"},
+         "geo_sales": {"country": "STRING", "state": "STRING", "city": "STRING", "sales": "FLOAT",
+                       "profit": "FLOAT"}}
 
 
 def sandbox():
@@ -82,6 +84,10 @@ def sales_orders() -> list:
 def run(con, sql: str) -> dict:
     """A query's answer, in the shape the BigQuery connector gives it."""
     import sqlglot
+    if "SAFE." in sql or "INSTR(" in sql or "ARRAY_REVERSE(" in sql:
+        # Functions DuckDB has not, or has with another meaning (sqlglot
+        # drops INSTR's occurrence): BigQuery answers these.
+        raise ValueError("needs BigQuery")
     sql = re.sub(r"`tableau-exit-kit[.]([a-z_]+)[.]([a-z_]+)`", r"\1.\2", sql)
     cur = con.execute(sqlglot.transpile(sql, read="bigquery", write="duckdb")[0])
     rows = cur.fetchall()
@@ -108,10 +114,16 @@ def schema_for(needs: dict) -> dict:
     return out
 
 
+BIGQUERY = TRUTH / "answers-bigquery.json"
+
+
 def our_answers() -> tuple[dict, list]:
     """For each truth workbook, each migrated sheet's columns and answer,
-    and the same as Markdown lines."""
+    and the same as Markdown lines. A query DuckDB cannot run is answered
+    from truth/answers-bigquery.json, BigQuery's own answer to it."""
     con = sandbox()
+    from_bigquery = json.loads(BIGQUERY.read_text()) if BIGQUERY.exists() else {}
+    missing = []
     out, md = {}, ["# Our answers for the truth workbooks", "",
                    "Made by `python tools/truth.py answers`. Each is what the migrated query "
                    "returns on the sandbox data. Tableau's numbers should be the same.", ""]
@@ -128,7 +140,15 @@ def our_answers() -> tuple[dict, list]:
                 md += [f"**{w['name']}**: not migrated in this version. Tableau's numbers are what "
                        "is needed to build it.", ""]
                 continue
-            ans = run(con, run_sql[w["name"]])
+            try:
+                ans = run(con, run_sql[w["name"]])
+            except Exception:          # noqa: BLE001 - SQL DuckDB cannot run (SAFE.)
+                # Answered by BigQuery itself, stored with the query it ran.
+                got = from_bigquery.get(f"{wb.name}/{w['name']}")
+                if not got or got["sql"] != run_sql[w["name"]]:
+                    missing.append((wb.name, w["name"], run_sql[w["name"]]))
+                    continue
+                ans = got["answer"]
             cols = [{"name": c["alias"], "label": c["label"], "role": c["role"], "type": c["type"]}
                     for c in w["columns"]]
             sheets[w["name"]] = {"columns": cols, "answer": ans}
@@ -138,6 +158,10 @@ def our_answers() -> tuple[dict, list]:
             md += ["| " + " | ".join("Null" if v is None else v for v in r) + " |" for r in rows]
             md += [""]
         out[wb.name] = sheets
+    if missing:
+        (TRUTH / "to-run-on-bigquery.json").write_text(json.dumps(
+            [{"key": f"{a}/{b}", "sql": c} for a, b, c in missing], indent=1) + "\n")
+        raise SystemExit(f"{len(missing)} queries need BigQuery's answer: truth/to-run-on-bigquery.json")
     return out, md
 
 

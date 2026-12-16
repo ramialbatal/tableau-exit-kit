@@ -1,0 +1,233 @@
+{
+ "truth-5.twb/F1 Text functions": {
+  "answer": {
+   "jobComplete": true,
+   "rows": [
+    {
+     "f": [
+      {
+       "v": null
+      },
+      {
+       "v": null
+      },
+      {
+       "v": null
+      },
+      {
+       "v": null
+      },
+      {
+       "v": null
+      },
+      {
+       "v": null
+      },
+      {
+       "v": null
+      },
+      {
+       "v": null
+      },
+      {
+       "v": "57.0"
+      }
+     ]
+    },
+    {
+     "f": [
+      {
+       "v": "East"
+      },
+      {
+       "v": "Ea"
+      },
+      {
+       "v": "a"
+      },
+      {
+       "v": ""
+      },
+      {
+       "v": ""
+      },
+      {
+       "v": "East"
+      },
+      {
+       "v": "0"
+      },
+      {
+       "v": "0"
+      },
+      {
+       "v": "27.0"
+      }
+     ]
+    },
+    {
+     "f": [
+      {
+       "v": "O'Neil, \"x\""
+      },
+      {
+       "v": "O'"
+      },
+      {
+       "v": "'Neil, \""
+      },
+      {
+       "v": ""
+      },
+      {
+       "v": ""
+      },
+      {
+       "v": "\"x\""
+      },
+      {
+       "v": "4"
+      },
+      {
+       "v": "0"
+      },
+      {
+       "v": "0.0"
+      }
+     ]
+    },
+    {
+     "f": [
+      {
+       "v": "West"
+      },
+      {
+       "v": "We"
+      },
+      {
+       "v": "e"
+      },
+      {
+       "v": ""
+      },
+      {
+       "v": ""
+      },
+      {
+       "v": "West"
+      },
+      {
+       "v": "2"
+      },
+      {
+       "v": "0"
+      },
+      {
+       "v": "105.0"
+      }
+     ]
+    }
+   ],
+   "schema": {
+    "fields": [
+     {
+      "name": "region"
+     },
+     {
+      "name": "mid_from_0"
+     },
+     {
+      "name": "mid_computed"
+     },
+     {
+      "name": "left_negative"
+     },
+     {
+      "name": "split_third"
+     },
+     {
+      "name": "split_last"
+     },
+     {
+      "name": "find_from_2"
+     },
+     {
+      "name": "findnth_second_e"
+     },
+     {
+      "name": "sum_of_sales"
+     }
+    ]
+   },
+   "totalRows": "4"
+  },
+  "run": "BigQuery, 16 December 2026",
+  "sql": "SELECT\n  `region` AS `region`,\n  SUBSTR(`region`, 1, 2) AS `mid_from_0`,\n  SUBSTR(`region`, 2, GREATEST(LENGTH(`region`) - 3, 0)) AS `mid_computed`,\n  LEFT(`region`, 0) AS `left_negative`,\n  IF(`region` IS NULL, NULL, IFNULL(SPLIT(`region`, ' ')[SAFE_OFFSET(2)], '')) AS `split_third`,\n  IF(`region` IS NULL, NULL, IFNULL(ARRAY_REVERSE(SPLIT(`region`, ' '))[SAFE_OFFSET(0)], '')) AS `split_last`,\n  CAST(INSTR(`region`, 'e', 2) AS STRING) AS `find_from_2`,\n  CAST(INSTR(`region`, 'e', 1, 2) AS STRING) AS `findnth_second_e`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `tableau-exit-kit.demo.orders`\nGROUP BY 1, 2, 3, 4, 5, 6, 7, 8\nORDER BY 1, 2, 3, 4, 5, 6, 7, 8\n"
+ },
+ "truth-5.twb/F2 Functions with known answers": {
+  "answer": {
+   "jobComplete": true,
+   "rows": [
+    {
+     "f": [
+      {
+       "v": "2025-03-07 00:00:00"
+      },
+      {
+       "v": "-1"
+      },
+      {
+       "v": null
+      },
+      {
+       "v": "NULL"
+      },
+      {
+       "v": null
+      },
+      {
+       "v": "March"
+      },
+      {
+       "v": "Friday"
+      },
+      {
+       "v": "189.0"
+      }
+     ]
+    }
+   ],
+   "schema": {
+    "fields": [
+     {
+      "name": "dateparse"
+     },
+     {
+      "name": "modulo"
+     },
+     {
+      "name": "modulo_by_0"
+     },
+     {
+      "name": "sqrt_of_1"
+     },
+     {
+      "name": "makedate_30_feb"
+     },
+     {
+      "name": "datename_month"
+     },
+     {
+      "name": "datename_weekday"
+     },
+     {
+      "name": "sum_of_sales"
+     }
+    ]
+   },
+   "totalRows": "1"
+  },
+  "run": "BigQuery, 16 December 2026",
+  "sql": "SELECT\n  CAST(SAFE.PARSE_DATETIME('%Y-%m-%d', '2025-3-7') AS STRING) AS `dateparse`,\n  CAST(IF(3 = 0, NULL, MOD(-7, 3)) AS STRING) AS `modulo`,\n  CAST(IF(0 = 0, NULL, MOD(7, 0)) AS STRING) AS `modulo_by_0`,\n  CASE WHEN (SAFE.SQRT(-1) IS NULL) THEN 'NULL' WHEN NOT (SAFE.SQRT(-1) IS NULL) THEN 'a number' END AS `sqrt_of_1`,\n  CAST(SAFE.DATE(2025, 2, 30) AS STRING) AS `makedate_30_feb`,\n  FORMAT_DATE('%B', DATE '2025-03-07') AS `datename_month`,\n  FORMAT_DATE('%A', DATE '2025-03-07') AS `datename_weekday`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `tableau-exit-kit.demo.orders`\nGROUP BY 1, 2, 3, 4, 5, 6, 7\nORDER BY 1, 2, 3, 4, 5, 6, 7\n"
+ }
+}

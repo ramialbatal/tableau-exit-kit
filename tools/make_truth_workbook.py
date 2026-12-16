@@ -648,6 +648,232 @@ def workbook_four(project: str) -> str:
             + f"<windows source-height='30'>{windows}</windows></workbook>\n")
 
 
+# --------------------------------------------------------------------------
+# The fifth workbook: what was built after the first session (15 December
+# 2026), and the guesses made where Tableau's documentation is not explicit.
+# Every sheet's numbers or text are read off Tableau's View Data.
+# --------------------------------------------------------------------------
+
+GEO_COLS = [("geo_sales", "country", "string"), ("geo_sales", "state", "string"),
+            ("geo_sales", "city", "string"), ("geo_sales", "sales", "real"), ("geo_sales", "profit", "real")]
+
+
+def calc_dim(name: str, caption: str, formula: str, kind: str = "string") -> str:
+    return (column(name, kind, "dimension", caption, formula)
+            + instance(name, "None", f"none:{name}:nk", "nominal"))
+
+
+def calc_measure(name: str, caption: str, formula: str, setting: str = "Columns") -> str:
+    return (column(name, "real", "measure", caption, formula)
+            + f"<column-instance column='[{name}]' derivation='User' name='[usr:{name}:qk]' pivot='key' "
+              f"type='quantitative'><table-calc ordering-type='{setting}' /></column-instance>")
+
+
+def map_sheet(name: str, ds: str, caption: str, deps: str, details: list, rows_only: bool = False) -> str:
+    lods = "".join(f"<lod column='[{ds}].[{d}]' />" for d in details)
+    return (
+        f"<worksheet name={attr(name)}><table><view>"
+        f"<datasources><datasource caption={attr(caption)} name='{ds}' /></datasources>"
+        f"<mapsources><mapsource name='Tableau' /></mapsources>"
+        f"<datasource-dependencies datasource='{ds}'>{deps}</datasource-dependencies>"
+        f"<aggregation value='true' /></view><style />"
+        f"<panes><pane selection-relaxation-option='selection-relaxation-allow'>"
+        f"<view><breakdown value='auto' /></view><mark class='Automatic' /><encodings>{lods}</encodings></pane></panes>"
+        f"<rows>[{ds}].[Latitude (generated)]</rows><cols>[{ds}].[Longitude (generated)]</cols></table></worksheet>")
+
+
+def workbook_five(project: str) -> str:
+    """Functions, table calculations, Percentage of, relationships with a
+    filter, a Top N and a percent of total, city maps, a scatter plot, one
+    mark per row and Measure Values of All. The answers we expect for the
+    guesses are in truth/README.md."""
+    T, R, G, S = "federated.truth05", "federated.rel001", "federated.geo05", "federated.sales05"
+    table = lambda ds, t: f"[{project}.{ds}].[{t}]"
+    text_calcs = [
+        ("Calculation_mid0", "MID from 0", "MID([region], 0, 2)"),
+        ("Calculation_midc", "MID computed", "MID([region], 2, LEN([region]) - 3)"),
+        ("Calculation_lneg", "LEFT negative", "LEFT([region], -1)"),
+        ("Calculation_sp3", "SPLIT third", "SPLIT([region], ' ', 3)"),
+        ("Calculation_spl", "SPLIT last", "SPLIT([region], ' ', -1)"),
+        ("Calculation_find", "FIND from 2", "STR(FIND([region], 'e', 2))"),
+        ("Calculation_fnth", "FINDNTH second e", "STR(FINDNTH([region], 'e', 2))"),
+    ]
+    known = [
+        ("Calculation_dp", "DATEPARSE", "STR(DATEPARSE('yyyy-MM-dd', '2025-3-7'))"),
+        ("Calculation_mod", "Modulo", "STR(-7 % 3)"),
+        ("Calculation_mod0", "Modulo by 0", "STR(7 % 0)"),
+        ("Calculation_sqrt", "SQRT of -1", "IIF(ISNULL(SQRT(-1)), 'NULL', 'a number')"),
+        ("Calculation_md", "MAKEDATE 30 Feb", "STR(MAKEDATE(2025, 2, 30))"),
+        ("Calculation_dnm", "DATENAME month", "DATENAME('month', #2025-03-07#)"),
+        ("Calculation_dnw", "DATENAME weekday", "DATENAME('weekday', #2025-03-07#)"),
+    ]
+    unknown = [
+        ("Calculation_s15", "STR 1.5", "STR(1.5)"),
+        ("Calculation_s20", "STR 2.0", "STR(2.0)"),
+        ("Calculation_sbool", "STR TRUE", "STR(1 = 1)"),
+        ("Calculation_dnq", "DATENAME quarter", "DATENAME('quarter', #2025-04-15#)"),
+        ("Calculation_sdt", "STR of a date-time", "STR(#2025-03-07 10:30:00#)"),
+    ]
+    tcs = [
+        ("Calculation_rd", "Rank dense", "RANK_DENSE(SUM([sales]))"),
+        ("Calculation_rm", "Rank modified", "RANK_MODIFIED(SUM([sales]))"),
+        ("Calculation_wa", "Moving average", "WINDOW_AVG(SUM([sales]), -1, 0)"),
+        ("Calculation_ta", "TOTAL of AVG", "TOTAL(AVG([sales]))"),
+        ("Calculation_ix", "Index", "INDEX()"),
+        ("Calculation_lk", "Previous", "LOOKUP(SUM([sales]), -1)"),
+    ]
+    city_calc = ("Calculation_city", "Ambiguous city",
+                 "CASE [city] WHEN 'Austin' THEN 'Springfield' WHEN 'Boston' THEN 'London' "
+                 "WHEN 'Miami' THEN 'Paris' WHEN 'Seattle' THEN 'Portland' ELSE [city] END")
+    label = ("Calculation_label", "Label", "'Total'")
+    sales_cols = SALES_COLS
+    datasources_xml = (
+        "<datasources>"
+        f"<datasource caption='Truth orders 5' inline='true' name='{T}' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.truth05', project, 'demo')}"
+        f"</named-connections><relation connection='bigquery.truth05' name='orders' "
+        f"table='{table('demo', 'orders')}' type='table' />{metadata(ORDERS_COLS)}</connection>"
+        + "".join(column(n, "string", "dimension", c, f) for n, c, f in text_calcs + known + unknown)
+        + "".join(column(n, "real", "measure", c, f) for n, c, f in tcs)
+        + column("category", "string", "dimension", "Category")
+        + column("customer_id", "integer", "dimension", "Customer Id")
+        + column("order_id", "integer", "dimension", "Order Id")
+        + column("region", "string", "dimension", "Region")
+        + column("sales", "real", "measure", "Sales")
+        + "</datasource>"
+        + relationship_datasource(project).replace(
+            column("segment", "string", "dimension", "Segment"),
+            column("segment", "string", "dimension", "Segment")
+            + column("region", "string", "dimension", "Region")
+            + column(label[0], "string", "dimension", label[1], label[2]))
+        + f"<datasource caption='Truth geo 5' inline='true' name='{G}' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.geo05', project, 'demo')}"
+        f"</named-connections><relation connection='bigquery.geo05' name='geo_sales' "
+        f"table='{table('demo', 'geo_sales')}' type='table' />{metadata(GEO_COLS)}</connection>"
+        + column("city", "string", "dimension", "City").replace(" />", " semantic-role='[City].[Name]' />")
+        + column(city_calc[0], "string", "dimension", city_calc[1], city_calc[2]).replace(
+            "type='nominal'>", "semantic-role='[City].[Name]' type='nominal'>")
+        + column("country", "string", "dimension", "Country").replace(" />", " semantic-role='[Country].[Name]' />")
+        + column("state", "string", "dimension", "State").replace(" />", " semantic-role='[State].[Name]' />")
+        + column("sales", "real", "measure", "Sales")
+        + "</datasource>"
+        f"<datasource caption='Truth sales 5' inline='true' name='{S}' version='18.1'>"
+        f"<connection class='federated'><named-connections>{connection('bigquery.sales05', project, 'sales')}"
+        f"</named-connections><relation connection='bigquery.sales05' name='orders' "
+        f"table='{table('sales', 'orders')}' type='table' />{metadata(sales_cols)}</connection>"
+        + column("category", "string", "dimension", "Category")
+        + column("customer_id", "integer", "dimension", "Customer Id")
+        + column("profit", "real", "measure", "Profit")
+        + column("sales", "real", "measure", "Sales")
+        + "</datasource></datasources>")
+
+    def dim(n, cap):
+        return column(n, "string", "dimension", cap) + instance(n, "None", f"none:{n}:nk", "nominal")
+
+    sales_m = column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative")
+    reg, cat = dim("region", "Region"), dim("category", "Category")
+    rows = lambda ds, names: "(" + " / ".join(f"[{ds}].[none:{n}:nk]" for n in names) + ")"
+
+    def text_rows(name, calcs, with_region=True):
+        deps = (reg if with_region else "") + "".join(calc_dim(n, c, f) for n, c, f in calcs)
+        names = (["region"] if with_region else []) + [n for n, _, _ in calcs]
+        return worksheet(name, T, "Truth orders 5", deps + sales_m, rows(T, names), f"[{T}].[sum:sales:qk]")
+
+    def tc_sheet(name, n, c, f):
+        return text_sheet(name, T, "Truth orders 5", reg + column("sales", "real", "measure", "Sales")
+                          + instance("sales", "Sum", "sum:sales:qk", "quantitative") + calc_measure(n, c, f),
+                          f"[{T}].[none:region:nk]", ["sum:sales:qk", f"usr:{n}:qk"])
+
+    def pct(name, mode):
+        sheet = text_sheet(name, T, "Truth orders 5", reg + cat + sales_m, f"[{T}].[none:category:nk]",
+                           ["sum:sales:qk"], cols=f"[{T}].[none:region:nk]")
+        return sheet.replace("</cols></table>", f"</cols><percentages enabled='true' mode='{mode}' /></table>")
+
+    seg = column("segment", "string", "dimension", "Segment") + instance("segment", "None", "none:segment:nk", "nominal")
+    rreg = column("region", "string", "dimension", "Region") + instance("region", "None", "none:region:nk", "nominal")
+    rsales = column("sales", "real", "measure", "Sales") + instance("sales", "Sum", "sum:sales:qk", "quantitative")
+    cust = (f"<_.fcp.ObjectModelTableType.true...column caption='customers' datatype='table' "
+            f"name='[{OBJ}].[{OID_CUSTOMERS}]' role='measure' type='quantitative' />"
+            f"<column-instance column='[{OBJ}].[{OID_CUSTOMERS}]' derivation='Count' "
+            f"name='[{OBJ}].[cnt:{OID_CUSTOMERS}:qk]' pivot='key' type='quantitative' />")
+    top1 = (f"<filter class='categorical' column='[{R}].[none:segment:nk]'><groupfilter count='1' end='top' "
+            "function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>"
+            "<groupfilter direction='DESC' expression='SUM([sales])' function='order' user:ui-marker='order'>"
+            "<groupfilter function='level-members' level='[none:segment:nk]' /></groupfilter></groupfilter></filter>")
+    rpct = ("<column-instance column='[sales]' derivation='Sum' name='[pcto:sum:sales:qk]' pivot='key' "
+            "type='quantitative'><table-calc ordering-type='Columns' type='PctTotal' /></column-instance>")
+    geo = lambda extra: (column("city", "string", "dimension", "City").replace(" />", " semantic-role='[City].[Name]' />")
+                         + instance("city", "None", "none:city:nk", "nominal") + extra
+                         + column("sales", "real", "measure", "Sales"))
+    gstate = (column("state", "string", "dimension", "State").replace(" />", " semantic-role='[State].[Name]' />")
+              + instance("state", "None", "none:state:nk", "nominal"))
+    gcity2 = (column(city_calc[0], "string", "dimension", city_calc[1], city_calc[2]).replace(
+        "type='nominal'>", "semantic-role='[City].[Name]' type='nominal'>")
+        + instance(city_calc[0], "None", f"none:{city_calc[0]}:nk", "nominal"))
+    smeas = lambda n, c: column(n, "real", "measure", c) + instance(n, "Sum", f"sum:{n}:qk", "quantitative")
+    scat = worksheet("A2 Scatter, totals by customer", S, "Truth sales 5",
+                     smeas("profit", "Profit") + smeas("sales", "Sales") + dim("customer_id", "Customer Id"),
+                     f"[{S}].[sum:profit:qk]", f"[{S}].[sum:sales:qk]").replace(
+        "<mark class='Automatic' /></pane>",
+        f"<mark class='Automatic' /><encodings><lod column='[{S}].[none:customer_id:nk]' /></encodings></pane>")
+    rows_only = worksheet("A1 One mark per row", S, "Truth sales 5",
+                          smeas("profit", "Profit") + smeas("sales", "Sales") + dim("category", "Category"),
+                          f"[{S}].[sum:profit:qk]", f"[{S}].[sum:sales:qk]").replace(
+        "<aggregation value='true' />", "<aggregation value='false' />").replace(
+        "<mark class='Automatic' /></pane>",
+        f"<mark class='Automatic' /><encodings><color column='[{S}].[none:category:nk]' /></encodings></pane>")
+    mv = worksheet("MV1 Measure Values of All", T, "Truth orders 5",
+                   reg + sales_m + column("order_id", "integer", "measure", "Order Id")
+                   + instance("order_id", "Count", "cnt:order_id:qk", "quantitative"),
+                   f"([{T}].[none:region:nk] / [{T}].[:Measure Names])", "",
+                   f"<filter class='categorical' column='[{T}].[:Measure Names]'>"
+                   "<groupfilter function='level-members' level='[:Measure Names]' /></filter>",
+                   mark="Text").replace(
+        "<mark class='Text' /></pane>",
+        f"<mark class='Text' /><encodings><text column='[{T}].[Multiple Values]' /></encodings></pane>")
+    sheets = [
+        text_rows("F1 Text functions", text_calcs),
+        text_rows("F2 Functions with known answers", known, with_region=False),
+        text_rows("F3 Functions whose answer is not known", unknown, with_region=False),
+        *[tc_sheet(f"T{i} {c}", n, c, f) for i, (n, c, f) in enumerate(tcs, 1)],
+        pct("P1 Percentage of column", "column"),
+        pct("P2 Percentage of row", "row"),
+        text_sheet("RF1 Customers with an East order", R, "Truth relationship", seg + rreg + cust,
+                   f"[{R}].[none:segment:nk]", [f"{OBJ}].[cnt:{OID_CUSTOMERS}:qk"]).replace(
+            "<aggregation value='true' />", include(R, "none:region:nk", [Q + "East" + Q]) + "<aggregation value='true' />"),
+        worksheet("RT1 Top 1 segment by sales", R, "Truth relationship", seg + rreg + rsales,
+                  f"([{R}].[none:region:nk] / [{R}].[none:segment:nk])", f"[{R}].[sum:sales:qk]", top1),
+        text_sheet("RP1 Percent of total on relationships", R, "Truth relationship",
+                   seg + column("sales", "real", "measure", "Sales") + rpct,
+                   f"[{R}].[none:segment:nk]", ["pcto:sum:sales:qk"]),
+        worksheet("RC1 A label with sales", R, "Truth relationship",
+                  seg + column(label[0], "string", "dimension", label[1], label[2])
+                  + instance(label[0], "None", f"none:{label[0]}:nk", "nominal") + rsales,
+                  f"([{R}].[none:{label[0]}:nk] / [{R}].[none:segment:nk])", f"[{R}].[sum:sales:qk]"),
+        map_sheet("M1 Cities", G, "Truth geo 5", geo(""), ["none:city:nk"]),
+        map_sheet("M2 Ambiguous cities, no state", G, "Truth geo 5", gcity2 + column("sales", "real", "measure", "Sales"),
+                  [f"none:{city_calc[0]}:nk"]),
+        map_sheet("M3 Ambiguous cities with their state", G, "Truth geo 5",
+                  gcity2 + gstate + column("sales", "real", "measure", "Sales"),
+                  [f"none:{city_calc[0]}:nk", "none:state:nk"]),
+        rows_only, scat, mv,
+    ]
+    names_ = [s_.split("name=", 1)[1].split(">", 1)[0] for s_ in sheets]
+    windows = "".join(window(n) for n in names_)
+    return ("<?xml version='1.0' encoding='utf-8' ?>\n"
+            "<!-- Truth workbook 5 for tableau-exit-kit. Written by tools/make_truth_workbook.py. -->\n"
+            "<workbook original-version='18.1' source-build='2023.2.4 (20232.23.1215.0350)' "
+            "source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>"
+            "<document-format-change-manifest>"
+            "<_.fcp.ObjectModelEncapsulateLegacy.true...ObjectModelEncapsulateLegacy />"
+            "<_.fcp.ObjectModelTableType.true...ObjectModelTableType />"
+            "<_.fcp.SchemaViewerObjectModel.true...SchemaViewerObjectModel />"
+            "</document-format-change-manifest>"
+            "<preferences><preference name='ui.shelf.height' value='26' /></preferences>"
+            + datasources_xml + "<worksheets>" + "".join(sheets) + "</worksheets>"
+            + f"<windows source-height='30'>{windows}</windows></workbook>\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--project", required=True)
@@ -658,9 +884,12 @@ def main() -> None:
                     help="write the third workbook: groups, sets, pages, relative dates and filter forms")
     ap.add_argument("--fourth", action="store_true",
                     help="write the fourth workbook: level of detail totals, INCLUDE, EXCLUDE, a pivot")
+    ap.add_argument("--fifth", action="store_true",
+                    help="write the fifth workbook: what was built after the first session, and its guesses")
     args = ap.parse_args()
     text = workbook_two(args.project) if args.second else workbook_three(args.project) if args.third \
-        else workbook_four(args.project) if args.fourth else workbook(args.project)
+        else workbook_four(args.project) if args.fourth else workbook_five(args.project) if args.fifth \
+        else workbook(args.project)
     args.out.write_text(text, encoding="utf-8")
     print(args.out)
 
