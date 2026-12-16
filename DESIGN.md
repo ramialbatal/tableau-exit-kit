@@ -858,6 +858,16 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.31 (level of detail on one table of a relationship model)
+
+On relationships, a sheet whose every field (in its level of detail
+expressions too) is of one table reads that table alone, as Tableau
+queries it, and compiles like a sheet on any one table. Coverage of all
+public sheets 79.0% -> 79.5% (2,808 of 3,533). A level of detail
+expression mixing tables of the model (10 sheets) is still refused: how
+Tableau brings its value to the other tables' rows is for a Tableau
+session.
+
 ### v0.30 (relationship variants)
 
 Coverage of all public sheets 77.9% -> 79.0% (2,792 of 3,533); Superstore

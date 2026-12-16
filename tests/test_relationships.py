@@ -203,3 +203,16 @@ def test_a_filter_on_a_parameter_test_on_relationships(tmp_path):
                  "[ds].[sum:sales:qk]", flt, extra_columns=calc)
     assert w["status"] == "compiled", w.get("reason")
     assert sorted(run(w["sql"]), key=str) == sorted([("Corporate", 5.0), ("Retail", 30.0), (None, 8.0)], key=str)
+
+
+def test_a_level_of_detail_expression_on_one_table_of_the_model(tmp_path):
+    """Every field of the sheet is of orders: Tableau reads orders alone.
+    Sales per customer, {FIXED [customer_id]: SUM([sales])}: 30, 5, 7 (no
+    customer) and 1; averaged by kind over those customers: a 14, b 15.5."""
+    calc = ("<column caption='per customer' name='[pc]' datatype='real' role='measure' type='quantitative'>"
+            "<calculation class='tableau' formula='{FIXED [customer_id]: SUM([sales])}'/></column>")
+    avg = "<column-instance column='[pc]' derivation='Avg' name='[avg:pc:qk]' pivot='key' type='quantitative'/>"
+    w = workbook(tmp_path, avg + inst("kind"), "[ds].[none:kind:nk]", "[ds].[avg:pc:qk]", extra_columns=calc)
+    assert w["status"] == "compiled", w.get("reason")
+    assert "customers" not in w["sql"] and "regions" not in w["sql"]
+    assert sorted(run(w["sql"]), key=str) == [("a", 14.0), ("b", 15.5)]

@@ -634,6 +634,21 @@ class Worksheet:
                         type="real", label=f"Percentile of {label}")
         raise NotCompiled("TEK-F020", f"a quick table calculation of kind {kind}")
 
+    def _one_table(self, columns: list, conds: list) -> str | None:
+        """On relationships: the FROM of the one table every column,
+        filter and step of the sheet reads, when there is one; else None."""
+        texts = [c["sql"] for c in columns] + list(conds) + [
+            str(v) for st in self.fixed_steps + self.top_steps + self.set_steps + self.lod_steps
+            for v in st.values()] + [str(t) for t in self.totals]
+        found = set().union(*(tables_of(x) for x in texts)) | {c["row_table"] for c in columns if c.get("row_table")}
+        rels = {r.get("name"): r for r in _relations(self.ds["connection"]["relation"])}
+        if len(found) != 1 or next(iter(found)) not in rels or \
+                rels[next(iter(found))]["type"] not in ("table", "text"):
+            return None
+        for c in columns:
+            c.pop("row_table", None)
+        return _one_relation(rels[next(iter(found))], connections(self.ds), True)
+
     def _late_filter(self, f: dict, origin: str, columns: list) -> str | None:
         """A worksheet filter on a table calculation, as a condition on a
         hidden column of the marks (Tableau filters table calculations
@@ -1640,10 +1655,15 @@ class Worksheet:
         if self._late and (_is_related(self.ds) or self.rows_only):
             raise NotCompiled("TEK-F020", "a filter on a table calculation, on tables related by "
                               "relationships or with Aggregate Measures off")
-        if _is_related(self.ds):
+        only = self._one_table(columns, base + rows + totals + [x for _, x in latest]) \
+            if _is_related(self.ds) else None
+        if _is_related(self.ds) and only is None:
             self._context = list(base)       # what a Top N is worked out after
             return self._related(columns, filters, base + rows, totals, latest, controls)
-        src = source_sql(self.ds)
+        # On relationships, a sheet whose every field is of one table reads
+        # that table alone, as Tableau queries it: level of detail
+        # expressions and all work as on any one table.
+        src = only or source_sql(self.ds)
         dims = [c for c in columns if c["role"] == "dimension"]
         view = list(dict.fromkeys(c["sql"] for c in dims))
         built = self._finish_totals(view)        # names any more steps it needs
