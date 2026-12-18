@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How it works: one line runs from your Tableau workbook to a live Claude dashboard through seven steps: read, translate, build queries, check, build, verify, report. Translate, check and verify read BigQuery, which is never written to.">
 <style>
-  .runner{offset-path:path("M132 212 H 1004");animation:run 7.0s cubic-bezier(.45,.05,.55,.95) infinite}
+  .runner{offset-path:path("M144 212 H 1028");animation:run 7.0s cubic-bezier(.45,.05,.55,.95) infinite}
   @keyframes run{0%{offset-distance:0%;opacity:0}6%{opacity:1}92%{opacity:1}100%{offset-distance:100%;opacity:0}}
   .halo{transform-box:fill-box;transform-origin:center;opacity:0;animation:ping 7.0s ease-out infinite}
   @keyframes ping{0%{opacity:.75;transform:scale(1)}12%{opacity:0;transform:scale(2.3)}100%{opacity:0}}
@@ -9,7 +9,7 @@
   @media (prefers-reduced-motion:reduce){.runner{display:none}.halo,.spur{animation:none}}
 </style>
 <defs>
-  <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="132" y1="0" x2="1004" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset=".5" stop-color="#b08cf5"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
+  <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="144" y1="0" x2="1028" y2="0"><stop offset="0" stop-color="#f778ba"/><stop offset=".5" stop-color="#b08cf5"/><stop offset="1" stop-color="#79c0ff"/></linearGradient>
   <radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#d2a8ff" stop-opacity=".55"/><stop offset="1" stop-color="#d2a8ff" stop-opacity="0"/></radialGradient>
   <linearGradient id="bq" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#161b22"/><stop offset="1" stop-color="#121d2b"/></linearGradient>
   <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#79c0ff" stop-opacity=".35"/><stop offset="1" stop-color="#79c0ff" stop-opacity="0"/></linearGradient>
@@ -24,67 +24,67 @@
 <path class="spur" d="M360 335 V 232" stroke="#df7fce" stroke-opacity=".8" stroke-width="2.5" stroke-linecap="round"/>
 <path class="spur" d="M580 335 V 232" stroke="#b08cf5" stroke-opacity=".8" stroke-width="2.5" stroke-linecap="round"/>
 <path class="spur" d="M800 335 V 232" stroke="#8baffc" stroke-opacity=".8" stroke-width="2.5" stroke-linecap="round"/>
-<path d="M132 212 H 1004" stroke="url(#line)" stroke-width="18" stroke-opacity=".12" stroke-linecap="round"/>
-<path d="M132 212 H 1004" stroke="url(#line)" stroke-width="5" stroke-linecap="round"/>
-<circle class="halo" style="animation-delay:1.76s" cx="250" cy="212" r="15" fill="none" stroke="#f778ba" stroke-width="3"/>
+<path d="M144 212 H 1028" stroke="url(#line)" stroke-width="18" stroke-opacity=".12" stroke-linecap="round"/>
+<path d="M144 212 H 1028" stroke="url(#line)" stroke-width="5" stroke-linecap="round"/>
+<circle class="halo" style="animation-delay:1.65s" cx="250" cy="212" r="15" fill="none" stroke="#f778ba" stroke-width="3"/>
 <circle cx="250" cy="212" r="15" fill="#0d1117" stroke="#f778ba" stroke-width="4"/>
 <text x="250" y="217" text-anchor="middle" font-size="13" font-weight="700" fill="#f778ba">1</text>
 <text x="250" y="260" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Read</text>
 <text x="250" y="282" text-anchor="middle" font-size="13.5" fill="#8b949e">Finds what can move,</text>
 <text x="250" y="300" text-anchor="middle" font-size="13.5" fill="#8b949e">and why the rest cannot</text>
-<circle class="halo" style="animation-delay:2.47s" cx="360" cy="212" r="15" fill="none" stroke="#df7fce" stroke-width="3"/>
+<circle class="halo" style="animation-delay:2.39s" cx="360" cy="212" r="15" fill="none" stroke="#df7fce" stroke-width="3"/>
 <circle cx="360" cy="212" r="15" fill="#0d1117" stroke="#df7fce" stroke-width="4"/>
 <text x="360" y="217" text-anchor="middle" font-size="13" font-weight="700" fill="#df7fce">2</text>
 <text x="360" y="132" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Translate</text>
 <text x="360" y="154" text-anchor="middle" font-size="13.5" fill="#8b949e">Calculated fields</text>
 <text x="360" y="172" text-anchor="middle" font-size="13.5" fill="#8b949e">into BigQuery SQL</text>
-<circle class="halo" style="animation-delay:3.04s" cx="470" cy="212" r="15" fill="none" stroke="#c885e1" stroke-width="3"/>
+<circle class="halo" style="animation-delay:2.96s" cx="470" cy="212" r="15" fill="none" stroke="#c885e1" stroke-width="3"/>
 <circle cx="470" cy="212" r="15" fill="#0d1117" stroke="#c885e1" stroke-width="4"/>
 <text x="470" y="217" text-anchor="middle" font-size="13" font-weight="700" fill="#c885e1">3</text>
 <text x="470" y="260" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Build queries</text>
 <text x="470" y="282" text-anchor="middle" font-size="13.5" fill="#8b949e">One query per chart,</text>
 <text x="470" y="300" text-anchor="middle" font-size="13.5" fill="#8b949e">filters in Tableau's order</text>
-<circle class="halo" style="animation-delay:3.56s" cx="580" cy="212" r="15" fill="none" stroke="#b08cf5" stroke-width="3"/>
+<circle class="halo" style="animation-delay:3.47s" cx="580" cy="212" r="15" fill="none" stroke="#b08cf5" stroke-width="3"/>
 <circle cx="580" cy="212" r="15" fill="#0d1117" stroke="#b08cf5" stroke-width="4"/>
 <text x="580" y="217" text-anchor="middle" font-size="13" font-weight="700" fill="#b08cf5">4</text>
 <text x="580" y="132" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Check</text>
 <text x="580" y="154" text-anchor="middle" font-size="13.5" fill="#8b949e">Dry-runs and runs</text>
 <text x="580" y="172" text-anchor="middle" font-size="13.5" fill="#8b949e">every query once</text>
-<circle class="halo" style="animation-delay:4.08s" cx="690" cy="212" r="15" fill="none" stroke="#9e9df8" stroke-width="3"/>
+<circle class="halo" style="animation-delay:3.98s" cx="690" cy="212" r="15" fill="none" stroke="#9e9df8" stroke-width="3"/>
 <circle cx="690" cy="212" r="15" fill="#0d1117" stroke="#9e9df8" stroke-width="4"/>
 <text x="690" y="217" text-anchor="middle" font-size="13" font-weight="700" fill="#9e9df8">5</text>
 <text x="690" y="260" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Build</text>
 <text x="690" y="282" text-anchor="middle" font-size="13.5" fill="#8b949e">Charts, filters, maps,</text>
 <text x="690" y="300" text-anchor="middle" font-size="13.5" fill="#8b949e">one card per sheet left out</text>
-<circle class="halo" style="animation-delay:4.67s" cx="800" cy="212" r="15" fill="none" stroke="#8baffc" stroke-width="3"/>
+<circle class="halo" style="animation-delay:4.55s" cx="800" cy="212" r="15" fill="none" stroke="#8baffc" stroke-width="3"/>
 <circle cx="800" cy="212" r="15" fill="#0d1117" stroke="#8baffc" stroke-width="4"/>
 <text x="800" y="217" text-anchor="middle" font-size="13" font-weight="700" fill="#8baffc">6</text>
 <text x="800" y="132" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Verify</text>
 <text x="800" y="154" text-anchor="middle" font-size="13.5" fill="#8b949e">Reads it back, runs it again,</text>
 <text x="800" y="172" text-anchor="middle" font-size="13.5" fill="#8b949e">compares with Tableau</text>
-<circle class="halo" style="animation-delay:5.44s" cx="910" cy="212" r="15" fill="none" stroke="#79c0ff" stroke-width="3"/>
+<circle class="halo" style="animation-delay:5.26s" cx="910" cy="212" r="15" fill="none" stroke="#79c0ff" stroke-width="3"/>
 <circle cx="910" cy="212" r="15" fill="#0d1117" stroke="#79c0ff" stroke-width="4"/>
 <text x="910" y="217" text-anchor="middle" font-size="13" font-weight="700" fill="#79c0ff">7</text>
 <text x="910" y="260" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Report</text>
 <text x="910" y="282" text-anchor="middle" font-size="13.5" fill="#8b949e">What moved, what did not,</text>
 <text x="910" y="300" text-anchor="middle" font-size="13.5" fill="#8b949e">who can see what</text>
 <g transform="translate(92 212)">
-  <path d="M-30 -40 h40 l20 20 v60 h-60 Z" fill="#161b22" stroke="#f778ba" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M10 -40 v20 h20" fill="none" stroke="#f778ba" stroke-width="2" stroke-linejoin="round"/>
-  <g stroke="#8b949e" stroke-width="2" stroke-linecap="round"><path d="M-19 -8 h22"/><path d="M-19 2 h30"/><path d="M-19 12 h16"/></g>
-  <text x="0" y="31" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f778ba">.twb</text>
+  <rect x="-40" y="-40" width="80" height="80" rx="18" fill="#f6f8fa"/>
+  <g transform="scale(.8) translate(-150 -244)"><path fill="#7099a6" d="M149 209.5 h2.1 v14.8 h-2.1 Z M143.1 215.9 h13.8 v2.1 h-13.8 Z"/>
+  <path fill="#eb912c" d="M130.3 216.2 h3 v21.6 h-3 Z M121.5 225.6 h20.7 v2.7 h-20.7 Z"/>
+  <path fill="#59879b" d="M166.5 216.2 h3.2 v21.6 h-3.2 Z M157.8 225.5 h20.7 v3 h-20.7 Z"/>
+  <path fill="#e8762c" d="M148 231.4 h3.9 v24.7 h-3.9 Z M138.4 241.9 h23.2 v3.8 h-23.2 Z"/>
+  <path fill="#5b6591" d="M176.4 236 h2.9 v15.7 h-2.9 Z M170.5 242.5 h14.7 v2.6 h-14.7 Z"/>
+  <path fill="#7099a6" d="M120.7 236.4 h2.1 v14.7 h-2.1 Z M114.8 242.6 h13.8 v2.2 h-13.8 Z"/>
+  <path fill="#c72035" d="M130.2 249.6 h3.2 v21.6 h-3.2 Z M121.5 258.9 h20.7 v3 h-20.7 Z"/>
+  <path fill="#1f447e" d="M166.5 249.6 h3.2 v21.6 h-3.2 Z M157.8 259 h20.7 v2.7 h-20.7 Z"/>
+  <path fill="#5b6591" d="M148.6 262.7 h2.9 v15.7 h-2.9 Z M142.7 269.3 h14.7 v2.6 h-14.7 Z"/></g>
 </g>
 <text x="92" y="282" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Your workbook</text>
 <text x="92" y="304" text-anchor="middle" font-size="13.5" fill="#8b949e">.twb or .twbx</text>
 <g transform="translate(1080 212)">
-  <rect x="-62" y="-54" width="124" height="96" rx="12" fill="#161b22" stroke="#79c0ff" stroke-width="2"/>
-  <circle cx="-48" cy="-40" r="3" fill="#3fb950"/><text x="-40" y="-36" font-size="10" font-weight="600" fill="#8b949e">live</text>
-  <rect x="-50" y="-22" width="48" height="54" rx="6" fill="#0d1117"/>
-  <rect x="-44" y="10" width="6" height="14" rx="1.5" fill="#79c0ff" fill-opacity="0.5"/><rect x="-35" y="0" width="6" height="24" rx="1.5" fill="#79c0ff" fill-opacity="0.7"/><rect x="-26" y="6" width="6" height="18" rx="1.5" fill="#79c0ff" fill-opacity="0.6"/><rect x="-17" y="-8" width="6" height="32" rx="1.5" fill="#79c0ff" fill-opacity="0.95"/><rect x="-8" y="-4" width="6" height="28" rx="1.5" fill="#79c0ff" fill-opacity="0.8"/>
-  <rect x="4" y="-22" width="46" height="25" rx="6" fill="#0d1117"/>
-  <path d="M9 -2 L 18 -9 L 26 -6 L 44 -17" fill="none" stroke="#f778ba" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="4" y="7" width="46" height="25" rx="6" fill="none" stroke="#d29922" stroke-width="1.5" stroke-dasharray="3 3"/>
-  <path d="M27 13 v7 M27 25 v.1" stroke="#d29922" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="-40" y="-40" width="80" height="80" rx="20" fill="#d97757"/>
+  <path transform="translate(-25 -25) scale(.5)" fill="#ffffff" d="m19.6 66.5 19.7-11 .3-1-.3-.5h-1l-3.3-.2-11.2-.3L14 53l-9.5-.5-2.4-.5L0 49l.2-1.5 2-1.3 2.9.2 6.3.5 9.5.6 6.9.4L38 49.1h1.6l.2-.7-.5-.4-.4-.4L29 41l-10.6-7-5.6-4.1-3-2-1.5-2-.6-4.2 2.7-3 3.7.3.9.2 3.7 2.9 8 6.1L37 36l1.5 1.2.6-.4.1-.3-.7-1.1L33 25l-6-10.4-2.7-4.3-.7-2.6c-.3-1-.4-2-.4-3l3-4.2L28 0l4.2.6L33.8 2l2.6 6 4.1 9.3L47 29.9l2 3.8 1 3.4.3 1h.7v-.5l.5-7.2 1-8.7 1-11.2.3-3.2 1.6-3.8 3-2L61 2.6l2 2.9-.3 1.8-1.1 7.7L59 27.1l-1.5 8.2h.9l1-1.1 4.1-5.4 6.9-8.6 3-3.5L77 13l2.3-1.8h4.3l3.1 4.7-1.4 4.9-4.4 5.6-3.7 4.7-5.3 7.1-3.2 5.7.3.4h.7l12-2.6 6.4-1.1 7.6-1.3 3.5 1.6.4 1.6-1.4 3.4-8.2 2-9.6 2-14.3 3.3-.2.1.2.3 6.4.6 2.8.2h6.8l12.6 1 3.3 2 1.9 2.7-.3 2-5.1 2.6-6.8-1.6-16-3.8-5.4-1.3h-.8v.4l4.6 4.5 8.3 7.5L89 80.1l.5 2.4-1.3 2-1.4-.2-9.2-7-3.6-3-8-6.8h-.5v.7l1.8 2.7 9.8 14.7.5 4.5-.7 1.4-2.6 1-2.7-.6-5.8-8-6-9-4.7-8.2-.5.4-2.9 30.2-1.3 1.5-3 1.2-2.5-2-1.4-3 1.4-6.2 1.6-8 1.3-6.4 1.2-7.9.7-2.6v-.2H49L43 72l-9 12.3-7.2 7.6-1.7.7-3-1.5.3-2.8L24 86l10-12.8 6-7.9 4-4.6-.1-.5h-.3L17.2 77.4l-4.7.6-2-2 .2-3 1-1 8-5.5Z"/>
 </g>
 <text x="1080" y="282" text-anchor="middle" font-size="17" font-weight="650" fill="#f0f6fc">Claude dashboard</text>
 <text x="1080" y="304" text-anchor="middle" font-size="13.5" fill="#8b949e">plus a migration report</text>
