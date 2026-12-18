@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="tableau-exit-kit: Tableau walks out with its suitcase, the charts jump out and run through the door that Claude holds open" width="760">
+<img src="docs/how-it-works.svg" alt="tableau-exit-kit. How it works: one line runs from your Tableau workbook (.twb or .twbx), shown by the Tableau logo, to a live Claude dashboard and a migration report, shown by the Claude logo, through seven steps: read, translate, build queries, check, build, verify, report. Translate, check and verify read BigQuery, which is never written to." width="100%">
 
 **A free, open-source Claude skill that migrates Tableau dashboards to Claude Dashboards,
 for teams whose data lives in BigQuery.**
@@ -20,10 +20,6 @@ for teams whose data lives in BigQuery.**
 
 You do not need to know Python or a command line. You add the skill to
 Claude once, then give Claude your workbook in a chat.
-
-<p align="center">
-  <img src="docs/how-it-works.svg" alt="How it works: one line runs from your Tableau workbook (.twb or .twbx), shown by the Tableau logo, to a live Claude dashboard and a migration report, shown by the Claude logo, through seven steps: read, translate, build queries, check, build, verify, report. Translate, check and verify read BigQuery, which is never written to." width="100%">
-</p>
 
 ## Status
 
