@@ -22,7 +22,7 @@ You do not need to know Python or a command line. You add the skill to
 Claude once, then give Claude your workbook in a chat.
 
 <p align="center">
-  <img src="docs/how-it-works.svg" alt="How it works: your Tableau workbook (.twb or .twbx, with any .tds data sources) goes through seven steps (read, translate, build queries, check, build, verify, report), reading BigQuery and never writing to it, and comes out in Claude as a live dashboard, a migration report and a card for each sheet left out, with its reason" width="100%">
+  <img src="docs/how-it-works.svg" alt="How it works: one line runs from your Tableau workbook (.twb or .twbx) to a live Claude dashboard and a migration report, through seven steps: read, translate, build queries, check, build, verify, report. Translate, check and verify read BigQuery, which is never written to." width="100%">
 </p>
 
 ## Status
