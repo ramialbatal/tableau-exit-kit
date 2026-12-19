@@ -44,6 +44,14 @@ def safe_choice(value) -> bool:
     return all(ch in CHOICE_SIGNS or unicodedata.category(ch)[0] in "LMN" for ch in value)
 
 
+def free_text_ok(value) -> bool:
+    """What FREE_TEXT lets in, checked here: the page refuses anything else,
+    so a saved value outside it could never be sent, not even first."""
+    import unicodedata
+    return isinstance(value, str) and len(value) <= 100 and all(
+        ch in " .,&/_()+:-" or unicodedata.category(ch)[0] in "LMN" for ch in value)
+
+
 class NotAFilter(Exception):
     """A parameter this version keeps at its saved value."""
 
@@ -124,6 +132,8 @@ def filter_for(par: dict, saved: dict) -> dict:
                           "control": {"kind": "number", "min": None, "max": None,
                                       "step": 1 if kind == "integer" else None}}
         if kind == "string":
+            if not free_text_ok(default):
+                raise NotAFilter("a saved text longer than 100 characters, or with signs a viewer cannot type")
             return out | {"rule": {"pattern": FREE_TEXT, "description": "Any short text"},
                           "control": {"kind": "text"}}
         if kind == "date":

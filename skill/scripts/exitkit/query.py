@@ -26,6 +26,7 @@ catalogue code, and no SQL is produced for it.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import re
 
@@ -60,7 +61,6 @@ JOIN_OPERATORS = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">
 CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", "tooltip")
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
 TOTAL_MARK = "\x00total{}\x00"       # a total of level of detail values, until built
-_PARAM_IN_SQL = re.compile(r"<\[Parameters\]\.\[[^\]]+\]>")
 # With Aggregate Measures off, these aggregations of one row are its value.
 ROW_VALUE = frozenset({"Sum", "Avg", "Min", "Max", "Attribute"})
 # Table calculations (DESIGN.md 7.4). Tableau's names for the directions it
@@ -133,7 +133,9 @@ def _one_relation(rel: dict, conns: dict, several: bool) -> str:
             raise NotCompiled("TEK-T104", "a table with no name")
         out = rules.quote_identifier(path)
     elif rel["type"] == "text":
-        sql = decode_custom_sql(rel.get("sql_raw") or "")
+        if rel.get("sql_error"):
+            raise NotCompiled(*rel["sql_error"])
+        sql = rel["sql"] if "sql" in rel else decode_custom_sql(rel.get("sql_raw") or "")
         out = f"(\n{sql}\n)"
     else:
         raise NotCompiled("TEK-T104", f"relation {rel['type']}")
@@ -164,11 +166,36 @@ def _pivot_sql(rel: dict, conns: dict) -> str:
             f"FOR {rules.quote_identifier(rel['names_column'])} IN ({turned}))\n)")
 
 
-def decode_custom_sql(raw: str) -> str:
-    """Custom SQL as Tableau stores it -> SQL. Tableau doubles angle brackets."""
-    if _PARAM_IN_SQL.search(raw):
-        raise NotCompiled("TEK-T104", "custom SQL with parameters")
-    sql = raw.replace("<<", "<").replace(">>", ">").strip()
+# Custom SQL as Tableau stores it: "<<" and ">>" are literal angle brackets,
+# and <[Parameters].[name]> is where Tableau puts a parameter's value. Read
+# left to right, so "<<<[Parameters].[p]>" is a "<" and then the parameter.
+_CUSTOM_SQL_PART = re.compile(r"<<|>>|<\[Parameters\]\.\[([^\]]+)\]>")
+
+
+def custom_sql_parameters(raw: str) -> list:
+    """The names of the parameters a custom SQL query uses, in order."""
+    return list(dict.fromkeys(m.group(1) for m in _CUSTOM_SQL_PART.finditer(raw or "") if m.group(1)))
+
+
+def decode_custom_sql(raw: str, parameters: dict | None = None) -> str:
+    """Custom SQL as Tableau stores it -> SQL. Tableau doubles angle
+    brackets. Each parameter becomes its filter blank, written as a value of
+    its type (rules.parameter_sql), where Tableau writes the value itself.
+    `parameters`: name -> rules.Parameter; without it, a query with a
+    parameter is not compiled."""
+    def one(m):
+        if m.group(0) == "<<":
+            return "<"
+        if m.group(0) == ">>":
+            return ">"
+        if parameters is None:
+            raise NotCompiled("TEK-T104", "custom SQL with parameters")
+        par = parameters.get(m.group(1))
+        if par is None:
+            raise NotCompiled("TEK-T104", f"custom SQL with a parameter of an unknown type: {m.group(1)}")
+        return rules.parameter_sql(par)
+
+    sql = _CUSTOM_SQL_PART.sub(one, raw).strip()
     while sql.endswith(";"):
         sql = sql[:-1].rstrip()
     if not sql:
@@ -2044,12 +2071,40 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
             "blend": {"primary": primary, "secondaries": [o for o in b["secondaries"]]}}
 
 
+def _with_parameters(ds: dict, parameters: dict) -> dict:
+    """The data source with each custom SQL query decoded once, its
+    parameters as filter blanks. A query that cannot be keeps its reason,
+    given to each worksheet that reads it."""
+    if not any(r.get("type") == "text" and custom_sql_parameters(r.get("sql_raw"))
+               for r in _all_relations(ds["connection"]["relation"])):
+        return ds
+    ds = copy.deepcopy(ds)
+    for r in _all_relations(ds["connection"]["relation"]):
+        if r.get("type") == "text":
+            try:
+                r["sql"] = decode_custom_sql(r.get("sql_raw") or "", parameters)
+            except NotCompiled as e:
+                r["sql_error"] = (e.code, e.detail)
+    return ds
+
+
+def _all_relations(rel: dict | None) -> list:
+    """Every relation in a source, nested ones too: joins, pivots,
+    relationships."""
+    if not rel:
+        return []
+    return [rel] + [x for r in rel.get("relations") or [] for x in _all_relations(r)]
+
+
 def build_queries(inv: dict, cat: dict) -> dict:
-    datasources = {ds["name"]: ds for ds in inv["datasources"]}
+    parameters = {p["name"]: rules.Parameter(blank=p["blank"], kind=p["type"])
+                  for p in cat.get("parameters", [])}
+    datasources = {ds["name"]: _with_parameters(ds, parameters) for ds in inv["datasources"]}
     fields = {(e["datasource"], e["column"]): e for e in cat["fields"]}
     status = {w["name"]: w for w in cat["worksheets"]}
     controls = _controls(inv)
     blanks = {p["name"]: p["blank"] for p in cat.get("parameters", [])}
+    in_sql_of = {name: "{{" + p.blank + "}}" for name, p in parameters.items()}
 
     out, taken = [], set()
     for ws in sorted(inv["worksheets"], key=lambda w: w["name"]):
@@ -2071,6 +2126,13 @@ def build_queries(inv: dict, cat: dict) -> dict:
                 ds = datasources[ws["datasources"][0]]
                 built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
                                   controls[SHARED]).build()
+            # A parameter of custom SQL is in the query's text, not in any
+            # field: it is one of the query's parameters all the same.
+            from_sql = {n for d in ws["datasources"]
+                        for r in _all_relations(datasources[d]["connection"]["relation"])
+                        if r.get("type") == "text" for n in custom_sql_parameters(r.get("sql_raw"))}
+            built["parameters"] = sorted(set(built["parameters"]) | {
+                n for n in from_sql if n in parameters and in_sql_of[n] in built["sql"]})
             entry.update(status="compiled", file=_file_name(ws["name"], taken), **built)
         except (rules.Untranslatable, NotCompiled) as e:
             entry["reason"] = _reason(e.code, e.detail)

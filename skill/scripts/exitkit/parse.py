@@ -716,7 +716,10 @@ class Parser:
             # Kept exactly as stored. Tableau writes "<<" and ">>" for literal
             # angle brackets here; stage 4 decodes them.
             sql = el.text or ""
-            params = sorted(set(re.findall(r"<(\[Parameters\]\.\[[^\]]+\])>", sql)))
+            # Read as stage 4 reads it: "<<" is a literal "<", not the start
+            # of a parameter.
+            params = sorted({f"[Parameters].[{m.group(1)}]" for m in re.finditer(
+                r"<<|>>|<\[Parameters\]\.\[([^\]]+)\]>", sql) if m.group(1)})
             r.update(sql_raw=sql, connection=a.get("connection"), parameters=params)
             if params:
                 self.flag("TEK-N007", scope, p, str(len(params)))
@@ -1873,6 +1876,11 @@ def build_inventory(loaded, provided=()) -> dict:
                     fields.add(nxt)
                     todo.append(nxt)
         used_columns |= fields
+        # A parameter that a data source's custom SQL uses is used by every
+        # sheet of that data source: Tableau puts its value in the query.
+        for ds_name in ds_names:
+            for r in _all_relations((datasources.get(ds_name) or {}).get("connection", {}).get("relation")):
+                params.update(bracket_parts(x)[1] for x in r.get("parameters") or [])
 
         worksheets.append({
             "name": ws["name"], "title": ws["title"], "datasources": ds_names, "blend": blend,
@@ -2064,3 +2072,10 @@ def validate_inventory(inv: dict) -> None:
     need(counts["total"] == len(inv["worksheets"]), "worksheet count")
     need(counts["ok"] + counts["flagged"] + counts["empty"] == counts["total"],
          "worksheet outcomes do not add up")
+
+
+def _all_relations(rel: dict | None) -> list:
+    """Every relation in a source, nested ones too."""
+    if not rel:
+        return []
+    return [rel] + [x for r in rel.get("relations") or [] for x in _all_relations(r)]

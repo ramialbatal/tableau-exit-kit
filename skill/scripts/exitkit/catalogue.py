@@ -109,9 +109,28 @@ def schema_needs(inv: dict) -> dict:
                 "custom_sql": rel["type"] == "text",
                 "billing_project": conn.get("billing_project"),
                 "columns": columns,
-            }
+            } | (_dry_run(rel, inv) if rel["type"] == "text" else {})
         out[ds["name"]] = {"tables": tables}
     return {"schema_version": WAREHOUSE_SCHEMA_VERSION, "datasources": out}
+
+
+def _dry_run(rel: dict, inv: dict) -> dict:
+    """A custom SQL query is not a table, so its columns' types are read by a
+    dry run of the query itself: BigQuery returns the result's columns
+    without reading any data. Its parameters are filled at their saved
+    values, and the query must pass stage 5's check before Claude sends it.
+    Otherwise there is no dry run, and the reason says why."""
+    from .checks import allowed_datasets, default_values
+    from .query import NotCompiled, decode_custom_sql
+    from .sqlcheck import Refused, check, fill_blanks
+    pars = _blank_names(inv["parameters"])
+    saved = {"parameters": [{"name": n, "blank": p.blank, "type": p.kind} for n, p in pars.items()]}
+    try:
+        sql = fill_blanks(decode_custom_sql(rel.get("sql_raw") or "", pars), default_values(inv, saved))
+        check(sql, allowed_datasets(inv))
+    except (NotCompiled, Refused) as e:
+        return {"dry_run_sql": None, "reason": f"{e.code} {e.detail}".strip()}
+    return {"dry_run_sql": sql}
 
 
 # --------------------------------------------------------------------------

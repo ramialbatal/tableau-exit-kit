@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from exitkit import catalogue, loader, parse, query
+from exitkit import catalogue, loader, parse, query, rules
 
 from conftest import ROOT
 
@@ -289,6 +289,162 @@ def test_custom_sql_with_a_parameter_is_not_compiled():
     with pytest.raises(query.NotCompiled) as e:
         query.decode_custom_sql("SELECT * FROM t WHERE a = <[Parameters].[Parameter 1]>")
     assert e.value.code == "TEK-T104"
+
+
+# --- parameters in custom SQL ------------------------------------------------------
+
+def test_custom_sql_parameters_become_blanks_of_their_type():
+    """Where Tableau writes a parameter's value, the blank is written as a
+    value of the same type: text quoted, a date as a DATE, a whole number
+    kept whole."""
+    pars = {"Region": rules.Parameter("region", "string"), "From": rules.Parameter("from", "date"),
+            "N": rules.Parameter("n", "integer"), "Rate": rules.Parameter("rate", "real"),
+            "At": rules.Parameter("at", "datetime"), "On": rules.Parameter("on", "boolean")}
+    raw = ("SELECT * FROM t WHERE r = <[Parameters].[Region]> AND d >= <[Parameters].[From]> "
+           "AND n < <[Parameters].[N]> AND x > <[Parameters].[Rate]> AND t <= <[Parameters].[At]> "
+           "AND <[Parameters].[On]>")
+    assert query.decode_custom_sql(raw, pars) == (
+        "SELECT * FROM t WHERE r = '{{region}}' AND d >= DATE '{{from}}' "
+        "AND n < SAFE_CAST(TRUNC({{n}}) AS INT64) AND x > ({{rate}}) AND t <= DATETIME '{{at}}' "
+        "AND ({{on}})")
+
+
+def test_custom_sql_doubled_brackets_beside_a_parameter():
+    """"<<" is a literal "<": read left to right, "<<<[Parameters].[N]>" is
+    "<" and then the parameter, and ">>" after one is a literal ">"."""
+    pars = {"N": rules.Parameter("n", "real")}
+    assert query.decode_custom_sql("SELECT a FROM t WHERE a <<<[Parameters].[N]> AND b >> 0", pars) == \
+        "SELECT a FROM t WHERE a <({{n}}) AND b > 0"
+    assert query.custom_sql_parameters("a <<[Parameters].[N]>> b") == []
+
+
+def test_custom_sql_with_a_parameter_of_no_known_type():
+    with pytest.raises(query.NotCompiled) as e:
+        query.decode_custom_sql("SELECT <[Parameters].[Gone]>", {})
+    assert e.value.code == "TEK-T104" and "Gone" in e.value.detail
+
+
+CUSTOM_SQL = ("<relation connection='bq' name='Custom SQL Query' type='text'>"
+              "SELECT * FROM `p.s.orders` WHERE category = &lt;[Parameters].[Category]&gt; "
+              "AND sales &gt;= &lt;[Parameters].[Min sales]&gt;</relation>")
+CUSTOM_SQL_PARAMS = (
+    "<datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>"
+    "<column caption='Category' datatype='string' name='[Category]' param-domain-type='list' role='measure' "
+    "type='nominal' value='&quot;A&quot;'><calculation class='tableau' formula='&quot;A&quot;'/>"
+    "<members><member value='&quot;A&quot;'/><member value='&quot;B&quot;'/></members></column>"
+    "<column caption='Min sales' datatype='real' name='[Min sales]' param-domain-type='any' role='measure' "
+    "type='quantitative' value='5.'><calculation class='tableau' formula='5.'/></column>"
+    "<column caption='Unused' datatype='integer' name='[Unused]' param-domain-type='any' role='measure' "
+    "type='quantitative' value='1'><calculation class='tableau' formula='1'/></column></datasource>")
+
+
+# The types a dry run of the custom SQL returns, under the query's own name
+# (stage 3): the query is not a table, so it has no other way to be read.
+CUSTOM_SQL_TABLES = {"Custom SQL Query": {"columns": ORDERS_SCHEMA}}
+
+
+def test_custom_sql_is_dry_run_for_its_columns(tmp_path):
+    """Stage 3 lists each custom SQL query with the SQL to dry-run for its
+    column types: parameters at their saved values, already checked."""
+    inv, _ = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                          relation=CUSTOM_SQL, parameters=CUSTOM_SQL_PARAMS, tables=CUSTOM_SQL_TABLES)
+    table = catalogue.schema_needs(inv)["datasources"]["ds"]["tables"]["Custom SQL Query"]
+    assert table["custom_sql"] is True
+    assert table["dry_run_sql"] == "SELECT * FROM `p.s.orders` WHERE category = 'A' AND sales >= (5.0)"
+
+
+def test_custom_sql_outside_the_workbook_datasets_is_not_dry_run(tmp_path):
+    rel = ("<relation connection='bq' name='Custom SQL Query' type='text'>"
+           "SELECT * FROM `other.place.orders`</relation>")
+    inv, _ = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", relation=rel)
+    table = catalogue.schema_needs(inv)["datasources"]["ds"]["tables"]["Custom SQL Query"]
+    assert table["dry_run_sql"] is None and table["reason"] == "TEK-T202 other.place"
+
+
+def test_custom_sql_without_its_types_is_not_translated(tmp_path):
+    """Left out of the schema (no dry run), its fields say why: no type."""
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        relation=CUSTOM_SQL, parameters=CUSTOM_SQL_PARAMS,
+                        tables={"Custom SQL Query": {"columns": {}}})
+    assert w["status"] == "skipped"
+
+
+def test_custom_sql_with_parameters_compiles_and_runs(tmp_path):
+    """Category A with sales of 5 or more: East 10, West 100, NULL 7.
+    Category B with sales of 20 or more: East 20, NULL 50."""
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                          relation=CUSTOM_SQL, parameters=CUSTOM_SQL_PARAMS, tables=CUSTOM_SQL_TABLES)
+    assert w["status"] == "compiled", w["reason"]
+    assert "category = '{{category}}' AND sales >= ({{min_sales}})" in w["sql"]
+    # Only the parameters the custom SQL uses; a sheet's parameters reach
+    # its filter bar through these.
+    assert w["parameters"] == ["Category", "Min sales"]
+    assert inv["worksheets"][0]["parameters_used"] == ["Category", "Min sales"]
+    fill = lambda cat, low: w["sql"].replace("{{category}}", cat).replace("{{min_sales}}", low)
+    assert by_region(run(fill("A", "5"))) == [("East", 10.0), ("West", 100.0), (None, 7.0)]
+    assert by_region(run(fill("B", "20"))) == [("East", 20.0), (None, 50.0)]
+
+
+def test_custom_sql_parameters_become_dashboard_filters(tmp_path):
+    """The list parameter is a list on the filter bar and the number a number
+    box, each starting at its saved value; the stage 5 check runs the query
+    at those values."""
+    from exitkit import checks, params
+    inv, _ = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                          relation=CUSTOM_SQL, parameters=CUSTOM_SQL_PARAMS, tables=CUSTOM_SQL_TABLES)
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {"ds": {"tables": CUSTOM_SQL_TABLES}}})
+    assert [p["name"] for p in cat["parameters"]] == ["Category", "Min sales"]
+    ok, kept = params.filters(inv, cat)
+    assert ok["category"]["control"]["kind"] == "list" and ok["category"]["default"] == "A"
+    assert ok["min_sales"]["control"]["kind"] == "number" and ok["min_sales"]["default"] == 5
+    assert kept == {}
+    plan = checks.plan(inv, cat, query.build_queries(inv, cat), "billing")
+    assert "category = 'A' AND sales >= (5.0)" in plan["worksheets"][0]["run_sql"]
+
+
+def test_custom_sql_calling_a_table_function(tmp_path):
+    """The QBR pattern: custom SQL that passes parameters to a table function
+    of the workbook's dataset. A free text too long for a viewer to type is
+    written in at its saved value (and reported) instead of being a filter."""
+    from exitkit import checks, params
+    long_text = ",".join(["contact_updated"] * 10)
+    rel = ("<relation connection='bq' name='Custom SQL Query' type='text'>"
+           "SELECT * FROM `p.s.metrics`(&lt;[Parameters].[from_date]&gt;, "
+           "SPLIT(&lt;[Parameters].[actions]&gt;, ','))</relation>")
+    pars = ("<datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>"
+            "<column caption='from_date' datatype='date' name='[from_date]' param-domain-type='any' "
+            "role='measure' type='quantitative' value='#2025-01-01#'><calculation class='tableau' "
+            "formula='#2025-01-01#'/></column>"
+            "<column caption='action_strings' datatype='string' name='[actions]' param-domain-type='any' "
+            f"role='measure' type='nominal' value='&quot;{long_text}&quot;'><calculation class='tableau' "
+            f"formula='&quot;{long_text}&quot;'/></column></datasource>")
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                          relation=rel, parameters=pars, tables=CUSTOM_SQL_TABLES)
+    assert w["status"] == "compiled", w["reason"]
+    assert "`p.s.metrics`(DATE '{{from_date}}', SPLIT('{{actions}}', ','))" in w["sql"]
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {"ds": {"tables": CUSTOM_SQL_TABLES}}})
+    ok, kept = params.filters(inv, cat)
+    assert ok["from_date"]["control"]["kind"] == "date" and ok["from_date"]["default"] == "2025-01-01"
+    assert "longer than 100 characters" in kept["actions"]
+    plan = checks.plan(inv, cat, query.build_queries(inv, cat), "billing")
+    entry = plan["worksheets"][0]
+    assert entry["status"] == "to_check", entry["reason"]
+    assert entry["tables"] == ["p.s.metrics"]
+    assert f"`p.s.metrics`(DATE '2025-01-01', SPLIT('{long_text}', ','))" in entry["run_sql"]
+
+    # On the dashboard: the date is a filter, the text is written in.
+    from exitkit import build
+    fields = [{"name": c, "type": "STRING"} for c in entry["columns"]]
+    judged = checks.judge(plan, {"W": {
+        "dry_run": {"schema": {"fields": fields}, "jobComplete": True, "totalBytesProcessed": "1000"},
+        "trial_run": {"schema": {"fields": fields}, "jobComplete": True, "totalRows": "1"}}})
+    out = build.build(inv, query.build_queries(inv, cat), judged, "billing", cat)
+    ds = next(v for k, v in out["documents"].items() if k.startswith("datasets/"))
+    sql = ds["source"]["args"]["query"]
+    assert f"`p.s.metrics`(DATE '{{{{from_date}}}}', SPLIT('{long_text}', ','))" in sql
+    assert list(ds["source"]["rules"]) == ["from_date"]
+    assert [f["blank"] for f in out["filters"]] == ["from_date"]
+    assert "actions" in out["kept_at_saved_value"]
 
 
 def test_custom_sql_angle_brackets_are_decoded():
