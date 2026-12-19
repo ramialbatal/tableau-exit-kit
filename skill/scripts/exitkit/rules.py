@@ -101,6 +101,28 @@ class Parameter:
     kind: str
 
 
+def parameter_sql(par: Parameter) -> str:
+    """A parameter as a value in SQL: its filter blank, written so that what
+    the page puts in the blank is read as one value of the parameter's type.
+    Formulas and custom SQL both use this, so a parameter reads the same
+    wherever it appears."""
+    blank = "{{" + par.blank + "}}"
+    if par.kind == "string":
+        return f"'{blank}'"
+    if par.kind == "date":
+        return f"DATE '{blank}'"
+    if par.kind == "datetime":
+        return f"DATETIME '{blank}'"
+    if par.kind == "integer":
+        # A whole number stays whole: the dashboard's rule can only say "a
+        # number", so anyone could send 2.5. Tableau never would, so the
+        # decimals are cut off here.
+        return f"SAFE_CAST(TRUNC({blank}) AS INT64)"
+    # A number or a boolean is bracketed, so a negative value cannot join
+    # the operator before it into something else.
+    return f"({blank})"
+
+
 def quote_identifier(name: str) -> str:
     if not name or "`" in name or "\\" in name or "\n" in name:
         raise Untranslatable("TEK-T004", "a column name that cannot be quoted")
@@ -287,21 +309,7 @@ class Translator:
             if par is None:
                 raise Untranslatable("TEK-T004", "a parameter that is not in the workbook")
             ctx.parameters.add(node.name)
-            blank = "{{" + par.blank + "}}"
-            if par.kind == "string":
-                return Sql(f"'{blank}'", "string", const=True)
-            if par.kind == "date":
-                return Sql(f"DATE '{blank}'", "date", const=True)
-            if par.kind == "datetime":
-                return Sql(f"DATETIME '{blank}'", "datetime", const=True)
-            if par.kind == "integer":
-                # A whole number stays whole: the dashboard's rule can only
-                # say "a number", so anyone could send 2.5. Tableau never
-                # would, so the decimals are cut off here.
-                return Sql(f"SAFE_CAST(TRUNC({blank}) AS INT64)", "integer", const=True)
-            # A number is bracketed, so a negative value cannot join the
-            # operator before it into something else.
-            return Sql(f"({blank})", par.kind, const=True)
+            return Sql(parameter_sql(par), par.kind, const=True)
         if node.qualifier == OBJECT_ID:
             raise Untranslatable("TEK-T005", "a table used outside COUNT")
         if node.qualifier is not None:

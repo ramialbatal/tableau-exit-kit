@@ -38,7 +38,8 @@ Early, but complete end to end: all eight steps are built.
 What migrates today: bar, line and text charts and headline numbers;
 calculated fields, including FIXED; filters of every common kind, including
 Top N, conditions and relative dates; groups, sets and bins; parameters and
-Tableau's filter controls, as dashboard filters; maps of countries, US
+Tableau's filter controls, as dashboard filters; custom SQL, including
+its parameters and calls to table functions; maps of countries, US
 states and cities; table calculations (running totals, rank, percent of total and
 most table functions) and relationships between tables. What does not yet:
 maps of ZIP codes, counties or shapes from spatial files, blending, and a few rarer

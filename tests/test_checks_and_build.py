@@ -25,6 +25,9 @@ ALLOWED = {("p", "d"), ("publicdata", "samples")}
     "SELECT * FROM `p.d.t` a LEFT JOIN b ON a.x IS NOT DISTINCT FROM b.y".replace("JOIN b", "JOIN `p.d.u` b"),
     "SELECT 'DELETE FROM x' AS s FROM `p.d.t` -- DROP TABLE x",
     "SELECT AVG(mean_temp) FROM `publicdata.samples.gsod`;",
+    # A table function of an allowed dataset, as custom SQL calls one.
+    "SELECT * FROM `p.d.metrics`(DATE '2025-01-01', SPLIT('a,b', ','), 30)",
+    "SELECT * FROM `p`.d.metrics('x') AS m, `p.d.t`",
 ])
 def test_accepted(sql):
     sqlcheck.check(sql, ALLOWED)
@@ -48,6 +51,13 @@ def test_accepted(sql):
     ("SELECT * FROM `p.d.t`, UNNEST([1, 2]) AS n, `x.y.z`", "TEK-T202"),
     ("SELECT * FROM UNNEST([1]) AS n WITH OFFSET AS o, `x.y.z`", "TEK-T202"),
     ("SELECT * FROM (SELECT 1 AS a", "TEK-T201"),
+    # A table function is held to the same datasets as a table, and its
+    # arguments are checked like the rest of the query.
+    ("SELECT * FROM `x.y.metrics`(1)", "TEK-T202"),
+    ("SELECT * FROM metrics(1)", "TEK-T202"),
+    ("SELECT * FROM d.metrics(1)", "TEK-T202"),
+    ("SELECT * FROM `p.d.metrics`((SELECT MAX(d) FROM `x.y.z`))", "TEK-T202"),
+    ("SELECT * FROM `p.d.metrics`(1), `x.y.z`", "TEK-T202"),
 ])
 def test_refused(sql, code):
     with pytest.raises(sqlcheck.Refused) as e:
@@ -57,6 +67,11 @@ def test_refused(sql, code):
 
 def test_subquery_then_allowed_table_is_accepted():
     assert sqlcheck.check("SELECT * FROM (SELECT 1 AS a) s, `p.d.t` b", ALLOWED) == ["p.d.t"]
+
+
+def test_table_function_is_listed_with_its_tables():
+    assert sqlcheck.check("SELECT * FROM `p.d.metrics`(1) m JOIN `p.d.t` t ON TRUE", ALLOWED) == \
+        ["p.d.metrics", "p.d.t"]
 
 
 def test_blanks_are_filled_or_refused():

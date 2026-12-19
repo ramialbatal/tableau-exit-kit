@@ -99,7 +99,12 @@ them can be out of date.
    ```
 
    Use the same data source names and table keys as `schema-needs.json`.
-   A table marked `custom_sql` is not supported yet: leave it out.
+   A table marked `custom_sql` is a query, not a table, so it cannot be
+   described. Run its `dry_run_sql` with the connector's dry run
+   (`dryRun: true`), exactly as written, and copy the column names and
+   types of the result's schema as that table's columns. Never run it
+   without the dry run. If it has no `dry_run_sql`, leave the table out:
+   its `reason` says why, and stage 3 reports its fields.
    This file is the one thing you write yourself, because only you can reach
    the connector. Write nothing in it that the connector did not return.
 

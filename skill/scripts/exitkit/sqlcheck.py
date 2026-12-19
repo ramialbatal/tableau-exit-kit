@@ -213,7 +213,10 @@ def check(sql: str, allowed: set) -> list:
         parts, end = _dotted(toks, j)
         if not parts:
             return None
-        if end < len(toks) and toks[end].text == "(":
+        function = end < len(toks) and toks[end].text == "("
+        if function and len(parts) != 3:
+            # ML.PREDICT, a function with no dataset: not a table function
+            # of the workbook's own datasets.
             raise Refused("TEK-T202", "a table function")
         if len(parts) == 1:
             if parts[0].lower() not in ctes:
@@ -225,7 +228,10 @@ def check(sql: str, allowed: set) -> list:
             if (project, dataset) not in allowed and (project, None) not in allowed:
                 raise Refused("TEK-T202", f"{project}.{dataset}")
             tables.append(".".join(parts))
-        return end
+        # A table function of an allowed dataset is a saved SELECT: it
+        # cannot change data. Its arguments are checked like the rest of
+        # the query (any FROM in them is found by the loop below).
+        return after_brackets(end) if function else end
 
     def alias_then_more(end: int) -> int:
         # An alias, then a comma means another table (an old-style join).

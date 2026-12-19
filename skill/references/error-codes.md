@@ -56,9 +56,9 @@ The worksheet that owns the item is not migrated.
 | TEK-T101 | The worksheet shows one mark per row (Aggregate Measures is off) with something this version does not migrate that way. | The detail says what: a count, a total calculation, a level of detail value, a Top N, a set or a table calculation. |
 | TEK-T102 | A field on the worksheet cannot be written as part of a query. | The detail names the field or how it is totalled. |
 | TEK-T103 | A filter on the worksheet cannot be written as SQL. | The detail names the filter kind or value. |
-| TEK-T104 | The data source's tables cannot be written as SQL. | The detail names the part: a join, custom SQL with parameters, or a table with no name. |
+| TEK-T104 | The data source's tables cannot be written as SQL. | The detail names the part: a join, custom SQL with a parameter of an unknown type, or a table with no name. |
 | TEK-T201 | The query is not a single read-only SELECT. | Custom SQL must be one SELECT. The detail names what was found. |
-| TEK-T202 | The query reads a table outside the datasets the workbook names. | The detail names the dataset. Check the workbook's connection, or the custom SQL. |
+| TEK-T202 | The query reads a table outside the datasets the workbook names. | The detail names the dataset, or a table function that is not in one of them. Check the workbook's connection, or the custom SQL. |
 | TEK-T203 | BigQuery rejected the query in a dry run. | The detail gives BigQuery's message. A column or table may have changed since the workbook was saved. |
 | TEK-T204 | The query would scan more data than the limit allows. | Every viewer runs it on each load. Narrow it in Tableau with a filter, or raise the limit on purpose. |
 | TEK-T205 | The query failed, or returned too many rows, when it was run once. | The detail gives BigQuery's message or the row count. |
@@ -77,7 +77,7 @@ The item is left out or changed. The worksheet still migrates.
 | TEK-N004 | A reference line is left out. | Add it by hand on the new dashboard if needed. |
 | TEK-N005 | The data source is an extract. It is migrated as a live query. | Numbers will come from live data, not from the last extract refresh. |
 | TEK-N006 | A calculated field is not used by any worksheet. | It is not translated. |
-| TEK-N007 | A custom SQL query contains parameters. | Each one must be a kind of filter the dashboard supports, or the query is flagged later. |
+| TEK-N007 | A custom SQL query contains parameters. | Each becomes a dashboard filter where it can. One that cannot is written in at its saved value, and the report lists it. |
 | TEK-N008 | Dashboard actions are not migrated. | Charts migrate without the click-to-filter behaviour. |
 | TEK-N009 | A story is not migrated. | Its sheets and dashboards are migrated on their own. |
 | TEK-N010 | A filter set by a dashboard action is left out. | The chart shows the unfiltered state. |

@@ -264,7 +264,11 @@ ties is to be checked against Tableau. Conditional filters are flagged.
 
 ### 7.2 Sources with several tables
 
-- **One table, or custom SQL.** Migrated.
+- **One table, or custom SQL.** Migrated. A custom SQL query is not a
+  table, so its column types cannot be described: stage 3 dry-runs the
+  query itself (its parameters at their saved values, after stage 5's
+  check) and reads the result's columns. A table function of one of the
+  workbook's own datasets may be called from it.
 - **Joins.** The join is written in the workbook. It is migrated as written.
 - **Relationships.** Tableau chooses the join for each chart from the fields
   the chart uses, and totals each table at its own level before joining.
@@ -285,7 +289,8 @@ is mapped by kind:
 | A date or date range with a control | A blank with a date pattern as its rule. |
 | A numeric parameter | A blank with a number rule, with the parameter's own minimum and maximum. |
 | A text parameter with a fixed list | A blank with a rule that lists the values. |
-| A free-text parameter, a wildcard filter, a relative date filter set by the viewer | Flagged in v1. |
+| A free-text parameter | A blank whose rule allows short text a viewer can type: letters, digits, spaces and a few signs, 100 characters at most. A saved value outside that rule (longer, or with other signs) cannot be sent, so the parameter is written in at its saved value instead, and the report lists it. |
+| A wildcard filter, a relative date filter set by the viewer | Flagged in v1. |
 
 Known limits, each one reported per filter:
 
@@ -565,7 +570,8 @@ unlabelled.
 | The owner later shares their connector | Then every viewer sees what the owner can see, and BigQuery rules about the viewer stop applying. The skill never shares a connector. The report says this in plain words for every dashboard, and names the data each one reads. |
 | Tableau row-level rules are lost in migration | User filters and user functions are detected. That dashboard is Blocked. It is built only when the user confirms that BigQuery row access policies replace the rules, and its report entry and its page both say it must never run on a shared connector. |
 | Access rules that are not in the workbook | Tableau Server permissions, rules inside published data sources, and a service account that Tableau connects with are all outside the workbook. The skill cannot see them. The report says so, and says that viewers need their own BigQuery access to the listed tables, which may be more than Tableau gave them. |
-| A viewer sends a filter value the page does not offer | Every blank has a rule that pins its values: a list, a date pattern or a number range. No free text in v1. Filters without a control are constants in the SQL (section 7.3). |
+| A viewer sends a filter value the page does not offer | Every blank has a rule that pins its values: a list, a date pattern, a number range, or short text with no quote, backslash or backtick. Filters without a control are constants in the SQL (section 7.3). |
+| Custom SQL calls a table function | Allowed only for a function of a dataset the workbook names, like a table. A table function is a saved `SELECT`: it cannot change data. Its arguments are checked like the rest of the query. |
 | A malicious workbook attacks the parser | Safe XML parsing (no external entities), zip path and size checks, nothing executed. |
 | Text in the workbook instructs Claude (prompt injection) | Workbook text reaches Claude in many places: formulas, field and sheet names, comments, the inventory and the report. Quoting it is not a defence. The controls are limits on what a hijacked step could do: the read-only role, AI output held to one expression over the formula's own columns (section 8), stored-equals-generated (section 9), and no ability to share. |
 | Secrets or raw data leak from the workbook | Embedded extracts are never opened. Connection usernames, tokens and server details are stripped from `inventory.json` and the report. |
@@ -696,7 +702,7 @@ step that does the first two at all.
 | Calculated fields that no worksheet uses | Not translated and not sent to Claude. Listed in the report. |
 | Fields that refer to other calculated fields | Resolved in dependency order. A field that depends on a flagged field is flagged. |
 | Initial SQL, `RAWSQL` functions, legacy SQL connections, custom SQL that is not one `SELECT` | Flagged. |
-| Parameters inside custom SQL | Become blanks only if they are one of the kinds in section 7.3. Otherwise flagged. |
+| Parameters inside custom SQL | Become blanks of the kinds in section 7.3, written where Tableau writes the value: text quoted, a date as `DATE '...'`, a whole number kept whole. A parameter that cannot be a filter is written in at its saved value and reported. One of an unknown type is flagged. |
 | Number and date formats, sort orders, renamed values (aliases) | Carried over. They change what the viewer reads, even when the numbers are right. A custom format with no equivalent falls back to the default and is reported. |
 | Totals and subtotals | Left out and reported. Tableau computes them itself, and distinct counts do not add up. |
 | Reference lines, trend lines, forecasts, dual axes | Left out and reported. |
@@ -857,6 +863,28 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook |
 
 ## 19. Changes since v0.1
+
+### v0.32 (custom SQL with parameters; table functions)
+
+Found on the first company workbook (QBR metrics), whose sheets call a
+BigQuery table function from custom SQL with six parameters. The 214
+public workbooks of the evaluation set have one with parameters in custom
+SQL, and none on BigQuery, so the census never ranked it.
+
+- **Parameters in custom SQL** become dashboard filters, like parameters in
+  formulas: one function (`rules.parameter_sql`) writes a parameter as SQL
+  in both. A sheet uses the parameters of its data source's custom SQL.
+- **Column types of custom SQL** come from a dry run of the query in
+  stage 3 (`dry_run_sql` in `schema-needs.json`). Until now SKILL.md had
+  Claude leave custom SQL out of `schema.json`, so its fields had no type
+  and every custom SQL sheet stopped at TEK-T004; the query tests hid this
+  by giving the source the `orders` table's types.
+- **Table functions** of the workbook's own datasets pass stage 5's check.
+- **Free text**: a saved value the page's rule would refuse (longer than
+  100 characters, or with other signs) keeps the parameter at that value.
+  The page could never have sent it.
+- **Building a dashboard** with a filter and a parameter kept at its saved
+  value in one query no longer fails: only the kept blanks are filled.
 
 ### v0.31 (level of detail on one table of a relationship model)
 

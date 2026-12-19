@@ -26,7 +26,6 @@ from pathlib import Path
 
 from . import TOOL_VERSION, params as params_mod
 from .errors import CATALOGUE
-from .sqlcheck import fill_blanks
 
 CONNECTOR = "Google Cloud BigQuery"
 TOOL = "execute_sql_readonly"
@@ -498,7 +497,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                     q = q_by[n]
                     blanks = sorted(set(BLANK.findall(q["sql"])))
                     fixed = {b: plan_defaults[b] for b in blanks if b not in filters and b in plan_defaults}
-                    run_sql = fill_blanks(q["sql"], fixed) if fixed else q["sql"]
+                    # Only those: the filters' blanks stay for the page.
+                    run_sql = BLANK.sub(lambda m: fixed.get(m.group(1), m.group(0)), q["sql"])
                     if BLANK.search(run_sql) and not all(b in filters for b in BLANK.findall(run_sql)):
                         run_sql = c_by[n]["run_sql"]
                     live = sorted(set(BLANK.findall(run_sql)))

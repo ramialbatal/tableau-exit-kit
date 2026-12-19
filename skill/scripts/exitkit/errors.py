@@ -111,12 +111,13 @@ _CODES = [
     Code("TEK-T103", "block", "A filter on the worksheet cannot be written as SQL.",
          "The detail names the filter kind or value."),
     Code("TEK-T104", "block", "The data source's tables cannot be written as SQL.",
-         "The detail names the part: a join, custom SQL with parameters, or a table with no name."),
+         "The detail names the part: a join, custom SQL with a parameter of an unknown type, or a table with no name."),
     # --- blocks found while checking each query (stage 5) ------------------
     Code("TEK-T201", "block", "The query is not a single read-only SELECT.",
          "Custom SQL must be one SELECT. The detail names what was found."),
     Code("TEK-T202", "block", "The query reads a table outside the datasets the workbook names.",
-         "The detail names the dataset. Check the workbook's connection, or the custom SQL."),
+         "The detail names the dataset, or a table function that is not in one of them. "
+         "Check the workbook's connection, or the custom SQL."),
     Code("TEK-T203", "block", "BigQuery rejected the query in a dry run.",
          "The detail gives BigQuery's message. A column or table may have changed since the workbook was saved."),
     Code("TEK-T204", "block", "The query would scan more data than the limit allows.",
@@ -142,7 +143,8 @@ _CODES = [
     Code("TEK-N006", "note", "A calculated field is not used by any worksheet.",
          "It is not translated."),
     Code("TEK-N007", "note", "A custom SQL query contains parameters.",
-         "Each one must be a kind of filter the dashboard supports, or the query is flagged later."),
+         "Each becomes a dashboard filter where it can. One that cannot is written in at its saved value, "
+         "and the report lists it."),
     Code("TEK-N008", "note", "Dashboard actions are not migrated.",
          "Charts migrate without the click-to-filter behaviour."),
     Code("TEK-N009", "note", "A story is not migrated.",
