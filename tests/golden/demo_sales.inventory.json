@@ -594,7 +594,7 @@
       "total": 6
     }
   },
-  "tool_version": "0.2.0",
+  "tool_version": "0.3.0",
   "workbook": {
     "features": [
       "ObjectModelEncapsulateLegacy",
