@@ -403,29 +403,29 @@ def test_custom_sql_parameters_become_dashboard_filters(tmp_path):
 
 
 def test_custom_sql_calling_a_table_function(tmp_path):
-    """The QBR pattern: custom SQL that passes parameters to a table function
+    """Custom SQL that passes parameters to a table function
     of the workbook's dataset. A free text too long for a viewer to type is
     written in at its saved value (and reported) instead of being a filter."""
     from exitkit import checks, params
-    long_text = ",".join(["contact_updated"] * 10)
+    long_text = ",".join(["label_one"] * 20)
     rel = ("<relation connection='bq' name='Custom SQL Query' type='text'>"
            "SELECT * FROM `p.s.metrics`(&lt;[Parameters].[from_date]&gt;, "
-           "SPLIT(&lt;[Parameters].[actions]&gt;, ','))</relation>")
+           "SPLIT(&lt;[Parameters].[labels]&gt;, ','))</relation>")
     pars = ("<datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>"
             "<column caption='from_date' datatype='date' name='[from_date]' param-domain-type='any' "
             "role='measure' type='quantitative' value='#2025-01-01#'><calculation class='tableau' "
             "formula='#2025-01-01#'/></column>"
-            "<column caption='action_strings' datatype='string' name='[actions]' param-domain-type='any' "
+            "<column caption='label_list' datatype='string' name='[labels]' param-domain-type='any' "
             f"role='measure' type='nominal' value='&quot;{long_text}&quot;'><calculation class='tableau' "
             f"formula='&quot;{long_text}&quot;'/></column></datasource>")
     inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
                           relation=rel, parameters=pars, tables=CUSTOM_SQL_TABLES)
     assert w["status"] == "compiled", w["reason"]
-    assert "`p.s.metrics`(DATE '{{from_date}}', SPLIT('{{actions}}', ','))" in w["sql"]
+    assert "`p.s.metrics`(DATE '{{from_date}}', SPLIT('{{labels}}', ','))" in w["sql"]
     cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {"ds": {"tables": CUSTOM_SQL_TABLES}}})
     ok, kept = params.filters(inv, cat)
     assert ok["from_date"]["control"]["kind"] == "date" and ok["from_date"]["default"] == "2025-01-01"
-    assert "longer than 100 characters" in kept["actions"]
+    assert "longer than 100 characters" in kept["labels"]
     plan = checks.plan(inv, cat, query.build_queries(inv, cat), "billing")
     entry = plan["worksheets"][0]
     assert entry["status"] == "to_check", entry["reason"]
@@ -444,7 +444,7 @@ def test_custom_sql_calling_a_table_function(tmp_path):
     assert f"`p.s.metrics`(DATE '{{{{from_date}}}}', SPLIT('{long_text}', ','))" in sql
     assert list(ds["source"]["rules"]) == ["from_date"]
     assert [f["blank"] for f in out["filters"]] == ["from_date"]
-    assert "actions" in out["kept_at_saved_value"]
+    assert "labels" in out["kept_at_saved_value"]
 
 
 def test_custom_sql_angle_brackets_are_decoded():

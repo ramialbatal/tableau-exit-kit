@@ -866,7 +866,7 @@ Answered since v0.1:
 
 ### v0.32 (custom SQL with parameters; table functions)
 
-Found on the first company workbook (QBR metrics), whose sheets call a
+Found on a private workbook whose sheets call a
 BigQuery table function from custom SQL with six parameters. The 214
 public workbooks of the evaluation set have one with parameters in custom
 SQL, and none on BigQuery, so the census never ranked it.
