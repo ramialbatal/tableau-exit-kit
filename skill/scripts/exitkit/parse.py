@@ -93,6 +93,9 @@ ENCODING_CHANNELS = frozenset({
     "color", "size", "text", "lod", "tooltip", "shape", "path",
     "wedge-size",       # the measure that sizes a pie's slices
 })
+# The Marks card's names for the channels, as Tableau shows them.
+MARKS_SHELVES = {"color": "Color", "size": "Size", "text": "Label", "lod": "Detail",
+                 "tooltip": "Tooltip", "shape": "Shape", "path": "Path", "wedge-size": "Angle"}
 
 DATASOURCE_ATTRS = frozenset({
     "name", "caption", "inline", "version", "hasconnection", "formatted-name",
@@ -1759,6 +1762,24 @@ def build_inventory(loaded, provided=()) -> dict:
                                      f"{path}/filter")
                 ds["columns"].append(col)
             f["by"] = {"datasource": ds["name"], "name": name}
+
+        # A parameter on the Marks card is one value for every mark: it does
+        # not split the marks or change a number, only what a mark draws or
+        # shows (one color, one label, one line of the tooltip). It is left
+        # out of the query, and the report says so (TEK-N016).
+        captions = {p["name"]: p["caption"] or p["name"] for p in st["parameters"]}
+        panes = []
+        for pane in ws["panes"]:
+            keep = []
+            for e in pane["encodings"]:
+                if (e["field"] or {}).get("datasource") == "Parameters":
+                    name = e["field"]["name"]
+                    parser.flag("TEK-N016", scope, path + "/encodings",
+                                f"{captions.get(name, name)} on {MARKS_SHELVES.get(e['channel'], e['channel'])}")
+                else:
+                    keep.append(e)
+            panes.append(dict(pane, encodings=keep))
+        ws = dict(ws, panes=panes)
 
         refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
         refs += [e["field"] for pane in ws["panes"] for e in pane["encodings"] if e["field"]]

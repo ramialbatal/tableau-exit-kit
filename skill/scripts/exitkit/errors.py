@@ -163,6 +163,10 @@ _CODES = [
          "Neither the data source nor the workbook's locale sets a week start, so Tableau takes it from "
          "the computer that opens the workbook. The migration uses Sunday, as Tableau does in English (US). "
          "Set the week start in Tableau (Date Properties) before migrating if the dashboard's weeks start on Monday."),
+    Code("TEK-N016", "note", "A parameter on the Marks card is left out.",
+         "It is one value for every mark, so the chart's numbers are unchanged. The new chart does not "
+         "draw or show it (as a color, label, size or tooltip line). The detail names the parameter and "
+         "the shelf."),
     Code("TEK-N014", "note", "A dashboard part that a value shows or hides is always shown.",
          "Tableau shows or hides it by a parameter or a field (dynamic zone visibility); "
          "the new dashboard shows it. Its numbers are unchanged."),
