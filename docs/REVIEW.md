@@ -137,6 +137,5 @@ own, and four ways stage 7 misread Tableau's downloads.
 
 - ~~**G1 (a group) was not checked**~~: checked in the second Tableau
   session (16 December 2026), on a group made in Tableau itself.
-- **No real company workbook has been run.** All workbooks so far are public.
 - **The page has been tested in a browser by one person only.** A viewer
   with a different account has not opened a shared dashboard yet.

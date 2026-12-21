@@ -34,8 +34,8 @@ workbook after the session (`truth-5-saved.twb`, sign-in name removed) are in
 - T1 to T6, RF1, RT1, RP1, RC1, A1, A2: match.
 - P1, P2: Tableau ignored the generated "Percentage of" setting; set by hand,
   the numbers match ours. It saves the setting and a percent of total.
-- M1 to M3: the guess was wrong. Tableau took the computer's country
-  (Ireland) and placed nothing; with United States, it placed only cities
+- M1 to M3: the guess was wrong. Tableau took the computer's own
+  country and placed nothing; with United States, it placed only cities
   whose name no other US place has (5 of 15), and with the state, every
   real pair (11 of 15). It never picks the larger city.
 - MV1: Tableau showed every measure of the data source; its save lists them
@@ -82,8 +82,8 @@ new version of Tableau). It takes about an hour.
 
 - **Tableau Desktop.** The free 14-day trial is enough
   (tableau.com/products/trial). Tableau Public does not connect to BigQuery.
-- **Your personal Google account**, the one that owns the BigQuery project
-  `tableau-exit-kit`. Not a work account.
+- **A Google account** that can use the BigQuery project
+  `tableau-exit-kit`.
 - **The four workbooks** in this folder: `truth-1.twb` to `truth-4.twb`.
 
 Before you start, check that the sandbox tables are still there: open the
@@ -97,7 +97,7 @@ with exactly the same rows.
 
 1. Make a folder on your computer called `tableau-exports`.
 2. Open `truth-1.twb` in Tableau Desktop. When it asks, sign in to Google
-   with your personal account and allow Tableau to use BigQuery. If it asks
+   with that account and allow Tableau to use BigQuery. If it asks
    for a billing project, choose `tableau-exit-kit`.
 3. For each sheet tab at the bottom of the window:
    - Click the tab, and wait for the chart to draw.
