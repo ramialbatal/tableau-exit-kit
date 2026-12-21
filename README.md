@@ -35,7 +35,7 @@ formula it cannot translate safely is left out, never guessed.
 
 ## Install
 
-1. Download `tableau-exit-kit.zip` from [Releases](https://github.com/ramialbatal/tableau-exit-kit/releases).
+1. Download [`tableau-exit-kit.zip`](https://github.com/ramialbatal/tableau-exit-kit/releases/latest/download/tableau-exit-kit.zip) from the [latest release](https://github.com/ramialbatal/tableau-exit-kit/releases/latest).
 2. In Claude: Customize, Skills, "+", Create skill, Upload a skill. Pick the zip.
 
 ## Use
