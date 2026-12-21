@@ -20,8 +20,9 @@ The scripts need only Python. Do not install anything.
 1. Stage 2: read the workbook. Report what was found.
 2. Stage 3: read the column types from BigQuery, then translate.
 3. Stage 4: build each chart's query.
-4. Stage 5: ask for the billing project, check each query on BigQuery
-   (dry run, then one run), read filter values and map places, judge.
+4. Stage 5: confirm each data source's billing project, check each query
+   on BigQuery in its own project (dry run, then one run), read filter
+   values and map places, judge.
 5. Stage 6: build the dashboard and write it.
 6. Stage 7: read it back, run each query once more, judge, and put the
    status on the dashboard.
@@ -134,33 +135,51 @@ choice, listed in the worksheet's `controls`.
 
 ## Stage 5: check each query on BigQuery
 
-Ask the user which BigQuery project the dashboard's queries should run and
-bill in (`PROJECT`). Usually it is their own project, not the workbook's.
+Each query runs and bills in its own BigQuery project, chosen per data
+source.
 
-1. Plan:
+1. Billing:
 
    ```
-   python scripts/check_sql.py --plan --inventory OUT/inventory.json --metrics OUT/metrics.json --queries OUT/queries.json --project PROJECT --out OUT
+   python scripts/check_sql.py --billing --inventory OUT/inventory.json --out OUT
    ```
 
-2. For each worksheet in `to_check`, take its `run_sql` from
+   For each data source it gives the proposed `billing_project` (by default
+   the project that holds its data, `from: data`, or the billing project the
+   workbook names, `from: workbook`) and how many worksheets use it. Ask the
+   user once, in one question: show each data source with its proposed
+   project, and ask them to confirm or to name another for any of them. Ask
+   for one for each data source in `needs_answer`. Do not guess one.
+
+2. Plan, with each change the user made as a `--bill` (the data source's
+   name as `--billing` printed it):
+
+   ```
+   python scripts/check_sql.py --plan --inventory OUT/inventory.json --metrics OUT/metrics.json --queries OUT/queries.json [--bill "DATA SOURCE=PROJECT" ...] --out OUT
+   ```
+
+   If the user wants one project for everything, give `--project PROJECT`
+   instead. Each worksheet and each entry of `controls` in
+   `OUT/checks-plan.json` has its own `billing_project`.
+
+3. For each worksheet in `to_check`, take its `run_sql` from
    `OUT/checks-plan.json` exactly as written and call the BigQuery
-   connector's `execute_sql_readonly` with `projectId` PROJECT, first with
-   `dryRun: true`. Then run it for real (no `dryRun`, `jobTimeoutMs` set to
+   connector's `execute_sql_readonly` with `projectId` set to that
+   worksheet's `billing_project`, first with `dryRun: true`. Then run it for real (no `dryRun`, `jobTimeoutMs` set to
    the plan's `limits.job_timeout_ms`) only if the dry run gave no error
    and its `totalBytesProcessed` is at most the plan's `limits.max_bytes`.
    Otherwise do not run it: the judge fails it from the dry run alone.
    Never change the SQL. Never use `execute_sql`.
 
-3. Write `OUT/results.json`: for each worksheet, the connector's two answers
+4. Write `OUT/results.json`: for each worksheet, the connector's two answers
    exactly as they came, `{"<worksheet>": {"dry_run": <answer>, "trial_run":
    <answer>}}`. Where a call failed, its error text as the answer. Leave out
    the rows if they are long: the judge reads the schema, the byte count and
    `totalRows`.
 
-4. For each entry in `controls` of `OUT/checks-plan.json`, take its
-   `values_sql` exactly as written and follow the same rule as step 2: a dry
-   run first, then the real run only if the dry run gave no error and is
+5. For each entry in `controls` of `OUT/checks-plan.json`, take its
+   `values_sql` exactly as written and follow the same rule as step 3, with
+   `projectId` set to the entry's `billing_project`: a dry run first, then the real run only if the dry run gave no error and is
    within `limits.max_bytes`. Write `OUT/values.json`: `{"<blank>":
    <answer>}`, each real run's answer exactly as it came, rows included.
    Where it was not run, the dry run's error text, or `"not run: the dry run
@@ -169,21 +188,23 @@ bill in (`PROJECT`). Usually it is their own project, not the workbook's.
    place names it will draw, checked against the map. Skip this step if
    `controls` is empty.
 
-5. Judge:
+6. Judge:
 
    ```
    python scripts/check_sql.py --judge --plan-file OUT/checks-plan.json --results OUT/results.json [--values OUT/values.json] --out OUT
    ```
 
-   Give `--values` only if you wrote `values.json` in step 4.
+   Give `--values` only if you wrote `values.json` in step 5.
 
    `OUT/checks.json` says passed, failed, refused or skipped for each
    worksheet. Only passed queries are stored. Do not decide this yourself.
+   Its `cost_per_open` says what one opening of the dashboard scans and
+   costs, per billing project. Give the user those numbers as they are.
 
 ## Stage 6: build the dashboard
 
 ```
-python scripts/build_dashboard.py --inventory OUT/inventory.json --metrics OUT/metrics.json --queries OUT/queries.json --checks OUT/checks.json --project PROJECT --out OUT
+python scripts/build_dashboard.py --inventory OUT/inventory.json --metrics OUT/metrics.json --queries OUT/queries.json --checks OUT/checks.json --out OUT
 ```
 
 If `existing_dashboard` is set, write into that dashboard. Otherwise create
@@ -198,7 +219,10 @@ Then record it:
 python scripts/build_dashboard.py --record --out OUT --url DASHBOARD_URL
 ```
 
-Each query runs with every viewer's own BigQuery access. Tell the user so.
+Each query runs with every viewer's own BigQuery access, and bills to its
+own project (`billing` in the output): a viewer needs permission to run
+queries in that project. Tell the user so. Each chart's card says where it
+bills and what a run scans; the page's header gives the total per project.
 
 Workbook parameters, and the filter cards of Tableau's dashboards (a list
 of text, whole numbers or dates; a range of numbers or dates), become
@@ -225,8 +249,8 @@ saved selection in this version.
    leave it out.
 
 3. For each entry in `run` of `OUT/verify-plan.json`, call
-   `execute_sql_readonly` once with its `run_sql` exactly as written and
-   `jobTimeoutMs` set to `limits.job_timeout_ms` from `OUT/checks.json`, and
+   `execute_sql_readonly` once with its `run_sql` exactly as written,
+   `projectId` set to its `billing_project`, and `jobTimeoutMs` set to `limits.job_timeout_ms` from `OUT/checks.json`, and
    write `OUT/answers.json`: `{"<worksheet>": <answer>}`, each answer as it
    came, rows included.
 
@@ -286,7 +310,9 @@ In plain words, no file names unless they ask:
 - If stage 4 ran: how many charts have a query, and for the others, the code
   and reason from `queries.json`.
 - If stage 5 ran: how many queries passed, and for the others, the code and
-  reason from `checks.json`.
+  reason from `checks.json`. Which project each query bills to, and what
+  opening the dashboard scans and costs per project (`cost_per_open`), an
+  estimate at the on-demand list price.
 - If stage 6 ran: that the dashboard shows each migrated chart, and a card
   for each one that was not migrated, with the reason.
 - If stage 7 ran: the dashboard's status in one sentence, from

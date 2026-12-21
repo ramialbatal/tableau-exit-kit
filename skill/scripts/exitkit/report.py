@@ -13,7 +13,8 @@ import re
 
 from . import TOOL_VERSION, parity
 from .errors import CATALOGUE
-from .build import left_out
+from .build import billing_words, left_out
+from .checks import DEFAULT_LIMITS, cost_usd, cost_words, size_words
 
 STATUS_WORDS = {
     "verified": "Verified: every migrated chart matched Tableau's numbers.",
@@ -244,6 +245,37 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             "owner can see, and BigQuery's rules about each viewer stop applying. The skill never "
             "shares a connector.", "",
             "People outside the owner's organization get no live data.", ""]
+
+    # Billing
+    cost = checks.get("cost_per_open") or {}
+    limits = checks.get("limits") or DEFAULT_LIMITS
+    billed = [w for w in checks["worksheets"] if w.get("billing_project") and w["name"] in outcomes]
+    if billed:
+        out += ["## Billing", "",
+                "Each query runs and bills in its own BigQuery project. A viewer needs permission "
+                "to run queries in that project.", ""]
+        if cost.get("projects"):
+            out += [billing_words(cost), ""]
+        out += ["| Worksheet | Billing project | Scanned per run | Estimated cost per run |",
+                "|---|---|---|---|"]
+        for w in sorted(billed, key=lambda w: w["name"]):
+            out.append(f"| {_cell(w['name'])} | `{_cell(w['billing_project'])}` | "
+                       f"{size_words(w.get('bytes')) if w.get('bytes') is not None else 'not measured'} | "
+                       f"{cost_words(cost_usd(w.get('bytes'), limits)) if w.get('bytes') is not None else ''} |")
+        out += ["", "Scans are BigQuery's dry-run estimates at the saved filter values; other "
+                "filter values scan more or less. Costs use the on-demand list price of "
+                f"${limits.get('price_per_tib_usd', DEFAULT_LIMITS['price_per_tib_usd']):g} per TiB; "
+                "a region or a capacity contract can price them differently. Reading the filter "
+                "cards' values and map places, once at build time, bills to the same project as the "
+                "worksheet that reads them.", ""]
+        sources = [b for b in checks.get("billing") or [] if b.get("worksheets")]
+        if sources:
+            words = {"chosen": "chosen at the run", "data": "the project that holds its data",
+                     "workbook": "the billing project the workbook names"}
+            out += ["By data source:", ""]
+            out += [f"- {_cell(b['caption'])}: `{_cell(b['billing_project'])}`, "
+                    f"{words.get(b['from'], 'not set')}." for b in sources]
+            out += [""]
 
     # Checks
     out += ["## The checks", ""]

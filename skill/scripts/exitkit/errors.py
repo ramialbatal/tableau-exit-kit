@@ -45,6 +45,10 @@ _CODES = [
          "This version migrates BigQuery sources only. The sources found are listed in the inventory."),
     Code("TEK-S010", "stop", "A file from an earlier step is missing or cannot be read.",
          "Run the earlier step again. Do not write or repair the file by hand."),
+    Code("TEK-S011", "stop", "A data source's queries have no billing project, or the one given is not a BigQuery project id.",
+         "Ask the user which BigQuery project that data source's queries should bill to, then plan again with --bill."),
+    Code("TEK-S012", "stop", "A data source named for billing is not one of the workbook's BigQuery data sources.",
+         "Use a name or caption from the billing list that check_sql.py --billing prints."),
     # --- blocks ----------------------------------------------------------
     Code("TEK-F001", "block", "The workbook holds a part this version does not understand.",
          "Report the part named in the detail so a handler can be added."),

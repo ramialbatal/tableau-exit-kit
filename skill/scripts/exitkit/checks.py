@@ -7,6 +7,10 @@ Two steps, with Claude in between because only Claude reaches the connector:
                with every filter blank at its default value.
     judge()    reads what the connector answered for each query and decides.
 
+Each query bills to its own BigQuery project (billing()): by default the
+one project that holds its data source's tables, or the billing project the
+workbook names. The user confirms or changes these once, per data source.
+
 Claude copies the connector's answers into results.json unchanged. It never
 decides a query passed.
 """
@@ -18,17 +22,117 @@ import re
 from . import TOOL_VERSION, geo, rules
 from .params import MAX_CHOICES, safe_choice
 from .catalogue import _relations, _table_path, connections
-from .errors import BugError, reason as _reason
-from .parse import member
+from .errors import StopError, reason as _reason
+from .parse import _is_bigquery, member
 from .query import MAX_PLACES
 from .sqlcheck import Refused, check, fill_blanks
 
-CHECKS_SCHEMA_VERSION = 1
+CHECKS_SCHEMA_VERSION = 2
 # max_bytes: the most a query may scan. Claude reads the dry run's byte count
 # and runs a query for real only when it is within this, so nothing over the
 # cap is billed. job_timeout_ms: BigQuery stops any real run past it (a page
-# waits about two minutes for a query).
-DEFAULT_LIMITS = {"max_bytes": 100 * 10**9, "max_rows": 10_000, "job_timeout_ms": 120_000}
+# waits about two minutes for a query). price_per_tib_usd: BigQuery's
+# on-demand list price per TiB scanned, for the cost estimates only; a
+# region or a capacity contract can price it differently.
+DEFAULT_LIMITS = {"max_bytes": 100 * 10**9, "max_rows": 10_000, "job_timeout_ms": 120_000,
+                  "price_per_tib_usd": 6.25}
+TIB = 2**40
+
+
+def is_project_id(text) -> bool:
+    return isinstance(text, str) and bool(text) and all(ch.isalnum() or ch in "-_.:" for ch in text)
+
+
+def cost_usd(n_bytes: int | None, limits: dict) -> float | None:
+    """The estimated on-demand cost of scanning n_bytes, in US dollars."""
+    if n_bytes is None:
+        return None
+    price = limits.get("price_per_tib_usd", DEFAULT_LIMITS["price_per_tib_usd"])
+    return round(n_bytes / TIB * price, 4)
+
+
+def size_words(n_bytes: int | None) -> str:
+    """A byte count in words: "86 GB", "1.2 GB", "340 MB"."""
+    if n_bytes is None:
+        return "an unknown amount"
+    for unit, size in (("TB", 10**12), ("GB", 10**9), ("MB", 10**6), ("KB", 10**3)):
+        if n_bytes >= size:
+            v = n_bytes / size
+            return f"{v:.1f} {unit}" if v < 10 else f"{v:.0f} {unit}"
+    return f"{n_bytes} bytes"
+
+
+def cost_words(usd: float | None) -> str:
+    if usd is None:
+        return "an unknown cost"
+    return "under $0.01" if usd < 0.01 else f"about ${usd:.2f}"
+
+
+def _data_projects(ds: dict) -> list:
+    """The projects that hold a data source's BigQuery tables."""
+    out = set()
+    conns = connections(ds)
+    for c in conns.values():
+        if c.get("class") == "bigquery" and c.get("project"):
+            out.add(c["project"])
+    for rel in _relations(ds["connection"]["relation"]):
+        if rel.get("type") == "table":
+            path = _table_path(rel, conns.get(rel.get("connection"), {}))
+            if path and path.count(".") == 2:
+                out.add(path.split(".")[0])
+    return sorted(out)
+
+
+def billing(inv: dict, project: str | None = None, bill: dict | None = None) -> list:
+    """The BigQuery project each data source's queries bill to.
+
+    bill: data source name or caption -> project, the user's own choice.
+    project: one project for every data source bill does not name.
+    Otherwise the one project that holds the data source's tables, or the
+    billing project the workbook's connection names. None where neither
+    settles it: plan() stops, and the user is asked."""
+    bill = dict(bill or {})
+    out = []
+    for ds in inv["datasources"]:
+        if not _is_bigquery(ds):
+            continue
+        conns = connections(ds).values()
+        data = _data_projects(ds)
+        named = sorted({c["billing_project"] for c in conns
+                        if c.get("class") == "bigquery" and c.get("billing_project")})
+        key = ds["name"] if ds["name"] in bill else ds.get("caption") if ds.get("caption") in bill else None
+        if key is not None:
+            chosen, why = bill.pop(key), "chosen"
+        elif project:
+            chosen, why = project, "chosen"
+        elif len(data) == 1:
+            chosen, why = data[0], "data"
+        elif len(named) == 1:
+            chosen, why = named[0], "workbook"
+        else:
+            chosen, why = None, None
+        if chosen is not None and not is_project_id(chosen):
+            raise StopError("TEK-S011", f"{ds.get('caption') or ds['name']}: not a project id")
+        out.append({"datasource": ds["name"], "caption": ds.get("caption") or ds["name"],
+                    "data_projects": data, "workbook_billing_project": named[0] if len(named) == 1 else None,
+                    "billing_project": chosen, "from": why, "worksheets": []})
+    if bill:
+        raise StopError("TEK-S012", ", ".join(sorted(bill)))
+    if project is not None and not is_project_id(project):
+        raise StopError("TEK-S011", "--project: not a project id")
+    by = {b["datasource"]: b for b in out}
+    for ws in sorted(inv["worksheets"], key=lambda w: w["name"]):
+        own = billing_datasource(ws)
+        if own in by:
+            by[own]["worksheets"].append(ws["name"])
+    return out
+
+
+def billing_datasource(ws: dict) -> str | None:
+    """The data source a worksheet's query bills as: a blend's primary."""
+    if ws.get("blend"):
+        return ws["blend"]["primary"]
+    return ws["datasources"][0] if ws.get("datasources") else None
 
 
 def allowed_datasets(inv: dict) -> set:
@@ -98,17 +202,30 @@ def control_defaults(queries: dict) -> dict:
     return out
 
 
-def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None = None) -> dict:
-    if not project or not all(ch.isalnum() or ch in "-_.:" for ch in project):
-        raise BugError("TEK-B002", "a project name that is not a project name")
+def plan(inv: dict, cat: dict, queries: dict, project: str | None = None,
+         limits: dict | None = None, bill: dict | None = None) -> dict:
+    """project: one billing project for every query; bill: data source ->
+    billing project. Each query bills to its data source's (billing())."""
+    bills = billing(inv, project, bill)
+    bp_of = {b["datasource"]: b["billing_project"] for b in bills}
+    ds_of = {w["name"]: billing_datasource(w) for w in inv["worksheets"]}
+    unset = sorted({next(b["caption"] for b in bills if b["datasource"] == ds_of.get(w["name"]))
+                    for w in queries["worksheets"] if w["status"] == "compiled"
+                    and ds_of.get(w["name"]) in bp_of and bp_of[ds_of[w["name"]]] is None})
+    if unset:
+        raise StopError("TEK-S011", ", ".join(unset))
     allowed = allowed_datasets(inv)
     defaults = default_values(inv, cat) | control_defaults(queries)
     out, cards = [], {}
     for w in queries["worksheets"]:
+        bp = bp_of.get(ds_of.get(w["name"]))
         entry = {"name": w["name"], "status": "skipped", "run_sql": None, "tables": [],
-                 "columns": [c["alias"] for c in w["columns"]], "reason": None}
+                 "columns": [c["alias"] for c in w["columns"]], "reason": None,
+                 "billing_project": bp if w["status"] == "compiled" else None}
         if w["status"] == "compiled":
             try:
+                if bp is None:
+                    raise Refused("TEK-T202", "a data source that is not BigQuery")
                 entry["tables"] = check(w["sql"], allowed)
                 run_sql = fill_blanks(w["sql"], defaults)
                 # The filled query is what runs, so it is checked again.
@@ -122,7 +239,7 @@ def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None 
                     cards[f"map:{w['name']}:{c['alias']}"] = {
                         "blank": f"map:{w['name']}:{c['alias']}", "label": f"{w['name']}: {c['alias']}",
                         "map": {"worksheet": w["name"], "alias": c["alias"], "level": c["level"]},
-                        "values_sql": sql}
+                        "values_sql": sql, "billing_project": bp}
                 for c in w.get("controls") or []:
                     # One read of the values per card, from the first
                     # worksheet (by name) that has it.
@@ -131,13 +248,13 @@ def plan(inv: dict, cat: dict, queries: dict, project: str, limits: dict | None 
                         check(sql, allowed)
                         cards[c["blank"]] = {"blank": c["blank"], "label": c["label"],
                                              "one": c["one"], "default": c["default"],
-                                             "values_sql": sql}
+                                             "values_sql": sql, "billing_project": bp}
                 entry["status"] = "to_check"
             except Refused as e:
                 entry.update(status="refused", reason=_reason(e.code, e.detail))
         out.append(entry)
     return {"schema_version": CHECKS_SCHEMA_VERSION, "tool_version": TOOL_VERSION,
-            "source": inv["source"], "project": project,
+            "source": inv["source"], "billing": bills,
             "limits": dict(DEFAULT_LIMITS, **(limits or {})), "worksheets": out,
             "controls": [cards[b] for b in sorted(cards)]}
 
@@ -274,7 +391,8 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
     out = []
     for w in plan_doc["worksheets"]:
         entry = {"name": w["name"], "status": w["status"], "reason": w["reason"],
-                 "bytes": None, "rows": None, "tables": w["tables"], "run_sql": w["run_sql"]}
+                 "bytes": None, "cost_usd": None, "rows": None, "tables": w["tables"],
+                 "run_sql": w["run_sql"], "billing_project": w.get("billing_project")}
         if w["status"] != "to_check":
             entry["status"] = "refused" if w["status"] == "refused" else "skipped"
             out.append(entry)
@@ -297,6 +415,7 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             entry.update(status="failed", reason=_reason("TEK-T203", "a byte count that is not a number"))
             out.append(entry)
             continue
+        entry["cost_usd"] = cost_usd(entry["bytes"], lim)
         if entry["bytes"] > lim["max_bytes"]:
             entry.update(status="failed", reason=_reason("TEK-T204", f"{entry['bytes']} bytes"))
             out.append(entry)
@@ -331,8 +450,25 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
         out.append(entry)
     statuses = [w["status"] for w in out]
     return {"schema_version": CHECKS_SCHEMA_VERSION, "tool_version": TOOL_VERSION,
-            "source": plan_doc["source"], "project": plan_doc["project"],
+            "source": plan_doc["source"], "billing": plan_doc.get("billing") or [],
+            "cost_per_open": cost_per_open(out, lim),
             "limits": lim, "worksheets": out,
             "controls": judge_controls(plan_doc, values),
             "summary": {k: statuses.count(k) for k in ("passed", "failed", "refused", "skipped")}
                        | {"total": len(out)}}
+
+
+def cost_per_open(worksheets: list, limits: dict) -> dict:
+    """What one opening of the dashboard scans and costs, at the saved filter
+    values, per billing project: one run of each passed query."""
+    by: dict = {}
+    for w in worksheets:
+        if w["status"] == "passed" and w.get("billing_project"):
+            p = by.setdefault(w["billing_project"], {"project": w["billing_project"],
+                                                     "worksheets": [], "bytes": 0})
+            p["worksheets"].append(w["name"])
+            p["bytes"] += w["bytes"] or 0
+    projects = [p | {"cost_usd": cost_usd(p["bytes"], limits)} for _, p in sorted(by.items())]
+    total = sum(p["bytes"] for p in projects)
+    return {"price_per_tib_usd": limits.get("price_per_tib_usd", DEFAULT_LIMITS["price_per_tib_usd"]),
+            "projects": projects, "bytes": total, "cost_usd": cost_usd(total, limits)}

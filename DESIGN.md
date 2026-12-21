@@ -648,7 +648,8 @@ There are three responses.
 
 | Trigger | Question | If the user does not answer |
 |---|---|---|
-| More than one BigQuery connector is connected, or the billing project is unclear | Which one to use. This is the only question that can come early, at preflight, since the checks need it. | Stop |
+| More than one BigQuery connector is connected | Which one to use. This is the only question that can come early, at preflight, since the checks need it. | Stop |
+| Before stage 5's checks | The billing project of each data source's queries, all in one question: by default the project that holds its data, or the billing project the workbook names. The user confirms or changes any of them. | Stop if a data source has no project to bill (TEK-S011) |
 | Row-level rules were found in a dashboard | Do BigQuery row access policies replace these rules? | The dashboard stays Blocked |
 | The migration's own queries (filter lists, trial runs) would scan more than a budget (proposed: 100 GB in total) | The estimate, and whether to go ahead | Queries over the budget are not run. Their charts are built and marked Incomplete. |
 | A rerun would replace a dashboard that a person has edited since the last run | Keep theirs, replace it, or create a new copy | Keep theirs |
@@ -862,6 +863,25 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.3.3). |
 
 ## 19. Changes since v0.1
+
+### v0.35 (per-query billing)
+
+- **Each query bills to its own project.** Stage 5 asked for one billing
+  project and every query ran in it. Now `check_sql.py --billing` proposes
+  a project per data source: the one project that holds its tables, else
+  the billing project the workbook's connection names. Claude asks once;
+  `--bill "DATA SOURCE=PROJECT"` changes one, `--project` sets one for all
+  the others. A data source with neither stops with TEK-S011.
+- **Every query carries it.** A sheet's query, its filter cards' values and
+  its map places bill to its data source's project (a blend's primary). The
+  plan, `checks.json`, each dashboard query's `projectId` and stage 7's run
+  list name it, so the dry run, the trial run and every viewer's run bill
+  to the same project. The 100 GB cap and dry-run-first rule hold per query.
+- **Cost in plain sight.** `checks.json` gives each query's bytes and an
+  estimate at the on-demand list price (`limits.price_per_tib_usd`), and
+  `cost_per_open`, what one opening of the dashboard scans, per project.
+  The report has a Billing section; each chart's card says where it bills
+  and what a run scans, and the page's header gives the total per project.
 
 ### v0.34 (parameters on the Marks card)
 

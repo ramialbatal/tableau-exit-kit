@@ -2,9 +2,10 @@
 """Stage 6: write the documents of the Claude dashboard for a workbook.
 
     build_dashboard.py --inventory DIR/inventory.json --metrics DIR/metrics.json --queries DIR/queries.json
-                       --checks DIR/checks.json --project PROJECT --out DIR
+                       --checks DIR/checks.json --out DIR
         Writes DIR/dashboard/: one JSON file per document, and writes.json,
         the list to give the Artifact tool's db_write_files call as it is.
+        Each query runs and bills in the project stage 5 checked it in.
 
     build_dashboard.py --record --out DIR --url URL
         After the dashboard is created and filled, records its address in
@@ -59,6 +60,7 @@ def run(args) -> dict:
     canon.write_json(ddir / "writes.json", writes)
     return {"status": "ok", "title": plan["title"], "writes": str(ddir / "writes.json"),
             "filters": plan["filters"], "kept_at_saved_value": plan["kept_at_saved_value"],
+            "billing": plan["billing"], "cost_per_open": plan["cost_per_open"],
             "existing_dashboard": previous["url"] if previous else None,
             "changed": changed, "summary": plan["summary"]}
 
@@ -71,11 +73,11 @@ def main(argv=None) -> int:
     ap.add_argument("--metrics", type=Path)
     ap.add_argument("--queries", type=Path)
     ap.add_argument("--checks", type=Path)
-    ap.add_argument("--project")
+    ap.add_argument("--project", help="only for a checks.json from before 0.3.4, which names no billing project")
     ap.add_argument("--verify", type=Path, help="stage 7's verify.json, for the status line")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
-    need = ("url",) if args.record else ("inventory", "metrics", "queries", "checks", "project")
+    need = ("url",) if args.record else ("inventory", "metrics", "queries", "checks")
     missing = [n for n in need if getattr(args, n) is None]
     if missing:
         ap.error("missing: " + ", ".join("--" + m for m in missing))
