@@ -7,8 +7,8 @@ only.
 They prove the parser does what it was written to do. On their own they do
 not prove the parser matches what Tableau really writes.
 
-That second check is done against Tableau's own public sample files (see
-`samples/SOURCES.md`). The forms found there are copied, with synthetic
+That second check is done against Tableau's own public sample files (in
+`evaluation/workbooks/tableau/`). The forms found there are copied, with synthetic
 names, into `tests/test_real_forms.py`. The BigQuery connection has since
 been checked against real files too: the public BigQuery workbooks in
 `evaluation/` and Tableau's own save of a truth workbook on BigQuery
