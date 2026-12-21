@@ -195,8 +195,11 @@ def _loader(ds_id: str, cols: list) -> str:
             f"}});\n")
 
 
-def _card(spec: dict, draw: str, title: str) -> str:
+def _card(spec: dict, draw: str, title: str, left_out: list | None = None) -> str:
+    """left_out: what the chart does not draw, each a line under it, such
+    as a parameter on Tableau's Marks card (TEK-N016)."""
     t = html.escape(title)
+    notes = "".join(f'<p class="tek-note">Not drawn: {html.escape(x)}.</p>' for x in left_out or [])
     if spec["kind"] in ("panels", "kpis"):
         # Each panel is a drawing of its own; its title is known now, so it
         # is in the HTML.
@@ -205,9 +208,9 @@ def _card(spec: dict, draw: str, title: str) -> str:
                         + _body(p, f"{draw}p{i}") + "</div>"
                         for i, p in enumerate(spec["panels"], 1))
         return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
-                f'<h3>{t}</h3><div class="{cls}">{inner}</div></article>')
+                f'<h3>{t}</h3><div class="{cls}">{inner}</div>{notes}</article>')
     return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
-            f'<h3>{t}</h3>{_body(spec, draw)}</article>')
+            f'<h3>{t}</h3>{_body(spec, draw)}{notes}</article>')
 
 
 def _body(spec: dict, draw: str) -> str:
@@ -226,6 +229,13 @@ def _body(spec: dict, draw: str) -> str:
         body = (f'<div class="tek-chart dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}"></div>')
     return body
+
+
+def left_out(inv: dict, sheet: str) -> list:
+    """The parameters a sheet's Marks card holds, left out of its query
+    (TEK-N016), as "<parameter> on <shelf>"."""
+    return sorted({f["detail"] for f in inv["flags"] if f["code"] == "TEK-N016"
+                   and f["scope"].get("kind") == "worksheet" and f["scope"].get("name") == sheet})
 
 
 def _placeholder(name: str, reason: dict | None) -> str:
@@ -526,7 +536,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                         city_countries.update(c_by[n].get("map_countries") or [])
                         if spec.get("defaults", {}).get("country"):
                             city_countries.add(spec["defaults"]["country"])
-                cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n))
+                cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n, left_out(inv, n)))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
                 if reason is None and n in ws_inv and ws_inv[n]["blocking"]:

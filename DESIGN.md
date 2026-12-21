@@ -863,6 +863,18 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.34 (parameters on the Marks card)
+
+- **A parameter on the Marks card no longer blocks a sheet.** It is one
+  value for every mark, on Detail, Tooltip, Label, Color, Size, Shape, Path
+  or Angle alike, so it neither splits the marks nor changes a number. It
+  was read as a field of another data source (TEK-T102) and the sheet was
+  not migrated. Stage 1 now leaves it out of the sheet's fields and flags
+  TEK-N016, naming the parameter and the shelf. The chart is migrated
+  without it; its card on the dashboard says what is not drawn, and so does
+  the sheet's row in the report. A parameter the query uses elsewhere (in
+  custom SQL or a formula) is still a filter of the sheet.
+
 ### v0.33 (cost guard before any real run)
 
 - **Nothing over the byte cap is run for real.** Stage 5 had Claude run a

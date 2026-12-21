@@ -385,6 +385,94 @@ def test_custom_sql_with_parameters_compiles_and_runs(tmp_path):
     assert by_region(run(fill("B", "20"))) == [("East", 20.0), (None, 50.0)]
 
 
+# A parameter on the Marks card: one value for every mark, so it changes no
+# number. The custom SQL parameters above, and one more used nowhere else.
+MARKS_PARAMS = CUSTOM_SQL_PARAMS.replace("</datasource>", (
+    "<column caption='Highlight' datatype='string' name='[Parameter 3]' param-domain-type='any' "
+    "role='measure' type='nominal' value='&quot;x&quot;'><calculation class='tableau' "
+    "formula='&quot;x&quot;'/></column></datasource>"))
+MARKS_DEPENDENCIES = (
+    "<datasource-dependencies datasource='Parameters'>"
+    "<column caption='Category' datatype='string' name='[Category]' param-domain-type='list' role='measure' "
+    "type='nominal' value='&quot;A&quot;'><calculation class='tableau' formula='&quot;A&quot;'/></column>"
+    "<column caption='Highlight' datatype='string' name='[Parameter 3]' param-domain-type='any' "
+    "role='measure' type='nominal' value='&quot;x&quot;'><calculation class='tableau' "
+    "formula='&quot;x&quot;'/></column></datasource-dependencies>")
+
+
+def marks_book(tmp_path, encodings):
+    return compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                        relation=CUSTOM_SQL, parameters=MARKS_PARAMS, tables=CUSTOM_SQL_TABLES,
+                        view_extra=MARKS_DEPENDENCIES,
+                        pane=f"<mark class='Automatic'/><encodings>{encodings}</encodings>")
+
+
+@pytest.mark.parametrize("channel, shelf", [
+    ("lod", "Detail"), ("tooltip", "Tooltip"), ("text", "Label"), ("color", "Color"),
+    ("size", "Size"), ("shape", "Shape"), ("path", "Path"),
+])
+def test_a_parameter_on_the_marks_card_is_left_out(tmp_path, channel, shelf):
+    """Both parameters on one shelf: the sheet compiles to the same query as
+    without them, with the same numbers, and each is a note naming the
+    shelf. Category A with sales of 5 or more: East 10, West 100, NULL 7."""
+    _, plain = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                            relation=CUSTOM_SQL, parameters=MARKS_PARAMS, tables=CUSTOM_SQL_TABLES)
+    inv, w = marks_book(tmp_path, f"<{channel} column='[Parameters].[Category]'/>"
+                                  f"<{channel} column='[Parameters].[Parameter 3]'/>")
+    assert w["status"] == "compiled", w["reason"]
+    assert w["sql"] == plain["sql"] and w["columns"] == plain["columns"]
+    notes = sorted(f["detail"] for f in inv["flags"] if f["code"] == "TEK-N016")
+    assert notes == [f"Category on {shelf}", f"Highlight on {shelf}"]
+    assert all(f["scope"] == {"kind": "worksheet", "name": "W"}
+               for f in inv["flags"] if f["code"] == "TEK-N016")
+    # Category stays a filter of the sheet, through its custom SQL; the
+    # parameter only on the Marks card is not one.
+    assert w["parameters"] == ["Category", "Min sales"]
+    assert inv["worksheets"][0]["parameters_used"] == ["Category", "Min sales"]
+    assert inv["worksheets"][0]["panes"][0]["encodings"] == []
+    fill = w["sql"].replace("{{category}}", "A").replace("{{min_sales}}", "5")
+    assert by_region(run(fill)) == [("East", 10.0), ("West", 100.0), (None, 7.0)]
+
+
+def test_a_parameter_beside_a_field_on_the_marks_card(tmp_path):
+    """The field on the same card stays: Category splits the marks, the
+    parameter on Tooltip does not. Category A with sales of 5 or more:
+    East A 10, West A 100, NULL A 7."""
+    inv, w = marks_book(tmp_path, "<color column='[ds].[none:category:nk]'/>"
+                                  "<tooltip column='[Parameters].[Parameter 3]'/>")
+    assert w["status"] == "compiled", w["reason"]
+    assert [c["label"] for c in w["columns"]] == ["region", "Sum of sales", "category"]
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-N016"] == ["Highlight on Tooltip"]
+    fill = w["sql"].replace("{{category}}", "A").replace("{{min_sales}}", "5")
+    assert sorted(run(fill), key=lambda r: (r[0] is None, r[0] or "")) == \
+        [("East", 10.0, "A"), ("West", 100.0, "A"), (None, 7.0, "A")]
+
+
+def test_a_parameter_left_out_is_named_on_the_dashboard_and_in_the_report(tmp_path):
+    from exitkit import build, checks, report
+    inv, _ = marks_book(tmp_path, "<lod column='[Parameters].[Category]'/>"
+                                  "<tooltip column='[Parameters].[Parameter 3]'/>")
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1,
+                                          "datasources": {"ds": {"tables": CUSTOM_SQL_TABLES}}})
+    q = query.build_queries(inv, cat)
+    plan = checks.plan(inv, cat, q, "demo-billing")
+    fields = lambda w: [{"name": c, "type": "STRING"} for c in w["columns"]]
+    results = {w["name"]: {"dry_run": {"schema": {"fields": fields(w)}, "jobComplete": True,
+                                       "totalBytesProcessed": "1000"},
+                           "trial_run": {"schema": {"fields": fields(w)}, "jobComplete": True,
+                                         "totalRows": "3"}}
+               for w in plan["worksheets"] if w["status"] == "to_check"}
+    chk = checks.judge(plan, results)
+    out = build.build(inv, q, chk, "demo-billing", cat)
+    assert out["outcomes"] == {"W": "migrated"}
+    page = out["documents"]["files/index.html"]["text"]
+    assert '<p class="tek-note">Not drawn: Category on Detail.</p>' in page
+    assert '<p class="tek-note">Not drawn: Highlight on Tooltip.</p>' in page
+    text = report.render(inv, cat, q, chk, {k: v for k, v in out.items() if k != "documents"})
+    assert "Not drawn (TEK-N016): Category on Detail, Highlight on Tooltip." in text
+    assert "A parameter on the Marks card is left out." in text
+
+
 def test_custom_sql_parameters_become_dashboard_filters(tmp_path):
     """The list parameter is a list on the filter bar and the number a number
     box, each starting at its saved value; the stage 5 check runs the query

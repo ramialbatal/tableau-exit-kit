@@ -13,6 +13,7 @@ import re
 
 from . import TOOL_VERSION, parity
 from .errors import CATALOGUE
+from .build import left_out
 
 STATUS_WORDS = {
     "verified": "Verified: every migrated chart matched Tableau's numbers.",
@@ -171,6 +172,9 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             if missing:
                 why = (why + " " if why else "") + "Not on the map: " + ", ".join(missing[:10]) \
                     + (", …" if len(missing) > 10 else "") + "."
+            gone = left_out(inv, name)
+            if gone:
+                why = (why + " " if why else "") + "Not drawn (TEK-N016): " + ", ".join(gone) + "."
         out.append(f"| {_cell(name)} | {OUTCOME_WORDS[o]} | {PARITY_WORDS.get(par, '') if par else ''} | {_cell(why)} |")
     out += [""]
 
