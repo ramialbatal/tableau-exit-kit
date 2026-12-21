@@ -145,9 +145,12 @@ bill in (`PROJECT`). Usually it is their own project, not the workbook's.
 
 2. For each worksheet in `to_check`, take its `run_sql` from
    `OUT/checks-plan.json` exactly as written and call the BigQuery
-   connector's `execute_sql_readonly` with `projectId` PROJECT:
-   first with `dryRun: true`, then, only if the dry run gave no error,
-   without it. Never change the SQL. Never use `execute_sql`.
+   connector's `execute_sql_readonly` with `projectId` PROJECT, first with
+   `dryRun: true`. Then run it for real (no `dryRun`, `jobTimeoutMs` set to
+   the plan's `limits.job_timeout_ms`) only if the dry run gave no error
+   and its `totalBytesProcessed` is at most the plan's `limits.max_bytes`.
+   Otherwise do not run it: the judge fails it from the dry run alone.
+   Never change the SQL. Never use `execute_sql`.
 
 3. Write `OUT/results.json`: for each worksheet, the connector's two answers
    exactly as they came, `{"<worksheet>": {"dry_run": <answer>, "trial_run":
@@ -155,11 +158,14 @@ bill in (`PROJECT`). Usually it is their own project, not the workbook's.
    the rows if they are long: the judge reads the schema, the byte count and
    `totalRows`.
 
-4. For each entry in `controls` of `OUT/checks-plan.json`, call
-   `execute_sql_readonly` once with its `values_sql` exactly as written, and
-   write `OUT/values.json`: `{"<blank>": <answer>}`, each answer exactly as it
-   came, rows included. For a filter card these are the only values a viewer
-   will be able to pick; for a map (a blank starting `map:`) they are the
+4. For each entry in `controls` of `OUT/checks-plan.json`, take its
+   `values_sql` exactly as written and follow the same rule as step 2: a dry
+   run first, then the real run only if the dry run gave no error and is
+   within `limits.max_bytes`. Write `OUT/values.json`: `{"<blank>":
+   <answer>}`, each real run's answer exactly as it came, rows included.
+   Where it was not run, the dry run's error text, or `"not run: the dry run
+   would scan N bytes, over the limit"`. For a filter card these are the
+   only values a viewer will be able to pick; for a map (a blank starting `map:`) they are the
    place names it will draw, checked against the map. Skip this step if
    `controls` is empty.
 
@@ -219,7 +225,8 @@ saved selection in this version.
    leave it out.
 
 3. For each entry in `run` of `OUT/verify-plan.json`, call
-   `execute_sql_readonly` once with its `run_sql` exactly as written, and
+   `execute_sql_readonly` once with its `run_sql` exactly as written and
+   `jobTimeoutMs` set to `limits.job_timeout_ms` from `OUT/checks.json`, and
    write `OUT/answers.json`: `{"<worksheet>": <answer>}`, each answer as it
    came, rows included.
 

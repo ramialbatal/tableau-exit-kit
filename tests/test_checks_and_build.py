@@ -437,6 +437,24 @@ def test_judge_fails_odd_counts_and_answers_instead_of_crashing():
     assert got == {"A": ("failed", "TEK-T203"), "B": ("failed", "TEK-T203"), "C": ("failed", "TEK-T205")}
 
 
+
+def test_a_query_over_the_byte_cap_fails_from_its_dry_run_alone():
+    """Over the cap, Claude never runs the query for real, so there is no
+    trial run: the dry run is enough to fail it. A card's values query over
+    the cap is not run either, and the card keeps its saved picks."""
+    plan_doc = {"source": {}, "project": "p",
+                "limits": dict(checks.DEFAULT_LIMITS, max_bytes=10),
+                "worksheets": [{"name": "A", "status": "to_check", "reason": None, "tables": [],
+                                "run_sql": "SELECT 1", "columns": ["a"]}],
+                "controls": [{"blank": "f", "label": "F", "one": True, "default": "x",
+                              "values_sql": "SELECT 1"}]}
+    dry = {"schema": {"fields": [{"name": "a"}]}, "totalBytesProcessed": "11"}
+    doc = checks.judge(plan_doc, {"A": {"dry_run": dry}},
+                       {"f": "not run: the dry run would scan 11 bytes, over the limit"})
+    assert [(w["status"], w["reason"]["code"]) for w in doc["worksheets"]] == [("failed", "TEK-T204")]
+    assert doc["controls"]["f"]["reason"]["code"] == "TEK-N013"
+    assert "job_timeout_ms" in doc["limits"]
+
 # --- parameters as filters: every kind of parameter -------------------------------
 
 def _num(v):

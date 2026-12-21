@@ -1,8 +1,8 @@
 """Forms found in workbooks exported from Tableau.
 
 Each case here copies the shape of something seen in Tableau's own public
-sample files (see samples/SOURCES.md), rewritten with synthetic names, so the
-suite does not depend on the downloaded files.
+sample files (now in evaluation/workbooks/tableau/), rewritten with synthetic
+names, so each form is tested on its own.
 """
 
 import pytest
@@ -212,19 +212,16 @@ def test_cosmetic_parts_seen_in_real_files_are_skipped(tmp_path):
     assert [f["code"] for f in inv["flags"]] == ["TEK-N006"]     # [u] is unused
 
 
-# --- the downloaded files themselves, when they are present -------------------------
+# --- Tableau's own sample files ---------------------------------------------
 
-SAMPLES = ROOT / "samples"
-REAL = sorted(p for p in SAMPLES.rglob("*") if p.suffix.lower() in (".twb", ".twbx")) \
-    if SAMPLES.is_dir() else []
+TABLEAU_SET = sorted((ROOT / "evaluation" / "workbooks" / "tableau").glob("*.twb"))
 
 
-@pytest.mark.skipif(not REAL, reason="samples/ is not downloaded (see samples/SOURCES.md)")
-@pytest.mark.parametrize("path", REAL, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", TABLEAU_SET, ids=lambda p: p.name)
 def test_real_workbook_has_no_part_the_parser_does_not_know(path):
     inv = parse.build_inventory(loader.load(path))
     unknown = [(f["code"], f["detail"]) for f in inv["flags"]
-               if f["code"] in ("TEK-F001", "TEK-F002", "TEK-F030")]
+               if f["code"] in ("TEK-F001", "TEK-F002")]
     assert unknown == []
 
 

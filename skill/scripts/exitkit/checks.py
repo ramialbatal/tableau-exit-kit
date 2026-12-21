@@ -24,7 +24,11 @@ from .query import MAX_PLACES
 from .sqlcheck import Refused, check, fill_blanks
 
 CHECKS_SCHEMA_VERSION = 1
-DEFAULT_LIMITS = {"max_bytes": 100 * 10**9, "max_rows": 10_000}
+# max_bytes: the most a query may scan. Claude reads the dry run's byte count
+# and runs a query for real only when it is within this, so nothing over the
+# cap is billed. job_timeout_ms: BigQuery stops any real run past it (a page
+# waits about two minutes for a query).
+DEFAULT_LIMITS = {"max_bytes": 100 * 10**9, "max_rows": 10_000, "job_timeout_ms": 120_000}
 
 
 def allowed_datasets(inv: dict) -> set:

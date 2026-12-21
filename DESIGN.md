@@ -160,12 +160,15 @@ Two cases that v0.1 skipped are read here:
 **5. Check SQL.** Each query must parse as exactly one `SELECT` statement,
 reference only the datasets the workbook's own connections name, and pass a
 BigQuery dry run. The dry run also gives the bytes it would scan, which feeds
-the cost guard. A query with filters is dry-run at its default values.
+the cost guard: a query over the cap is never run for real, during the
+migration or after. A query with filters is dry-run at its default values,
+and so is each query that reads a filter card's values or a map's places.
 
 A dry run checks the SQL against the tables. It cannot see an error that
 depends on the data, a query that is too slow, or a result that is too large.
-So each query that passes is then run once, at its default filter values.
-This trial run records the row count and the time taken. Its cost is inside
+So each query that passes is then run once, at its default filter values,
+with a job time limit (`jobTimeoutMs`, two minutes by default) that BigQuery
+enforces. This trial run records the row count and the time taken. Its cost is inside
 the budget in section 13.
 
 **6. Build.** One Claude dashboard per Tableau dashboard. Each worksheet
@@ -780,7 +783,7 @@ tableau-exit-kit/
   tests/                       # pytest; workbooks/ holds hand-written demo workbooks
   truth/                       # workbooks checked in Tableau, and Tableau's exports
   evaluation/                  # public workbooks the skill is measured on
-  docs/                        # images, and the review of 14 December 2026
+  docs/                        # images for the README
   tools/                       # packaging, coverage, truth workbooks, map data, sandbox data
   .github/workflows/ci.yml
   .github/workflows/release.yml  # a version tag publishes the zip
@@ -791,22 +794,25 @@ wherever Claude runs Python, for a user who cannot install anything. XML is
 parsed with the standard library after two checks that make it safe: the file
 must be plain UTF-8, and it must not declare a document type or entities
 (Tableau files never do). `sqlglot` (BigQuery dialect) and `pytest` are used
-by the tests only. Whether stage 5 needs `sqlglot` at run time, and how it
-would then be shipped inside the skill, is decided at that milestone.
+by the tests only, with DuckDB. Stage 5 checks SQL with its own
+standard-library checker (`sqlcheck.py`), so the skill ships no dependency.
 
 ## 17. Open questions
 
-To settle before writing code:
+The numbers stay as first written, since other sections refer to them.
+Questions 1, 2, 3, 5 and 7 are answered.
 
-1. **Census.** Which features do real workbooks use? Today's answer is in `evaluation/README.md` (21 December 2026: 79% of 3,817 public sheets build a query). First answer, 14 December 2026 (`tools/coverage.py`, counting what would still block a worksheet if its data were in BigQuery): on 71 workbooks from Packt's expert Tableau books, 21% of the 543 non-empty worksheets would migrate and 3 workbooks would migrate whole; on 402 larger public workbooks from GitHub, 26% of 2,990, and 4 whole. The sole blocker most often: relationships (216 worksheets), parts with no handler yet, mostly about looks (175), filter kinds (123), table calculations (119), Measure Names (112), several measures (102), maps (90), sets, bins and groups (90). After the first round of generic fixes the same day (parts that only change looks skipped, trend lines noted, ATTR, month-year, exact date, weekday, hour and numeric bins migrated), the share is 36% and 37%, with 6 and 15 whole workbooks. With several measures and Measure Values migrated (one column per measure; one panel per measure on the dashboard), 41% and 46%, with 8 and 30 whole workbooks. With Top N filters migrated (a ranking step after context filters and before the others, its count a number or a parameter), 42% and 49%, with 8 and 36 whole workbooks. With more filter kinds migrated (ranges of values, Null, conditions, latest value, crossjoins of all values, action fields left out), 43% and 52%, with 9 and 40 whole workbooks.
-2. How consistent is workbook XML across Tableau versions? Which versions do we support? The parser reads public workbooks from versions 8.2 to 2026.3 (`evaluation/`). Answered for BigQuery since: 71 public workbooks that connect to BigQuery, and Tableau's own save of a truth workbook on BigQuery (`truth/tableau-2026-12-16/`).
-3. Can the store be written from a file on every Claude surface? On claude.ai with the Artifact connector, yes (`db_write_files`, checked 14 December 2026). On surfaces without that tool, one write is capped at 64 KB and the text passes through Claude.
+1. **Answered.** Which features do real workbooks use (the census)? See
+   `evaluation/README.md` (79% of 3,817 public sheets build a query) and
+   section 19 for how that share grew.
+2. **Answered.** How consistent is workbook XML across Tableau versions? Which versions do we support? The parser reads public workbooks from versions 8.2 to 2026.3 (`evaluation/`). Answered for BigQuery since: 71 public workbooks that connect to BigQuery, and Tableau's own save of a truth workbook on BigQuery (`truth/tableau-2026-12-16/`).
+3. **Answered.** Can the store be written from a file on every Claude surface? On claude.ai with the Artifact connector, yes (`db_write_files`, checked 14 December 2026). On surfaces without that tool, one write is capped at 64 KB and the text passes through Claude.
 4. Does BigQuery have an exact median that works with `GROUP BY`? If not, `MEDIAN` needs its own grouped step or stays flagged.
-5. Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Both queries would then run on the same data at the same moment, and the user would export nothing.
+5. **Answered.** Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Yes: stage 7 takes either a Tableau download or BigQuery's answer to that SQL.
 6. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
-7. Which characters does Tableau escape with a backslash inside a filter value? Public workbooks show `\#` for `#`, and the parser drops the backslash before any character. Answered: T9 and T10 of the first Tableau session (a value with `#`, one with a backslash) match.
+7. **Answered.** Which characters does Tableau escape with a backslash inside a filter value? Public workbooks show `\#` for `#`, and the parser drops the backslash before any character. Answered: T9 and T10 of the first Tableau session (a value with `#`, one with a backslash) match.
 8. Where do the tests that need BigQuery run in CI? By hand they run in the `tableau-exit-kit` sandbox project (see below). CI would need a service account on it.
-9. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
+9. Are the limits right: 100 GB and a two-minute job limit per query, 10,000 rows per result, three retries, one day of freshness?
 
 Answered since v0.1:
 
@@ -840,7 +846,7 @@ Answered since v0.1:
   not map to certified queries. Out of scope for v1.
 - **Can dashboards be built fully from templates?** The page and queries can
   be generated by code. On the surface checked, Claude still has to carry
-  them into the store. Hence the stored-equals-generated check. Question 4
+  them into the store. Hence the stored-equals-generated check. Question 3
   asks whether that can be avoided.
 
 ## 18. Milestones
@@ -856,6 +862,19 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.3.1). |
 
 ## 19. Changes since v0.1
+
+### v0.33 (cost guard before any real run)
+
+- **Nothing over the byte cap is run for real.** Stage 5 had Claude run a
+  query for real whenever its dry run gave no error, and the 100 GB cap was
+  applied afterwards, by the judge. Now SKILL.md has Claude compare the dry
+  run's bytes with `limits.max_bytes` first, and skip the real run when it
+  is over. The judge fails such a query from the dry run alone.
+- **Filter values and map places are dry-run too.** Their queries were run
+  with no dry run. They now follow the same rule.
+- **A job time limit.** Every real run in stages 5 and 7 sets
+  `jobTimeoutMs` to `limits.job_timeout_ms` (two minutes), so BigQuery stops
+  a runaway query.
 
 ### v0.32 (custom SQL with parameters; table functions)
 
