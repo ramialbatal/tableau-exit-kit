@@ -8,3 +8,4 @@ samples/*
 !samples/SOURCES.md
 dist/
 *.egg-info/
+.coverage

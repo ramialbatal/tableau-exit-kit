@@ -20,9 +20,10 @@ Each file keeps its path inside its repository. One large file was skipped
 What they cover: 19 workbooks and 20 data source files, written by Tableau
 versions 8.2 to 2026.3.
 
-What they do not cover: **none of them connects to BigQuery.** The BigQuery
-connection settings the parser reads are still from knowledge of the format,
-not from a real file.
+What they do not cover: none of them connects to BigQuery. The BigQuery
+connection settings the parser reads were checked later on real files: the
+public BigQuery workbooks in `evaluation/` (set `bigquery`) and Tableau's own
+save of a truth workbook on BigQuery (`truth/tableau-2026-12-16/`).
 
 To run the parser's checks against them:
 

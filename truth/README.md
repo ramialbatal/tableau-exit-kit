@@ -1,3 +1,25 @@
+# Checks against Tableau itself
+
+Small workbooks built so that each sheet's numbers show whether the skill
+does what Tableau does. They were opened in Tableau Desktop on the sandbox
+data in BigQuery, every sheet's numbers were exported, and
+`tests/test_truth.py` compares the skill's answers with those exports on
+every change.
+
+| Session | Workbooks | Sheets | Result | Exports |
+|---|---|---|---|---|
+| 15 December 2026 | `truth-1.twb` to `truth-4.twb` | 43 | All match (P1, a sheet with pages, checked by hand) | `tableau-2026-12-15/`, with `comparison.md` |
+| 16 December 2026, Tableau 2026.3 | `truth-5.twb`, plus a group made in Tableau | 22 | All match (F1 and F2 partly by hand: Tableau could not run some functions on BigQuery) | `tableau-2026-12-16/` |
+
+65 sheets in all. Separately, four public workbooks on Tableau's Superstore
+sample data were opened in Tableau 2026.3 and 34 of 34 migrated sheets
+matched (DESIGN.md, v0.26). Their exports are not stored: the workbooks
+carry no licence.
+
+The skill's answers for every sheet are in `ANSWERS.md` (made by
+`python tools/truth.py answers`). The sessions are recorded below, newest
+first.
+
 # Session 2: results (16 December 2026)
 
 Tableau Desktop 2026.3, BigQuery. The exports and Tableau's own save of the
@@ -12,8 +34,8 @@ workbook after the session (`truth-5-saved.twb`, sign-in name removed) are in
 - T1 to T6, RF1, RT1, RP1, RC1, A1, A2: match.
 - P1, P2: Tableau ignored the generated "Percentage of" setting; set by hand,
   the numbers match ours. It saves the setting and a percent of total.
-- M1 to M3: the guess was wrong. Tableau took the computer's country
-  (Ireland) and placed nothing; with United States, it placed only cities
+- M1 to M3: the guess was wrong. Tableau took the computer's own
+  country and placed nothing; with United States, it placed only cities
   whose name no other US place has (5 of 15), and with the state, every
   real pair (11 of 15). It never picks the larger city.
 - MV1: Tableau showed every measure of the data source; its save lists them
@@ -23,7 +45,7 @@ workbook after the session (`truth-5-saved.twb`, sign-in name removed) are in
   rebuilt on a new connection. The generator now writes a date's default
   aggregation as Year, as Tableau does.
 
-# Session 2: what was built since, and the guesses
+# Session 2: what it was to check, and the guesses beforehand
 
 `truth-5.twb`, 21 sheets, plus one group you make yourself in Tableau.
 About 45 minutes. Exports go in a new folder, `tableau-exports-2`.
@@ -50,23 +72,18 @@ view depends on (MV1).
 For the maps, View Data shows each city's latitude and longitude: that says
 which city Tableau chose.
 
-# Session 1
+# Session 1 (15 December 2026)
 
-# The Tableau session
-
-Four small workbooks, 44 sheets, each built so that one number shows whether
-the skill does what Tableau does. Open them in Tableau Desktop, export each
-sheet's numbers, and the comparison is run by code. It takes about an hour.
-
-This is the only check that proves the migrated numbers match Tableau's.
-Until it is done, every migrated dashboard says "unverified".
+Four small workbooks, 43 sheets. These are the steps followed, kept so a
+session can be run again (for example after a change to the skill, or on a
+new version of Tableau). It takes about an hour.
 
 ## What you need
 
 - **Tableau Desktop.** The free 14-day trial is enough
   (tableau.com/products/trial). Tableau Public does not connect to BigQuery.
-- **Your personal Google account**, the one that owns the BigQuery project
-  `tableau-exit-kit`. Not a work account.
+- **A Google account** that can use the BigQuery project
+  `tableau-exit-kit`.
 - **The four workbooks** in this folder: `truth-1.twb` to `truth-4.twb`.
 
 Before you start, check that the sandbox tables are still there: open the
@@ -80,7 +97,7 @@ with exactly the same rows.
 
 1. Make a folder on your computer called `tableau-exports`.
 2. Open `truth-1.twb` in Tableau Desktop. When it asks, sign in to Google
-   with your personal account and allow Tableau to use BigQuery. If it asks
+   with that account and allow Tableau to use BigQuery. If it asks
    for a billing project, choose `tableau-exit-kit`.
 3. For each sheet tab at the bottom of the window:
    - Click the tab, and wait for the chart to draw.
@@ -109,9 +126,9 @@ the skill's answer (in `ANSWERS.md`) and writes `comparison.md`:
 | `failed` | A difference: the row, the column, ours and Tableau's |
 | `not_readable` | The file could not be read |
 
-`truth-2.twb` has no answers of ours: its sheets (relationships, table
-calculations) are what the skill cannot migrate yet, and Tableau's numbers
-are what is needed to build them.
+`truth-2.twb` (relationships, table calculations) was made before the skill
+migrated those sheets; Tableau's numbers from this session were used to
+build them, and they now match.
 
 ## What each workbook checks
 
@@ -119,7 +136,7 @@ are what is needed to build them.
 |---|---|---|
 | `truth-1.twb` | 15 | FIXED with dimension and context filters, filters that keep or drop Null, a measure filter, inner and left joins, Top N with a tie, filter values with `#` and `\`, and the demo dashboard's own sheets |
 | `truth-2.twb` | 7 | Relationships and table calculations (percent of total, running total, rank) |
-| `truth-3.twb` | 10 | Groups, listed, Top N and condition sets, a set of sets, Top N within a list, excluded combinations, a relative date, a Measure Names filter, pages |
+| `truth-3.twb` | 9 | Listed, Top N and condition sets, a set of sets, Top N within a list, excluded combinations, a relative date, a Measure Names filter, pages |
 | `truth-4.twb` | 12 | Totals of FIXED, INCLUDE and EXCLUDE values, on a shelf and inside a formula; a pivot; a quote written twice in a formula |
 
 The sheets that matter most are L1 to L9 in `truth-4.twb`. They test how a

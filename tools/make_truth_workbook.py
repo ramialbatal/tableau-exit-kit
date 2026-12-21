@@ -762,7 +762,7 @@ def workbook_five(project: str) -> str:
         + column("state", "string", "dimension", "State").replace(" />", " semantic-role='[State].[Name]' />")
         + column("sales", "real", "measure", "Sales")
         # Map > Edit Locations, Country/Region: United States. Without it
-        # Tableau takes the computer's own country (Ireland on 2026-12-16)
+        # Tableau takes the computer's own country
         # and places no US city.
         + "<semantic-values><semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />"
           "</semantic-values>"

@@ -50,11 +50,14 @@ save it as `.twb` in Tableau: the skill does not need the data inside.
 ## What you get
 
 - A **live dashboard**: bar, line and text charts, headline numbers, filters
-  and parameters, and maps of countries, US states and cities.
+  and parameters, calculated fields (level of detail too), table
+  calculations, sets, groups and bins, joins, relationships and blends, and
+  maps of countries, US states and cities.
 - A **migration report** in plain words.
 
-Not yet supported: blending, maps of ZIP codes, counties or custom shapes,
-and a few rarer features. See [DESIGN.md](DESIGN.md) for the full list.
+Not yet supported: maps of ZIP codes, counties or shapes from a spatial
+file, unions, forecasts, wildcard filters and a few rarer forms. Each sheet
+that does not migrate gets a card on the dashboard that says why.
 
 ## Access, sharing and cost
 
@@ -71,10 +74,17 @@ and a few rarer features. See [DESIGN.md](DESIGN.md) for the full list.
 
 ## How well it works
 
-Tested on about 490 public workbooks (Tableau 8.2 to 2026.3). On four test
-workbooks opened in Tableau on the same BigQuery data, all 43 migrated
-sheets matched Tableau's numbers. Details: [`truth/`](truth/README.md),
-[`evaluation/`](evaluation/README.md).
+- **Against Tableau itself.** Five test workbooks were opened in Tableau
+  Desktop on the same BigQuery data. All 65 sheets show Tableau's
+  numbers (three checked partly by hand, where Tableau could not export a
+  sheet with pages or run a function on BigQuery). A test compares them on
+  every change: [`truth/`](truth/README.md). Four public workbooks on
+  Tableau's Superstore sample data were also checked: 34 of 34 sheets match.
+- **On real workbooks.** On 569 public workbooks (Tableau 8.2 to 2026.3),
+  79% of the 3,817 sheets would migrate if their data were in BigQuery.
+  This counts what the skill can turn into SQL, not whether the numbers
+  are right. The 214 whose licences allow it are in
+  [`evaluation/`](evaluation/README.md), so anyone can rerun it.
 
 ## For developers
 
