@@ -588,6 +588,25 @@ def test_measure_values_become_one_column_each(tmp_path):
     assert run(w["sql"]) == [("A", 114.0, 5), ("B", 75.0, 3)]
 
 
+def test_measure_values_with_a_hidden_measure(tmp_path):
+    """A list of two measures plus a hide filter on one of them, as Tableau
+    writes it when a viewer hides a row of Measure Names: one column left."""
+    hide = ("<filter class='categorical' column='[ds].[:Measure Names]' kind='hide'>"
+            "<groupfilter function='except' user:ui-enumeration='exclusive'>"
+            "<groupfilter function='level-members' level='[:Measure Names]'/>"
+            "<groupfilter function='member' level='[:Measure Names]' "
+            "member='&quot;[ds].[cnt:order_id:qk]&quot;'/></groupfilter></filter>")
+    inv, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[:Measure Names]",
+                          pane="<mark class='Text'/><encodings><text column='[ds].[Multiple Values]'/></encodings>",
+                          instances=MV_INSTANCES,
+                          filters=measure_names_filter("sum:sales:qk", "cnt:order_id:qk") + hide)
+    ws = inv["worksheets"][0]
+    assert ws["parse_status"] == "ok", ws["blocking"]
+    assert [m["name"] for m in ws["measure_values"]] == ["sum:sales:qk"]
+    assert w["status"] == "compiled", w["reason"]
+    assert run(w["sql"]) == [("A", 114.0), ("B", 75.0)]
+
+
 def test_measure_values_without_a_list_stays_blocked(tmp_path):
     inv, _ = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[Multiple Values]")
     assert "TEK-F023" in inv["worksheets"][0]["blocking"]

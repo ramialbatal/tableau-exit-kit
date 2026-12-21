@@ -1774,6 +1774,22 @@ def build_inventory(loaded, provided=()) -> dict:
         measure_values = None
         names_filter = [f for f in view["filters"] if (f["field"] or {}).get("name") == ":Measure Names"]
         values_wanted = any(r and r["name"] == "Multiple Values" for r in refs)
+        # Measures hidden (right-click, Hide) or excluded: a filter of their
+        # own beside the one that lists what to show. Tableau shows the
+        # list without them, so the list loses them here too.
+        # A measure is named by its instance ([sum:x:qk]) or, for a
+        # parameter, by the parameter itself.
+        gone: set = set()
+        hidden = [f for f in names_filter if f["kind"] == "exclude"]
+        listing = [f for f in names_filter if f["kind"] != "exclude"]
+        if hidden and len(listing) == 1:
+            refs_gone = [field_ref(m["value"]) for f in hidden for m in f["members"] if m["type"] == "string"]
+            if all(refs_gone):
+                gone = {(r["datasource"], r["name"]) for r in refs_gone}
+                names_filter = listing
+
+        def shown(r):
+            return (r["datasource"], r["name"]) not in gone
         if len(names_filter) == 1 and names_filter[0]["kind"] == "all":
             # "All" keeps every measure: nothing hidden. With Measure Values,
             # those are the measures the view depends on, as Tableau lists them.
@@ -1782,6 +1798,7 @@ def build_inventory(loaded, provided=()) -> dict:
                 filtered = {(f["field"] or {}).get("name") for f in view["filters"]}
                 listed = [{"datasource": i["datasource"], "name": i["name"]} for i in view["instances"]
                           if i.get("derivation") in AGGREGATE_DERIVATIONS and i["name"] not in filtered]
+                listed = [r for r in listed if shown(r)]
                 if listed:
                     measure_values = listed
                     refs += listed
@@ -1793,6 +1810,8 @@ def build_inventory(loaded, provided=()) -> dict:
                 rank = {field_ref(b.strip('"')).get("name") if field_ref(b.strip('"')) else b: i
                         for i, b in enumerate(order)}
                 listed.sort(key=lambda r: rank.get(r["name"] if r else "", len(rank)))
+            if listed and all(listed):
+                listed = [r for r in listed if shown(r)]
             if listed and all(listed):
                 measure_values = listed
                 refs += listed
