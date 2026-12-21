@@ -30,16 +30,16 @@ The worksheet that owns the item is not migrated.
 | TEK-F010 | The data source is not BigQuery. | Move the data to BigQuery, or rebuild these charts by hand. |
 | TEK-F011 | The data source is published on Tableau Server and its file was not provided. | Download the data source from Tableau Server (.tds or .tdsx) and run again with it. |
 | TEK-F012 | The data source uses relationships between tables in a way this version does not migrate. | The detail says what. Relationships are migrated for measures of one table by dimensions of a related one; for the rest, use a join or a custom SQL query. |
-| TEK-F013 | The worksheet blends more than one data source. | Not migrated in this version. Combine the sources in one query. |
+| TEK-F013 | The worksheet blends data sources in a way this version does not migrate. | The detail says what. Blends are migrated when each secondary source links to the primary on a field of the sheet; filters or pages on a secondary source's fields are not. Combine the sources in one query. |
 | TEK-F014 | The connection runs initial SQL. | Not migrated. Move what the initial SQL does into the tables or a view. |
 | TEK-F015 | The connection uses BigQuery legacy SQL. | Switch the connection to standard SQL in Tableau and export again. |
-| TEK-F016 | The data source combines tables in a way this version does not migrate. | Unions and pivots are not migrated. Use a custom SQL query. |
+| TEK-F016 | The data source combines tables in a way this version does not migrate. | The detail says what. Joins and pivots are migrated; unions and all the files of a folder are not. Use a custom SQL query. |
 | TEK-F020 | The worksheet uses a table calculation this version does not migrate. | The detail says what. Running totals, rank, percent of total, differences and most table functions are migrated. |
-| TEK-F021 | The worksheet uses a filter kind this version does not migrate. | Top N, conditional and wildcard filters are not migrated. |
+| TEK-F021 | The worksheet uses a filter kind this version does not migrate. | The detail says what. Lists, ranges, Top N, conditions and relative dates are migrated; wildcard filters and rarer forms are not. |
 | TEK-F022 | A field is aggregated or split in a way this version does not migrate. | The detail names the aggregation. |
-| TEK-F023 | The worksheet uses Measure Names or Measure Values. | Not migrated in this version. |
-| TEK-F024 | The worksheet is a map. | Maps are not migrated in this version. |
-| TEK-F025 | The worksheet uses a set, a bin or a group. | Not migrated in this version. A calculated field with CASE can replace a group. |
+| TEK-F023 | The worksheet uses Measure Names or Measure Values in a way this version does not migrate. | Measure Names and Measure Values are migrated when the sheet lists its measures under Measure Values. The detail names the field. |
+| TEK-F024 | The worksheet is a map this version does not migrate. | The detail says why. Maps of countries, US states, cities and of latitude and longitude are migrated; maps of shapes from a spatial file, maps with layers and maps with other fields on rows or columns are not. |
+| TEK-F025 | The worksheet uses a set, a bin or a group in a form this version does not migrate. | The detail says what. Most sets, bins and groups are migrated; clusters are not. A calculated field with CASE can replace a group. |
 | TEK-F026 | The worksheet depends on who is viewing it (a user filter or user function). | The dashboard is Blocked until BigQuery row access policies replace this rule. |
 | TEK-F027 | A calculated field passes raw SQL to the database. | Not migrated. Rewrite the field with Tableau functions. |
 | TEK-F029 | The worksheet draws more than one measure axis. | Charts with several measures side by side, or on two axes, are not migrated in this version. |

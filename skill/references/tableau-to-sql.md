@@ -18,7 +18,23 @@ not yet been checked against numbers from Tableau itself.
 | `CEILING` and `FLOOR` use `SAFE_CAST(... AS INT64)` | `CEIL` and `FLOOR` give a decimal number in BigQuery. |
 | `DIV(a, b)` becomes `IF(b = 0, NULL, DIV(a, b))` | `DIV` raises an error on zero. |
 
-## To confirm against Tableau
+## Confirmed against Tableau
+
+Checked in Tableau Desktop on BigQuery (`truth/README.md`, 15 and 16 December 2026).
+
+| Rule | What Tableau does |
+|---|---|
+| A quote written twice in text (`'it''s'`) | One quote (Q1). |
+| `MID` from position 0, `MID` and `LEFT` with a computed or negative length | `MID` from 0 starts at the first character; a negative length gives empty text (F1). |
+| `a % b` | The remainder; NULL when `b` is 0 (F2). |
+| `STR` of a number, a true or false, a date or a date-time | As BigQuery's `CAST` writes it: "1.5", "2" for 2.0, "true", "2025-03-07 10:30:00" (F3). |
+| `DATENAME` of a month, a weekday, a quarter | "March", "Friday", "2" (F2, F3). |
+| Filters that keep or drop NULL, `FIXED` with dimension and context filters, totals of level of detail values | As section 7.1 of DESIGN.md says (session 1, T and L sheets). |
+
+## Still assumed
+
+These follow Tableau's documentation or common knowledge and have not been
+checked against numbers from Tableau itself.
 
 | Rule | What is assumed |
 |---|---|
@@ -32,16 +48,17 @@ not yet been checked against numbers from Tableau itself.
 | `ROUND(x, n)` | Rounds halves away from zero, as BigQuery does. |
 | date `+` whole number | Adds days. |
 | `TODAY()`, `NOW()` | Translated to BigQuery's clock, which is UTC. Which clock Tableau used is an open question. |
+| Weeks with no week start in the data source | The workbook's locale decides; with none, Sunday, as Tableau does in English (US). TEK-N015 says so. |
 
 ## Left out on purpose
 
 | Formula | Why it is not translated |
 |---|---|
-| `DATEPART('week', d)` | Tableau and BigQuery number the weeks of a year differently. |
-| `DATETRUNC('week', d)` with no week start set | The first day of the week is a setting of the data source. With none recorded, the week is not guessed. |
-| `LEFT`, `RIGHT`, `MID` with a length that is negative or computed | What Tableau returns is not confirmed. |
-| `'it''s'` and `'a\b'` | How Tableau reads a doubled quote or a backslash in text is not confirmed. |
+| A backslash in text (`'a\b'`) | How Tableau reads it is not confirmed. |
 | `#1/2/2025#` | Day first or month first depends on the locale. Only `#2025-01-02#` is read. |
-| `%` and `^` | Not in the tested list yet. |
 | `MEDIAN` | Held back until it is known whether BigQuery has an exact median that works with grouping. |
-| `STR`, `DATE` on text | The result depends on formats that are not confirmed. |
+| `DATE` of text, `DATEPARSE` without a fixed pattern | The result depends on formats that are not confirmed. |
+
+`SPLIT` with a negative part, `FINDNTH`, `MAKEDATE` and `DATEPARSE` are
+translated, but Tableau itself cannot run them on BigQuery, so their
+answers were checked by hand only.

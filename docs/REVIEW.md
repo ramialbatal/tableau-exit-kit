@@ -11,6 +11,12 @@ check, and 12,000 damaged workbooks run through stages 2 to 6. What was
 found was fixed and tested in the same pass. This page records the facts,
 the fixes, and what is still not proven.
 
+> This is a record of the review as it was on 14 and 15 December 2026, and
+> its numbers are from then. For the current numbers see
+> [`evaluation/README.md`](../evaluation/README.md) and
+> [`truth/README.md`](../truth/README.md); for what changed since,
+> [DESIGN.md section 19](../DESIGN.md#19-changes-since-v01).
+
 ## The code
 
 | Part | Lines | What it does |
@@ -129,8 +135,8 @@ own, and four ways stage 7 misread Tableau's downloads.
 
 ## What is not proven yet
 
-- **G1 (a group) was not checked**: the generated workbook did not open in
-  Tableau; it needs a group made in Tableau itself.
+- ~~**G1 (a group) was not checked**~~: checked in the second Tableau
+  session (16 December 2026), on a group made in Tableau itself.
 - **No real company workbook has been run.** All workbooks so far are public.
 - **The page has been tested in a browser by one person only.** A viewer
   with a different account has not opened a shared dashboard yet.

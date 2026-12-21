@@ -35,7 +35,7 @@ def test_every_workbook_is_read(m):
 
 # What would migrate today, if the data were in BigQuery (tools/coverage.py).
 # A change that lowers one of these is a regression; raise them as coverage grows.
-FLOOR = {"github": 403, "expert": 316, "bigquery": 53, "tableau": 20}
+FLOOR = {"github": 635, "expert": 468, "bigquery": 55, "tableau": 38}
 
 
 @pytest.mark.parametrize("name", sorted(FLOOR))

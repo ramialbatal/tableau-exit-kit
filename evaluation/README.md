@@ -42,17 +42,23 @@ python tools/coverage.py skill/scripts github evaluation/workbooks/github/*.twb
 ```
 
 prints which worksheets would migrate if the data were in BigQuery, and what
-blocks the rest. On 14 December 2026:
+blocks the rest. `tools/coverage_compiled.py`, with the same arguments, is
+stricter: it also builds each sheet's query (stages 3 and 4), with the
+column types the workbook records. On 21 December 2026:
 
-| Set | Worksheets (not empty) | Would migrate | Whole workbooks |
-|---|---|---|---|
-| `github` (these 96) | 696 | 403 (58%) | 24 |
-| `expert` | 543 | 316 (58%) | 12 |
-| `bigquery` | 62 | 53 (85%) | 10 |
-| `tableau` | 42 | 20 (48%) | 9 |
-| all 402 GitHub workbooks, with those not here | 3,232 | 60% | 85 |
+| Set | Workbooks | Worksheets (not empty) | Nothing blocks them at stage 2 | Query built | Whole workbooks (query built) |
+|---|---|---|---|---|---|
+| `github` (these 96) | 96 | 696 | 635 (91%) | 565 (81%) | 41 |
+| `expert` | 71 | 543 | 468 (86%) | 364 (67%) | 17 |
+| `bigquery` (these 25) | 25 | 62 | 55 (89%) | 49 (79%) | 8 |
+| `tableau` | 22 | 42 | 38 (90%) | 32 (76%) | 9 |
+| All 569, with those not here | 566 | 3,817 | 3,486 (91%) | 2,999 (79%) | 251 |
 
-`tests/test_evaluation.py` fails if any of the first four numbers falls.
+Three of the files not here no longer open at their source's latest commit
+(TEK-S002), so 566 of the 569 are counted.
+
+`tests/test_evaluation.py` fails if the number of sheets that would migrate
+falls in any of the first four sets.
 
 ## What this measures, and what it does not
 
@@ -66,7 +72,9 @@ numbers are right. That comes from three other checks:
    check first.
 2. **BigQuery.** The same queries were run on a real BigQuery project
    (`tools/sandbox.sql` makes its tables) and gave the same answers as DuckDB.
-3. **Tableau itself.** Not done yet. Three workbooks made for it
-   (`tools/make_truth_workbook.py`) are to be opened in Tableau Desktop and
-   their numbers compared with the skill's, with `scripts/verify.py
-   --tableau`. Until then, a migrated dashboard says it is "unverified".
+3. **Tableau itself.** Five workbooks made for it
+   (`tools/make_truth_workbook.py`) were opened in Tableau Desktop on the
+   same BigQuery data, in two sessions (15 and 16 December 2026): all 65
+   sheets match Tableau's numbers. See [`truth/`](../truth/README.md). A
+   migrated dashboard still says "unverified" until its own owner gives
+   Tableau's numbers for it.

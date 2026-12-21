@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft v0.4 |
-| Date | 13 December 2026 |
+| Status | Built and released (skill 0.3.1); this design is kept up to date with the code |
+| Date | First written 13 December 2026; last updated 21 December 2026 |
 | Owner | Rami |
 | Name | `tableau-exit-kit` |
 
@@ -582,31 +582,35 @@ unlabelled.
 
 **In**
 
-- BigQuery connections, both tables and custom SQL, live or extracted
-- Data sources with one table, or with joins
+- BigQuery connections, both tables and custom SQL (with its parameters and
+  calls to table functions), live or extracted
+- Data sources with one table, joins, pivots, relationships (section 7.5)
+  and blends (section 7.6)
 - Published data sources, when the `.tds` or `.tdsx` file is provided
-- Calculated fields covered by section 8
-- `FIXED` level-of-detail expressions
-- Filters and parameters of the kinds in section 7.3
-- Bar, line, area, table and KPI charts
-
-**In since v0.20**
-
-- Table calculations, as in section 7.4
-- Relationships between tables, as in section 7.5
+- Calculated fields covered by section 8, with `FIXED`, `INCLUDE` and
+  `EXCLUDE` level of detail expressions
+- Filters and parameters of the kinds in section 7.3, Top N and condition
+  filters, relative dates
+- Sets, groups and bins in the forms Tableau commonly writes
+- Table calculations (section 7.4)
+- Bar, line, area, text, table and KPI charts; Measure Names and Measure
+  Values
+- Maps of countries, US states and cities, and of latitude and longitude
 
 **Flagged, not migrated**
 
-- Data blending across sources
-- Top N and conditional filters, free-text and wildcard filters
-- Sources that are not BigQuery, extracted or not
+- Sources that are not BigQuery
 - Published data sources whose file was not provided
-- Maps
-- Dashboard actions
-- Sets, bins and groups
+- Unions, and all the files of a folder
+- Maps of ZIP codes, counties or shapes from a spatial file; maps with
+  layers
+- Forecasts, clusters, wildcard filters
+- Dashboard actions (left out and reported)
+- Row-level rules (user filters and user functions): Blocked, section 11
 - Anything in the workbook the parser has no handler for
 
-This split is a first guess. The census in section 17 decides it.
+`tools/coverage.py` and `tools/coverage_compiled.py` measure what this
+covers on public workbooks (`evaluation/README.md`).
 
 ## 13. Stop, ask or continue
 
@@ -751,43 +755,34 @@ step that does the first two at all.
 - **Logs without data.** `run.log` records steps and error codes. It never
   records values from the warehouse.
 
-## 16. Proposed repository layout
+## 16. Repository layout
 
 ```
 tableau-exit-kit/
   README.md
   DESIGN.md
   LICENSE                      # MIT
-  skill/
+  skill/                       # what the zip holds
     SKILL.md                   # the playbook Claude follows
     scripts/
-      exitkit/                 # shared code: loader, parser, formula scanner, error codes
-      inventory.py             # stage 2 (built)
-      census.py                # open question 1: count what real workbooks use (built)
-      translate.py             # stage 3, tier 1 (built)
-      compile_query.py         # stage 4, worksheet to SQL and filter rules
+      exitkit/                 # the engine: loader, parser, translator, query builder, checks, page, report
+      inventory.py             # stage 2
+      translate.py             # stage 3
+      compile.py               # stage 4
       check_sql.py             # stage 5
-      build_spec.py            # stage 6, chart specs and page from templates
-      check_stored.py          # stage 7, stored equals generated
-      parity_check.py          # stage 7
+      build_dashboard.py       # stage 6
+      verify.py                # stage 7
       report.py                # stage 8
+      census.py                # counts what a set of workbooks uses
     references/
-      tableau-to-sql.md        # what each rule assumes, and what is left to confirm
-      chart-mapping.md         # shelves and mark type to chart template
-      platform-facts.md        # section 3, with the date last checked
+      tableau-to-sql.md        # what each rule assumes, and what is confirmed
       error-codes.md           # every stop and flag: code, message, what to do
-    templates/
-      page.html
-      migration-report.md
-  tests/
-    golden/                    # formula and SQL pairs, worksheet and query pairs
-    truth/                     # numbers recorded from Tableau on the demo data
-    workbooks/                 # demo workbooks, synthetic data only
-    damaged/                   # broken and fuzzed files for the parser
-    test_determinism.py
-    test_accounting.py         # nothing vanishes
-  tools/
-    build_skill.py             # packs skill/ into the zip a user uploads to Claude
+    assets/geo/                # map outlines and cities
+  tests/                       # pytest; workbooks/ holds hand-written demo workbooks
+  truth/                       # workbooks checked in Tableau, and Tableau's exports
+  evaluation/                  # public workbooks the skill is measured on
+  docs/                        # images, and the review of 14 December 2026
+  tools/                       # packaging, coverage, truth workbooks, map data, sandbox data
   .github/workflows/ci.yml
   .github/workflows/release.yml  # a version tag publishes the zip
 ```
@@ -804,13 +799,13 @@ would then be shipped inside the skill, is decided at that milestone.
 
 To settle before writing code:
 
-1. **Census.** Which features do real workbooks use? First answer, 14 December 2026 (`tools/coverage.py`, counting what would still block a worksheet if its data were in BigQuery): on 71 workbooks from Packt's expert Tableau books, 21% of the 543 non-empty worksheets would migrate and 3 workbooks would migrate whole; on 402 larger public workbooks from GitHub, 26% of 2,990, and 4 whole. The sole blocker most often: relationships (216 worksheets), parts with no handler yet, mostly about looks (175), filter kinds (123), table calculations (119), Measure Names (112), several measures (102), maps (90), sets, bins and groups (90). After the first round of generic fixes the same day (parts that only change looks skipped, trend lines noted, ATTR, month-year, exact date, weekday, hour and numeric bins migrated), the share is 36% and 37%, with 6 and 15 whole workbooks. With several measures and Measure Values migrated (one column per measure; one panel per measure on the dashboard), 41% and 46%, with 8 and 30 whole workbooks. With Top N filters migrated (a ranking step after context filters and before the others, its count a number or a parameter), 42% and 49%, with 8 and 36 whole workbooks. With more filter kinds migrated (ranges of values, Null, conditions, latest value, crossjoins of all values, action fields left out), 43% and 52%, with 9 and 40 whole workbooks. Real company workbooks are still missing.
-2. How consistent is workbook XML across Tableau versions? Which versions do we support? First evidence: the parser reads Tableau's own public samples from versions 8.2 to 2026.3 with no unknown part, after a short list of fixes. Still missing: a real workbook that connects to BigQuery.
+1. **Census.** Which features do real workbooks use? Today's answer is in `evaluation/README.md` (21 December 2026: 79% of 3,817 public sheets build a query). First answer, 14 December 2026 (`tools/coverage.py`, counting what would still block a worksheet if its data were in BigQuery): on 71 workbooks from Packt's expert Tableau books, 21% of the 543 non-empty worksheets would migrate and 3 workbooks would migrate whole; on 402 larger public workbooks from GitHub, 26% of 2,990, and 4 whole. The sole blocker most often: relationships (216 worksheets), parts with no handler yet, mostly about looks (175), filter kinds (123), table calculations (119), Measure Names (112), several measures (102), maps (90), sets, bins and groups (90). After the first round of generic fixes the same day (parts that only change looks skipped, trend lines noted, ATTR, month-year, exact date, weekday, hour and numeric bins migrated), the share is 36% and 37%, with 6 and 15 whole workbooks. With several measures and Measure Values migrated (one column per measure; one panel per measure on the dashboard), 41% and 46%, with 8 and 30 whole workbooks. With Top N filters migrated (a ranking step after context filters and before the others, its count a number or a parameter), 42% and 49%, with 8 and 36 whole workbooks. With more filter kinds migrated (ranges of values, Null, conditions, latest value, crossjoins of all values, action fields left out), 43% and 52%, with 9 and 40 whole workbooks. Real company workbooks are still missing.
+2. How consistent is workbook XML across Tableau versions? Which versions do we support? The parser reads public workbooks from versions 8.2 to 2026.3 (`evaluation/`). Answered for BigQuery since: 71 public workbooks that connect to BigQuery, and Tableau's own save of a truth workbook on BigQuery (`truth/tableau-2026-12-16/`).
 3. Can the store be written from a file on every Claude surface? On claude.ai with the Artifact connector, yes (`db_write_files`, checked 14 December 2026). On surfaces without that tool, one write is capped at 64 KB and the text passes through Claude.
 4. Does BigQuery have an exact median that works with `GROUP BY`? If not, `MEDIAN` needs its own grouped step or stays flagged.
 5. Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Both queries would then run on the same data at the same moment, and the user would export nothing.
 6. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
-7. Which characters does Tableau escape with a backslash inside a filter value? Public workbooks show `\#` for `#`, and the parser drops the backslash before any character. The truth workbook should include a value with `#` and one with a backslash.
+7. Which characters does Tableau escape with a backslash inside a filter value? Public workbooks show `\#` for `#`, and the parser drops the backslash before any character. Answered: T9 and T10 of the first Tableau session (a value with `#`, one with a backslash) match.
 8. Where do the tests that need BigQuery run in CI? By hand they run in the `tableau-exit-kit` sandbox project (see below). CI would need a service account on it.
 9. Are the proposed limits right: 100 GB for the migration's own queries, 10,000 rows per result, three retries, one day of freshness?
 10. Ownership: is any of this built on employer time or data? If so, clear it before publishing.
@@ -855,12 +850,12 @@ Answered since v0.1:
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | Answer the open questions | Section 17 is closed, including the census |
-| M1 | Parser | A demo workbook produces a stable `inventory.json`, an unknown element flags its worksheet, and damaged files produce a stop message. **Built, and tuned on Tableau's public samples. Not yet run on a workbook that connects to BigQuery.** |
-| M2 | Translator, tier 1 | Golden tests pass for the section 8 list and its differences table. **Built. The generated SQL parses as BigQuery SQL. It has not been run on BigQuery, and no rule has been checked against numbers from Tableau yet.** |
-| M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Built. The truth tests run the SQL in DuckDB on a small awkward table, with expected numbers worked out by hand from Tableau's documented order of operations. They are not yet numbers recorded from Tableau. Filters are fixed values: turning those with a dashboard control into dashboard filters is left to M4. On the 38 public BigQuery workbooks, 40 of the 43 worksheets that got this far compile, and every query parses as BigQuery SQL.** |
-| M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Built. The demo workbook, pointed at synthetic tables in the sandbox project, passed dry runs and trial runs on BigQuery and became a Claude dashboard with five live charts and one placeholder card. Its documents are written from files with `db_write_files`, so stored equals generated. A manifest records the dashboard, so a rerun writes into it. Workbook parameters are dashboard filters: the stored query keeps its blank, with a rule from the parameter's own range or list, and the page offers a control. Not built yet: Tableau's own filters as dashboard filters (they keep their saved selection), and resuming a run interrupted halfway through the writes.** |
-| M5 | Parity check and report | The demo migration reports Verified |
-| M6 | Publish | Public repository, README, one demo workbook |
+| M1 | Parser | A demo workbook produces a stable `inventory.json`, an unknown element flags its worksheet, and damaged files produce a stop message. **Done.** Read on 569 public workbooks, 71 of them on BigQuery. |
+| M2 | Translator, tier 1 | Golden tests pass for the section 8 list and its differences table. **Done.** Its SQL runs on BigQuery, and the functions of the truth workbooks match Tableau. |
+| M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
+| M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
+| M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.3.1). |
 
 ## 19. Changes since v0.1
 
