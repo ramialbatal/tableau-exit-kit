@@ -195,11 +195,14 @@ def _loader(ds_id: str, cols: list) -> str:
             f"}});\n")
 
 
-def _card(spec: dict, draw: str, title: str, left_out: list | None = None) -> str:
+def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill: str | None = None) -> str:
     """left_out: what the chart does not draw, each a line under it, such
-    as a parameter on Tableau's Marks card (TEK-N016)."""
+    as a parameter on Tableau's Marks card (TEK-N016). bill: the line that
+    says which project its query bills to, and what a run scans."""
     t = html.escape(title)
     notes = "".join(f'<p class="tek-note">Not drawn: {html.escape(x)}.</p>' for x in left_out or [])
+    if bill:
+        notes += f'<p class="tek-note tek-bill">{html.escape(bill)}</p>'
     if spec["kind"] in ("panels", "kpis"):
         # Each panel is a drawing of its own; its title is known now, so it
         # is in the HTML.
@@ -278,6 +281,7 @@ CSS = """
 .tek-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
 .tek-legend span { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); }
 .tek-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.tek-head .tek-bill { font-size: var(--cds-font-size-caption); }
 .tek-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 0; }
 .tek-reset { font: inherit; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); cursor: pointer; }
 """
@@ -458,21 +462,52 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
     return ok, kept
 
 
-def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None = None,
+def bill_line(c: dict, limits: dict) -> str:
+    """One query's billing, in words, for its card and the report."""
+    from .checks import cost_usd, cost_words, size_words
+    return (f"Bills to {c['billing_project']}. One run scans {size_words(c.get('bytes'))} "
+            f"at the saved filter values, {cost_words(cost_usd(c.get('bytes'), limits))} "
+            "at BigQuery's on-demand price.")
+
+
+def billing_words(cost: dict) -> str:
+    """Opening the page: what it scans, per billing project."""
+    from .checks import cost_words, size_words
+    parts = [f"{p['project']} {size_words(p['bytes'])} ({cost_words(p['cost_usd'])})"
+             for p in cost.get("projects") or []]
+    if not parts:
+        return ""
+    return (f"Opening the dashboard runs each chart's query once, about {size_words(cost['bytes'])} "
+            f"scanned at the saved filter values, {cost_words(cost['cost_usd'])} at BigQuery's "
+            f"on-demand price of ${cost['price_per_tib_usd']:g} per TiB. Billed by project: "
+            + "; ".join(parts) + ".")
+
+
+def build(inv: dict, queries: dict, checks: dict, project: str | None = None, cat: dict | None = None,
           status: str | None = None) -> dict:
     """One plan per Claude dashboard: its title and its documents. status is
     stage 7's, once it has run: every status but "verified" is one line under
-    the title, so a viewer sent the link knows what the numbers are."""
+    the title, so a viewer sent the link knows what the numbers are.
+
+    Each query runs and bills in its own project, the one stage 5 checked it
+    in (checks.json). project is only for a checks.json from before 0.3.4,
+    which has none."""
     from .verify import SHOWN
-    from .checks import control_defaults, default_values
+    from .checks import DEFAULT_LIMITS, control_defaults, cost_per_open, default_values
+    from .errors import BugError
+    limits = checks.get("limits") or DEFAULT_LIMITS
     filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
     cards, kept_cards = card_filters(queries, checks)
     filters, kept = filters | cards, kept | kept_cards
     plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
     ws_inv = {w["name"]: w for w in inv["worksheets"]}
     q_by = {w["name"]: w for w in queries["worksheets"]}
-    c_by = {w["name"]: w for w in checks["worksheets"]}
+    c_by = {w["name"]: dict(w, billing_project=w.get("billing_project") or project)
+            for w in checks["worksheets"]}
     passed = {n for n, c in c_by.items() if c["status"] == "passed"}
+    if any(not c_by[n]["billing_project"] for n in passed):
+        raise BugError("TEK-B002", "a query that passed with no billing project")
+    cost = cost_per_open(list(c_by.values()), limits)
 
     groups = []
     on_a_dashboard = set()
@@ -516,7 +551,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                         "title": n,
                         "description": f"The query for the Tableau worksheet “{n}”, migrated by Tableau Exit Kit.",
                         "source": {"kind": "call", "connector": CONNECTOR, "tool": TOOL,
-                                   "args": {"projectId": project, "query": run_sql}},
+                                   "args": {"projectId": c_by[n]["billing_project"], "query": run_sql}},
                         "langs": {"query": "sql"},
                     }
                     if live:
@@ -536,7 +571,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
                         city_countries.update(c_by[n].get("map_countries") or [])
                         if spec.get("defaults", {}).get("country"):
                             city_countries.add(spec["defaults"]["country"])
-                cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n, left_out(inv, n)))
+                cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n, left_out(inv, n),
+                                   bill_line(c_by[n], limits)))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
                 if reason is None and n in ws_inv and ws_inv[n]["blocking"]:
@@ -557,6 +593,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
         f'<header class="tek-head"><h1>{html.escape(title)}</h1>'
         f"<p>Migrated from the Tableau workbook {html.escape(inv['source'].get('file') or '')}. "
         "Each chart runs live on BigQuery, with each viewer’s own access.</p>"
+        + (f'<p class="tek-bill">{html.escape(billing_words(cost))}</p>' if cost["projects"] else "")
         + (f'<p class="tek-status" id="status">{html.escape(SHOWN[status or "unverified"])}</p>'
            if (status or "unverified") in SHOWN else "")
         + "</header>\n"
@@ -582,6 +619,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str, cat: dict | None
     return {"tool_version": TOOL_VERSION, "title": title, "documents": docs, "hashes": hashes,
             "outcomes": outcome,
             "datasets": {n: used[n][0] for n in sorted(used)},
+            "billing": {n: c_by[n]["billing_project"] for n in sorted(used)},
+            "cost_per_open": cost,
             "sections": [{"name": g, "worksheets": names} for g, names in groups],
             "filters": [{"caption": filters[b]["caption"], "blank": b, "rule": filters[b]["rule"]}
                         for b in sorted(used_filters)],

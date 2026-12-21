@@ -18,6 +18,8 @@ Nothing is built.
 | TEK-S008 | The XML is not a Tableau workbook or data source. | Give a file exported from Tableau. |
 | TEK-S009 | No data source in this workbook points at BigQuery. | This version migrates BigQuery sources only. The sources found are listed in the inventory. |
 | TEK-S010 | A file from an earlier step is missing or cannot be read. | Run the earlier step again. Do not write or repair the file by hand. |
+| TEK-S011 | A data source's queries have no billing project, or the one given is not a BigQuery project id. | Ask the user which BigQuery project that data source's queries should bill to, then plan again with --bill. |
+| TEK-S012 | A data source named for billing is not one of the workbook's BigQuery data sources. | Use a name or caption from the billing list that check_sql.py --billing prints. |
 
 ## Blocks
 

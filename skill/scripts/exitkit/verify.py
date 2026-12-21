@@ -43,7 +43,8 @@ def plan(build_plan: dict, checks: dict) -> dict:
     """What Claude reads and runs for the checks: the documents to read and,
     for each migrated worksheet, its query at the page's starting values."""
     run = {w["name"]: w["run_sql"] for w in checks["worksheets"]}
-    queries = [{"worksheet": n, "dataset": ds, "run_sql": run[n]}
+    bills = build_plan.get("billing") or {}
+    queries = [{"worksheet": n, "dataset": ds, "run_sql": run[n], "billing_project": bills.get(n)}
                for n, ds in sorted(build_plan["datasets"].items())]
     collections = sorted({p.split("/")[0] for p in build_plan["hashes"]})
     return {"schema_version": VERIFY_SCHEMA_VERSION, "tool_version": TOOL_VERSION,

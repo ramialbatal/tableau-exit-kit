@@ -82,9 +82,14 @@ def test_the_whole_run(tmp_path):
         "--out", out)
 
     # Stage 5: every query dry-run and run once; each card's values read.
+    # The billing question: each data source's queries bill to the project
+    # that holds its data, unless the user changes it.
+    bills = run(check_sql.main, "--billing", "--inventory", out / "inventory.json", "--out", out)
+    assert [(b["billing_project"], b["from"]) for b in bills["billing"]] == [(PROJECT, "data")]
+    assert bills["needs_answer"] == []
     plan = run(check_sql.main, "--plan", "--inventory", out / "inventory.json", "--metrics",
-               out / "metrics.json", "--queries", out / "queries.json", "--project", PROJECT,
-               "--out", out)
+               out / "metrics.json", "--queries", out / "queries.json", "--out", out)
+    assert set(plan["billing"].values()) == {PROJECT}
     checks_plan = json.loads((out / "checks-plan.json").read_text())
     results = {w["name"]: {"dry_run": answer(w["run_sql"], dry=True), "trial_run": answer(w["run_sql"])}
                for w in checks_plan["worksheets"] if w["name"] in plan["to_check"]}
@@ -97,8 +102,9 @@ def test_the_whole_run(tmp_path):
 
     # Stage 6: build, then record what was written.
     build = ["--inventory", out / "inventory.json", "--metrics", out / "metrics.json", "--queries",
-             out / "queries.json", "--checks", out / "checks.json", "--project", PROJECT, "--out", out]
+             out / "queries.json", "--checks", out / "checks.json", "--out", out]
     built = run(build_dashboard.main, *build)
+    assert set(built["billing"].values()) == {PROJECT}
     assert built["changed"]
     run(build_dashboard.main, "--record", "--out", out, "--url", "https://claude.ai/artifact/x")
 
