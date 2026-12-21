@@ -63,7 +63,7 @@ The worksheet that owns the item is not migrated.
 | TEK-T204 | The query would scan more data than the limit allows. | Every viewer runs it on each load. Narrow it in Tableau with a filter, or raise the limit on purpose. |
 | TEK-T205 | The query failed, or returned too many rows, when it was run once. | The detail gives BigQuery's message or the row count. |
 | TEK-T206 | BigQuery's answer does not have the columns the query names. | This is a bug in the skill if it ever happens. Report it. |
-| TEK-T208 | The map's places are not all countries or US states. | This version draws maps of countries and of US states. The detail names values that are neither. The sheet stays as a placeholder rather than a map that leaves places out. |
+| TEK-T208 | The map's places are not all countries, US states or cities. | This version draws maps of countries, US states and cities. The detail names values that are none of these. The sheet stays as a placeholder rather than a map that leaves places out. |
 
 ## Notes
 

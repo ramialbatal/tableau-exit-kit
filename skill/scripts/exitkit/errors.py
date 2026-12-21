@@ -127,8 +127,8 @@ _CODES = [
     Code("TEK-T206", "block", "BigQuery's answer does not have the columns the query names.",
          "This is a bug in the skill if it ever happens. Report it."),
     # --- notes -----------------------------------------------------------
-    Code("TEK-T208", "block", "The map's places are not all countries or US states.",
-         "This version draws maps of countries and of US states. The detail names values that are neither. "
+    Code("TEK-T208", "block", "The map's places are not all countries, US states or cities.",
+         "This version draws maps of countries, US states and cities. The detail names values that are none of these. "
          "The sheet stays as a placeholder rather than a map that leaves places out."),
     Code("TEK-N001", "note", "Phone and tablet layouts are ignored.",
          "The default layout is used."),
