@@ -1,6 +1,6 @@
 [project]
 name = "tableau-exit-kit"
-version = "0.3.3"
+version = "0.3.4"
 description = "A Claude skill that migrates Tableau dashboards to Claude Dashboards, for BigQuery."
 requires-python = ">=3.11"
 license = { text = "MIT" }
