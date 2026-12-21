@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built and released (skill 0.3.2); this design is kept up to date with the code |
+| Status | Built and released (skill 0.3.3); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 21 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -859,7 +859,7 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.3.2). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.3.3). |
 
 ## 19. Changes since v0.1
 
