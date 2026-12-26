@@ -888,7 +888,14 @@ not write in the file.
 - A parameter on Detail is no longer named on the card: Tableau shows
   nothing for it either. The report still lists it.
 - **Not copied:** fonts, text colours, backgrounds, borders, hand-written
-  tooltips and labels, crosstabs with fields across.
+  tooltips and labels.
+- **Crosstabs** (`_cross_spec`, `cross` in `charts.js`): fields across the
+  top, measures as rows or columns, highlight tables and plain heat maps.
+  Each name is written once over what it heads. A cell shows what is on
+  Label; a square with nothing on Label shows its colour, and its number when
+  pointed at. A cell that would hold numbers its names do not tell apart
+  (a field on Detail or Color only) keeps the sheet a list, and past 300
+  columns the page says how many there are.
 
 ### v0.37 (sort orders, number formats, renamed values)
 

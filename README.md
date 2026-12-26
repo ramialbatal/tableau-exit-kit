@@ -86,14 +86,15 @@ says why; the other sheets still migrate.
 
 **These look different.** The numbers are the same.
 
-- Heat maps, tree maps, box plots, stacked areas, Gantt charts and grids of
+- Heat maps with squares of several sizes, tree maps, box plots, stacked areas, Gantt charts and grids of
   small charts become tables. So do charts split by three or more fields.
 - An area chart of one measure becomes a line chart.
 - Colours, titles, axis titles, texts, the order of sheets and filters, and
   where each sheet stands on a dashboard are copied from the workbook. Fonts,
   text colours, backgrounds, borders, sizes to the pixel and hand-written
   tooltips are not.
-- A table with fields across the top is a plain list, one row per value.
+- A crosstab with more fields on Detail or Color than its names show is a
+  plain list, one row per value.
 - Past forty values, a chart's smallest share one grey, unless the workbook
   gives them colours. Each is still drawn on its own.
 - Measures on two axes become one chart per measure, or a table.

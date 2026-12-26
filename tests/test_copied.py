@@ -128,3 +128,78 @@ def test_colours_nobody_chose_are_tableau_s_nothing_first():
                                     check=True).stdout)
     a, b, c = inks.TABLEAU10[:3]
     assert out == [{"0": a, "a": b, "b": c}, {"a": "#111111", "b": b}]
+
+
+@pytest.mark.parametrize("rows, cols, p, down, across, cells", [
+    ("region", "year", pane("Automatic", text="sales"), ["region"], ["year"], ["sales"]),
+    ("region segment", "year month_no", pane("Text", text="sales"), ["region", "segment"], ["year", "month_no"], ["sales"]),
+    ("", "region", pane("Automatic", text="sales"), [], ["region"], ["sales"]),
+    ("region", "year", pane("Square", color="sales", text="sales"), ["region"], ["year"], ["sales"]),
+    ("region", "year", pane("Automatic", color="sales"), ["region"], ["year"], []),
+    ("region", "year", pane("Text", text="segment"), ["region"], ["year"], ["segment"]),
+])
+def test_fields_across_the_top_make_a_crosstab(rows, cols, p, down, across, cells):
+    s = spec(rows, cols, p)
+    assert s["kind"] == "cross"
+    assert [[c["name"] for c in s[k]] for k in ("down", "across", "cells")] == [down, across, cells]
+    assert s["blank"] == (not cells)
+
+
+@pytest.mark.parametrize("rows, cols, p", [
+    ("region segment", "", pane("Text", text="sales")),                     # a plain list
+    ("region", "year", pane("Text", text="sales", lod="segment")),          # several numbers in a cell, unnamed
+    ("region", "year", pane("Square", color="sales", size="profit")),       # squares of several sizes
+    ("region", "month", pane("Text", text="sales")),                        # an axis of dates
+])
+def test_what_is_no_crosstab_stays_a_list(rows, cols, p):
+    assert spec(rows, cols, p)["kind"] == "table"
+
+
+@pytest.mark.parametrize("side", ["rows", "cols"])
+def test_measures_are_a_level_of_a_crosstab(side):
+    names, values = ({"datasource": "d", "name": n} for n in (looks.NAMES, "Multiple Values"))
+    ws = sheet({"mark": "Automatic", "encodings": [{"channel": "text", "field": values}]},
+               rows={"fields": [ref("region")]}, cols={"fields": [ref("year")]})
+    ws[side]["fields"].append(names)
+    s = drawn(ws, "region", "year", "sales", "profit")
+    assert s["kind"] == "cross" and s["down" if side == "rows" else "across"][1] == {"measures": True}
+    assert [c["name"] for c in s["cells"]] == ["sales", "profit"]
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is not installed")
+@pytest.mark.parametrize("measures", [False, True])
+def test_each_number_is_under_its_own_names(measures):
+    """The page's code on a stand-in for a page; the table is then read as a
+    reader does, by where its headers stand. Some pairs have no row."""
+    js = build.charts_js()
+    ordered = re.search(r"  const idOf = .*?\n(?=\n)", js, re.S).group(0)
+    cross = re.search(r"  const MOST = .*?\n  function cross\(.*?\n  \}\n", js, re.S).group(0)
+    script = """
+      class E { constructor(t) { this.tag = t; this.kids = []; this.style = {}; this.colSpan = this.rowSpan = 1; this.className = '';
+          this.classList = { add() {}, toggle() {} }; }
+        append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; }
+        setAttribute() {} addEventListener() {}
+        get text() { return this.textContent ?? this.kids.map((k) => k.text).join('+'); } }
+      const document = { createElement: (t) => new E(t) };
+      const word = (v) => String(v), cell = (v) => String(v), tooltip = () => ({}), nothing = () => {};
+    """ + ordered + cross + """
+      const D = (name) => ({ name, label: name }), rows = [], M = %s;
+      for (const a of ['A', 'B', 'C']) for (const b of ['x', 'y']) for (const y of [2024, 2025]) {
+        if ((a === 'A' && y === 2024) || (a === 'B' && b === 'y')) continue;
+        rows.push({ a, b, y, m: `${a}${b}${y}m`, n: `${a}${b}${y}n` });
+      }
+      const el = new E('div');
+      cross(el, { down: [D('a'), D('b')], across: [D('y'), ...(M ? [{ measures: true }] : [])], cells: [D('m'), ...(M ? [D('n')] : [])], tips: [] }, rows);
+      const [head, body] = el.kids[0].kids[0].kids, g = [];
+      [...head.kids, ...body.kids].forEach((tr, i) => { g[i] = g[i] || []; let c = 0; tr.kids.forEach((td) => {
+        while (g[i][c]) c += 1;
+        for (let p = 0; p < td.rowSpan; p += 1) for (let q = 0; q < td.colSpan; q += 1) (g[i + p] = g[i + p] || [])[c + q] = td; }); });
+      const H = head.kids.length, out = {};
+      g.slice(H).forEach((r) => r.slice(2).forEach((td, c) => {
+        out[r[0].text + r[1].text + g.slice(1, H).map((h) => h[c + 2].text).join('')] = td.text; }));
+      console.log(JSON.stringify([out, rows.length]));""" % json.dumps(measures)
+    out, n = json.loads(subprocess.run([NODE, "-"], input=script, capture_output=True, text=True, timeout=60,
+                                       check=True).stdout)
+    full = {k: v for k, v in out.items() if v}
+    assert len(full) == n * (2 if measures else 1) and len(out) > len(full)
+    assert all(v == (k if measures else k + "m") for k, v in full.items())

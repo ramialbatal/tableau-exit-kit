@@ -59,6 +59,7 @@
   // everywhere, for legends.
   function arrange(rows, s) {
     s.rank = {};
+    s.sorted = null;
     if (!s.order) return rows;
     const cols = new Map(s.columns.map((c) => [c.name, c]));
     const steps = s.order.map((o) => {
@@ -93,6 +94,11 @@
       const one = new Map(rows.map((r) => [idOf(r[o.name]), r]));
       s.rank[o.name] = new Map([...one.entries()].sort((a, b) => steps[i](a[1], b[1])).map(([id], n) => [id, n]));
     });
+    // The same order by some of the fields only: a crosstab's sides.
+    s.sorted = (names) => {
+      const some = names.map((n) => steps[s.order.findIndex((o) => o.name === n)]);
+      return rows.slice().sort((a, b) => { for (const f of some) { const d = f(a, b); if (d) return d; } return 0; });
+    };
     return rows.slice().sort((a, b) => { for (const f of steps) { const d = f(a, b); if (d) return d; } return 0; });
   }
   const byRank = (rank) => (a, b) => (rank ? rank.get(idOf(a)) - rank.get(idOf(b)) : ordered(a, b));
@@ -196,11 +202,18 @@
     const sh = t && t.ramp && shades(t.ramp, rows.map((r) => r[t.name]));
     const by = t && !sh && colours(t, rows.map((r) => r[t.name]));
     const tone = (r) => (sh ? sh.of(r[t.name]) : by ? by.get(keyOf(r[t.name], t)) : s.paint);
+    let last = null;
     el.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
-      s.columns.forEach((c) => {
+      // A name on the left is written once for the rows under it.
+      let same = last !== null;
+      const before = last;
+      last = r;
+      s.columns.forEach((c, n) => {
         const td = document.createElement('td');
-        td.textContent = cell(r[c.name], c);
+        same = same && n < (s.once || 0) && idOf(before[c.name]) === idOf(r[c.name]);
+        td.textContent = same ? '' : cell(r[c.name], c);
+        if (same) td.setAttribute('aria-label', cell(r[c.name], c));
         if (c.type === 'number' && !c.names && !c.unit) td.className = 'tek-num';
         if (!c.dim && (t || s.paint)) {
           td.style[t && t.fill ? 'background' : 'color'] = tone(r);
@@ -458,8 +471,8 @@
       if (st.fill === 'none') { if (fades(st.stroke)) m.style.stroke = 'var(--color-fg-muted)'; }
       else if (fades(st.fill) && m.style.fill && !m.style.fill.includes('var(')) { m.style.stroke = 'var(--color-fg-muted)'; m.style.strokeWidth = '0.75'; }
     });
-    el.querySelectorAll('td').forEach((td) => {
-      if (td.style.color && !td.style.background && apart(getComputedStyle(td).color, card) < 1.5) td.style.color = '';
+    el.querySelectorAll('td, td > div').forEach((td) => {
+      if (td.style.color && !td.style.background && !(td.parentElement.style || {}).background && apart(getComputedStyle(td).color, card) < 1.5) td.style.color = '';
     });
   }
 
@@ -838,6 +851,134 @@
       });
     }
     if (legend) legend.show();
+  }
+
+  // A crosstab: names down the left and across the top, each written once
+  // over what it heads, and a cell where Tableau has one.
+  const MOST = 300;
+  function cross(el, s, rows) {
+    if (!rows.length) { nothing(el); return; }
+    const make = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+    // A side's names, in order: one entry per row or column of the table.
+    // Measure Names is a level of its own, all its measures under each name.
+    const side = (levels) => {
+      const names = levels.filter((c) => !c.measures).map((c) => c.name);
+      const inOrder = s.sorted ? s.sorted(names) : rows.slice().sort((a, b) => {
+        for (const n of names) { const d = ordered(a[n], b[n]); if (d) return d; }
+        return 0;
+      });
+      let out = [{ key: '', path: [], m: null }];
+      const deal = (level, had) => had.flatMap((h) => {
+        if (levels[level].measures) return s.cells.map((c) => ({ ...h, m: c, path: [...h.path, { id: c.name, text: c.label }] }));
+        const c = levels[level], seen = new Map();
+        h.rows.forEach((r) => { const id = idOf(r[c.name]); if (!seen.has(id)) seen.set(id, []); seen.get(id).push(r); });
+        return [...seen].map(([id, own]) => ({ ...h, rows: own, key: h.key + '\u0001' + id, path: [...h.path, { id, text: word(own[0][c.name], c) }] }));
+      });
+      out[0].rows = inOrder;
+      levels.forEach((c, i) => { out = deal(i, out); });
+      return out;
+    };
+    const left = side(s.down), all = side(s.across), top = all.slice(0, MOST);
+    const keyBy = (levels) => (r) => levels.filter((c) => !c.measures).map((c) => '\u0001' + idOf(r[c.name])).join('');
+    const kl = keyBy(s.down), kt = keyBy(s.across);
+    const at = new Map();
+    rows.forEach((r) => { const k = kl(r) + '\u0002' + kt(r); if (!at.has(k)) at.set(k, []); at.get(k).push(r); });
+
+    const t = s.tint;
+    const sh = t && t.ramp && shades(t.ramp, rows.map((r) => r[t.name]));
+    const by = t && !sh && colours(t, rows.map((r) => r[t.name]));
+    const tone = (r) => (sh ? sh.of(r[t.name]) : by ? by.get(keyOf(r[t.name], t)) : s.paint);
+
+    const box = make('div', undefined, 'tek-table-wrap');
+    const tab = make('table', undefined, 'tek-table');
+    tab.setAttribute('aria-label', s.label);
+    const head = make('thead'), body = make('tbody');
+    const title = (c) => (c.measures ? '' : c.label);
+    // How many entries from i on share the first n names of their path.
+    const runs = (list, n) => {
+      const out = [];
+      list.forEach((x, i) => {
+        const k = x.path.slice(0, n + 1).map((p) => p.id).join('\u0001');
+        if (i && out[out.length - 1].k === k) out[out.length - 1].n += 1;
+        else out.push({ i, k, n: 1, text: x.path[n].text });
+      });
+      return out;
+    };
+    const stuck = s.down.length === 1 ? ' tek-stuck' : '';
+    const over = s.across.map(title).filter(Boolean).join(' / ');
+    const corner = (tr, lastRow) => {
+      if (!s.down.length) return;
+      if (lastRow) s.down.forEach((c) => { const th = make('th', title(c), 'tek-left' + stuck); th.scope = 'col'; tr.append(th); });
+      else { const th = make('th', '', stuck.trim()); th.colSpan = s.down.length; tr.append(th); }
+    };
+    if (over) {
+      const tr = make('tr');
+      corner(tr, false);
+      const th = make('th', over);
+      th.colSpan = top.length;
+      tr.append(th);
+      head.append(tr);
+    }
+    s.across.forEach((c, n) => {
+      const tr = make('tr');
+      corner(tr, n === s.across.length - 1);
+      runs(top, n).forEach((x) => { const th = make('th', x.text); th.colSpan = x.n; th.scope = 'colgroup'; tr.append(th); });
+      head.append(tr);
+    });
+    if (!s.across.length && s.down.some((c) => title(c))) { const tr = make('tr'); corner(tr, true); tr.append(make('th', '')); head.append(tr); }
+
+    const told = new Map();
+    const starts = s.down.map((c, n) => new Map(runs(left, n).map((x) => [x.i, x])));
+    left.forEach((l, i) => {
+      const tr = make('tr');
+      starts.forEach((m) => {
+        const x = m.get(i);
+        if (!x) return;
+        const th = make('th', x.text, stuck.trim());
+        th.rowSpan = x.n;
+        th.scope = 'row';
+        tr.append(th);
+      });
+      top.forEach((c) => {
+        const td = make('td');
+        const here = at.get(l.key + '\u0002' + c.key) || [];
+        const shown = l.m || c.m ? [l.m || c.m] : s.cells;
+        here.forEach((r) => shown.forEach((m) => {
+          const line = make('div', cell(r[m.name], m));
+          if (!(t && t.fill) && (t || s.paint)) line.style.color = tone(r);
+          td.append(line);
+        }));
+        if (shown.some((m) => m.type === 'number' && !m.dim)) td.className = 'tek-num';
+        if (here.length && t && t.fill) {
+          td.classList.add(s.blank ? 'tek-fill' : 'tek-on');
+          td.style.background = tone(here[0]);
+          td.style.color = inkOf(tone(here[0]));
+        }
+        if (here.length) {
+          const what = here.flatMap((r) => [...shown, ...s.tips].map((m) => ({ id: '', name: m.label, v: r[m.name], text: cell(r[m.name], m) })));
+          told.set(td, [[...l.path, ...c.path].filter((p) => p.text).map((p) => p.text).join(' · '), what]);
+          if (s.blank) td.setAttribute('aria-label', what.map((w) => `${w.name}: ${w.text}`).join(', '));
+        }
+        tr.append(td);
+      });
+      body.append(tr);
+    });
+    tab.append(head, body);
+    box.append(tab);
+    const extra = [];
+    if (sh && s.blank) extra.push(rampKey(t, sh));
+    if (all.length > top.length) extra.push(make('p', `The first ${top.length} of ${all.length} columns are shown.`, 'tek-note'));
+    el.classList.toggle('tek-many', top.length > 6);
+    el.replaceChildren(box, ...extra);
+    const tip = tooltip(el);
+    const point = (ev) => {
+      const td = ev.target.closest && ev.target.closest('td');
+      const x = told.get(td);
+      if (x) tip.show(ev, tipLines(x[0], x[1])); else tip.hide(ev);
+    };
+    tab.addEventListener('pointermove', point);
+    tab.addEventListener('pointerdown', point);
+    tab.addEventListener('pointerleave', (ev) => tip.hide(ev));
   }
 
   // Lines: one, or one per value of a series, over dates, numbers or names.
@@ -1462,6 +1603,7 @@
         el.textContent = all.size === 1 ? [...all][0] : all.size ? s.col.label : '';
       } else if (s.kind === 'kpi') kpi(el, s, rows);
       else if (s.kind === 'table') table(el, s, rows);
+      else if (s.kind === 'cross') cross(el, s, rows);
       else if (s.kind === 'map') map(el, s, rows);
       else if (s.kind === 'scatter') scatter(el, s, rows);
       else if (s.kind === 'pie') pie(el, s, rows, name);

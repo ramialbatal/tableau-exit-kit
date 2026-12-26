@@ -145,6 +145,42 @@ def _split_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
         | ({"by": _axis_col(by)} if by else {})
 
 
+def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict | None:
+    """A crosstab: fields' names down the left and across the top, and in each
+    cell its numbers, its words or a colour. Measure Names is one of those
+    fields. None for a plain list, an axis, or a cell that would hold more
+    than its names say (a field on Detail or Color only)."""
+    if mark not in ("Automatic", "Text", "Square"):
+        return None
+    shelves = [[f["name"] for f in ws_inv[s]["fields"] if f] for s in ("rows", "cols")]
+    by_field = {c["field"]: c for c in dims}
+    on = shelves[0] + shelves[1]
+    named = looks.NAMES in on
+    if len(set(on)) != len(on) or any(
+            f != looks.NAMES and (f not in by_field or f.rsplit(":", 1)[-1] in CONTINUOUS) for f in on):
+        return None
+    if not (looks.NAMES in shelves[0] or any(f in by_field for f in shelves[1])):
+        return None
+    channels = _channels(ws_inv)
+    inside = [c for c in dims + meas if "text" in channels.get(c["field"], ())]
+    if any(c["field"] not in on and c not in inside for c in dims) \
+            or any("size" in ch for ch in channels.values()):
+        return None
+    loose = [m for m in meas if m["field"] not in channels]
+    if named:
+        cells = [m for m in meas if m in loose or m in inside]
+        if not cells or "Multiple Values" not in {f for f, ch in channels.items() if "text" in ch}:
+            return None
+    else:
+        cells = inside
+        if loose or (not cells and not any("color" in channels.get(m["field"], ()) for m in meas)):
+            return None
+    return {"kind": "cross", "cells": [_axis_col(c) for c in cells], "blank": not cells,
+            **{side: [{"measures": True} if f == looks.NAMES else _axis_col(by_field[f]) for f in shelf]
+               for side, shelf in zip(("down", "across"), shelves, strict=True)},
+            "tips": [_axis_col(m) for m in meas if m not in cells]}
+
+
 def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dict | None:
     """One pie: a dimension on Color, a measure on Angle. Tableau's donut is
     several pies on axes of a constant; its slices are the pane with an
@@ -207,10 +243,17 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         return spec                     # places and points have no order
     order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
     if spec["kind"] == "table":
+        # Names on Rows are written once for the rows they head.
+        rows = [f["name"] for f in ws_inv["rows"]["fields"] if f]
+        spec["once"] = next((i for i, c in enumerate(cols) if c["role"] != "dimension" or c["field"] not in rows),
+                            len(cols))
+    if spec["kind"] in ("table", "cross"):
         coloured = looks.on_colour(ws_inv)
         spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
         hit = [c for c in cols if c["field"] in coloured]
-        square = {p["mark"] for p in ws_inv["panes"]} == {"Square"}
+        square = {p["mark"] for p in ws_inv["panes"]} == {"Square"} or bool(spec.get("blank"))
+        if "Multiple Values" in coloured:
+            notes = notes + ["Tableau colours each number here by its size. This table does not."]
         if len(hit) == 1 and (hit[0].get("ramp") or hit[0]["role"] == "dimension"):
             # The numbers in the mark's colour, or on it (a highlight table).
             spec["tint"] = _axis_col(hit[0]) | {"fill": square}
@@ -256,6 +299,8 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
         return spec | {"kind": "table"}
     if "Pie" in {p["mark"] for p in ws_inv["panes"]}:
         return spec | (_pie_spec(ws_inv, dims, meas, constants) or {"kind": "table"})
+    if not part and (cross := _cross_spec(ws_inv, dims, meas, mark)):
+        return spec | cross
     if len(dims) == 2:
         return spec | (_split_spec(ws_inv, dims, meas, mark) or {"kind": "table"})
     if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
@@ -437,6 +482,9 @@ def _body(spec: dict, draw: str) -> str:
         body = (f'<div class="tek-table-wrap{wide}"><table class="tek-table" data-source="{src}">'
                 f'<thead><tr>{ths}</tr></thead>'
                 f'<tbody class="dash-skeleton" data-draw="{draw}" data-chart="{attr}"></tbody></table></div>')
+    elif spec["kind"] == "cross":
+        body = (f'<div class="tek-cross dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
+                f'data-source="{src}"></div>')
     else:
         body = (f'<div class="tek-chart dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}"></div>')
@@ -489,6 +537,17 @@ CSS = """
 .tek-table thead th { position: sticky; top: 0; z-index: 1; background: var(--color-panel); vertical-align: bottom; }
 .tek-table th { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--cds-text-secondary); }
 .tek-wide th { min-width: 8.5rem; }
+.tek-cross { position: relative; }
+.tek-cross .tek-table { width: auto; }
+.tek-cross .tek-table th, .tek-cross .tek-table td { border: 1px solid var(--color-border-line); vertical-align: top; }
+.tek-cross thead { position: sticky; top: 0; z-index: 1; }
+.tek-cross thead th { position: static; text-align: center; }
+.tek-cross thead th.tek-left { text-align: left; vertical-align: bottom; }
+.tek-cross tbody th { font-size: inherit; font-weight: inherit; color: inherit; background: var(--color-panel); }
+.tek-cross .tek-stuck { position: sticky; left: 0; z-index: 1; background: var(--color-panel); max-width: 40vw; }
+.tek-cross td { min-width: 4rem; }
+.tek-cross td.tek-fill { min-width: 2.4rem; height: 1.6rem; }
+.tek-card:has(.tek-many) { grid-column: 1 / -1; }
 .tek-named th:first-child, .tek-named td:first-child { position: sticky; left: 0; background: var(--color-panel); max-width: 40vw; }
 .tek-named thead th:first-child { z-index: 2; }
 .tek-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -971,7 +1030,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                     if w.get("title_runs") else None
                 # A parameter on Detail shows nothing in Tableau either, and one
                 # on Color is its one colour, which a table has.
-                if spec["kind"] == "table" and "tint" not in spec and any(
+                if spec["kind"] in ("table", "cross") and "tint" not in spec and any(
                         x.endswith(" on Color") for x in left_out(inv, n)):
                     spec["paint"] = inks.TABLEAU10[0]       # one value: Tableau's first colour
                 gone = [x for x in left_out(inv, n) if not x.endswith(" on Detail")
