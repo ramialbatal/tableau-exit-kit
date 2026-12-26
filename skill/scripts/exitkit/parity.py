@@ -280,16 +280,27 @@ def _unpivot_measure_values(header: list, rows: list) -> tuple:
             [list(k) + [cell.get(m) for m in names] for k, cell in wide.items()])
 
 
-def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> dict:
+def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False,
+            totals: frozenset = frozenset()) -> dict:
     """columns: the query's columns ({name, label, role, type}). ours and
     theirs: (header, rows). Returns {outcome, rows, mismatches, ...}."""
     o_header, o_rows = ours
+    if totals and "Measure Names" in theirs[0]:
+        # A total over the measures is no measure, unless one has its name.
+        at, own = theirs[0].index("Measure Names"), {c["label"] for c in columns}
+        theirs = (theirs[0], [r for r in theirs[1] if str(r[at]).strip() not in totals - own])
     t_header, t_rows = _unpivot_measure_values(*theirs)
     if [c["name"] for c in columns] != o_header:
         raise NotReadable("the query's answer does not have the query's columns")
     where = line_up(columns, t_header)
     t_rows = _own_values(columns, where, t_rows)
     dims = [i for i, c in enumerate(columns) if c["role"] == "dimension"]
+    if totals:
+        # A crosstab's export has its totals too, named where a value would
+        # be. A value of the data that has the same name is one of our rows.
+        real = {tuple(_key(r[i], columns[i]) for i in dims) for r in o_rows}
+        t_rows = [r for r in t_rows if not totals & {str(r[where[i]]).strip() for i in dims}
+                  or tuple(_key(r[where[i]], columns[i]) for i in dims) in real]
     meas = [i for i, c in enumerate(columns) if c["role"] != "dimension"]
     if not o_rows and not t_rows:
         return {"outcome": NOTHING, "rows": 0, "mismatches": []}
@@ -400,19 +411,19 @@ def _miss(k, column, a, b) -> dict:
     return {"row": list(k), "column": column["name"], "ours": a, "tableau": b}
 
 
-def check(columns: list, ours_answer: dict, truth: dict, totals: str | None = None) -> dict:
+def check(columns: list, ours_answer: dict, truth: dict, totals: dict | None = None) -> dict:
     """One worksheet. truth: {"kind": "export", "text": ...} or
     {"kind": "answer", "answer": ...}, with "taken_at" and "filters" as the
-    person gave them. Never raises: an unreadable input is an outcome."""
+    person gave them. totals: the query's, if it has any. Never raises: an unreadable input is an outcome."""
     base = {"source": truth.get("kind"), "taken_at": truth.get("taken_at"),
             "filters": truth.get("filters")}
     try:
         if truth.get("unreadable"):
             raise NotReadable(truth["unreadable"])
         ours = read_answer(ours_answer)
-        if totals in ours[0]:
+        if totals and totals["name"] in ours[0]:
             # The sheet's totals, which Tableau's exports of its marks leave out.
-            at = ours[0].index(totals)
+            at = ours[0].index(totals["name"])
             ours = ([h for i, h in enumerate(ours[0]) if i != at],
                     [[v for i, v in enumerate(r) if i != at] for r in ours[1] if str(r[at]) == "0"])
         if truth.get("kind") == "export":
@@ -421,9 +432,7 @@ def check(columns: list, ours_answer: dict, truth: dict, totals: str | None = No
             theirs = read_answer(truth.get("answer"))
         else:
             raise NotReadable("Tableau's numbers of an unknown kind")
-        if totals:
-            # A crosstab's export has them, under these names.
-            theirs = (theirs[0], [r for r in theirs[1] if not {"Grand Total", "Total"} & set(r)])
-        return base | compare(columns, ours, theirs, shown=truth.get("kind") == "export")
+        names = frozenset({"Grand Total", "Total", *totals.get("called", ())}) if totals else frozenset()
+        return base | compare(columns, ours, theirs, shown=truth.get("kind") == "export", totals=names)
     except NotReadable as e:
         return base | {"outcome": NOT_READABLE, "detail": str(e), "mismatches": []}

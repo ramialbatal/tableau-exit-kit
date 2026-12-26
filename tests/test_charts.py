@@ -19,7 +19,12 @@ COLS = {
     "sales": ("sum:sales:qk", "real", "measure"), "profit": ("sum:profit:qk", "real", "measure"),
     "price": ("avg:price:qk", "real", "measure"), "share": ("pcto:sum:sales:qk", "real", "measure"),
     "zero": ("sum:Calculation_1:qk", "integer", "measure"),
+    "start": ("min:start_date:qk", "date", "measure"), "bin": ("none:bin:qk", "integer", "dimension"),
 }
+
+
+def field_of(name):
+    return COLS[name][0]
 
 
 def ref(name):
@@ -230,3 +235,31 @@ def test_a_card_has_its_sheet_s_background_and_words_that_read_on_it(ground, car
     from exitkit import looks
     out = build._card({"kind": "kpi", "source": "s", "y": "a"}, "c1", "T", ground=looks.ground_of({"ground": ground}))
     assert ("tek-ground" in out) == bool(card) and (card or "tek-card") in out
+
+
+@pytest.mark.parametrize("cols, own", [("price", "sales"), ("region", "sales")])
+def test_measure_names_on_colour_is_the_measure_of_the_marks_own_axis(cols, own):
+    """Also where the other shelf has a measure: never by chance."""
+    from exitkit import looks
+    named = pane("Circle") | {"encodings": [{"channel": "color", "field": {"datasource": "d", "name": looks.NAMES}}]}
+    s = spec("sales profit", cols, named, named | {"axis": COLS["profit"][0]})
+    assert layers(s, "named") == [(own,), ("profit",)]
+
+
+def test_two_layers_each_coloured_by_two_fields_of_their_own():
+    s = spec("sales profit", "month", pane("Circle", color="region segment"),
+             pane("Circle", color="segment region") | {"axis": COLS["profit"][0]})
+    assert len({x["color"]["name"] for x in s["layers"]}) == 2
+
+
+def test_a_shape_only_where_the_mark_has_one():
+    assert "shape" not in spec("sales", "region", pane("Bar", shape="segment"))["layers"][0]
+    assert spec("sales", "region", pane("Shape", shape="segment"))["layers"][0]["shape"]["name"] == "segment"
+
+
+def test_a_fixed_end_that_is_not_of_the_axis_s_kind_is_left_out():
+    def end(f, x):
+        a = spec("sales", "month", pane("Line"), more={"axes": [{"field": COLS[f][0], "index": 0, "max": x}]})
+        return a["ys" if f == "sales" else "xs"][0][0].get("max")
+    assert end("sales", 5.0) == 5.0 and end("month", "2024-01-01") == "2024-01-01"
+    assert end("sales", "2024-01-01") is None and end("month", 5.0) is None

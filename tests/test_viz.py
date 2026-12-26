@@ -24,6 +24,8 @@ def axis(xml):
     ('range-type="fixed" min="0" max="5"', {"min": 0.0, "max": 5.0}),
     ('major-show="false"', {"quiet": True}),
     ('range-type="fixedmin" min="2" max="5"', {"min": 2.0}),
+    ('range-type="fixed" min="#2016-09-26#" max="#2018-10-01 12:00:00#"', {"min": "2016-09-26", "max": "2018-10-01 12:00:00"}),
+    ('range-type="fixed" min="#x#" max="#2018-10-01#;"', {}),
     ('range-type="fixed" min="nan" max="1e999"', {}),            # no numbers
     ('range-type="fixed" min="&lt;script&gt;" max="5"', {"max": 5.0}),
 ])
@@ -84,3 +86,19 @@ def test_field_names_over_headers_go_where_the_workbook_hides_them(rows, cols, s
 def test_the_sheets_own_colour_is_known_so_a_hole_in_it_is_one(ground, want):
     s = spec("sales", "region", pane("Bar"), more={"ground": ground})
     assert s.get("ground") == want
+
+
+def test_bars_of_dates_alone_are_ticks_and_not_added_up():
+    assert layers(spec("month", "region", pane("Bar")), "mark") == [("GanttBar",)]
+    assert layers(spec("sales", "month", pane("Bar")), "mark") == [("Bar",)]
+    sized = spec("month", "region", pane("Bar", size="sales"))      # as thick as that, not as long
+    assert "size" not in sized["layers"][0] and any("as the size" in n for n in sized["notes"])
+
+
+@pytest.mark.parametrize("text, filters, want", [
+    ("25", {}, {"size": 25.0}), ("25", {"p1": {"control": {}}}, {"w": "p1", "size": 25.0}), ("many", {}, {})])
+def test_a_bin_s_size_from_a_parameter(text, filters, want):
+    s = spec("sales", "bin", pane("Bar"))
+    s["xs"][0][0]["col"]["bin"] = "[Parameters].[Parameter 1]"
+    build._live(s, filters, {"Parameter 1": {"text": text, "blank": "p1"}}, {}, {})
+    assert s["xs"][0][0]["col"]["bin"] == want

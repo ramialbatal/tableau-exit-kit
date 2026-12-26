@@ -324,7 +324,7 @@
           "aggregation": null,
           "aliases": [],
           "auto_column": null,
-          "bin": true,
+          "bin": 100.0,
           "caption": "Amount (bin)",
           "datatype": "integer",
           "default_format": null,

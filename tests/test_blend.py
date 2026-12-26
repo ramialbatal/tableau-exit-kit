@@ -153,3 +153,17 @@ def test_a_link_switched_off_by_hand(tmp_path):
     assert inv["worksheets"][0]["blend"]["overrides"] == {"exclude": [{"datasource": "g", "name": "area"}]}
     w = query.build_queries(inv, catalogue.build_catalogue(inv, SCHEMA))["worksheets"][0]
     assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-F013"
+
+
+def test_a_blend_s_totals_are_left_out_and_said(tmp_path, monkeypatch):
+    """Its marks alone: a total among them would be one more, with no name."""
+    real = loader.load
+
+    def load(path):
+        path.write_text(path.read_text("utf-8").replace("<rows>", "<rows total='true'>"), encoding="utf-8")
+        return real(path)
+    monkeypatch.setattr(loader, "load", load)
+    w = blended(tmp_path, "[o].[none:region:nk]", "([o].[sum:sales:qk] + [g].[sum:target:qk])",
+                deps("o", REGION, SALES) + deps("g", TARGET))
+    assert w["status"] == "compiled" and "GROUPING" not in w["sql"] and "totals" not in w
+    assert w["totals_left_out"] == "on blended or related tables"

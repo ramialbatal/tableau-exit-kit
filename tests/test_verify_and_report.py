@@ -375,9 +375,15 @@ def test_a_sheet_s_totals_are_not_compared_as_marks():
     ours = {"schema": {"fields": [{"name": "region"}, {"name": "sum_of_sales"}, {"name": "total_level"}]},
             "rows": [{"f": [{"v": "East"}, {"v": "1"}, {"v": "0"}]}, {"f": [{"v": None}, {"v": "1"}, {"v": "1"}]}],
             "totalRows": "2", "jobComplete": True}
-    for text in ("Region,Sales\nEast,1\n", "Region,Sales\nEast,1\nGrand Total,1\n"):
-        assert parity.check(COLS, ours, export(text), "total_level")["outcome"] == parity.VERIFIED
-    assert parity.check(COLS, ours, export("Region,Sales\nEast,2\n"), "total_level")["outcome"] == parity.FAILED
+    level = {"name": "total_level", "called": ["All of it"]}
+    for text in ("Region,Sales\nEast,1\n", "Region,Sales\nEast,1\nGrand Total,1\n", "Region,Sales\nEast,1\nAll of it,1\n"):
+        assert parity.check(COLS, ours, export(text), level)["outcome"] == parity.VERIFIED
+    assert parity.check(COLS, ours, export("Region,Sales\nEast,2\n"), level)["outcome"] == parity.FAILED
+    long = export("Region,Measure Names,Measure Values\nEast,Sum of Sales,1\nEast,Grand Total,1\n")
+    assert parity.check(COLS, ours, long, level)["outcome"] == parity.VERIFIED
+    ours["rows"][0]["f"][0]["v"] = "Total"      # a region of this name is a region
+    assert parity.check(COLS, ours, export("Region,Sales\nTotal,1\nGrand Total,1\n"), level)["outcome"] == parity.VERIFIED
+    assert parity.check(COLS, ours, export("Region,Sales\nTotal,2\nGrand Total,2\n"), level)["outcome"] == parity.FAILED
 
 
 def test_parity_reads_a_quarter_as_tableau_exports_it():

@@ -1936,6 +1936,8 @@ class Worksheet:
                 for a in sides[0] for b in sides[1]]
         out = {"name": alias_for("total_level", taken), "dims": [c["alias"] for c in dims],
                "sets": list(dict.fromkeys(sets))}
+        if own := sorted({x[2] for x in self.ws.get("total_labels") or []}):
+            out["called"] = own             # the author's words for them
         if using:
             out["using"] = {a: TOTAL_USING[u] for a, u in sorted(using.items())}
         return out
@@ -1960,6 +1962,14 @@ def total_sides(ws: dict, dims: list) -> tuple | None:
                        if (want.get(side) if i == 0 else on[i - 1] in want.get("within", ()))]
         out.append(offs)
     return tuple(out) if len(out[0]) > 1 or len(out[1]) > 1 else None
+
+
+def _over_measures(ws: dict) -> bool:
+    """Whether a grand total adds a sheet's measures to each other: its shelf
+    holds Measure Names and no other name."""
+    return any((ws.get("totals") or {}).get(side) and [
+        f["name"] for f in ws[side]["fields"] if f and f["name"].rsplit(":", 1)[-1] not in ("qk", "qi")
+    ] == [":Measure Names"] for side in ("rows", "cols"))
 
 
 # --------------------------------------------------------------------------
@@ -2029,7 +2039,7 @@ def _part(ws: dict, ds_name: str, rows: list, instances: list) -> dict:
         shared_filters=[f for f in ws.get("shared_filters", []) if mine(f.get("field"))],
         instances=list(ws["instances"]) + instances, datasources=[ds_name], blend=None,
         page=ws.get("page") if ws.get("page") and mine(ws["page"]["field"]) else None,
-        sorts=[], measure_values=None, percentages=None)
+        sorts=[], measure_values=None, percentages=None, totals=None)
     return part
 
 
@@ -2066,7 +2076,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
     # The primary source's own fields, laid out as the sheet lays them out.
     def keep(r):
         return bool(r) and (r["datasource"] == primary or (r["name"] == "Multiple Values" and p_values))
-    p_ws = dict(ws, blend=None, datasources=[primary], measure_values=p_values or None,
+    p_ws = dict(ws, blend=None, totals=None, datasources=[primary], measure_values=p_values or None,
                 rows=dict(ws["rows"], fields=[r for r in ws["rows"]["fields"] if keep(r)]),
                 cols=dict(ws["cols"], fields=[r for r in ws["cols"]["fields"] if keep(r)]),
                 panes=[dict(p, encodings=[e for e in p["encodings"] if (e["field"] or {}).get("datasource")
@@ -2228,6 +2238,8 @@ def build_queries(inv: dict, cat: dict) -> dict:
             if "totals" not in built and total_sides(
                     ws, [c for c in built["columns"] if c["role"] == "dimension"]):
                 built["totals_left_out"] = (sheet and sheet.no_totals) or "on blended or related tables"
+            elif _over_measures(ws):
+                built["totals_left_out"] = "across Measure Names"
             # A parameter of custom SQL is in the query's text, not in any
             # field: it is one of the query's parameters all the same.
             from_sql = {n for d in ws["datasources"]

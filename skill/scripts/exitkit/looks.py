@@ -442,8 +442,8 @@ def dress(ws: dict, columns: list, datasources: list) -> list:
             c.update(colour_of(ws, c, datasources))
         c.update(titles.get(c["field"]) or {})
         if c["role"] == "dimension" and c["field"].endswith(":qk") \
-                and (_column(ws, c["field"], datasources) or {}).get("bin"):
-            c["bin"] = True             # a histogram's, along an axis
+                and (size := (_column(ws, c["field"], datasources) or {}).get("bin")):
+            c["bin"] = size             # a histogram's, along an axis
         out.append(c)
     order = next((s["order"] for s in reversed(ws.get("sorts") or []) if s["order"] and
                   (field_ref(s["settings"].get("column")) or {}).get("name") == NAMES), None)

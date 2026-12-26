@@ -111,7 +111,7 @@ def judge(build_plan: dict, queries: dict, stored: dict,
     cols = {w["name"]: [{"name": c["alias"], "label": c["label"], "role": c["role"],
                          "type": c["type"]} for c in w["columns"]]
             for w in queries["worksheets"]}
-    summed = {w["name"]: w["totals"]["name"] for w in queries["worksheets"] if w.get("totals")}
+    summed = {w["name"]: w["totals"] for w in queries["worksheets"] if w.get("totals")}
     for n, given in (build_plan.get("renamed") or {}).items():
         for c in cols.get(n, []):
             c["renamed"] = given.get(c["name"]) or {}

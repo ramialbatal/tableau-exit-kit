@@ -26,6 +26,7 @@ from pathlib import Path
 
 from . import TOOL_VERSION, inks, looks, params as params_mod, viz
 from .errors import CATALOGUE
+from .parse import bracket_parts
 
 CONNECTOR = "Google Cloud BigQuery"
 TOOL = "execute_sql_readonly"
@@ -200,7 +201,7 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         spec["notes"] = spec.get("notes", []) + [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
     if q.get("totals"):
         spec["totals"] = _totals(ws_inv, q, cols)
-    elif q.get("totals_left_out"):
+    if q.get("totals_left_out"):
         spec["notes"] = spec.get("notes", []) + [f"Tableau also shows totals here. This version cannot work out totals {q['totals_left_out']}."]
     if spec["kind"] in ("kpi", "kpis", "map"):
         return spec                     # places have no order
@@ -237,7 +238,7 @@ def _totals(ws_inv: dict, q: dict, cols: list) -> dict:
               and f["name"].rsplit(":", 1)[-1] not in viz.CONTINUOUS] for s in ("rows", "cols")]
     coloured = {f for p in [ws_inv] + ws_inv["panes"] for c in p.get("colours") or [] if c.get("totals")
                 for f in [c["field"]]}
-    return {k: v for k, v in q["totals"].items()} | {
+    return {k: v for k, v in q["totals"].items() if k != "called"} | {
         "sides": [[[a, said.get(("total", a), "Grand Total") if not i else
                     said.get(("subtotal", side[i - 1]), said.get(("subtotal", a), "Total"))]
                    for i, a in enumerate(side)] for side in sides]} | (
@@ -307,6 +308,13 @@ def _live(spec: dict, filters: dict, params: dict, names: dict, own: dict) -> No
     """The parameters in marks' words: followed where the page has a control
     for them, else written as saved. own: a sheet's filtered field -> its
     control's blank, for the page shown."""
+    for axis in (a for b in spec.get("ys", []) + spec.get("xs", []) for a in b):
+        # A bin's size: a number, or a parameter's, which may have a control.
+        if isinstance(p := axis["col"].get("bin"), str):
+            saved = params.get(bracket_parts(p)[-1], {})
+            axis["col"] = axis["col"] | {"bin": {
+                **({"w": saved["blank"]} if saved.get("blank") in filters else {}),
+                **({"size": float(saved["text"])} if re.fullmatch(r"\d+(\.\d+)?", saved.get("text") or "") else {})}}
     for s in spec.get("layers") or spec.get("panels") or [spec]:
         for key in ("tip", "says"):
             if not s.get(key):

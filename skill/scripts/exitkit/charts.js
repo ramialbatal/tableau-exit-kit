@@ -61,7 +61,10 @@
     s.rank = {};
     s.sorted = null;
     const every = rows.concat(sums);
-    if (!s.order) return every;
+    if (!s.order) {
+      // In the query's own order: a total goes after the rows it is over.
+      return sums.length ? every.slice().sort((a, b) => { for (const n of s.totals.dims) { const d = ordered(a[n], b[n]); if (d) return d; } return 0; }) : every;
+    }
     const cols = new Map(s.columns.map((c) => [c.name, c]));
     const last = (f, n) => (a, b) => (isSum(a[n]) || isSum(b[n]) ? ordered(a[n], b[n]) : f(a, b));
     const steps = s.order.map((o) => {
@@ -550,7 +553,7 @@
   function visible(el) {
     const card = cardOf(el);
     const fades = (c) => c && c !== 'none' && d3.color(c) && d3.color(c).opacity > 0 && apart(c, card) < 1.15;
-    el.querySelectorAll('svg path, svg circle').forEach((m) => {
+    el.querySelectorAll('svg path, svg circle, svg rect:not(.tek-cell)').forEach((m) => {
       if (m.closest('defs')) return;
       const st = getComputedStyle(m);
       if (st.fill === 'none') { if (fades(st.stroke)) m.style.stroke = 'var(--color-fg-muted)'; }
@@ -713,9 +716,12 @@
     const downs = open(s.down), acrosses = open(s.across);
     // A total's name is written across the names it is over: 0, none here.
     const over_ = (path, n, levels) => {
-      if (!isSum(path[n].id)) return 1;
-      if (levels.some(([, i]) => i < n && isSum(path[i].id))) return 0;
-      return levels.filter(([, i]) => i >= n && isSum(path[i].id)).length;
+      const at = levels.findIndex(([, i]) => i === n), sum = (i) => i >= 0 && i < levels.length && isSum(path[levels[i][1]].id);
+      if (!sum(at)) return 1;
+      if (sum(at - 1)) return 0;
+      let to = at;
+      while (sum(to)) to += 1;          // Measure Names between them ends it
+      return to - at;
     };
     // How many entries from i on share the first n names of their path.
     const runs = (list, n, levels) => {
@@ -1098,14 +1104,19 @@
     el.replaceChildren(wrap, p);
   }
 
-  function viz(el, s, given, name) {
-    const NIL = '\u0000', SEP = '\u0001';
+  function viz(el, spec, given, name) {
+    const SEP = '\u0001';
+    // The axes as this drawing has them: dates as numbers, a bin's own size.
+    const binOf = (b) => (typeof b === 'number' ? b : b ? +(dash.params ? dash.params() : {})[b.w] || b.size : undefined);
+    const ends = (a) => Object.fromEntries(['min', 'max'].filter((k) => a[k] !== undefined).map((k) => [k, +parseDate(a[k])]).filter(([, v]) => !Number.isNaN(v)));
+    const own_ = (blocks) => blocks.map((b) => b.map(({ min, max, ...a }) => ({ ...a, ...ends({ min, max }), step: binOf(a.col.bin) })));
+    const s = { ...spec, ys: own_(spec.ys), xs: own_(spec.xs) };
     let rows = given;
     if (s.melt) rows = rows.flatMap((r) => s.melt.map((c) => ({ ...r, [V]: r[c.name], [N]: c.name, [M]: c })));
     if (!rows.length) { nothing(el); return; }
     // Coloured by two fields: a name of both.
-    const pair = s.layers.map((L) => L.color).find((c) => c && c.of);
-    if (pair) rows = rows.map((r) => ({ ...r, [pair.name]: pair.of.map((c) => word(r[c.name], c)).join(', ') }));
+    const pairs = s.layers.map((L) => L.color).filter((c) => c && c.of);
+    if (pairs.length) rows = rows.map((r) => ({ ...r, ...Object.fromEntries(pairs.map((p) => [p.name, p.of.map((c) => word(r[c.name], c)).join(', ')])) }));
     const kindsAll = (k) => s.layers.every((L) => L.mark === k);
     const place_ = new Map((s.layers.map((L) => L.color).find((c) => c && c.name === N) || { names: [] }).names.map(([k, t]) => [k, t.toLowerCase()]).sort((a, b) => d3.ascending(a[1], b[1])).map(([k], i) => [k, i]));
     const say = (r, c) => (c.name === V && r[M] ? cell(r[V], r[M]) : cell(r[c.name], c));
@@ -1156,12 +1167,14 @@
 
     // --- colours, one set for each field on Color ---
     const inkSets = new Map();
+    // What tells a layer's largest names, where there are too many to colour.
+    const amount = (L) => ([L.angle, L.y && s.ys[L.y[0]][L.y[1]].col, L.x && s.xs[L.x[0]][L.x[1]].col, L.size].find((c) => c && !c.dim && c.type === 'number') || {}).name;
     s.layers.forEach((L) => {
       const c = L.color;
       if (!c || inkSets.has(c.name)) return;
       if (!c.dim) { inkSets.set(c.name, { c, sh: shades(c.ramp || { stops: ['#b9ddf1', '#2a5783'] }, inScale(s, rows).map((r) => r[c.name])) }); return; }
       const id = `${name}/${c.name}`;
-      const set = palette(id, c, c.name === N ? rows.filter((r) => r[N]).concat(s.layers.filter((q) => q.named).map((q) => ({ [N]: q.named }))) : rows, '', c.name === N ? place_ : s.rank[c.name]);
+      const set = palette(id, c, c.name === N ? rows.filter((r) => r[N]).concat(s.layers.filter((q) => q.named).map((q) => ({ [N]: q.named }))) : rows, amount(L), c.name === N ? place_ : s.rank[c.name]);
       inkSets.set(c.name, { c, pal: set, by: new Map(set.list.map((x) => [x.id, x])) });
     });
     const inkFor = (L, r) => {
@@ -1234,7 +1247,8 @@
       }
       const sum = (at, m, v) => { const k = v < 0 ? 'neg' : 'pos'; m.from = at[k]; m.to = at[k] + v; at[k] = m.to; };
       const order = list.slice().sort((a, b) => rankOf(L, b.r) - rankOf(L, a.r));    // the first of the legend furthest out
-      if (L.loose) { list.forEach((m) => { m.from = 0; m.to = val(m); }); return; }
+      // Dates are no amounts to add up.
+      if (L.loose || (up ? s.ys[L.y[0]][L.y[1]] : s.xs[L.x[0]][L.x[1]]).col.type === 'date') { list.forEach((m) => { m.from = 0; m.to = val(m); }); return; }
       if (L.mark === 'Bar') {
         d3.groups(order, spot).forEach(([, stack]) => { const at = { pos: 0, neg: 0 }; stack.forEach((m) => sum(at, m, val(m))); const last = stack[stack.length - 1]; stack.forEach((m) => { m.stacked = stack.length > 1; }); if (last) last.end = true; });
         return;
@@ -1243,42 +1257,60 @@
       const spots = [...new Set(order.map(spot))];
       const atSpot = new Map(spots.map((p) => [p, { pos: 0, neg: 0 }]));
       d3.groups(order, (m) => L.split.map((n) => idOf(m.r[n])).join(SEP)).forEach(([k, line]) => {
-        const has = new Map(line.map((m) => [spot(m), m]));
+        const has = new Map(line.map((m) => [spot(m), m])), k_ = d3.sum(line, val) < 0 ? 'neg' : 'pos';
         spots.forEach((p) => {
           const m = has.get(p), at = atSpot.get(p);
           if (m) { sum(at, m, val(m)); return; }
           const like = order.find((o) => spot(o) === p);
           const gap = { ...like, r: line[0].r, gap: true, series: k };
-          gap.from = at.pos; gap.to = at.pos;
+          gap.from = at[k_]; gap.to = at[k_];
           marks.push(gap);
         });
       });
     });
 
     // --- axes: how far each reaches ---
-    const scaleFor = (axis, li, own, up) => {
-      const vals = own.flatMap((m) => (m.from !== undefined && (up ? stands(m.L) : !stands(m.L)) ? [m.from, m.to] : [up ? m.vy : m.vx]));
-      const c = axis.col, zero = !c.dim && !axis.no_zero && !axis.log;
-      const bars = own.some((m) => (m.L.mark === 'Bar' || m.L.mark === 'Area') && stands(m.L) === up);
+    let unlogged = false;       // an axis Tableau has as logarithmic, drawn plain
+    // Whether these marks can stand on a logarithmic axis: a bar's zero has no
+    // place on one, and is left at its edge.
+    const reach = (m, up) => (m.from === undefined || stands(m.L) !== up ? [up ? m.vy : m.vx] : m.L.mark === 'GanttBar' ? [m.from, m.to] : [m.to]);
+    const isBar = (m, up) => m.from !== undefined && stands(m.L) === up && m.L.mark !== 'GanttBar';
+    const canLog = (own, up) => !own.length || (own.some((m) => reach(m, up)[0] > 0) && own.every((m) => reach(m, up).every((v) => v > 0 || (v === 0 && isBar(m, up)))));
+    const scaleFor = (axis, own, up, log) => {
+      const c = axis.col, day = c.type === 'date', zero = !c.dim && !day && !axis.no_zero;
+      const long_ = (m) => m.from !== undefined && stands(m.L) === up;
+      if (log) {
+        const [least, most_] = own.length ? d3.extent(own.flatMap((m) => reach(m, up)).filter((v) => v > 0)) : [1, 10];
+        if (least === undefined) return d3.scaleLog().domain([1, 10]);
+        const tens = 10 ** Math.floor(Math.log10(least));
+        let start = axis.min > 0 ? axis.min : own.some((m) => isBar(m, up)) ? (tens < least ? tens : least / 10) : least;
+        if (axis.max > 0 && axis.max <= start && !(axis.min > 0)) start = axis.max / 10;
+        const end = axis.max > start ? axis.max : most_;
+        return d3.scaleLog().domain([start, end > start ? end : start * 10]);
+      }
+      // A bar of dates starts at the axis's edge, not at a day called zero.
+      const vals = own.flatMap((m) => (long_(m) ? (day && m.L.mark !== 'GanttBar' ? [m.to] : [m.from, m.to]) : [up ? m.vy : m.vx]));
+      const bars = !day && own.some((m) => (m.L.mark === 'Bar' || m.L.mark === 'Area') && stands(m.L) === up);
       let [lo, hi] = d3.extent(vals);
       if (lo === undefined) { lo = 0; hi = 1; }
-      if ((zero || bars) && !axis.log) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+      if (zero || bars) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
       if (c.bin && own.some((m) => m.L.mark === 'Bar')) {
         // A bin's bar runs from its start to the next one's.
-        axis.step = d3.min(d3.pairs([...new Set(vals)].sort(d3.ascending)), ([a, b]) => b - a) || 1;
+        axis.step = axis.step || d3.min(d3.pairs([...new Set(vals)].sort(d3.ascending)), ([a, b]) => b - a) || 1;
         hi += axis.step;
       }
-      if (lo === hi) { if (lo === 0) { hi = 1; if (own.some((m) => m.L.mark === 'Pie' || m.L.mark === 'Circle')) lo = -1; } else if (c.dim) { lo -= c.type === 'date' ? 864e5 : 1; hi += c.type === 'date' ? 864e5 : 1; } else if (lo > 0) lo = Math.min(0, lo - 1); else hi = 0; }
+      if (lo === hi) { if (lo === 0) { hi = 1; if (own.some((m) => m.L.mark === 'Pie' || m.L.mark === 'Circle')) lo = -1; } else if (c.dim || day) { lo -= day ? 864e5 : 1; hi += day ? 864e5 : 1; } else if (lo > 0) lo = Math.min(0, lo - 1); else hi = 0; }
       // Bars along this axis stand whole on it, the first and last too.
-      if (!axis.step && !axis.log && own.some((m) => m.L.mark === 'Bar' && stands(m.L) !== up)) {
+      if (!axis.step && own.some((m) => m.L.mark === 'Bar' && stands(m.L) !== up)) {
         const half = (d3.min(d3.pairs([...new Set(vals)].sort(d3.ascending)), ([a, b]) => b - a) || 0) / 2;
         lo -= half; hi += half;
       }
       const fixed = axis.min !== undefined || axis.max !== undefined;
-      const log = axis.log && (axis.min ?? lo) > 0;
       let scale;
-      if (log) scale = d3.scaleLog().domain([axis.min ?? lo, axis.max ?? hi]);
-      else if (c.type === 'date') scale = d3.scaleUtc().domain([lo, hi]);
+      if (day) {
+        if (!c.dim && own.some((m) => m.L.mark === 'Bar' && stands(m.L) === up)) lo -= (hi - lo) * 0.04;
+        scale = d3.scaleUtc().domain([axis.min ?? lo, axis.max ?? hi]);
+      }
       else {
         // A little room beside the outermost marks that are not bars.
         const pad = bars || fixed ? 0 : (hi - lo) * 0.04;
@@ -1286,25 +1318,41 @@
         scale = d3.scaleLinear().domain([axis.min ?? (lo < 0 || c.dim ? lo - less : lo), axis.max ?? (hi > 0 || c.dim ? hi + less : hi)]);
         if (!fixed && !c.dim) scale.nice(5);
       }
-      if (scale.domain()[0] === scale.domain()[1]) scale.domain([scale.domain()[0], scale.domain()[0] + 1]);
+      const [from, to] = scale.domain().map(Number);
+      if (from >= to) {
+        // All of the data is past the one end that is fixed: that end stays.
+        const span = hi - lo || (day ? 864e5 : 1);
+        scale.domain(axis.max !== undefined && axis.min === undefined ? [to - span, to] : [from, from + span]);
+      }
       return scale;
     };
     const fitAxes = (S, up) => {
       S.blocks.forEach((block, bi) => {
         const where = (m) => (up ? m.L.y : m.L.x);
         const ofAxis = (m, i) => where(m) && where(m)[0] === bi && where(m)[1] === i;
-        const one = block.map((axis, i) => scaleFor(axis, i, marks.filter((m) => ofAxis(m, i)), up));
-        if (block.length > 1 && block[1].sync) {
-          const d = d3.extent(one.flatMap((q) => q.domain()));
-          one.forEach((q) => q.domain(d));
-        }
+        const on = block.map((_a, i) => marks.filter((m) => ofAxis(m, i)));
+        // Two axes that are one scale are logarithmic together, or neither is.
+        const sync = block.length > 1 && block[1].sync, able = on.map((ms) => canLog(ms, up));
+        const logs = block.map((axis, i) => (sync ? block[0].log && able.every(Boolean) : axis.log && able[i]));
+        if (block.some((axis, i) => (sync ? block[0].log : axis.log) && !logs[i])) unlogged = true;
+        const joint = (scales) => {
+          const mine = scales.filter((q) => q.own);
+          if (!sync || !mine.length) return;
+          const d = d3.extent(mine.flatMap((q) => q.domain()));
+          scales.forEach((q) => q.domain(d));
+        };
+        const one = block.map((axis, i) => { const q = scaleFor(axis, on[i], up, logs[i]); q.own = on[i].length > 0; return q; });
+        joint(one);
         S.tracks.forEach((t, ti) => {
           if (t.bi !== bi) return;
           t.scales = block.map((axis, i) => {
             const at = (m) => (up ? m.y.t : m.x.t) === ti;
-            const q = axis.alone ? marks.filter((m) => ofAxis(m, i) && at(m)) : [];
-            return q.length ? scaleFor(axis, i, q, up) : one[i].copy();
+            const q = (sync ? block.some((a) => a.alone) : axis.alone) ? on[i].filter(at) : [];
+            const scale = q.length ? scaleFor(axis, q, up, logs[i]) : one[i].copy();
+            scale.own = q.length > 0;
+            return scale;
           });
+          joint(t.scales);
         });
       });
     };
@@ -1349,9 +1397,14 @@
         const wrote = t.map((d) => (c.bare ? '' : units[c.unit] ? units[c.unit](d) : f(d)));
         return t.map((d, i) => [d, wrote[i]]).filter(([, x], i) => !i || x !== wrote[i - 1]);
       }
-      let t = axis.log && scale.base ? scale.ticks(4).filter((v) => Math.abs(Math.log10(v) % 1) < 1e-9 || scale.ticks().length < 4) : scale.ticks(Math.max(2, Math.min(6, Math.floor(len / (up ? 34 : 64)))));
+      let t;
+      if (scale.base) {
+        // Powers of ten; with fewer than two of them, 2 and 5 times one too.
+        const all = scale.ticks(), of = (k) => all.filter((v) => k.includes(+(v / 10 ** Math.floor(Math.log10(v) + 1e-9)).toPrecision(3)));
+        t = [of([1]), of([1, 2, 5]), all].find((q) => q.length > 1) || all;
+      } else t = scale.ticks(Math.max(2, Math.min(6, Math.floor(len / (up ? 34 : 64)))));
       if (c.dim && t.every((v) => Number.isInteger(v)) === false && marks.every((m) => Number.isInteger(up ? m.vy : m.vx))) t = t.filter(Number.isInteger);
-      const f = axis.log && scale.base ? (v) => (c.bare ? '' : value(v, c)) : c.dim ? (v) => (c.bare ? '' : c.names || c.unit ? word(v, c) : fmtYear(v)) : axisNumber(t, c);
+      const f = scale.base ? (v) => (c.bare ? '' : value(v, c)) : c.dim ? (v) => (c.bare ? '' : c.names || c.unit ? word(v, c) : fmtYear(v)) : axisNumber(t, c);
       return t.map((v) => [v, f(v)]);
     };
     const fmtYear = (v) => (Number.isInteger(v) && v >= 1000 && v < 3000 ? String(v) : fmt(v, 'number'));
@@ -1507,18 +1560,25 @@
     // --- the marks, now as shapes ---
     const clipId = `tek-clip-${name}`;
     const limited = s.ys.concat(s.xs).some((b) => b.some((a) => a.min !== undefined || a.max !== undefined || a.log));
+    const clipOf = (m) => (limited ? `url(#${clipId}-${m.y.t}-${m.x.t})` : null);
     if (limited) {
-      const cp = f.svg.append('defs').append('clipPath').attr('id', clipId);
-      Y.tracks.forEach((t) => X.tracks.forEach((q) => cp.append('rect').attr('x', q.at - 1).attr('y', t.at - 1).attr('width', q.len + 2).attr('height', t.len + 2)));
-      body.attr('clip-path', `url(#${clipId})`);
+      const defs = f.svg.append('defs');
+      Y.tracks.forEach((t, i) => X.tracks.forEach((q, j) => defs.append('clipPath').attr('id', `${clipId}-${i}-${j}`).append('rect').attr('x', q.at - 1).attr('y', t.at - 1).attr('width', q.len + 2).attr('height', t.len + 2)));
     }
+    // Where a mark is drawn: cut to its own pane, never over the next one.
+    const within = (gg, m) => {
+      if (!limited) return gg;
+      const k = `pane-${m.y.t}-${m.x.t}`, had = gg.select(`.${k}`);
+      return had.empty() ? gg.append('g').attr('class', k).attr('clip-path', clipOf(m)) : had;
+    };
     const mid = (S, m, up) => {
       const w_ = up ? m.y : m.x, t = S.tracks[w_.t], L = up ? m.L.y : m.L.x;
       return t.scales ? t.at + t.scales[L[1]](up ? m.vy : m.vx) : t.at + (up ? stepY : stepX) * (w_.i + 0.5);
     };
     const along = (m, v) => {
       const up = stands(m.L), t = up ? Y.tracks[m.y.t] : X.tracks[m.x.t], q = t.scales[(up ? m.L.y : m.L.x)[1]];
-      return t.at + q(q.base && v <= 0 ? q.domain()[0] : v);
+      const nowhere = q.base ? v <= 0 : v === 0 && (up ? s.ys : s.xs)[(up ? m.L.y : m.L.x)[0]][(up ? m.L.y : m.L.x)[1]].col.type === 'date';
+      return t.at + q(nowhere ? q.domain()[0] : v);
     };
     const card = d3.lab(getComputedStyle(el).getPropertyValue('--color-panel').trim() || '#fff');
     const near = (c, to, by = 6) => { const q = d3.lab(c); return Math.hypot(q.l - to.l, q.a - to.a, q.b - to.b) < by; };
@@ -1535,6 +1595,7 @@
       wide / 2 - (beside_.length ? Math.min(wide * 0.3, d3.max(measure(el, beside_.flat())) + 12) : 6)));
     const cellR = Math.min(stepY || Infinity, stepX || Infinity, 64) / 2 - 2;
     const all = [];       // what the pointer can be on
+    let unsized = false;    // marks packed by size that have none
     const layerNodes = [];
     s.layers.forEach((L, li) => {
       const gg = body.append('g').attr('fill-opacity', L.alpha ?? null).attr('stroke-opacity', L.alpha ?? null);
@@ -1549,8 +1610,14 @@
       const add = (m, node, hit) => {
         m.node = node; m.hit = hit; layerNodes.push(m);
         // What a fixed axis leaves out cannot be pointed at or labelled.
-        const t = Y.tracks[m.y.t], q = X.tracks[m.x.t], a = m.tipAt;
-        if (!limited || (a.x > q.at - 2 && a.x < q.at + q.len + 2 && a.y > t.at - 2 && a.y < t.at + t.len + 2)) all.push(m);
+        // A bar that goes past its end can, where it is seen.
+        const t = Y.tracks[m.y.t], q = X.tracks[m.x.t], a = m.tipAt, b = m.box || { x: a.x, y: a.y, w: 0, h: 0 };
+        if (limited) {
+          if (b.w < 0 || b.h < 0 || b.x > q.at + q.len + 2 || b.x + b.w < q.at - 2 || b.y > t.at + t.len + 2 || b.y + b.h < t.at - 2) return;
+          m.tipAt = { x: Math.max(q.at, Math.min(q.at + q.len, a.x)), y: Math.max(t.at, Math.min(t.at + t.len, a.y)) };
+          m.cut = m.box && Math.hypot(m.tipAt.x - a.x, m.tipAt.y - a.y) > 2;
+        }
+        all.push(m);
       };
       if (L.layout) { packed(L, real, gg, add); return; }
       if (L.mark === 'Bar' || L.mark === 'GanttBar') {
@@ -1578,8 +1645,13 @@
           let lo = Math.min(a, b), len = Math.abs(b - a);
           if (L.mark === 'GanttBar' && len < 2) { lo -= 1; len = 2; }
           if (m.stacked && !m.end && len > 3) { len -= 1; if (up) lo += 1; }
-          const box = up ? { x: c - t / 2, y: lo, w: t, h: len } : { x: lo, y: c - t / 2, w: len, h: t };
-          const node = gg.append('rect').attr('x', box.x).attr('y', box.y).attr('width', Math.max(0, box.w)).attr('height', Math.max(0, box.h)).style('fill', m.color);
+          let box = up ? { x: c - t / 2, y: lo, w: t, h: len } : { x: lo, y: c - t / 2, w: len, h: t };
+          if (limited) {
+            // As much of it as its pane shows.
+            const q = X.tracks[m.x.t], z = Y.tracks[m.y.t], x = Math.max(box.x, q.at - 1), y = Math.max(box.y, z.at - 1);
+            box = { x, y, w: Math.min(box.x + box.w, q.at + q.len + 1) - x, h: Math.min(box.y + box.h, z.at + z.len + 1) - y };
+          }
+          const node = within(gg, m).append('rect').attr('x', box.x).attr('y', box.y).attr('width', Math.max(0, box.w)).attr('height', Math.max(0, box.h)).style('fill', m.color);
           m.box = box; m.tipAt = up ? { x: c, y: b } : { x: b, y: c };
           add(m, node, (px, py) => px >= box.x - 1 && px <= box.x + box.w + 1 && py >= box.y - 1 && py <= box.y + box.h + 1);
         });
@@ -1596,23 +1668,23 @@
           if (L.mark === 'Area') {
             const shape = up ? d3.area().x((m) => m.cx).y0((m) => along(m, m.from)).y1((m) => along(m, m.to))
               : d3.area().y((m) => m.cy).x0((m) => along(m, m.from)).x1((m) => along(m, m.to));
-            node = gg.append('path').attr('d', shape(pts)).style('fill', color).attr('fill-opacity', L.alpha ?? (L.split.length ? 0.85 : 0.7));
+            node = within(gg, lead).append('path').attr('d', shape(pts)).style('fill', color).attr('fill-opacity', L.alpha ?? (L.split.length ? 0.85 : 0.7));
             if (pts.length === 1) node.attr('d', up ? `M${lead.cx - 2},${along(lead, lead.from)}V${along(lead, lead.to)}h4V${along(lead, lead.from)}Z` : `M${along(lead, lead.from)},${lead.cy - 2}H${along(lead, lead.to)}v4H${along(lead, lead.from)}Z`);
             pts.forEach((m) => { if (up) m.cy = along(m, m.to); else m.cx = along(m, m.to); });
           } else {
             const shape = d3.line().x((m) => m.cx).y((m) => m.cy);
             const poly = L.mark === 'Polygon';
-            node = gg.append('path').attr('d', shape(pts) + (poly ? 'Z' : '')).style('fill', poly ? color : 'none').style('stroke', poly ? 'var(--color-panel)' : color)
+            node = within(gg, lead).append('path').attr('d', shape(pts) + (poly ? 'Z' : '')).style('fill', poly ? color : 'none').style('stroke', poly ? 'var(--color-panel)' : color)
               .attr('stroke-width', poly ? 0.5 : Math.max(1, Math.min(8, 2 * scale))).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round');
             // Coloured by a number, or a value of each point's own: piece by piece.
             const own = L.color && (!L.color.dim || pts.some((m) => idOf(m.r[L.color.name]) !== idOf(lead.r[L.color.name])));
             if (!poly && own) {
               node.remove();
-              node = gg.append('g');
+              node = within(gg, lead).append('g');
               d3.pairs(pts, (a, b) => node.append('path').attr('d', shape([a, b])).style('fill', 'none').style('stroke', inkFor(L, b.r)).attr('stroke-width', Math.max(1, Math.min(8, 2 * scale))).attr('stroke-linecap', 'round'));
             }
             if (!poly && (pts.length === 1 || (L.markers))) {
-              gg.append('g').selectAll('circle').data(pts).join('circle').attr('r', pts.length === 1 ? 3 : 2.5).attr('cx', (m) => m.cx).attr('cy', (m) => m.cy).style('fill', (m) => inkFor(L, m.r)).each(function dot(m) { m.dot = d3.select(this); });
+              within(gg, lead).append('g').selectAll('circle').data(pts).join('circle').attr('r', pts.length === 1 ? 3 : 2.5).attr('cx', (m) => m.cx).attr('cy', (m) => m.cy).style('fill', (m) => inkFor(L, m.r)).each(function dot(m) { m.dot = d3.select(this); });
             }
           }
           pts.filter((m) => !m.gap).forEach((m) => { m.tipAt = { x: m.cx, y: m.cy }; m.near = true; m.up = up; add(m, node, null); });
@@ -1629,7 +1701,7 @@
           const parts = p.filter((m) => slice(m) > 0).sort((a, b) => rankOf(L, a.r) - rankOf(L, b.r));
           const arc = d3.arc().innerRadius(0).outerRadius(r);
           d3.pie().sort(null).value(slice)(parts).forEach((a) => {
-            const m = a.data, node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', arc(a)).style('fill', m.color).style('stroke', 'var(--color-panel)').attr('stroke-width', parts.length > 1 ? 1 : 0);
+            const m = a.data, node = within(gg, m).append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', arc(a)).style('fill', m.color).style('stroke', 'var(--color-panel)').attr('stroke-width', parts.length > 1 ? 1 : 0);
             const [ox, oy] = arc.centroid(a), full = a.endAngle - a.startAngle;
             m.tipAt = { x: m.cx + ox, y: m.cy + oy };
             const mid_ = (a.startAngle + a.endAngle) / 2;
@@ -1670,7 +1742,7 @@
       real.slice().sort((a, b) => bySize(b) - bySize(a)).forEach((m) => {
         if (cells && L.mark === 'Square' && !L.size && mates.get(m) === 1) {
           const box = { x: m.cx - stepX / 2 + 1, y: m.cy - stepY / 2 + 1, w: stepX - 2, h: stepY - 2 };
-          const node = gg.append('rect').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).style('fill', m.color);
+          const node = gg.append('rect').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).attr('class', 'tek-cell').style('fill', m.color);
           m.box = box; m.filled = true; m.tipAt = { x: m.cx, y: m.cy };
           add(m, node, (px, py) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h);
           return;
@@ -1680,7 +1752,7 @@
         if (m.most < r) r = m.most;
         if (pale(m.color) || (hole && near(m.color, ground, 15))) m.color = hole ? 'var(--color-panel)' : String(d3.rgb(card));
         const sym = symbol(drawnAs(m), r), faint = !hole && !sym.line && pale(m.color);
-        const node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', sym.d).style('fill', sym.line ? 'none' : m.color).style('stroke', sym.line ? m.color : faint ? 'var(--cds-text-secondary)' : 'var(--color-panel)').attr('stroke-width', sym.line ? 1.5 : faint ? 1 : 0.5).attr('fill-opacity', sym.line ? null : L.alpha ?? (hole || faint ? 1 : 0.85));
+        const node = within(gg, m).append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', sym.d).style('fill', sym.line ? 'none' : m.color).style('stroke', sym.line ? m.color : faint ? 'var(--cds-text-secondary)' : 'var(--color-panel)').attr('stroke-width', sym.line ? 1.5 : faint ? 1 : 0.5).attr('fill-opacity', sym.line ? null : L.alpha ?? (hole || faint ? 1 : 0.85));
         m.r0 = r; m.tipAt = { x: m.cx, y: m.cy };
         add(m, node, (px, py) => Math.hypot(px - m.cx, py - m.cy) <= r + 2);
       });
@@ -1707,7 +1779,7 @@
         const wides = lines_.map((t) => (t.length ? d3.max(measure(el, t)) : 0));
         list.forEach((m, i) => {
           let t = lines_[i], ww = wides[i];
-          if (!t.length || !some({ v: stands(L) ? m.vy : m.vx }, i)) return;
+          if (!t.length || m.cut || !some({ v: stands(L) ? m.vy : m.vx }, i)) return;
           const up = stands(L), hh = 13;
           let x = m.tipAt.x, y = m.tipAt.y, anchor = 'middle', ink = 'var(--color-fg)';
           if (L.layout || m.filled || (L.mark === 'Bar' && m.stacked) || (m.r0 && ww <= m.r0 * 2 - 2)) {
@@ -1764,7 +1836,7 @@
     const ring = front.append('rect').style('fill', 'none').style('stroke', 'var(--color-fg)').attr('stroke-width', 1).style('display', 'none');
     const spotOn = (m) => {
       const b = m.box || (m.r0 ? { x: m.cx - m.r0 - 2, y: m.cy - m.r0 - 2, w: 2 * m.r0 + 4, h: 2 * m.r0 + 4 } : { x: m.tipAt.x - 4, y: m.tipAt.y - 4, w: 8, h: 8 });
-      ring.style('display', null).attr('x', b.x).attr('y', b.y).attr('width', Math.max(0, b.w)).attr('height', Math.max(0, b.h)).attr('rx', m.box ? 0 : (b.w + 4) / 2);
+      ring.style('display', null).attr('clip-path', clipOf(m)).attr('x', b.x).attr('y', b.y).attr('width', Math.max(0, b.w)).attr('height', Math.max(0, b.h)).attr('rx', m.box ? 0 : (b.w + 4) / 2);
     };
     const leave = (ev) => { f.tip.hide(ev); if (!ev || ev.pointerType !== 'touch') ring.style('display', 'none'); };
     const awake = all.filter((m) => m.tipAt);
@@ -1830,7 +1902,9 @@
       return hi > a.max || (lo < a.min && (lo < 0 || lo === hi));
     }));
     const lack = [lacking && 'Not drawn: marks Tableau adds here from a total these rows do not have.',
-      past && 'Some marks go past this axis, whose range is fixed in the workbook.'].filter(Boolean).map((t) => div('tek-note', t));
+      past && 'Some marks go past this axis, whose range is fixed in the workbook.',
+      unsized && 'Not drawn: marks whose size is zero, negative or empty.',
+      unlogged && 'Tableau’s axis is logarithmic. This one is not, as it has values that are zero or less.'].filter(Boolean).map((t) => div('tek-note', t));
     place(el, ...legends.map((x) => x.box), f.box, ...lack);
     legends.forEach((x) => { if (x.show) x.show(); });
 
@@ -1841,6 +1915,8 @@
         const v = (m) => (typeof m.r[L.size.name] === 'number' && m.r[L.size.name] > 0 ? m.r[L.size.name] : 0);
         // The largest first, a colour's own together, as Tableau lays them.
         const some = list.filter(v).sort((a, b) => v(b) - v(a));
+        if (some.length < list.length) unsized = true;
+        if (!some.length) return;
         const groups = L.color && L.color.dim && L.split.length > 1 ? d3.groups(some, (m) => idOf(m.r[L.color.name])).map(([, c]) => ({ children: c })) : some;
         const root = d3.hierarchy({ children: groups }, (q) => q.children).sum((q) => (q.r ? v(q) : 0)).sort((a, b) => b.value - a.value);
         if (L.layout === 'tree') {

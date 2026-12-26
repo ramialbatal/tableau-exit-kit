@@ -885,6 +885,17 @@ Answered since v0.1:
   - A card has its sheet's own background, with words that read on it.
 - `constant_fields`: the sum of a 1 for each row is no longer taken for one
   number, so a layer that adds up rows adds it too.
+- A code review of the engine, with each case it found fixed. Among them:
+  - Axes: logarithmic for bars too, never over zero or less (the card says
+    so); a date's fixed range; dates never from 1970; two synchronized axes
+    are one scale in each pane.
+  - A mark is cut to its own pane. A bar that goes past a fixed axis still
+    tells its value.
+  - A histogram's bars are as wide as the workbook's bin, or its parameter.
+  - A blend's totals, and totals over Measure Names, are left out and said.
+- `tests/test_drawing.py` draws known rows in a real browser and checks the
+  bars, words and notes that come out. It is skipped without Node, d3 and
+  Playwright; continuous integration has them.
 - What still differs: reference lines, bands and box plots, trend lines, an
   author's own pictures, and what a card's note says.
 

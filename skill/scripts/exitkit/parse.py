@@ -275,6 +275,9 @@ def _number(x) -> float | None:
     return n if abs(n) < 1e300 else None        # "nan" and "inf" are no numbers either
 
 
+_DAY = re.compile(r"#(\d{4}-\d\d-\d\d)(?: (\d\d:\d\d:\d\d))?#")
+
+
 def _axis_of(e) -> dict | None:
     """How a style rule sets an axis: its range, its scale, whether it runs
     backwards, and whether it is drawn over the axis before it ("fold", a
@@ -295,8 +298,10 @@ def _axis_of(e) -> dict | None:
     if kind == "independent":
         out["alone"] = True
     for k, kinds in (("min", ("fixed", "fixedmin")), ("max", ("fixed", "fixedmax"))):
-        if kind in kinds and _number(a.get(k)) is not None:
-            out[k] = _number(a[k])
+        day = _DAY.fullmatch(a.get(k) or "")
+        end = " ".join(filter(None, day.groups())) if day else _number(a.get(k))
+        if kind in kinds and end is not None:
+            out[k] = end
     return out
 
 
@@ -1144,7 +1149,7 @@ class Parser:
                     self.flag("TEK-F025", scope, pp + "/calculation", "bin")
                     return
                 col["formula"] = f"FLOOR(({field} - ({peg})) / ({size})) * ({size}) + ({peg})"
-                col["bin"] = True
+                col["bin"] = float(size) if number.fullmatch(size) else size
                 self._scan_formula(col, scope, pp)
                 return
             if cls == "categorical-bin":

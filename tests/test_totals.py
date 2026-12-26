@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from exitkit import build
-from test_query import COLUMNS, INSTANCES, compile_book, categorical, run
+from test_query import COLUMNS, INSTANCES, categorical, compile_book, measure_names_filter, run
 
 R, C, S = "[ds].[none:region:nk]", "[ds].[none:category:nk]", "[ds].[sum:sales:qk]"
 MORE = INSTANCES + """
@@ -136,3 +136,22 @@ def test_total_using_average_is_of_the_marks(tmp_path):
     spec = build.chart_spec(inv["worksheets"][0], w, "src")
     data = [dict(zip(["region", "sum_of_sales", "total_level"], r)) for r in run(w["sql"])]
     assert drawn(spec, data)[-1]["sum_of_sales"] == 47.25
+
+
+def test_a_total_of_measure_names_is_left_out_and_said(tmp_path):
+    """Sales and profit added up, as Tableau does it, is not worked out here."""
+    _, w = book(tmp_path, R, "[ds].[:Measure Names]", grand="cols", text="[ds].[Multiple Values]",
+                filters=measure_names_filter("sum:sales:qk", "avg:sales:qk"))
+    assert w["totals_left_out"] == "across Measure Names" and "totals" not in w
+    inv, w = book(tmp_path, R, "[ds].[:Measure Names]", grand="rows cols", text="[ds].[Multiple Values]",
+                  filters=measure_names_filter("sum:sales:qk", "avg:sales:qk"))
+    spec = build.chart_spec(inv["worksheets"][0], w, "src")         # one of two: drawn, and said
+    assert spec["totals"] and any("across Measure Names" in n for n in spec["notes"])
+
+
+def test_subtotals_follow_their_group_with_no_sort_of_the_sheet_s_own(tmp_path):
+    inv, w = book(tmp_path, f"({R} / {C})", "", within=R, grand="rows")
+    spec = {k: v for k, v in build.chart_spec(inv["worksheets"][0], w, "src").items() if k != "order"}
+    names = [c["alias"] for c in w["columns"]] + ["total_level"]
+    out = [(r["region"], str(r["category"]).strip("\x02")) for r in drawn(spec, [dict(zip(names, r)) for r in run(w["sql"])])]
+    assert out.index(("East", "Total")) == out.index(("East", "B")) + 1 and out[-1][0].endswith("Grand Total")
