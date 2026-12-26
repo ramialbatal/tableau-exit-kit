@@ -80,7 +80,7 @@ def _axis_col(c: dict) -> dict:
     number format, its axis's own, and the names given to its values."""
     return {"name": c["alias"], "label": c["label"], "type": _kind(c["type"]),
             "unit": DATE_UNITS.get(_prefix(c)), "dim": c["role"] == "dimension",
-            **{k: c[k] for k in ("fmt", "axis", "names", "inks", "ramp", "bare") if c.get(k)},
+            **{k: c[k] for k in ("fmt", "axis", "names", "inks", "ramp", "bare", "bin") if c.get(k)},
             **({"title": c["title"]} if "title" in c else {})}
 
 
@@ -181,6 +181,15 @@ def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
             "tips": [_axis_col(m) for m in meas if m not in cells]}
 
 
+def _sliced(ws_inv: dict) -> tuple[str, list]:
+    """The channel a pie's angle is on, and the panes that have one."""
+    for ch in ("wedge-size", "size"):
+        panes = [p for p in ws_inv["panes"] if any(e["channel"] == ch for e in p["encodings"])]
+        if panes:
+            break
+    return ch, panes
+
+
 def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dict | None:
     """One pie: a dimension on Color, a measure on Angle. Tableau's donut is
     several pies on axes of a constant; its slices are the pane with an
@@ -188,14 +197,15 @@ def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dic
     axes = {f["name"] for shelf in ("rows", "cols") for f in ws_inv[shelf]["fields"] if f}
     if not axes <= constants or len(dims) != 1:
         return None
-    sliced = [p for p in ws_inv["panes"] if any(e["channel"] == "wedge-size" for e in p["encodings"])]
+    # Its angle, which older workbooks keep on Size alone.
+    angled, sliced = _sliced(ws_inv)
     if len(sliced) != 1 or sliced[0]["mark"] != "Pie":
         return None
     on = {}
     for e in sliced[0]["encodings"]:
         if e["field"]:
             on.setdefault(e["channel"], set()).add(e["field"]["name"])
-    angle = [m for m in meas if m["field"] in on["wedge-size"]]
+    angle = [m for m in meas if m["field"] in on[angled]]
     if len(angle) != 1 or on.get("color") != {dims[0]["field"]}:
         return None
     m = angle[0]
@@ -235,12 +245,13 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         if s["kind"] in ("bar", "hbar", "line", "scatter", "map"):
             m = by_alias.get((s.get("val") or {}).get("name") or s.get("y")) or (meas[0] if meas else None)
             s["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
-    if spec["kind"] == "table":
-        # What the kinds above do not cover, drawn as a grid of panes.
+    if spec["kind"] == "table" or spec["kind"] == "panels" and any(a.get("fold") for a in ws_inv.get("axes") or []):
+        # What the kinds above do not cover, drawn as a grid of panes; and a
+        # dual axis, one chart over another.
         whole = viz.spec_of(ws_inv, cols, datasources, _axis_col, lambda ws: _words(ws, cols),
                              bool(q.get("rows_only")))
         if whole:
-            spec = {k: v for k, v in spec.items() if k != "notes"} | whole
+            spec = {k: v for k, v in spec.items() if k not in ("notes", "panels")} | whole
             spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
     if spec["kind"] != "viz":
         spec = _told(spec, ws_inv, cols)
@@ -311,7 +322,7 @@ def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
             continue
         # A donut's slices are one of its panes; the others are its hole.
         ws = ws_inv if s["kind"] != "pie" else ws_inv | {
-            "panes": [p for p in ws_inv["panes"] if any(e["channel"] == "wedge-size" for e in p["encodings"])]}
+            "panes": _sliced(ws_inv)[1]}
         x = looks.told_of(ws, None if s["kind"] == "pie" else field.get((s.get("val") or {}).get("name") or s.get("y")),
                           by_field)
         inside |= set(x.pop("inside", []))
@@ -381,6 +392,8 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
 
     if q.get("map"):
         return spec | map_spec(ws_inv, q)
+    if any(c.get("bin") for c in dims) and not part:
+        return spec | {"kind": "table"}         # a histogram, along its axis (viz.py)
     on_cols = {f["name"] for f in ws_inv["cols"]["fields"] if f}
     across = [m for m in meas if m["field"] in on_cols]
     up = [m for m in meas if m["field"] in on_rows]

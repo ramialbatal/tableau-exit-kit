@@ -126,6 +126,12 @@ def test_a_pie():
     assert names(s["tips"]) == ["profit"]       # the share is what the pie prints itself
 
 
+def test_a_pie_with_its_measure_on_size_alone():
+    """Tableau's own pictures of such sheets show each slice's share."""
+    s = spec("", "", pane("Pie", color="region", size="sales"))
+    assert (s["kind"], s["series"]["name"], s["val"]["name"]) == ("pie", "region", "sales")
+
+
 def test_a_donut_is_pies_on_a_constant_axis():
     panes = (pane("Pie"), pane("Pie", color="region", wedge_size="sales"), pane("Pie"))
     s = spec("zero", "", *panes, constants=["zero"])
@@ -135,7 +141,6 @@ def test_a_donut_is_pies_on_a_constant_axis():
 
 
 @pytest.mark.parametrize("p", [
-    pane("Pie", color="region", size="sales"),                  # no angle: Tableau's slices are not sales
     pane("Pie", color="region segment", wedge_size="sales"),
     pane("Pie", lod="region", wedge_size="sales"),
 ])

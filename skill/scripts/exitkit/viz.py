@@ -22,7 +22,7 @@ AXIS_MARKS = {"Bar", "Line", "Area", "GanttBar", "Polygon", "Text", "Pie"} | SYM
 
 
 # The marks drawn this way.
-READY = {"Bar", "Line"}
+READY = {"Bar", "Line", "Area"}
 
 
 def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool = False) -> dict | None:
@@ -36,23 +36,30 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
     marks_on = {e["field"]["name"] for p in ws["panes"] for e in p["encodings"] if e["field"]}
     on = set(shelves["rows"]) | set(shelves["cols"])
     out = {"kind": "viz"}
-    if {VALUES, NAMES} & (on | marks_on):
+    axis_fields = [f for f in dict.fromkeys(shelves["rows"] + shelves["cols"]) if f in by and by[f]["role"] == "measure"]
+    many = []
+    if VALUES in on | marks_on or NAMES in on:
         # Measure Values: a row for each of its measures.
         listed = [f["name"] for f in ws.get("measure_values") or []]
         many = [by[f] for f in by if f in listed]
         if not many or len(many) != len(set(listed)):
             return None
-        labels = sorted((c["label"] for c in many), key=str.lower)
-        rule = dict((looks._colour_rule(ws, NAMES, datasources) or {}).get("map") or [])
-        own = {(field_ref(k.strip('"')) or {}).get("name"): looks._hex(h) for k, h in rule.items()}
         out["melt"] = [axis_col(c) for c in many]
         known[VALUES] = {"name": V, "label": "Value", "type": "number", "unit": None, "dim": False,
                          **{k: out["melt"][0][k] for k in ("fmt", "axis")
                             if len(many) == 1 and k in out["melt"][0]}}
+    if NAMES in on | marks_on:
+        # Each measure's own colour, wherever it is drawn.
+        named = many + [by[f] for f in axis_fields if by[f] not in many]
+        if not named:
+            return None
+        labels = sorted((c["label"] for c in named), key=str.lower)
+        rule = dict((looks._colour_rule(ws, NAMES, datasources) or {}).get("map") or [])
+        own = {(field_ref(k.strip('"')) or {}).get("name"): looks._hex(h) for k, h in rule.items()}
         known[NAMES] = {"name": N, "label": "Measure Names", "type": "text", "unit": None, "dim": True,
-                        "names": [[c["alias"], c["label"]] for c in many],
+                        "names": [[c["alias"], c["label"]] for c in named],
                         "inks": [[c["alias"], own.get(c["field"]) or inks.TABLEAU10[labels.index(c["label"]) % 10]]
-                                 for c in many]}
+                                 for c in named]}
 
     def continuous(f):
         return f == VALUES or f.rsplit(":", 1)[-1] in CONTINUOUS or (
@@ -113,6 +120,8 @@ def _mark(pane: dict, y: dict | None, x: dict | None, on: set, ws: dict, known: 
         kinds = {a["col"]["dim"] for a in (y, x)}
         if kinds == {False}:
             return "Circle"
+        if any(a["col"].get("bin") for a in (y, x)):
+            return "Bar"            # a histogram
         return "Line" if kinds == {True, False} else "Circle"
     if y or x:
         a = y or x
@@ -131,12 +140,22 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
         if e["field"] and e["field"]["name"] in known:
             channels.setdefault(e["channel"], []).append(e["field"]["name"])
     mark = _mark(pane, y, x, on, ws, known, set(channels))
+    axis = {a["field"] for a in (y, x) if a}
+    named = next((f for f in axis if f != VALUES and f in by and by[f]["role"] == "measure"), None) \
+        if VALUES not in axis and VALUES not in {f for ch in channels.values() for f in ch} and NAMES not in on else None
+    if mark == "Pie":
+        # A pie's angle; "size" alone is one too.
+        angle = channels.get("wedge-size") or channels.get("size", [])
+        if not angle and not channels.get("color"):
+            mark = "Circle"         # the hole of a donut
     if raw and pane["mark"] == "Automatic" and (y or x):
         mark = "Circle"             # rows are dots, not one bar of them all
     if mark not in AXIS_MARKS or mark not in READY:
         return None
     out = {"mark": mark, "notes": []}
     colour = list(dict.fromkeys(channels.get("color", [])))
+    if NAMES in colour and (len(colour) > 1 or not named) and VALUES not in axis and named:
+        colour.remove(NAMES)        # one measure here: the other field tells its marks apart
     if len(colour) > 1:
         return None                 # one colour for each pair of values
     if colour:
@@ -144,6 +163,8 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
         if not c["dim"] and not c.get("ramp"):
             return None
         out["color"] = c
+        if colour[0] == NAMES and named:
+            out["named"] = by[named]["alias"]
     out["paint"] = looks._hex(pane.get("colour")) or inks.TABLEAU10[0]
     size = list(dict.fromkeys(channels.get("size", []) + channels.get("wedge-size", []) if mark != "Pie"
                               else channels.get("size", [])))
@@ -158,7 +179,6 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
     if mark == "GanttBar" and y and x and "size" not in out and not ({y["col"]["dim"], x["col"]["dim"]} == {True, False}):
         return None
     if mark == "Pie":
-        angle = channels.get("wedge-size", [])
         if len(angle) != 1 or not colour or not known[colour[0]]["dim"]:
             return None
         out["angle"] = known[angle[0]]
@@ -187,7 +207,7 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
 
     # The dimensions that make a mark of their own here, beside the shelves'.
     here = [f for ch in ("color", "size", "shape", "lod", "text", "path", "tooltip") for f in channels.get(ch, [])
-            if known[f]["dim"] and f not in on]
+            if known[f]["dim"] and f not in on and not (f == NAMES and named)]
     out["split"] = [known[f]["name"] for f in dict.fromkeys(here)]
     used = set(here) | on
     if melted and NAMES not in used and VALUES in used:

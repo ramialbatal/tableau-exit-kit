@@ -1701,7 +1701,7 @@
     let rows = given;
     if (s.melt) rows = rows.flatMap((r) => s.melt.map((c) => ({ ...r, [V]: r[c.name], [N]: c.name, [M]: c })));
     if (!rows.length) { nothing(el); return; }
-    const place_ = new Map((s.melt || []).map((c, i) => [c.name, i]));
+    const place_ = new Map((s.layers.map((L) => L.color).find((c) => c && c.name === N) || { names: [] }).names.map(([k, t]) => [k, t.toLowerCase()]).sort((a, b) => d3.ascending(a[1], b[1])).map(([k], i) => [k, i]));
     const say = (r, c) => (c.name === V && r[M] ? cell(r[V], r[M]) : cell(r[c.name], c));
     const num = (v, c) => { const x = c.type === 'date' ? (v === null || v === undefined ? NaN : +parseDate(v)) : typeof v === 'number' ? v : NaN; return x; };
 
@@ -1753,7 +1753,7 @@
       if (!c || inkSets.has(c.name)) return;
       if (!c.dim) { inkSets.set(c.name, { c, sh: shades(c.ramp || { stops: ['#b9ddf1', '#2a5783'] }, rows.map((r) => r[c.name])) }); return; }
       const id = `${name}/${c.name}`;
-      const set = palette(id, c, rows, '', c.name === N ? place_ : s.rank[c.name]);
+      const set = palette(id, c, c.name === N ? rows.filter((r) => r[N]).concat(s.layers.filter((q) => q.named).map((q) => ({ [N]: q.named }))) : rows, '', c.name === N ? place_ : s.rank[c.name]);
       inkSets.set(c.name, { c, pal: set, by: new Map(set.list.map((x) => [x.id, x])) });
     });
     const inkFor = (L, r) => {
@@ -1783,6 +1783,7 @@
         });
         mine = [...by.values()];
       }
+      if (L.named) mine = mine.map((r) => ({ ...r, [N]: L.named }));
       mine.forEach((r) => {
         const y = Y.find(r, yb), x = X.find(r, xb);
         if (!y || !x) return;
@@ -1840,6 +1841,11 @@
       let [lo, hi] = d3.extent(vals);
       if (lo === undefined) { lo = 0; hi = 1; }
       if ((zero || bars) && !axis.log) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+      if (c.bin && own.some((m) => m.L.mark === 'Bar')) {
+        // A bin's bar runs from its start to the next one's.
+        axis.step = d3.min(d3.pairs([...new Set(vals)].sort(d3.ascending)), ([a, b]) => b - a) || 1;
+        hi += axis.step;
+      }
       if (lo === hi) { if (lo === 0) hi = 1; else if (c.dim) { lo -= c.type === 'date' ? 864e5 : 1; hi += c.type === 'date' ? 864e5 : 1; } else if (lo > 0) lo = Math.min(0, lo - 1); else hi = 0; }
       const fixed = axis.min !== undefined || axis.max !== undefined;
       const log = axis.log && (axis.min ?? lo) > 0;
@@ -1849,7 +1855,8 @@
       else {
         // A little room beside the outermost marks that are not bars.
         const pad = bars || fixed ? 0 : (hi - lo) * 0.04;
-        scale = d3.scaleLinear().domain([axis.min ?? (lo < 0 || c.dim ? lo - pad : lo), axis.max ?? (hi > 0 || c.dim ? hi + pad : hi)]);
+        const less = axis.step ? 0 : pad;
+        scale = d3.scaleLinear().domain([axis.min ?? (lo < 0 || c.dim ? lo - less : lo), axis.max ?? (hi > 0 || c.dim ? hi + less : hi)]);
         if (!fixed && !c.dim) scale.nice(5);
       }
       if (scale.domain()[0] === scale.domain()[1]) scale.domain([scale.domain()[0], scale.domain()[0] + 1]);
@@ -1909,7 +1916,7 @@
       if (c.type === 'date') {
         const t = scale.ticks(Math.max(2, Math.floor(len / 90)));
         const f = scale.tickFormat();
-        const units = { year: utc.year, 'quarter-year': (d) => brief(d.toISOString(), c), 'month-year': (d) => brief(d.toISOString(), c) };
+        const units = { year: utc.year, 'quarter-year': (d) => brief(d.toISOString(), c), 'month-year': (d) => brief(d.toISOString(), c), month: (d) => brief(d.toISOString(), c) };
         const wrote = t.map((d) => (c.bare ? '' : units[c.unit] ? units[c.unit](d) : f(d)));
         return t.map((d, i) => [d, wrote[i]]).filter(([, x], i) => !i || x !== wrote[i - 1]);
       }
@@ -1976,7 +1983,7 @@
     const xTitles = d3.max(X.tracks, (t) => (t.block && named(t.block[0].col) ? lines2(named(t.block[0].col), t.len + gapX * 0.6).length : 0)) || 0;
     const axisH = s.xs.length ? 22 + (xTitles ? 4 + 14 * xTitles : 0) : 0;
     const long = H + axisH + footH > 400 && s.xs.length;       // a list that scrolls has its axis on top too
-    const labelTop = marks.some((m) => m.L.labels) && s.ys.length ? 14 : 4;
+    const labelTop = marks.some((m) => m.L.labels) && s.ys.length ? 14 : 7;
     const top = topNames + (twinX ? 22 + 18 : 0) + (long ? axisH : 0) + labelTop + (s.down.length && !topNames ? 16 : 0);
     const w = Math.max(left + wide + right, 60), h = top + H + axisH + footH + 6;
 
@@ -2085,7 +2092,12 @@
       real.forEach((m) => { m.color = inkFor(L, m.r); m.cx = mid(X, m, false); m.cy = mid(Y, m, true); });
       const sizes = L.size ? real.map((m) => Math.abs(m.r[L.size.name]) || 0) : [];
       const most = d3.max(sizes) || 1;
-      const add = (m, node, hit) => { m.node = node; m.hit = hit; all.push(m); layerNodes.push(m); };
+      const add = (m, node, hit) => {
+        m.node = node; m.hit = hit; layerNodes.push(m);
+        // What a fixed axis leaves out cannot be pointed at or labelled.
+        const t = Y.tracks[m.y.t], q = X.tracks[m.x.t], a = m.tipAt;
+        if (!limited || (a.x > q.at - 2 && a.x < q.at + q.len + 2 && a.y > t.at - 2 && a.y < t.at + t.len + 2)) all.push(m);
+      };
       if (L.layout) { packed(L, real, gg, add); return; }
       if (L.mark === 'Bar' || L.mark === 'GanttBar') {
         // Across a band, or a stretch of a continuous axis.
@@ -2096,7 +2108,13 @@
           const at = [...new Set(real.map((m) => Math.round(up ? m.cx : m.cy)))].sort((a, b) => a - b);
           thick = Math.max(1, Math.min(24, (d3.min(d3.pairs(at), ([a, b]) => b - a) || 24) * 0.8));
         }
-        thick = Math.max(1, Math.min(onAxis ? 24 : Math.min(40, bandLen * 0.95), thick * Math.max(0.12, Math.min(1.35, scale))));
+        const bin = onAxis && (up ? s.xs : s.ys)[onAxis[0]][onAxis[1]];
+        if (bin && bin.step) {
+          // Beside each other, with a thin line between.
+          const S = up ? X : Y, len = (m) => { const q = S.tracks[(up ? m.x : m.y).t].scales[onAxis[1]]; return q(bin.step) - q(0); };
+          real.forEach((m) => { if (up) m.cx += len(m) / 2; else m.cy += len(m) / 2; });
+          thick = Math.max(1, Math.abs(len(real[0] || { x: { t: 0 }, y: { t: 0 } })) - 1);
+        } else thick = Math.max(1, Math.min(onAxis ? 24 : Math.min(40, bandLen * 0.95), thick * Math.max(0.12, Math.min(1.35, scale))));
         real.forEach((m) => {
           const a = along(m, m.from), b = along(m, m.to), c = up ? m.cx : m.cy;
           const t = L.mark === 'Bar' && L.size ? Math.max(1, thick * Math.sqrt((Math.abs(m.r[L.size.name]) || 0) / most)) : thick;
@@ -2219,7 +2237,7 @@
     s.layers.forEach((L, li) => {
       if (!L.labels && L.mark !== 'Text') return;
       const mine = all.filter((m) => m.li === li);
-      d3.groups(mine, (m) => `${m.y.t}|${m.x.t}|${L.split.filter((n) => L.color && n === L.color.name).map((n) => idOf(m.r[n]))}`).forEach(([, list]) => {
+      d3.groups(mine, (m) => `${m.y.t}|${m.x.t}|${L.split.filter((n) => (L.mark === 'Line' ? !(L.path && n === L.path.name) : L.color && n === L.color.name)).map((n) => idOf(m.r[n]))}`).forEach(([, list]) => {
         const some = labelled(L, list.map((m) => ({ v: stands(L) ? m.vy : m.vx })));
         const lines_ = list.map((m) => text(m).split('\n').map((t) => t.trim()).filter(Boolean));
         const wides = lines_.map((t) => (t.length ? d3.max(measure(el, t)) : 0));
@@ -2242,6 +2260,10 @@
               const neg = m.to < m.from;
               if (up) y += neg ? 9 : -8; else { t = [fit(el, t[0], Math.max(40, W * 0.2))]; ww = measure(el, t)[0]; anchor = neg ? 'end' : 'start'; x += neg ? -5 : 5; if (neg && x - ww < X.tracks[m.x.t].at) return; }
               if (up && L.x === null && ww > Math.max(stepX * 1.4, 26)) return;
+            } else if (L.mark === 'Line' && L.only && up && (L.only.first || L.only.last) && list.length > 1) {
+              // At a line's end, beside it.
+              const first = i === 0, room_ = first ? x + leftAxis - 8 : wide + right - x - 8;
+              if (ww <= room_) { anchor = first ? 'end' : 'start'; x += first ? -7 : 7; } else y -= 9;
             } else if (m.r0) y -= m.r0 + 8;
             else if (L.mark !== 'Text') y -= 9;
           }
