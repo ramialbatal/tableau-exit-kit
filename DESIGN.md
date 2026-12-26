@@ -608,7 +608,7 @@ unlabelled.
 - Maps of ZIP codes, counties or shapes from a spatial file; maps with
   layers
 - Forecasts, clusters, wildcard filters
-- Dashboard actions other than click to filter (left out and reported)
+- Dashboard actions other than click to filter and highlighting (left out and reported)
 - Row-level rules (user filters and user functions): Blocked, section 11
 - Anything in the workbook the parser has no handler for
 
@@ -864,6 +864,26 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.47 (highlighting)
+
+- A dashboard's highlight actions work, by pointing or by a click as the
+  author chose. The marks with the same values stay as they are on every chart
+  the action names; the others are faint. Nothing is asked of BigQuery.
+- `clicks.py` (`lights`) pairs the columns of two charts by the name Tableau
+  gives a field in an action: its caption, with the part of a date
+  (`MONTH(Order Date)`), and `Measure Names`. "All fields" is every one two
+  charts share; "Dates and times" those of them that are dates. A chart
+  without the field is left as it is.
+- `charts.js` keeps what is lit apart from what is chosen by a filter. What the
+  pointer lights comes first, then a legend, then a click. A chart changes its
+  own light without being drawn again, so its tooltip stays.
+- A legend's names light the other charts too, where the action has the field.
+- In the sample workbooks 44 highlight actions were read. 33 light at least one
+  chart; the others are on sheets that are not migrated, on an empty dashboard,
+  or name a field that no chart there has.
+- **Not done:** Tableau's highlighter box (a field to type a value in), and
+  the marks of several clicks at once.
 
 ### v0.46 (click to filter)
 

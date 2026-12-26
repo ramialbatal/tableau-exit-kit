@@ -1014,10 +1014,12 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     taken, datasets, sections, used = set(), {}, [], {}
     section_ids: set = set()
     used_filters: set = set()
-    draw_n = 0
     levels: set = set()
     city_countries: set = set()
     sids = {g: "s-" + dataset_id(g, section_ids) for g, _ in groups}
+    places = {(g if g in boards else None, n): f"c{i}" for i, (g, n) in
+              enumerate(((g, n) for g, names in groups for n in names if n in passed), 1)}
+    lights = clicks.lights(inv, queries, places)
     for gname, names in groups:
         cards = []
         for n in names:
@@ -1048,14 +1050,16 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                         used_filters.update(live)
                     used[n] = (ds_id, q)
                 ds_id, q = used[n]
-                draw_n += 1
                 spec = chart_spec(ws_inv[n], q, ds_id, constants, inv["datasources"])
                 _live(spec, filters, par, {"Sheet Name": n, "Workbook Name": file_name},
                       {f["field"]: f["blank"] for f in q.get("filters") or [] if f.get("field") and f.get("blank")})
                 here = gname if gname in boards else None
+                card = places[here, n]
                 said = spec.pop("notes", []) + clicks.notes(queries, n, here)
                 if spec["kind"] in ("viz", "cross", "table", "map") and (does := clicks.picks(queries, here, n, sids)):
                     spec["picks"] = does
+                if card in lights:
+                    spec["lights"] = lights[card]
                 if spec["kind"] == "map":
                     # Points and cities are drawn on the world's outlines.
                     levels.add("country" if spec["level"] in ("xy", "city") else spec["level"])
@@ -1067,7 +1071,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                         if spec.get("defaults", {}).get("country"):
                             city_countries.add(spec["defaults"]["country"])
                 w = ws_inv[n]
-                title_html = _text(w["title_runs"], f"c{draw_n}t", w | {"filters_live": q.get("filters") or []},
+                title_html = _text(w["title_runs"], f"{card}t", w | {"filters_live": q.get("filters") or []},
                                    {"source": ds_id, "fields": looks.dress(w, q["columns"], inv["datasources"])},
                                    filters, par, {"Sheet Name": n, "Workbook Name": file_name}, inv["datasources"]) \
                     if w.get("title_runs") else None
@@ -1081,7 +1085,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                 bills.setdefault(n, bill_line(c_by[n], limits))
                 untitled = any(z["type"] == "worksheet" and z["name"] == n and z.get("untitled")
                                for z in (boards.get(gname) or {"zones": []})["zones"])
-                cards.append(_card(spec, f"c{draw_n}", n, gone, None, said, title_html, untitled, looks.ground_of(w)))
+                cards.append(_card(spec, card, n, gone, None, said, title_html, untitled, looks.ground_of(w)))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
                 if reason is None and n in ws_inv and ws_inv[n]["blocking"]:

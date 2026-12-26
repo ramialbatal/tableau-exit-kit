@@ -373,14 +373,31 @@ def _trend_of(e) -> dict | None:
 _LINK = re.compile(r"[?&](%5B[^=]*?)~s0=<(.*?)~na>")
 
 
+def _names(text: str | None) -> list:
+    """The names in a list with commas between; a comma in one is escaped."""
+    return [x.replace("\\,", ",") for x in re.findall(r"(?:\\,|[^,])+", text or "")]
+
+
 def _action_of(e) -> dict | None:
-    """A "filter" action from a dashboard's sheets, or None for any other.
-    links: the fields its author named, or None for all."""
+    """A "filter" or "highlight" action from a dashboard's sheets, or None
+    for any other. links, fields: those its author named, or None for all."""
     parts = dict(kids(e))
     src, cmd = attrs(parts["source"]) if "source" in parts else {}, parts.get("command")
-    if cmd is None or attrs(cmd).get("command") != "tsc:tsl-filter" or src.get("type") != "sheet":
+    does = {"tsc:tsl-filter": "filter", "tsc:brush": "highlight"}.get(attrs(cmd).get("command")) if cmd is not None else None
+    if not does or src.get("type") != "sheet":
         return None
     ps = {attrs(x).get("name"): attrs(x).get("value") for t, x in kids(cmd) if t == "param"}
+    starts = attrs(parts["activation"]) if "activation" in parts else {}
+    out = {"dashboard": src.get("dashboard"), "sheet": src.get("worksheet"), "target": ps.get("target"),
+           "except": [attrs(x).get("name") for t, x in kids(parts["source"]) if t == "exclude-sheet"],
+           "without": _names(ps.get("exclude"))}
+    if does == "highlight":
+        special = ps.get("special-fields")
+        fields = None if special == "all" else _names(ps.get("field-captions"))
+        if not ps.get("target") or special not in (None, "all", "date-time") or not (special or fields):
+            return None
+        return {"does": does, **out, "on": "hover" if starts.get("type") == "on-hover" else "select",
+                "fields": fields, **({"dates": True} if special == "date-time" else {})}
     links = None
     if ps.get("special-fields") != "all":
         said = attrs(parts["link"]).get("expression", "") if "link" in parts else ""
@@ -388,11 +405,8 @@ def _action_of(e) -> dict | None:
                  for x, of in _LINK.findall(said) if (to := field_ref(unquote(x)))]
     if not ps.get("target") or links == []:
         return None
-    auto = attrs(parts["activation"]).get("auto-clear") if "activation" in parts else None
-    return {"dashboard": src.get("dashboard"), "sheet": src.get("worksheet"), "target": ps["target"],
-            "except": [attrs(x).get("name") for t, x in kids(parts["source"]) if t == "exclude-sheet"],
-            "without": [x.replace("\\,", ",") for x in re.findall(r"(?:\\,|[^,])+", ps.get("exclude") or "")],
-            "links": links, "clear": "none" if ps.get("on-empty") == "none" else "all" if auto == "true" else "keep"}
+    return {"does": does, **out, "links": links, "clear": "none" if ps.get("on-empty") == "none"
+            else "all" if starts.get("auto-clear") == "true" else "keep"}
 
 
 def _is_chosen(el) -> bool:
@@ -621,7 +635,7 @@ class Parser:
             },
             "datasources": [], "parameters": [], "worksheets": [],
             "dashboards": [], "shared_views": [], "hidden_sheets": [], "cards": {}, "tabs": [], "current_pages": {},
-            "blend_links": [], "actions": [],
+            "blend_links": [], "actions": [], "highlights": [],
         }
         p = "workbook"
 
@@ -693,7 +707,7 @@ class Parser:
                     continue            # the fields the actions name
                 one = _action_of(x) if t == "action" else None
                 if one:
-                    st["actions"].append(one)
+                    st["highlights" if one.pop("does") == "highlight" else "actions"].append(one)
                 else:
                     cmd = next((attrs(c).get("command") for k, c in kids(x) if k == "command"), None)
                     what = {"nav-action": "go to a sheet", "edit-parameter-action": "change a parameter",
@@ -2342,7 +2356,7 @@ def build_inventory(loaded, provided=()) -> dict:
         "worksheets": worksheets,
         "dashboards": sorted(st["dashboards"], key=lambda d: d["name"]),
         "tabs": st["tabs"],
-        **({"actions": st["actions"]} if st["actions"] else {}),
+        **{k: st[k] for k in ("actions", "highlights") if st[k]},
         "flags": flags,
         "summary": {
             "worksheets": {"total": len(worksheets),

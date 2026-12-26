@@ -100,9 +100,46 @@ def test_every_sheet_filters_the_others(tmp_path):
 
 
 def test_other_actions_are_named_and_left_out(tmp_path):
-    inv, _cat, q = book(tmp_path, action(kind="tsc:brush") + "<nav-action caption='x' name='[A2]'/>")
-    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-N008"] == ["go to a sheet (1), highlight (1)"]
+    inv, _cat, q = book(tmp_path, action(kind="tsc:other") + "<nav-action caption='x' name='[A2]'/>")
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-N008"] == ["go to a sheet (1), open a web page (1)"]
     assert "clicks" not in q and "actions" not in inv
+
+
+def brush(fields="<param name='field-captions' value='region'/>", on="on-select", **more):
+    return action(fields, kind="tsc:brush", **more).replace("on-select", on)
+
+
+CARDS = {("Board", "Regions"): "c1", ("Board", "Categories"): "c2"}
+
+
+@pytest.mark.parametrize("act, want", [
+    # The other sheet does not have the field: only the sheet itself.
+    (brush(), {"c1": {"select": {"c1": [["region", "region"]]}}}),
+    (brush(on="on-hover", sheet=""), {"c1": {"hover": {"c1": [["region", "region"]]}}}),
+    (brush(ALL, sheet=""), {"c1": {"select": {"c1": [["region", "region"]]}}, "c2": {"select": {"c2": [["category", "category"]]}}}),
+    (brush("<param name='exclude' value='Regions'/>" + ALL), {}),
+    (brush("<param name='special-fields' value='date-time'/>"), {}),
+])
+def test_a_highlight_is_only_between_sheets_with_the_field(tmp_path, act, want):
+    inv, _cat, q = book(tmp_path, act)
+    assert clicks.lights(inv, q, CARDS) == want
+    assert "clicks" not in q and not [f for f in inv["flags"] if f["code"] == "TEK-N008"]
+
+
+def test_a_highlight_goes_by_the_name_a_field_has():
+    """By caption and part of the date, whatever the data source calls it."""
+    col = lambda field, alias, type_="string", role="dimension": {"field": field, "alias": alias, "type": type_, "role": role}
+    inv = {"datasources": [{"columns": [{"name": "r1", "caption": "Region"}, {"name": "d", "caption": "Order Date"}]}],
+           "dashboards": [], "highlights": []}
+    q = {"worksheets": [{"name": n, "status": "compiled", "columns": c} for n, c in (
+        ("A", [col("none:r1:nk", "r1"), col("tmn:d:qk", "m", "date"), col("sum:x:qk", "x", role="measure"), col("sum:y:qk", "y", role="measure")]),
+        ("B", [col("none:Region:nk", "region"), col("mn:d:ok", "month", "integer"), col("yr:d:ok", "year", "integer")]))]}
+    one = {"dashboard": None, "sheet": "A", "target": "B", "except": [], "without": [], "on": "hover", "fields": None}
+    cards = {(None, "A"): "c1", (None, "B"): "c2"}
+    assert clicks.lights(inv | {"highlights": [one]}, q, cards) == {"c1": {"hover": {"c2": [["r1", "region"], ["m", "month"]]}}}
+    assert clicks.lights(inv | {"highlights": [one | {"dates": True}]}, q, cards) == {"c1": {"hover": {"c2": [["m", "month"]]}}}
+    itself = one | {"target": "A", "fields": ["Measure Names", "MONTH(Order Date)"]}
+    assert clicks.lights(inv | {"highlights": [itself]}, q, cards) == {"c1": {"hover": {"c1": [["m", "m"], ["tek:name", "tek:name"]]}}}
 
 
 def test_a_choice_saved_in_the_workbook_is_said(tmp_path):
@@ -122,6 +159,7 @@ def test_the_page_has_a_rule_for_each_blank_and_no_control(tmp_path):
     assert {blank: {"pattern": clicks.PATTERNS["text"], "description": "What a click on another chart chose, or nothing"}} in rules
     assert plan["documents"]["dash/params"] == {blank: ""} and plan["filters"] == []
     page = plan["documents"]["files/index.html"]["text"]
+    assert "&quot;lights&quot;" not in page
     assert 'class="tek-filters"' not in page and page.count("&quot;picks&quot;") == 1
 
 
@@ -155,34 +193,41 @@ const { chromium } = require('playwright'), fs = require('fs');
 (async () => {
   const [d3, charts, cases] = [fs.readFileSync(require.resolve('d3').replace(/(src|dist).[^/\\]*$/, 'dist/d3.min.js'), 'utf8'), ...JSON.parse(fs.readFileSync(0, 'utf8'))];
   const b = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
-  const p = await b.newPage({ viewport: { width: 700, height: 700 } }), out = {};
-  let wrong = [];
-  p.on('pageerror', (e) => wrong.push(e.message));
-  for (const [name, { spec, rows, steps }] of Object.entries(cases)) {
-    wrong = [];
-    const at = spec.kind === 'table' ? '<table><tbody id="c" data-draw="c"></tbody></table>' : '<div id="c" data-draw="c" style="width:600px"></div>';
+  const out = {};
+  for (const [name, { spec, rows, steps, more = [] }] of Object.entries(cases)) {
+    // A page of its own: a new document in an old page is not told that the mouse leaves.
+    const p = await b.newPage({ viewport: { width: 700, height: 700 } }), wrong = [];
+    p.on('pageerror', (e) => wrong.push(e.message));
+    const all = [[spec, rows], ...more], data = Object.fromEntries(all.map(([s, r]) => [s.source, r]));
+    const at = spec.kind === 'table' ? '<table><tbody id="c" data-draw="c"></tbody></table>' : '<div id="c" data-draw="c" style="width:600px"></div>' + more.map((_, i) => `<div id="d${i}" data-draw="d${i}" style="width:600px"></div>`).join('');
     await p.setContent(`<body style="margin:0;background:#fff">${at}`);
-    await p.evaluate((s) => { document.getElementById('c').dataset.chart = JSON.stringify(s); }, spec);
+    await p.evaluate((all) => all.forEach((s, i) => { document.getElementById(i ? 'd' + (i - 1) : 'c').dataset.chart = JSON.stringify(s); }), all.map(([s]) => s));
     await p.addScriptTag({ content: d3 });
     // The page's own helper: a new choice draws every chart again.
     await p.addScriptTag({ content: `(() => { let now = {}; const all = []; const go = ([n, f]) => { const e = document.querySelector('[data-draw="' + n + '"]'); if (e) f(e); };
-      window.dash = { params: () => now, setParams: (x) => { now = { ...now, ...x }; all.forEach(go); }, data: () => ({ status: 'ok', data: ${JSON.stringify(rows)} }), draw: (n, f) => { all.push([n, f]); go([n, f]); } }; })();` });
+      window.dash = { params: () => now, setParams: (x) => { now = { ...now, ...x }; all.forEach(go); }, data: (k) => ({ status: 'ok', data: (${JSON.stringify(data)})[k] }), draw: (n, f) => { all.push([n, f]); go([n, f]); } }; })();` });
     await p.addScriptTag({ content: charts });
     const got = [];
     for (const [how, what] of steps) {
       if (how === 'key') { await p.locator('svg.tek-plot').focus(); for (const k of what) await p.keyboard.press(k); }
-      else if (how === 'at') await p.mouse.click(...what);
+      else if (how === 'nothing') { const q = await p.locator('svg.tek-plot').first().boundingBox(); await p.mouse.click(q.x + q.width - 2, q.y + 2); }
+      else if (how === 'over' && !what) await p.mouse.move(690, 5);
+      else if (how === 'over') await p.locator(what).first().hover();
       else await p.evaluate(([css, text]) => {
         const e = [...document.querySelectorAll(css)].filter((x) => text === undefined || x.textContent === text)[0], r = e.getBoundingClientRect();
         window.spot = [r.x + r.width / 2, r.y + r.height / 2];
       }, [how, what]).then(async () => p.mouse.click(...await p.evaluate(() => window.spot)));
+      // A browser tells of a move with its next frame.
+      await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
       got.push(await p.evaluate(() => ({
         params: dash.params(),
         faint: [...document.querySelectorAll('#c rect, #c circle, #c path, #c td, #c tr')].filter((e) => e.style.opacity && +e.style.opacity < 1).length,
+        others: [...document.querySelectorAll('[id^=d]')].map((d) => [...d.querySelectorAll('rect, circle, path, td, tr')].filter((e) => e.style.opacity && +e.style.opacity < 1).length),
         chosen: document.querySelectorAll('.tek-chosen').length,
       })));
     }
     out[name] = { got, wrong };
+    await p.close();
   }
   await b.close();
   console.log(JSON.stringify(out));
@@ -203,8 +248,8 @@ GRID = rows("region segment sales", ("a", "x", 1), ("a", "y", 2), ("b", "x", 3),
 FIRST = ".tek-plot rect[style*='fill: rgb']"
 CASES = {
     "bar": (picking(spec("sales", "region", pane("Bar")), region="text"), SALES,
-            [[FIRST], [FIRST], [FIRST], ["at", [598, 4]], ["text", "b'c"], ["text", "Null"]]),
-    "kept": (picking(spec("sales", "region", pane("Bar")), True, region="text"), SALES, [[FIRST], [FIRST], ["at", [598, 4]]]),
+            [[FIRST], [FIRST], [FIRST], ["nothing", None], ["text", "b'c"], ["text", "Null"]]),
+    "kept": (picking(spec("sales", "region", pane("Bar")), True, region="text"), SALES, [[FIRST], [FIRST], ["nothing", None]]),
     "keys": (picking(spec("sales", "region", pane("Bar")), region="text"), SALES,
              [["key", ["ArrowRight", "ArrowRight", "Enter"]], ["key", ["ArrowRight", "Enter"]]]),
     "outer name": (picking(spec("sales", "region segment", pane("Bar")), region="text", segment="text"), GRID, [["text", "b"], ["text", "y"]]),
@@ -219,13 +264,33 @@ CASES = {
                        "cells": [{"name": "sales", "type": "number", "label": "N"}]}, region="text", segment="text"), GRID,
               [["td", "3"], ["td", "3"], ["th", "a"], ["th", "y"]]),
 }
+# The same regions on a second chart, and a third that has none.
+LINES = rows("region year sales", ("a", 2020, 1), ("a", 2021, 9), ("b", 2020, 5), ("b", 2021, 6))
+SECOND = [[spec("sales", "year", pane("Line", color="region")) | {"source": "q2"}, LINES],
+          [spec("sales", "segment", pane("Bar")) | {"source": "q3"}, GRID[:2]]]
+
+
+def lighting(how, **fields):
+    to = {"c": [["region", "region"]], "d0": [["region", "region"]]}
+    s = spec("sales", "region", pane("Bar", color="region"))
+    return (picking(s, **fields) if fields else s) | {"lights": {how: to}}
+
+
+LIT = {
+    "hover": (lighting("hover"), SALES[:2], [["over", FIRST], ["over", None]]),
+    "select": (lighting("select"), SALES[:2], [[FIRST], ["over", None], [FIRST], [FIRST], ["nothing", None]]),
+    "with a filter": (lighting("select", region="text"), SALES[:2], [[FIRST], [FIRST]]),
+    "legend": ({**picking(spec("sales", "year", pane("Bar", color="region"))), "lights": {"select": {"d0": [["region", "region"]]}}}, LINES,
+               [[".tek-key"], [".tek-key"]]),
+}
+CASES |= {f"lit: {n}": c for n, c in LIT.items()}
 
 
 @pytest.fixture(scope="module")
 def clicked():
     if not READY:
         pytest.skip("Node, d3 or Playwright is not installed")
-    given = {n: dict(zip(("spec", "rows", "steps"), c, strict=True)) for n, c in CASES.items()}
+    given = {n: dict(zip(("spec", "rows", "steps"), c, strict=True)) | ({"more": SECOND} if n.startswith("lit") else {}) for n, c in CASES.items()}
     out = subprocess.run([NODE, "-e", CLICK], input=json.dumps([build.charts_js(), given]), capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     out = json.loads(out.stdout)
@@ -280,3 +345,28 @@ def test_a_crosstab_s_cell_and_names(clicked):
     assert said(cell, "region", "segment") == [hexed("b"), hexed("x")] and cell["faint"] == 3
     assert said(again, "region", "segment") == ["", ""]
     assert said(left, "region", "segment") == [hexed("a"), ""] and said(top, "region", "segment") == ["", hexed("y")]
+
+
+def faint(step):
+    return [step["faint"], *step["others"]]
+
+
+def test_pointing_lights_the_same_value_on_each_chart_that_has_it(clicked):
+    on, off = clicked["lit: hover"]
+    assert faint(on) == [1, 1, 0] and faint(off) == [0, 0, 0]
+    assert on["params"] == {}                                               # and asks nothing of the data
+
+
+def test_a_highlight_by_a_click_stays_until_let_go(clicked):
+    assert [faint(s) for s in clicked["lit: select"]] == [[1, 1, 0], [1, 1, 0], [0, 0, 0], [1, 1, 0], [0, 0, 0]]
+
+
+def test_a_click_can_highlight_and_filter(clicked):
+    one, two = clicked["lit: with a filter"]
+    assert said(one, "region") == [hexed("a")] and faint(one) == [1, 1, 0]
+    assert said(two, "region") == [""] and faint(two) == [0, 0, 0]
+
+
+def test_a_legend_lights_the_other_charts(clicked):
+    on, off = clicked["lit: legend"]
+    assert faint(on)[1:] == [1, 0]
