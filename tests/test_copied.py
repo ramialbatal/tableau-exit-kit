@@ -148,11 +148,18 @@ def test_fields_across_the_top_make_a_crosstab(rows, cols, p, down, across, cell
 @pytest.mark.parametrize("rows, cols, p", [
     ("region segment", "", pane("Text", text="sales")),                     # a plain list
     ("region", "year", pane("Text", text="sales", lod="segment")),          # several numbers in a cell, unnamed
-    ("region", "year", pane("Square", color="sales", size="profit")),       # squares of several sizes
-    ("region", "month", pane("Text", text="sales")),                        # an axis of dates
 ])
 def test_what_is_no_crosstab_stays_a_list(rows, cols, p):
     assert spec(rows, cols, p)["kind"] == "table"
+
+
+@pytest.mark.parametrize("cols, p, mark", [
+    ("year", pane("Square", color="sales", size="profit"), "Square"),       # squares of several sizes
+    ("month", pane("Text", text="sales"), "Text"),                          # words along an axis of dates
+])
+def test_what_looks_like_a_crosstab_may_be_a_drawing(cols, p, mark):
+    s = spec("region", cols, p)
+    assert s["kind"] == "viz" and [x["mark"] for x in s["layers"]] == [mark]
 
 
 @pytest.mark.parametrize("side", ["rows", "cols"])

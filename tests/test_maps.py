@@ -184,7 +184,10 @@ def test_a_measure_against_a_measure_is_a_scatter_plot():
            "panes": [{"mark": "Automatic", "encodings": [
                {"channel": "color", "field": {"datasource": "d", "name": "none:state:nk"}}]}]}
     spec = build.chart_spec(inv, {"columns": COLS, "map": None}, "src")
-    assert spec["kind"] == "scatter" and (spec["x"], spec["y"], spec["color"]) == ("sales", "profit", "state")
+    dots, = spec["layers"]
+    assert spec["kind"] == "viz" and (dots["mark"], dots["symbol"], dots["split"]) == ("Shape", "circle-open", ["state"])
+    assert (spec["xs"][0][0]["col"]["name"], spec["ys"][0][0]["col"]["name"], dots["color"]["name"]) \
+        == ("sales", "profit", "state")
     rows = build.chart_spec(dict(inv, rows={"fields": []}), {"columns": COLS[:2], "map": None,
                                                              "rows_only": True}, "src")
-    assert rows["kind"] == "table"
+    assert [x["mark"] for x in rows["layers"]] == ["Circle"]        # a mark for each row

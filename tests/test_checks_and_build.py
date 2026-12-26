@@ -294,16 +294,15 @@ def _col(alias, field, role, typ):
     return {"alias": alias, "field": field, "role": role, "type": typ, "label": alias.title()}
 
 
-def test_several_measures_by_one_dimension_are_panels():
+def test_several_measures_by_one_dimension_share_its_names():
     q = {"columns": [_col("region", "none:region:nk", "dimension", "string"),
                      _col("sales", "sum:sales:qk", "measure", "real"),
                      _col("orders", "cnt:order_id:qk", "measure", "integer")]}
     spec = build.chart_spec(_ws(rows=["none:region:nk"], cols=["sum:sales:qk", "cnt:order_id:qk"]), q, "src")
-    assert spec["kind"] == "panels"
-    assert [(p["kind"], p["x"], p["y"]) for p in spec["panels"]] == [
-        ("hbar", "sales", "region"), ("hbar", "orders", "region")]
-    html = build._card(spec, "c1", "W")
-    assert html.count('data-draw="c1p') == 2 and "<h4>Sales</h4>" in html
+    assert spec["kind"] == "viz" and [c["name"] for c in spec["down"]] == ["region"]
+    assert [(x["mark"], x["x"], x["y"]) for x in spec["layers"]] == [("Bar", [0, 0], None), ("Bar", [1, 0], None)]
+    assert [b[0]["col"]["name"] for b in spec["xs"]] == ["sales", "orders"]
+    assert build._card(spec, "c1", "W").count('data-draw="c1"') == 1
 
 
 def test_several_measures_alone_are_headline_numbers():

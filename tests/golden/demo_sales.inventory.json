@@ -693,7 +693,9 @@
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
@@ -790,7 +792,9 @@
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
@@ -948,7 +952,9 @@
       ],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
@@ -1049,7 +1055,9 @@
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
@@ -1146,7 +1154,9 @@
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
@@ -1285,7 +1295,9 @@
         {
           "text": "Sales by region"
         }
-      ]
+      ],
+      "unheaded": [],
+      "unlabelled": []
     }
   ]
 }

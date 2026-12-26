@@ -64,7 +64,7 @@ def test_a_dimension_on_colour_stacks_bars_or_splits_lines(rows, cols, mark, kin
 def test_numbers_on_no_axis_are_a_table(measures):
     """Tableau's Automatic writes them out: a table of Measure Values."""
     assert spec("region", "", pane("Automatic", text=measures))["kind"] == "table"
-    assert spec("region", measures, pane("Automatic", text=measures))["kind"] in ("hbar", "panels")
+    assert spec("region", measures, pane("Automatic", text=measures))["kind"] in ("hbar", "viz")
 
 
 def test_two_fields_on_a_shelf_are_groups_the_outer_first():
@@ -113,7 +113,7 @@ def test_measures_side_by_side_are_axes_of_their_own():
 
 @pytest.mark.parametrize("rows, cols, p", [
     ("sales region", "month", pane("Automatic")),                       # a name inside an axis
-    ("region sales", "month", pane("Bar", color="segment year")),       # two fields' colours
+    ("region sales", "month", pane("Bar", color="segment profit")),     # a name's and a number's colour at once
     ("region sales", "month", pane("Multipolygon")),
 ])
 def test_what_would_be_drawn_wrong_stays_a_table(rows, cols, p):
@@ -136,16 +136,21 @@ def test_a_donut_is_pies_on_a_constant_axis():
     panes = (pane("Pie"), pane("Pie", color="region", wedge_size="sales"), pane("Pie"))
     s = spec("zero", "", *panes, constants=["zero"])
     assert s["kind"] == "pie" and s["donut"]
-    # The same on an axis of data is a pie per place, and is not drawn.
-    assert spec("profit", "", *panes)["kind"] == "table"
+    # The same on an axis of data is a pie at each place on it.
+    assert spec("profit", "", *panes)["kind"] == "viz"
 
 
-@pytest.mark.parametrize("p", [
-    pane("Pie", color="region segment", wedge_size="sales"),
-    pane("Pie", lod="region", wedge_size="sales"),
+@pytest.mark.parametrize("p, split", [
+    (pane("Pie", color="region segment", wedge_size="sales"), ["region", "segment"]),
+    (pane("Pie", lod="region", wedge_size="sales"), ["region"]),
 ])
-def test_a_pie_that_is_not_plain_stays_a_table(p):
-    assert spec("", "", p)["kind"] == "table"
+def test_a_pie_that_is_not_plain_is_drawn_from_its_marks(p, split):
+    s = spec("", "", p)
+    assert s["kind"] == "viz" and layers(s, "mark", "split") == [("Pie", split)]
+
+
+def test_a_pie_with_no_angle_stays_a_table():
+    assert spec("", "", pane("Pie", color="region", text="sales"))["kind"] == "table"
 
 
 @pytest.mark.parametrize("formula, constant", [

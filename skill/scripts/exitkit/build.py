@@ -213,8 +213,12 @@ def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dic
     # the pie prints itself.
     tips = [c for c in meas if c is not m and c["field"] not in constants
             and not (_prefix(m) in ADDITIVE and c["field"] == f"pcto:{m['field']}")]
+    # What the author wrote in the hole: a total this can add up, or nothing.
+    inside = [e["field"]["name"] for p in ws_inv["panes"] if p not in sliced for e in p["encodings"]
+              if e["channel"] == "text" and e["field"]]
+    hole = next((_axis_col(c) for c in meas if c["field"] in inside and _prefix(c) in ADDITIVE), None) if axes else None
     return {"kind": "pie", "series": _axis_col(dims[0]), "val": _axis_col(m),
-            "additive": _prefix(m) in ADDITIVE, "donut": bool(axes) and len(ws_inv["panes"]) > 1,
+            "additive": _prefix(m) in ADDITIVE, "donut": bool(axes) and len(ws_inv["panes"]) > 1, "hole": hole,
             "tips": [_axis_col(c) for c in tips]}
 
 
@@ -245,16 +249,31 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         if s["kind"] in ("bar", "hbar", "line", "scatter", "map"):
             m = by_alias.get((s.get("val") or {}).get("name") or s.get("y")) or (meas[0] if meas else None)
             s["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
-    if spec["kind"] == "table" or spec["kind"] == "panels" and any(a.get("fold") for a in ws_inv.get("axes") or []):
-        # What the kinds above do not cover, drawn as a grid of panes; and a
-        # dual axis, one chart over another.
+    loose = spec["kind"] in ("bar", "hbar") and spec["series"] and any(
+        p.get("stack") == "off" or any(e["channel"] == "size" for e in p["encodings"]) for p in ws_inv["panes"])
+    if spec["kind"] in ("bar", "hbar", "line") and any(
+            by_alias[c["name"]]["field"] in (ws_inv.get("unheaded") or []) for c in spec["cats"]):
+        loose = True                # its values are not written on the sheet
+    if spec["kind"] in ("table", "panels", "scatter") or loose:
+        # What the kinds above do not cover, drawn as a grid of panes: small
+        # charts, one chart over another, dots along an axis.
         whole = viz.spec_of(ws_inv, cols, datasources, _axis_col, lambda ws: _words(ws, cols),
-                             bool(q.get("rows_only")))
+                             bool(q.get("rows_only")), constants)
         if whole:
             spec = {k: v for k, v in spec.items() if k not in ("notes", "panels")} | whole
             spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
     if spec["kind"] != "viz":
         spec = _told(spec, ws_inv, cols)
+    for s in spec.get("panels") or [spec]:
+        if s["kind"] in ("bar", "hbar", "line"):
+            m = by_alias.get(s["val"]["name"])
+            pane = next((p for p in ws_inv["panes"] if m and p.get("axis") == m["field"]), ws_inv["panes"][0])
+            if pane.get("size"):
+                s["size"] = pane["size"]
+            if pane.get("markers") == "all":
+                s["markers"] = True
+            if ("rows" if s["kind"] == "hbar" else "cols") in (ws_inv.get("unlabelled") or []):
+                s["unlabelled"] = True
     lost = sorted({x for c in cols if c.get("ramp")
                    and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
     if lost and spec["kind"] in ("bar", "hbar", "scatter", "map", "viz"):
@@ -457,7 +476,9 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
         dkind = _kind(d["type"])
         # Tableau's Automatic draws a line for a date, whole or one part of
         # it (the year, the month), and bars for any other category.
-        if mark in ("Line", "Area") or (mark == "Automatic" and (
+        if mark == "Area":
+            return spec | {"kind": "table"}         # drawn by viz.py
+        if mark == "Line" or (mark == "Automatic" and (
                 (continuous and dkind in ("date", "number")) or (_is_date(d) and d["field"] in on_cols))):
             if dkind in ("date", "number") or d["field"] in on_cols:
                 return spec | _marks_spec("line", [d], m, channels)

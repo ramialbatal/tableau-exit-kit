@@ -21,15 +21,15 @@ SYMBOLS = {"Circle", "Square", "Shape"}
 AXIS_MARKS = {"Bar", "Line", "Area", "GanttBar", "Polygon", "Text", "Pie"} | SYMBOLS
 
 
-# The marks drawn this way.
-READY = {"Bar", "Line", "Area"}
-
-
-def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool = False) -> dict | None:
+def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool = False,
+            constants: frozenset = frozenset()) -> dict | None:
     """raw: a mark for each row of the data (Aggregate Measures off). axis_col: a column as the page reads it. told: a layer's tooltip and
     labels, from its pane."""
     by = {c["field"]: c for c in cols}
     known = {f: axis_col(c) for f, c in by.items()}
+    for f, c in known.items():
+        if c["type"] == "text" or (f.endswith(("nk", "ok")) and not c.get("ramp")):
+            c["dim"] = True         # one name for each mark, whatever it is worked out from
     shelves = {s: [f["name"] for f in ws[s]["fields"] if f] for s in ("rows", "cols")}
     if any(f is None for s in ("rows", "cols") for f in ws[s]["fields"]):
         return None
@@ -99,7 +99,7 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
                     a = y if several == "rows" else x
                     pane = next((p for p in ws["panes"] if a and p.get("axis") == a["field"]
                                  and p.get("index", 0) == a["index"]), ws["panes"][0])
-                    layer = _layer(ws, pane, y, x, on, known, by, dims, datasources, told, bool(out.get("melt")), raw)
+                    layer = _layer(ws, pane, y, x, on, known, by, dims, datasources, told, bool(out.get("melt")), raw, constants)
                     if layer is None:
                         return None
                     layers.append(layer | {"y": [yi, ya] if y else None, "x": [xi, xa] if x else None})
@@ -108,6 +108,10 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
     for side, name in (("rows", "ys"), ("cols", "xs")):
         out[name] = [[{k: v for k, v in a.items() if k not in ("field", "index")} for a in b] for b in axes[side]]
     out["layers"] = layers
+    if ws.get("unlabelled"):
+        out["unlabelled"] = ws["unlabelled"]
+    if hidden := [known[f]["name"] for f in ws.get("unheaded") or [] if f in known]:
+        out["unheaded"] = hidden
     notes = sorted({n for x in layers for n in x.pop("notes", [])})
     return out | ({"notes": notes} if notes else {})
 
@@ -119,7 +123,7 @@ def _mark(pane: dict, y: dict | None, x: dict | None, on: set, ws: dict, known: 
     if y and x:
         kinds = {a["col"]["dim"] for a in (y, x)}
         if kinds == {False}:
-            return "Circle"
+            return "Shape"          # open circles
         if any(a["col"].get("bin") for a in (y, x)):
             return "Bar"            # a histogram
         return "Line" if kinds == {True, False} else "Circle"
@@ -134,7 +138,7 @@ def _mark(pane: dict, y: dict | None, x: dict | None, on: set, ws: dict, known: 
     return "Square" if "size" in has or ("color" in has and "text" not in has) else "Text"
 
 
-def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) -> dict | None:
+def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw, constants) -> dict | None:
     channels = {}
     for e in pane["encodings"]:
         if e["field"] and e["field"]["name"] in known:
@@ -150,15 +154,19 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
             mark = "Circle"         # the hole of a donut
     if raw and pane["mark"] == "Automatic" and (y or x):
         mark = "Circle"             # rows are dots, not one bar of them all
-    if mark not in AXIS_MARKS or mark not in READY:
+    if mark not in AXIS_MARKS:
         return None
     out = {"mark": mark, "notes": []}
     colour = list(dict.fromkeys(channels.get("color", [])))
     if NAMES in colour and (len(colour) > 1 or not named) and VALUES not in axis and named:
         colour.remove(NAMES)        # one measure here: the other field tells its marks apart
     if len(colour) > 1:
-        return None                 # one colour for each pair of values
-    if colour:
+        # One colour for each pair of values.
+        if NAMES in colour or any(not known[f]["dim"] for f in colour):
+            return None
+        out["color"] = {"name": "tek:pair", "label": " / ".join(known[f]["label"] for f in colour), "type": "text",
+                        "unit": None, "dim": True, "of": [known[f] for f in colour]}
+    elif colour:
         c = known[colour[0]]
         if not c["dim"] and not c.get("ramp"):
             return None
@@ -172,16 +180,26 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
         return None
     if size:
         c = known[size[0]]
-        if c["type"] != "number" or mark in ("Line", "Area", "Polygon", "Text"):
+        if (c["type"] != "number" and (mark not in ("Bar", "Circle", "Square", "Shape") or not c["dim"])) \
+                or mark in ("Line", "Area", "Polygon", "Text"):
             out["notes"].append(f"Tableau shows {c['label']} as the size of the marks. This chart does not.")
         else:
             out["size"] = c
     if mark == "GanttBar" and y and x and "size" not in out and not ({y["col"]["dim"], x["col"]["dim"]} == {True, False}):
         return None
     if mark == "Pie":
-        if len(angle) != 1 or not colour or not known[colour[0]]["dim"]:
+        if len(angle) != 1 or known[angle[0]]["type"] != "number":
             return None
         out["angle"] = known[angle[0]]
+        out.pop("size", None) if out.get("size") == out["angle"] else None
+        # The whole pie has one place on an axis.
+        for a, side in ((y, "y"), (x, "x")):
+            if a and not a["col"]["dim"] and a["field"] not in constants:
+                if _part(a["field"]) == "attr":
+                    continue            # the same for each slice
+                if _part(a["field"]) not in ADD:
+                    return None
+                out["whole"] = [*out.get("whole", []), side]
     shape = channels.get("shape", [])
     if len(shape) > 1:
         return None
@@ -197,6 +215,12 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
                                                       else "circle-open")
         if mark == "Shape" and pane.get("shape") and not _symbol(pane["shape"]):
             out["notes"].append("Tableau uses its own pictures for some marks. This chart uses plain shapes.")
+    if pane.get("markers"):
+        out["markers"] = pane["markers"] == "all"
+    if pane.get("stack") == "off":
+        out["loose"] = True             # marks over each other, not stacked
+    if pane.get("stack") == "on" and mark in ("Line", "Circle") and (y or x):
+        return None
     if pane.get("size"):
         out["scale"] = max(0.05, min(8.0, pane["size"]))
     if "alpha" in pane:
@@ -206,11 +230,12 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
         out["path"] = c
 
     # The dimensions that make a mark of their own here, beside the shelves'.
+    dimension = {f for f in known if f in dims or f == NAMES}
     here = [f for ch in ("color", "size", "shape", "lod", "text", "path", "tooltip") for f in channels.get(ch, [])
-            if known[f]["dim"] and f not in on and not (f == NAMES and named)]
+            if f in dimension and f not in on and not (f == NAMES and named)]
     out["split"] = [known[f]["name"] for f in dict.fromkeys(here)]
     used = set(here) | on
-    if melted and NAMES not in used and VALUES in used:
+    if melted and NAMES not in used and VALUES in axis | {f for ch in channels.values() for f in ch}:
         out["split"].append(N)
     lost = dims - used
     if lost and raw:
@@ -219,9 +244,12 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
         # Another layer's fields: this one's marks are totals over them.
         ms = {f for ch in channels.values() for f in ch if not known[f]["dim"]} | \
             {a["field"] for a in (y, x) if a and not a["col"]["dim"]}
-        if VALUES in ms or any(_part(f) not in ADD | LEAST or f.count(":") != 2 for f in ms):
+        ms = {f for f in ms if f not in constants}
+        if VALUES in ms:
             return None
-        out["merge"] = [[known[f]["name"], _part(f)] for f in sorted(ms)]
+        # What cannot be added up must be one value, which the page checks.
+        out["merge"] = [[known[f]["name"], _part(f) if _part(f) in ADD | LEAST and f.count(":") == 2 else "same"]
+                        for f in sorted(ms)]
     if not y and not x and mark not in ("Text", "Pie"):
         if mark not in SYMBOLS:
             return None
@@ -229,8 +257,9 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw) 
             if mark == "Shape":
                 return None
             out["layout"] = "tree" if mark == "Square" else "bubbles"
-        elif not on and "size" not in out:
+        elif not on and "size" not in out and "shape" not in out and mark != "Shape":
             return None             # marks with no place of their own
+    out["split"] = list(dict.fromkeys(out["split"]))
     out |= told(ws | {"panes": [pane]})
     shown = [f for f in dict.fromkeys([*(f["name"] for s in ("rows", "cols") for f in ws[s]["fields"] if f),
                                        *(f for ch in channels.values() for f in ch)]) if f in known]

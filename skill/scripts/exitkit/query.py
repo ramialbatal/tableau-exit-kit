@@ -1576,8 +1576,9 @@ class Worksheet:
                 expanded += ws["measure_values"]
                 continue
             expanded.append(ref)
+        spread = any((r or {}).get("name") == "Multiple Values" for r in refs)
         refs = expanded
-        if ws.get("measure_values") and not any((r or {}).get("name") == "Multiple Values" for r in refs):
+        if ws.get("measure_values") and not spread:
             # A Measure Names filter with the measures on the shelves: the
             # measures it does not list are hidden in Tableau, so left out.
             listed = {(m["datasource"], m["name"]) for m in ws["measure_values"]}

@@ -713,6 +713,9 @@
       .attr('y1', 0).attr('y2', y + 4).style('stroke', 'var(--cds-chart-grid)');
   }
 
+  // How much of its place a bar fills: three quarters, or half its Size.
+  const share = (size) => (size ? Math.max(0.03, Math.min(1, size / 2)) : 0.75);
+
   // Bars: one per category, stacked by a series, or side by side in groups.
   function bars(el, s, rows, name) {
     if (!rows.length) { nothing(el); return; }
@@ -731,7 +734,7 @@
     at.forEach((p) => {
       let up = 0, down = 0;
       p.parts = p.rows.map((r) => ({ r, id: pal.of(r), v: r[val], x: own(r, pal.list[where.get(pal.of(r))]) }))
-        .sort((a, b) => where.get(a.id) - where.get(b.id));
+        .sort((a, b) => where.get(b.id) - where.get(a.id));       // the first of the legend furthest out
       p.parts.forEach((k) => {
         const v = typeof k.v === 'number' ? k.v : 0;
         k.from = v < 0 ? down : up;
@@ -805,8 +808,7 @@
     lin.range(flat ? [0, iw] : [ih, 0]);
     const f = frame(s, w, h);
     const g = f.svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
-    // Wider where the numbers go inside the columns.
-    const thick = Math.min(!flat && s.labels && !ends ? 64 : 24, step * 0.72);
+    const thick = Math.max(1, Math.min(120, step * share(s.size)));
 
     const lit = g.append('rect').style('fill', 'var(--cds-chart-grid)').style('opacity', 0.35).style('display', 'none')
       .attr(flat ? 'height' : 'width', step).attr(flat ? 'width' : 'height', flat ? iw : ih);
@@ -844,9 +846,9 @@
       const dir = Math.sign(b - a);
       const len = Math.abs(b - a);
       if (!len) return null;
-      if (k.from !== 0) a += dir * Math.min(2, len * 0.5);
+      if (k.from !== 0) a += dir * Math.min(1, len * 0.5);
       const c = pos[i] - thick / 2, d = c + thick;
-      const q = k.end ? Math.min(4, thick / 2, Math.abs(b - a)) : 0;
+      const q = 0;
       const e = b - dir * q;
       return flat
         ? `M${a},${c}H${e}Q${b},${c} ${b},${c + q}V${d - q}Q${b},${d} ${e},${d}H${a}Z`
@@ -880,7 +882,7 @@
       if (!p.parts.length) return tipLines(head, [], null, [['No data', '']]);
       const one = p.parts.find((k) => k.id === on) || (p.parts.length === 1 ? p.parts[0] : null);
       if (one && s.tip) return told(s, one.r);
-      return tipLines(head, p.parts.map((k) => ({ id: k.id, name: k.x.name, v: k.v, text: value(k.v, s.val), color: k.x.color })), on,
+      return tipLines(head, p.parts.slice().reverse().map((k) => ({ id: k.id, name: k.x.name, v: k.v, text: value(k.v, s.val), color: k.x.color })), on,
         [...(s.additive && p.parts.length > 1 ? [['Total', value(p.sum, s.val)]] : []), ...(one ? extras(s, one.r) : [])]);
     };
     const light = (i) => lit.style('display', null).attr(flat ? 'y' : 'x', pos[i] - step / 2);
@@ -1159,10 +1161,10 @@
     layers.append('path').attr('fill', 'none').style('stroke', (k) => k.color)
       .attr('stroke-width', (k) => (k.other ? 1.5 : 2)).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
       .attr('d', (k) => d3.groups(k.pts, (p) => p.g).map(([, pts]) => path(pts)).join(''));
-    // Dots where there is room; always on a point with no line to show it.
+    // Dots where the author shows markers, and on a point with no line to show it.
     layers.selectAll('circle').data((k) => {
       const count = d3.rollup(k.pts, (v) => v.length, (p) => p.g);
-      return k.pts.filter((p) => (step >= 18 && !k.other) || count.get(p.g) === 1).map((p) => ({ ...p, color: k.color }));
+      return k.pts.filter((p) => (s.markers && !k.other) || count.get(p.g) === 1).map((p) => ({ ...p, color: k.color }));
     }).join('circle').attr('r', 3).attr('cx', (p) => pos[p.i]).attr('cy', (p) => y(p.v)).style('fill', (p) => p.color);
     if (direct) {
       series.forEach((k, i) => {
@@ -1273,23 +1275,28 @@
     };
     const data = some.map((r) => ({ r, v: r[val], x: byId.get(pal.of(r)) }))
       .sort((a, b) => (a.x.other - b.x.other)
-        || (s.rank[s.series.name] ? byRank(s.rank[s.series.name])(a.r[s.series.name], b.r[s.series.name]) : 0) || (b.v - a.v) || ordered(a.r[s.series.name], b.r[s.series.name]));
+        || byRank(s.rank[s.series.name])(a.r[s.series.name], b.r[s.series.name]));       // the legend's order, as Tableau's
+    const said = !s.labels ? [] : data.filter((k) => k.v > 0).map((k) => label(s, k.r).trim().split('\n').map((t) => t.trim()).filter(Boolean));
+    const wide = said.map((t) => d3.max(measure(el, t)) || 0);
     const W = Math.max(el.clientWidth || 600, 240);
-    const size = Math.min(228, W);
+    const size = Math.min(228, W), beside = Math.min(d3.max(wide) || 0, Math.max(0, (W - size) / 2)) + (s.labels ? 14 : 0);
+    const above = s.labels ? 14 * (d3.max(said, (t) => t.length) || 0) : 0;
+    const FW = Math.min(W, size + 2 * beside), FH = size + 2 * above;
     const R = size / 2 - 6;
     const inner = s.donut ? R * 0.62 : 0;
     const arcs = d3.pie().sort(null).value((k) => k.v)(data).filter((a) => a.data.v > 0);
     const arc = d3.arc().innerRadius(inner).outerRadius(R);
-    const f = frame(s, size, size);
-    const g = f.svg.append('g').attr('transform', `translate(${size / 2},${size / 2})`);
+    const f = frame(s, FW, FH);
+    const g = f.svg.append('g').attr('transform', `translate(${FW / 2},${FH / 2})`);
     // Two pixels of the card between slices, none around a slice too thin
     // to keep any colour.
     const slices = g.append('g').selectAll('path').data(arcs).join('path').attr('d', arc)
       .style('fill', (a) => a.data.x.color).style('stroke', 'var(--color-panel)').attr('stroke-linejoin', 'round')
       .attr('stroke-width', (a) => (arcs.length < 2 ? 0 : (a.endAngle - a.startAngle) * R < 5 ? 0.5 : 2));
-    if (s.donut && s.additive) {
+    if (s.donut && s.hole) {
+      const total = d3.sum(rows, (r) => r[s.hole.name]);
       // The total, short where the format's own would not fit in the hole.
-      const whole = [value(total, s.val), s.val.fmt ? written(s.val.fmt, total, 0, true) : '', fmt(total, 'number'), big(total)]
+      const whole = [value(total, s.hole), s.hole.fmt ? written(s.hole.fmt, total, 0, true) : '', fmt(total, 'number'), big(total)]
         .filter(Boolean).find((t) => measure(el, [t])[0] * 1.5 < inner * 2 - 16) || '';
       g.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em').style('fill', 'var(--color-fg)')
         .style('font-size', 'var(--cds-font-size-heading)').style('font-weight', 'var(--cds-font-weight-medium)')
@@ -1313,40 +1320,33 @@
     walk(f, arcs.length, (i, seen) => {
       const [x, y] = arc.centroid(arcs[i]);
       lift(arcs[i]);
-      f.tip.show(seen(size / 2 + x, size / 2 + y), tell(arcs[i]));
+      f.tip.show(seen(FW / 2 + x, FH / 2 + y), tell(arcs[i]));
     }, leave);
 
     // The legend in the slices' order.
     const rank = new Map(data.map((k, i) => [k.x.id, i]));
     pal.list.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
-    const legend = keys(pal, false, paint, (x) => {
-      const mine = data.filter((k) => x.ids.includes(k.x.id));
-      const v = d3.sum(mine, (k) => k.v);
-      const b = document.createElement('b');
-      // Averages and distinct counts do not add up to one number.
-      b.textContent = !mine.length ? 'Null' : mine.length === 1 || s.additive ? value(v, s.val) : '';
-      const e = document.createElement('em');
-      e.textContent = mine.length && s.additive ? pc(v) : '';
-      return s.additive ? [b, e] : [b];
-    });
+    const legend = keys(pal, false, paint);
     const box = div('tek-pie');
     box.append(f.box, legend.box);
     place(el, box);
 
     if (s.labels) {
-      const said = arcs.map((a) => label(s, a.data.r).trim().split('\n'));
-      const wide = said.map((t) => d3.max(measure(el, t)));
       const some = labelled(s, arcs.map((a) => ({ v: a.data.v })));
-      const mid = d3.arc().innerRadius(inner || R * 0.3).outerRadius(R);
-      const nodes = slices.nodes();
+      const put = clear();
+      // Beside its slice, as Tableau writes it; none over another.
       arcs.forEach((a, i) => {
-        const at = inner ? (inner + R) / 2 : R * 0.65;
-        const chord = 2 * at * Math.sin(Math.min(Math.PI, a.endAngle - a.startAngle) / 2);
-        if (!some({ v: a.data.v }, i) || chord < Math.max(wide[i], said[i].length * 14) + 8 || (inner && R - inner < wide[i] + 4)) return;
-        const t = g.append('text').attr('transform', `translate(${mid.centroid(a)})`).attr('text-anchor', 'middle')
-          .style('pointer-events', 'none').call(styleText, inkOn(nodes[i]));
-        t.selectAll('tspan').data(said[i]).join('tspan').attr('x', 0)
-          .attr('y', (d, n) => (n - (said[i].length - 1) / 2) * 14).attr('dy', '0.35em').text((d) => d);
+        if (!some({ v: a.data.v }, i) || !said[i].length) return;
+        const mid = (a.startAngle + a.endAngle) / 2, x = Math.sin(mid) * (R + 8), dy = -Math.cos(mid) * (R + 8);
+        const anchor = Math.abs(Math.sin(mid)) < 0.25 ? 'middle' : x > 0 ? 'start' : 'end';
+        const n = said[i].length, y = dy + (anchor === 'middle' ? Math.sign(dy) * 7 * (n - 1) : 0);
+        const room_ = anchor === 'middle' ? FW : FW / 2 - Math.abs(x);
+        const lines_ = said[i].map((t) => fit(el, t, room_));
+        const w = d3.max(measure(el, lines_)), x0 = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
+        if (!lines_.every((t, k) => put(x0, y + (k - (n - 1) / 2) * 14 + 0.001 * k, w))) return;
+        const t = g.append('text').attr('text-anchor', anchor).style('pointer-events', 'none').call(styleText, 'var(--color-fg)');
+        t.selectAll('tspan').data(lines_).join('tspan').attr('x', x)
+          .attr('y', (d, k) => y + (k - (n - 1) / 2) * 14).attr('dy', '0.35em').text((d) => d);
         texts.push([t.node(), a.data.x.id]);
       });
     }
@@ -1701,6 +1701,9 @@
     let rows = given;
     if (s.melt) rows = rows.flatMap((r) => s.melt.map((c) => ({ ...r, [V]: r[c.name], [N]: c.name, [M]: c })));
     if (!rows.length) { nothing(el); return; }
+    // Coloured by two fields: a name of both.
+    const pair = s.layers.map((L) => L.color).find((c) => c && c.of);
+    if (pair) rows = rows.map((r) => ({ ...r, [pair.name]: pair.of.map((c) => word(r[c.name], c)).join(', ') }));
     const place_ = new Map((s.layers.map((L) => L.color).find((c) => c && c.name === N) || { names: [] }).names.map(([k, t]) => [k, t.toLowerCase()]).sort((a, b) => d3.ascending(a[1], b[1])).map(([k], i) => [k, i]));
     const say = (r, c) => (c.name === V && r[M] ? cell(r[V], r[M]) : cell(r[c.name], c));
     const num = (v, c) => { const x = c.type === 'date' ? (v === null || v === undefined ? NaN : +parseDate(v)) : typeof v === 'number' ? v : NaN; return x; };
@@ -1718,7 +1721,7 @@
           if (c.name === N) return s.melt.map((m) => ({ ...t, key: t.key + SEP + m.name, path: [...t.path, { id: m.name, v: m.name, text: m.label }] }));
           const seen = new Map();
           t.rows.forEach((r) => { const id = idOf(r[c.name]); if (!seen.has(id)) seen.set(id, []); seen.get(id).push(r); });
-          return [...seen].map(([id, own]) => ({ key: t.key + SEP + id, rows: own, path: [...t.path, { id, v: own[0][c.name], text: word(own[0][c.name], c), brief: brief(own[0][c.name], c) }] }));
+          return [...seen].map(([id, own]) => ({ key: t.key + SEP + id, rows: own, path: [...t.path, { id, v: own[0][c.name], text: dark(c) ? '' : word(own[0][c.name], c), brief: dark(c) ? '' : brief(own[0][c.name], c) }] }));
         });
       });
       return out;
@@ -1744,6 +1747,8 @@
       const key = keyFor(levels);
       return { levels, blocks, tracks, find: (r, b) => at.get(key(r) + SEP + SEP + (blocks.length ? b : 0)) };
     };
+    const dark = (c) => (s.unheaded || []).includes(c.name);
+    const off = (k) => (s.unlabelled || []).includes(k);
     const Y = side(s.down, s.ys), X = side(s.across, s.xs);
 
     // --- colours, one set for each field on Color ---
@@ -1764,6 +1769,7 @@
 
     // --- the marks, first as values ---
     const marks = [];
+    let lacking = 0;      // layers whose totals the rows cannot give
     s.layers.forEach((L, li) => {
       const yb = L.y ? L.y[0] : 0, xb = L.x ? L.x[0] : 0;
       const ay = L.y && s.ys[L.y[0]][L.y[1]], ax = L.x && s.xs[L.x[0]][L.x[1]];
@@ -1771,16 +1777,19 @@
       if (L.merge || (s.melt && ![...s.down, ...s.across].some((c) => c.name === N) && !L.split.includes(N))) {
         // The same mark once: totals over what only other layers show, and
         // once for all measures where this layer shows none of them.
+        let wrong = false;
         const by = new Map(), key = keyFor([...s.down, ...s.across, ...[ay, ax].filter((a) => a && a.col.dim).map((a) => a.col), ...L.split.map((n) => ({ name: n }))]);
         rows.forEach((r) => {
           const k = key(r), was = by.get(k);
           if (!was) { by.set(k, { ...r }); return; }
           (L.merge || []).forEach(([n, how]) => {
             const v = r[n];
+            if (how === 'same') { if (idOf(v) !== idOf(was[n])) wrong = true; return; }
             if (typeof v !== 'number') return;
             was[n] = typeof was[n] !== 'number' ? v : how === 'min' ? Math.min(was[n], v) : how === 'max' ? Math.max(was[n], v) : was[n] + v;
           });
         });
+        if (wrong) { lacking += 1; return; }
         mine = [...by.values()];
       }
       if (L.named) mine = mine.map((r) => ({ ...r, [N]: L.named }));
@@ -1793,8 +1802,13 @@
       });
     });
     if (!marks.length) { nothing(el); return; }
+    // A pie stands at its slices' total.
+    d3.groups(marks.filter((m) => m.L.whole), (m) => `${m.li}|${m.y.t}|${m.x.t}|${m.y.i}|${m.x.i}|${m.L.x && !m.L.whole.includes('x') ? m.vx : ''}|${m.L.y && !m.L.whole.includes('y') ? m.vy : ''}`).forEach(([, p]) => {
+      p[0].L.whole.forEach((side_) => { const v = d3.sum(p, (m) => m[`v${side_}`]); p.forEach((m) => { m[`v${side_}`] = v; }); });
+    });
     // Which way a layer's bars and lines run, and where they stand on it.
     const stands = (L) => {
+      if (!L.y || !L.x) return Boolean(L.y) || !L.x;
       const y = L.y && !s.ys[L.y[0]][L.y[1]].col.dim, x = L.x && !s.xs[L.x[0]][L.x[1]].col.dim;
       return y || !x;
     };
@@ -1812,7 +1826,8 @@
         return;
       }
       const sum = (at, m, v) => { const k = v < 0 ? 'neg' : 'pos'; m.from = at[k]; m.to = at[k] + v; at[k] = m.to; };
-      const order = list.slice().sort((a, b) => rankOf(L, a.r) - rankOf(L, b.r));
+      const order = list.slice().sort((a, b) => rankOf(L, b.r) - rankOf(L, a.r));    // the first of the legend furthest out
+      if (L.loose) { list.forEach((m) => { m.from = 0; m.to = val(m); }); return; }
       if (L.mark === 'Bar') {
         d3.groups(order, spot).forEach(([, stack]) => { const at = { pos: 0, neg: 0 }; stack.forEach((m) => sum(at, m, val(m))); const last = stack[stack.length - 1]; stack.forEach((m) => { m.stacked = stack.length > 1; }); if (last) last.end = true; });
         return;
@@ -1899,7 +1914,8 @@
     // The names on the left: a column for each level but a band's own.
     const lv = s.down.map((c, i) => {
       const text = [...new Set((s.ys.length || i < s.down.length - 1 ? Y.tracks.map((t) => t.path[i]) : Y.tracks.flatMap((t) => t.bands)).map((p) => p.text))];
-      return { w: (d3.max(measure(el, c.name === N ? text : [c.label, ...text])) || 0) + 1 };
+      if (dark(c)) return { w: 0 };
+      return { w: (d3.max(measure(el, c.name === N || off('rows') ? text : [c.label, ...text])) || 0) + 1 };
     });
     // Together no more than their part of the page: the longest give way.
     for (let spare = d3.sum(lv, (x) => x.w) - W * (lv.length > 1 ? 0.45 : 0.32); spare > 0;) {
@@ -1909,7 +1925,7 @@
       spare -= cut * top.length;
       if (cut < 0.5) break;
     }
-    lv.forEach((x) => { x.most = x.w + 1; x.w += 12; });
+    lv.forEach((x) => { x.most = x.w + 1; x.w += x.w ? 12 : 0; });
     const leftNames = d3.sum(lv, (x) => x.w);
     const tickOf = (axis, scale, len, up) => {
       const c = axis.col;
@@ -1969,8 +1985,8 @@
 
     // The names above: every level but the one written under the bands.
     const under = !s.xs.length && !cells ? s.across.length - 1 : s.across.length;
-    const over = Math.max(0, under), overNames = s.across.slice(0, over).filter((c) => c.name !== N).map((c) => c.label).join(' / ');
-    const topNames = over ? over * 18 + (overNames ? 18 : 0) : 0;
+    const over = Math.max(0, under), overNames = s.across.slice(0, off('cols') ? 0 : s.across.length).filter((c) => c.name !== N).map((c) => c.label).join(' / ');
+    const topNames = over * 18 + (overNames ? 18 : 0);
     const lowText = !s.xs.length && !cells && s.across.length ? X.tracks.flatMap((t) => t.bands.map((b) => b.brief ?? b.text)) : [];
     const lastC = s.across[s.across.length - 1];
     let foot = lowText;
@@ -1984,7 +2000,7 @@
     const axisH = s.xs.length ? 22 + (xTitles ? 4 + 14 * xTitles : 0) : 0;
     const long = H + axisH + footH > 400 && s.xs.length;       // a list that scrolls has its axis on top too
     const labelTop = marks.some((m) => m.L.labels) && s.ys.length ? 14 : 7;
-    const top = topNames + (twinX ? 22 + 18 : 0) + (long ? axisH : 0) + labelTop + (s.down.length && !topNames ? 16 : 0);
+    const top = topNames + (twinX ? 22 + 18 : 0) + (long ? axisH : 0) + labelTop + (s.down.length && !topNames && !off('rows') ? 16 : 0);
     const w = Math.max(left + wide + right, 60), h = top + H + axisH + footH + 6;
 
     const f = frame(s, w, h);
@@ -1997,7 +2013,8 @@
     const headY = -labelTop - (long ? axisH : 0) - (twinX ? 40 : 0);
     let lx = -left;
     s.down.forEach((c, i) => {
-      if (c.name !== N) write(lx, topNames ? headY - 9 : headY - 6, fit(el, c.label, lv[i].w - 6), 'start');
+      if (dark(c)) return;
+      if (c.name !== N && !off('rows')) write(lx, topNames ? headY - 9 : headY - 6, fit(el, c.label, lv[i].w - 6), 'start');
       const band = !s.ys.length && i === s.down.length - 1;
       let last = null;
       Y.tracks.forEach((t) => {
@@ -2011,7 +2028,7 @@
     });
     Y.tracks.forEach((t, i) => { if (i) line(-left, t.at - gapY / 2, wide, t.at - gapY / 2, 'var(--color-border-line)'); });
     X.tracks.forEach((t, i) => { if (i) line(t.at - gapX / 2 - (s.xs.length ? beside : 0) * 0, -labelTop - (over ? 14 : 0), t.at - gapX / 2, H, 'var(--color-border-line)'); });
-    if (over) {
+    if (topNames) {
       if (overNames) write(wide / 2, headY - topNames + 8, fit(el, overNames, wide), 'middle');
       for (let i = 0; i < over; i += 1) {
         const runs = [];
@@ -2090,8 +2107,10 @@
       const real = mine.filter((m) => !m.gap);
       const up = stands(L), scale = L.scale || 1;
       real.forEach((m) => { m.color = inkFor(L, m.r); m.cx = mid(X, m, false); m.cy = mid(Y, m, true); });
-      const sizes = L.size ? real.map((m) => Math.abs(m.r[L.size.name]) || 0) : [];
-      const most = d3.max(sizes) || 1;
+      // Size by a number: its area; by names: the first the largest.
+      const steps = L.size && L.size.dim ? new Map([...new Map(real.map((m) => [idOf(m.r[L.size.name]), m.r[L.size.name]]))].sort((a, b) => ordered(a[1], b[1])).map(([id], i, l) => [id, l.length < 2 ? 1 : 1 - 0.65 * i / (l.length - 1)])) : null;
+      const most = L.size && !steps ? d3.max(real, (m) => Math.abs(m.r[L.size.name]) || 0) || 1 : 1;
+      const bySize = (m) => (!L.size ? 1 : steps ? steps.get(idOf(m.r[L.size.name])) : Math.sqrt((Math.abs(m.r[L.size.name]) || 0) / most));
       const add = (m, node, hit) => {
         m.node = node; m.hit = hit; layerNodes.push(m);
         // What a fixed axis leaves out cannot be pointed at or labelled.
@@ -2103,10 +2122,11 @@
         // Across a band, or a stretch of a continuous axis.
         const bandLen = up ? stepX : stepY;
         const onAxis = up ? L.x : L.y;
-        let thick = bandLen * 0.72;
+        const part = share(L.scale);
+        let thick = bandLen * part;
         if (onAxis) {
           const at = [...new Set(real.map((m) => Math.round(up ? m.cx : m.cy)))].sort((a, b) => a - b);
-          thick = Math.max(1, Math.min(24, (d3.min(d3.pairs(at), ([a, b]) => b - a) || 24) * 0.8));
+          thick = Math.max(1, (d3.min(d3.pairs(at), ([a, b]) => b - a) || 32) * part);
         }
         const bin = onAxis && (up ? s.xs : s.ys)[onAxis[0]][onAxis[1]];
         if (bin && bin.step) {
@@ -2114,10 +2134,11 @@
           const S = up ? X : Y, len = (m) => { const q = S.tracks[(up ? m.x : m.y).t].scales[onAxis[1]]; return q(bin.step) - q(0); };
           real.forEach((m) => { if (up) m.cx += len(m) / 2; else m.cy += len(m) / 2; });
           thick = Math.max(1, Math.abs(len(real[0] || { x: { t: 0 }, y: { t: 0 } })) - 1);
-        } else thick = Math.max(1, Math.min(onAxis ? 24 : Math.min(40, bandLen * 0.95), thick * Math.max(0.12, Math.min(1.35, scale))));
-        real.forEach((m) => {
+        } else thick = Math.max(1, Math.min(120, thick));
+        thick = Math.max(1, Math.min(bin && bin.step ? Infinity : 120, thick));
+        (L.loose || L.size ? real.slice().sort((a, b) => bySize(b) - bySize(a) || rankOf(L, b.r) - rankOf(L, a.r)) : real).forEach((m) => {
           const a = along(m, m.from), b = along(m, m.to), c = up ? m.cx : m.cy;
-          const t = L.mark === 'Bar' && L.size ? Math.max(1, thick * Math.sqrt((Math.abs(m.r[L.size.name]) || 0) / most)) : thick;
+          const t = L.mark === 'Bar' && L.size ? Math.max(1, thick * bySize(m)) : thick;
           let lo = Math.min(a, b), len = Math.abs(b - a);
           if (L.mark === 'GanttBar' && len < 2) { lo -= 1; len = 2; }
           if (m.stacked && !m.end && len > 3) { len -= 1; if (up) lo += 1; }
@@ -2154,7 +2175,7 @@
               node = gg.append('g');
               d3.pairs(pts, (a, b) => node.append('path').attr('d', shape([a, b])).style('fill', 'none').style('stroke', inkFor(L, b.r)).attr('stroke-width', Math.max(1, Math.min(8, 2 * scale))).attr('stroke-linecap', 'round'));
             }
-            if (!poly && (pts.length === 1 || ((up ? stepX || wide / Math.max(1, pts.length) : stepY) >= 18 && scale < 3))) {
+            if (!poly && (pts.length === 1 || (L.markers))) {
               gg.append('g').selectAll('circle').data(pts).join('circle').attr('r', pts.length === 1 ? 3 : 2.5).attr('cx', (m) => m.cx).attr('cy', (m) => m.cy).style('fill', (m) => inkFor(L, m.r)).each(function dot(m) { m.dot = d3.select(this); });
             }
           }
@@ -2163,7 +2184,7 @@
         return;
       }
       if (L.mark === 'Pie') {
-        const R = Math.min(stepX || 64, stepY || 64, 220) / 2 - 8;
+        const R = Math.min(stepX || 64, stepY || 64, 220) / 2 - (L.labels ? 20 : 8);
         const wholes = d3.groups(real, (m) => `${m.y.t}|${m.x.t}|${m.y.i}|${m.x.i}|${m.vy ?? ''}|${m.vx ?? ''}`);
         const size = new Map(wholes.map(([k, p]) => [k, L.size && L.size.name !== L.angle.name ? d3.sum(p, (m) => Math.abs(m.r[L.size.name]) || 0) : 1]));
         const big = d3.max(size.values()) || 1;
@@ -2175,7 +2196,8 @@
             const m = a.data, node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', arc(a)).style('fill', m.color).style('stroke', 'var(--color-panel)').attr('stroke-width', parts.length > 1 ? 1 : 0);
             const [ox, oy] = arc.centroid(a), full = a.endAngle - a.startAngle;
             m.tipAt = { x: m.cx + ox, y: m.cy + oy };
-            m.inside = Math.min(r, 2 * Math.hypot(ox, oy) * Math.sin(Math.min(Math.PI, full) / 2));
+            const mid_ = (a.startAngle + a.endAngle) / 2;
+            m.beside = [m.cx + Math.sin(mid_) * (r + 7), m.cy - Math.cos(mid_) * (r + 7), Math.sin(mid_)];
             add(m, node, (px, py) => {
               const dx = px - m.cx, dy = py - m.cy;
               if (dx * dx + dy * dy > r * r) return false;
@@ -2204,7 +2226,7 @@
           list.forEach((m, i) => { mates.set(m, list.length); if (list.length > 1) m.cx += (i - (list.length - 1) / 2) * step; m.most = Math.max(1.5, step / 2 - 0.5); });
         });
       }
-      real.slice().sort((a, b) => (L.size ? Math.abs(b.r[L.size.name] || 0) - Math.abs(a.r[L.size.name] || 0) : 0)).forEach((m) => {
+      real.slice().sort((a, b) => bySize(b) - bySize(a)).forEach((m) => {
         if (cells && L.mark === 'Square' && !L.size && mates.get(m) === 1) {
           const box = { x: m.cx - stepX / 2 + 1, y: m.cy - stepY / 2 + 1, w: stepX - 2, h: stepY - 2 };
           const node = gg.append('rect').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).style('fill', m.color);
@@ -2212,7 +2234,7 @@
           add(m, node, (px, py) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h);
           return;
         }
-        let r = L.size ? Math.max(1.5, top_ * Math.sqrt((Math.abs(m.r[L.size.name]) || 0) / most)) : Math.max(1.5, Math.min(cells ? cellR : 24, (cells ? 7 : 4) * scale * lots));
+        let r = L.size ? Math.max(1.5, top_ * bySize(m)) : Math.max(1.5, Math.min(cells ? cellR : 24, (cells ? 7 : 4) * scale * lots));
         if (m.most < r) r = m.most;
         const sym = symbol(drawnAs(m), r);
         const node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', sym.d).style('fill', sym.line ? 'none' : m.color).style('stroke', sym.line ? m.color : 'var(--color-panel)').attr('stroke-width', sym.line ? 1.5 : 0.5).attr('fill-opacity', sym.line ? null : L.alpha ?? 0.8);
@@ -2246,9 +2268,9 @@
           if (!t.length || !some({ v: stands(L) ? m.vy : m.vx }, i)) return;
           const up = stands(L), hh = 13;
           let x = m.tipAt.x, y = m.tipAt.y, anchor = 'middle', ink = 'var(--color-fg)';
-          if (L.layout || m.filled || L.mark === 'Pie' || (L.mark === 'Bar' && m.stacked) || (m.r0 && ww <= m.r0 * 2 - 2)) {
+          if (L.layout || m.filled || (L.mark === 'Bar' && m.stacked) || (m.r0 && ww <= m.r0 * 2 - 2)) {
             // Inside its mark, where it fits.
-            const bw = m.box ? m.box.w : L.mark === 'Pie' ? m.inside * 1.3 : m.r0 * 2, bh = m.box ? m.box.h : L.mark === 'Pie' ? m.inside * 1.3 : m.r0 * 1.8;
+            const bw = m.box ? m.box.w : m.r0 * 2, bh = m.box ? m.box.h : m.r0 * 1.8;
             if (L.layout) { t = t.map((q) => (measure(el, [q])[0] > bw - 6 && bw > 30 ? fit(el, q, bw - 6) : q)); while (t.length && t.length * hh > bh - 2) t = t.slice(0, -1); ww = t.length ? d3.max(measure(el, t)) : 0; }
             if (!t.length || ww > bw - 2 || t.length * hh > bh + (m.filled ? 6 : 0)) return;
             if (m.box) { x = m.box.x + m.box.w / 2; y = m.box.y + m.box.h / 2; }
@@ -2264,7 +2286,7 @@
               // At a line's end, beside it.
               const first = i === 0, room_ = first ? x + leftAxis - 8 : wide + right - x - 8;
               if (ww <= room_) { anchor = first ? 'end' : 'start'; x += first ? -7 : 7; } else y -= 9;
-            } else if (m.r0) y -= m.r0 + 8;
+            } else if (m.beside) { [x, y] = m.beside; anchor = Math.abs(m.beside[2]) < 0.3 ? 'middle' : m.beside[2] > 0 ? 'start' : 'end'; } else if (m.r0) y -= m.r0 + 8;
             else if (L.mark !== 'Text') y -= 9;
           }
           const x0 = anchor === 'middle' ? x - ww / 2 : anchor === 'end' ? x - ww : x;
@@ -2343,7 +2365,9 @@
       });
       legends.push({ box });
     });
-    place(el, ...legends.map((x) => x.box), f.box);
+    const lack = lacking ? [div('tek-note')] : [];
+    lack.forEach((x) => { x.textContent = 'Not drawn: marks Tableau adds here from a total these rows do not have.'; });
+    place(el, ...legends.map((x) => x.box), f.box, ...lack);
     legends.forEach((x) => { if (x.show) x.show(); });
 
     // Many marks with no axis: a tree map, or a heap of bubbles.

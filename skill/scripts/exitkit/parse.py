@@ -1559,7 +1559,8 @@ class Parser:
         self.take(el, {"name", "lock-updates", "lock-quick-filters", "tab-color"}, scope, p)
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
               "cols": shelf(""), "panes": [], "pages": [], "formats": [], "colours": [],
-              "axis_titles": [], "control_titles": [], "title_runs": [], "axes": [], "shapes": []}
+              "axis_titles": [], "control_titles": [], "title_runs": [], "axes": [], "shapes": [],
+              "unlabelled": [], "unheaded": []}
 
         def style(st):
             # The sheet's own number formats: of the marks ("cell") and of
@@ -1569,6 +1570,13 @@ class Parser:
                 element = attrs(rule).get("element")
                 ws["colours"] += _colours(rule)
                 for t2, e in kids(rule):
+                    ea = attrs(e)
+                    if element == "worksheet" and ea.get("attr") == "display-field-labels" and ea.get("value") == "false" \
+                            and ea.get("scope") in ("rows", "cols"):
+                        ws["unlabelled"].append(ea["scope"])    # no field names over its headers
+                    if element in ("header", "label") and ea.get("attr") == "display" and ea.get("value") == "false" \
+                            and field_ref(ea.get("field")):
+                        ws["unheaded"].append(field_ref(ea["field"])["name"])       # its values are not written
                     if t2 == "encoding" and element == "axis" and (axis := _axis_of(e)):
                         ws["axes"].append(axis)
                     elif t2 == "encoding" and attrs(e).get("attr") == "shape" and field_ref(attrs(e).get("field")):
@@ -1677,11 +1685,18 @@ class Parser:
                         out["alpha"] = min(255, int(fa["value"]))
                     elif attrs(rule).get("element") == "mark" and fa.get("attr") == "shape" and fa.get("value"):
                         out["shape"] = fa["value"]
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-markers-mode":
+                        out["markers"] = fa.get("value")
                     elif str(fa.get("attr")).startswith("mark-labels-") and fa.get("value"):
                         out.setdefault("labels", {})[fa["attr"][len("mark-labels-"):]] = fa["value"]
 
         def mark(m):
             out["mark"] = self.take(m, {"class"}, scope, p + "/mark").get("class")
+
+        def view(v):
+            for t, b in kids(v):
+                if t == "breakdown" and attrs(b).get("value") in ("on", "off"):
+                    out["stack"] = attrs(b)["value"]        # Stack Marks, set by hand
 
         def encodings(e):
             for t, c in kids(e):
@@ -1702,7 +1717,7 @@ class Parser:
                 out["encodings"].append({"channel": t, "field": field_ref(ca.get("column"))})
 
         self.each(el, {
-            "view": IGNORE, "style": style, 
+            "view": view, "style": style, 
             # The author's own words for a mark's tooltip and its label.
             "customized-tooltip": lambda c: out.update(tooltip_runs=_runs(c)),
             "customized-label": lambda c: out.update(label_runs=_runs(c, sizes=True)),
@@ -2090,6 +2105,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "slices": view["slices"], "aggregated": view["aggregated"],
             "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
             "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"], "axes": ws["axes"], "shapes": ws["shapes"],
+            "unlabelled": sorted(set(ws["unlabelled"])), "unheaded": sorted(set(ws["unheaded"])),
             "control_titles": ws["control_titles"], "cards": st["cards"].get(ws["name"], []),
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],
