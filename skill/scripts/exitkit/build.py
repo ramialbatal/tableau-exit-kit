@@ -533,7 +533,7 @@ def left_out(inv: dict, sheet: str) -> list:
 def _placeholder(name: str, reason: dict | None) -> str:
     why = html.escape(reason["message"]) if reason else "It was not migrated in this version."
     act = html.escape(reason["action"]) if reason else ""
-    code = html.escape(reason["code"]) if reason else ""
+    code = html.escape(": ".join(x for x in (reason["code"], str(reason.get("detail") or "")[:200]) if x)) if reason else ""
     return (f'<article class="tek-card tek-missing"><h3>{html.escape(name)}</h3>'
             f'<p>Not migrated. {why} {act}</p><p class="tek-code">{code}</p></article>')
 

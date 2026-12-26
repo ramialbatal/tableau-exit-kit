@@ -882,6 +882,12 @@ Answered since v0.1:
 - In the sample workbooks 44 highlight actions were read. 33 light at least one
   chart; the others are on sheets that are not migrated, on an empty dashboard,
   or name a field that no chart there has.
+- Found by a rehearsal of the whole run on a public table, and mended: a filter
+  its author applied to selected worksheets changed only the sheet its card
+  names (the sheets now share one blank, by Tableau's `filter-group`; 27 more
+  charts of the sample workbooks follow a card); a sheet left out for a formula
+  did not say why on its card; and the billing project proposed for Google's
+  public data was Google's own, where nobody can run a query.
 - **Not done:** Tableau's highlighter box (a field to type a value in), and
   the marks of several clicks at once.
 

@@ -1058,9 +1058,9 @@ class Worksheet:
         r = self.resolve(ref)
         if _uses_a_step(r["sql"]):
             return None
-        # A sheet's own filter has a blank of its own; a shared filter or a
-        # page, one blank wherever it is.
-        own = self.ws["name"] if origin == "worksheet" else ""
+        # A sheet's own filter has a blank of its own; a filter some sheets
+        # share, one for them; a filter of all sheets or a page, one blank.
+        own = "" if origin != "worksheet" else f"\0group {f['group']}" if f.get("group") else self.ws["name"]
         tag = hashlib.sha256(f"{self.ds['name']}|{ref['name']}|{own}".encode()).hexdigest()[:6]
         blank = f"f_{alias_for(r['label'], set())[:30]}_{tag}"
         inst = self.instances.get(key)
@@ -1998,9 +1998,17 @@ def _controls(inv: dict) -> dict:
     A card is one worksheet's filter (the zone names it), as in Tableau, so
     it changes that sheet alone. A filter shared by several sheets has one
     state, so its card, on any dashboard, changes every sheet that shares it:
-    those are under the key SHARED. A card that names no sheet (an old
-    workbook) is taken for each sheet on its dashboard."""
+    those its author chose ("Apply to selected worksheets") have a group in
+    common, and those of all sheets are under the key SHARED. A card that
+    names no sheet (an old workbook) is taken for each sheet on its dashboard."""
     out: dict = {SHARED: {}}
+    group_of, together = {}, {}
+    for ws in inv["worksheets"]:
+        for f in ws.get("filters") or []:
+            if f.get("group") and f.get("field"):
+                k = (f["field"]["datasource"], f["field"]["name"])
+                group_of[ws["name"], k] = f["group"]
+                together.setdefault((k, f["group"]), []).append(ws["name"])
     for db in sorted(inv["dashboards"], key=lambda d: d["name"]):
         shown = [z["name"] for z in db["zones"] if z["type"] == "worksheet" and z.get("name")]
         for z in db["zones"]:
@@ -2009,7 +2017,8 @@ def _controls(inv: dict) -> dict:
             k, mode = (z["field"]["datasource"], z["field"]["name"]), z.get("mode") or ""
             out[SHARED].setdefault(k, mode)
             for name in ([z["name"]] if z.get("name") else shown):
-                out.setdefault(name, {}).setdefault(k, mode)
+                for one in {name, *together.get((k, group_of.get((name, k))), ())}:
+                    out.setdefault(one, {}).setdefault(k, mode)
     return out
 
 
@@ -2251,6 +2260,9 @@ def build_queries(inv: dict, cat: dict) -> dict:
         translated = status.get(ws["name"], {}).get("status") == "translated"
         if ws["parse_status"] != "ok" or not translated:
             entry["status"] = "skipped"
+            why = next(iter(status.get(ws["name"], {}).get("reasons") or []), None)
+            if why:
+                entry["reason"] = _reason(why["code"], why["detail"])
             out.append(entry)
             continue
         try:

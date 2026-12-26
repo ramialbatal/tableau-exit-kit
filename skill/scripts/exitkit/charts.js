@@ -279,6 +279,9 @@
   // A click on a mark, or on nothing: all it does.
   const tap = (s, r, names) => { shine('select', s, r, names); if (s.picks) pick(s, r, names); };
   const taps = (s) => Boolean(s.picks || (s.lights && s.lights.select));
+  // Whether a field's names answer: some action has the field.
+  const answers = (s, field) => Boolean((s.picks && s.picks.fields[field])
+    || Object.values(s.lights || {}).some((to) => Object.values(to).some((pairs) => pairs.some(([n]) => n === field))));
   document.querySelectorAll('.tek-reset').forEach((b) => b.addEventListener('click', () => glow('select', new Map())));
 
   function kpi(el, s, rows) {
@@ -1684,7 +1687,7 @@
     // A name can be clicked: it stands for itself and the names it is under.
     const heads = (node, levels, path) => {
       const mine = path.map((p, i) => [levels[i].name, p.v]).filter(([n]) => n !== N);
-      if (s.picks && mine.some(([n]) => s.picks.fields[n])) node.datum({ head: [Object.fromEntries(mine), new Set(mine.map(([n]) => n))] }).style('cursor', 'pointer');
+      if (mine.some(([n]) => answers(s, n))) node.datum({ head: [Object.fromEntries(mine), new Set(mine.map(([n]) => n))] }).style('cursor', taps(s) ? 'pointer' : null);
       return node;
     };
     const pieAxis = kinds.has('Pie') && s.layers.every((L) => L.mark === 'Pie' || L.mark === 'Circle');

@@ -83,6 +83,10 @@ def _data_projects(ds: dict) -> list:
     return sorted(out)
 
 
+# Google's own public data: anyone reads it, and nobody can run a query there.
+PUBLIC_PROJECTS = {"bigquery-public-data"}
+
+
 def billing(inv: dict, project: str | None = None, bill: dict | None = None) -> list:
     """The BigQuery project each data source's queries bill to.
 
@@ -99,13 +103,13 @@ def billing(inv: dict, project: str | None = None, bill: dict | None = None) -> 
         conns = connections(ds).values()
         data = _data_projects(ds)
         named = sorted({c["billing_project"] for c in conns
-                        if c.get("class") == "bigquery" and c.get("billing_project")})
+                        if c.get("class") == "bigquery" and c.get("billing_project")} - PUBLIC_PROJECTS)
         key = ds["name"] if ds["name"] in bill else ds.get("caption") if ds.get("caption") in bill else None
         if key is not None:
             chosen, why = bill.pop(key), "chosen"
         elif project:
             chosen, why = project, "chosen"
-        elif len(data) == 1:
+        elif len(data) == 1 and data[0] not in PUBLIC_PROJECTS:
             chosen, why = data[0], "data"
         elif len(named) == 1:
             chosen, why = named[0], "workbook"

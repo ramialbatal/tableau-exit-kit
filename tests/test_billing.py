@@ -83,6 +83,16 @@ def test_several_data_projects_fall_back_to_the_workbooks_billing_project(demo):
     assert (b["billing_project"], b["from"]) == ("demo-billing", "workbook")
 
 
+def test_public_data_never_bills_to_its_own_project(demo):
+    """Nobody can run a query in Google's project: the user is asked."""
+    inv = copy.deepcopy(demo[0])
+    inv["datasources"][0]["connection"]["relation"]["table_parts"] = ["bigquery-public-data.samples", "orders"]
+    for c in inv["datasources"][0]["connection"]["connections"]:
+        c["project"] = c["billing_project"] = "bigquery-public-data"
+    [b] = checks.billing(inv)
+    assert (b["data_projects"], b["billing_project"]) == (["bigquery-public-data"], None)
+
+
 def test_no_project_to_bill_stops_and_asks(demo):
     inv, cat, q = demo
     inv = copy.deepcopy(inv)

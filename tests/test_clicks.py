@@ -163,6 +163,23 @@ def test_the_page_has_a_rule_for_each_blank_and_no_control(tmp_path):
     assert 'class="tek-filters"' not in page and page.count("&quot;picks&quot;") == 1
 
 
+def test_sheets_that_share_a_filter_have_one_blank_and_a_sheet_left_out_says_why(tmp_path):
+    one = "<filter class='categorical' column='[ds].[none:region:nk]' filter-group='2'><groupfilter function='level-members' level='[none:region:nk]'/></filter>"
+    inv, cat, _q = book(tmp_path, "", extra=one)
+    sheets = {w["name"]: w for w in inv["worksheets"]}
+    sheets["Regions"]["filters"] = json.loads(json.dumps(sheets["Categories"]["filters"]))
+    inv["dashboards"][0]["zones"].append({"type": "filter", "name": "Regions", "mode": "checkdropdown",
+                                          "field": sheets["Categories"]["filters"][0]["field"]})
+    q = query.build_queries(inv, cat)
+    first, second = ([c["blank"] for c in w["controls"]] for w in q["worksheets"])
+    assert first == second and len(first) == 1
+    next(w for w in cat["worksheets"] if w["name"] == "Regions").update(
+        status="untranslated", reasons=[{"field": "x", "code": "TEK-T001", "detail": "MEDIAN"}])
+    left = next(w for w in query.build_queries(inv, cat)["worksheets"] if w["name"] == "Regions")
+    assert (left["status"], left["reason"]["code"]) == ("skipped", "TEK-T001")
+    assert "TEK-T001: MEDIAN" in build._placeholder("Regions", left["reason"])
+
+
 @pytest.mark.parametrize("kind, sql_type, values, sent, kept", [
     ("integer", "BIGINT", [5, -5, None], "-5", [-5]),
     ("real", "DOUBLE", [0.1, 0.30000000000000004, 0.3], "0.30000000000000004", [0.30000000000000004]),
@@ -277,7 +294,7 @@ def lighting(how, **fields):
 
 
 LIT = {
-    "hover": (lighting("hover"), SALES[:2], [["over", FIRST], ["over", None]]),
+    "hover": (lighting("hover"), SALES[:2], [["over", FIRST], ["over", None], ["over", ".tek-plot text:text-is(\"a\")"]]),
     "select": (lighting("select"), SALES[:2], [[FIRST], ["over", None], [FIRST], [FIRST], ["nothing", None]]),
     "with a filter": (lighting("select", region="text"), SALES[:2], [[FIRST], [FIRST]]),
     "legend": ({**picking(spec("sales", "year", pane("Bar", color="region"))), "lights": {"select": {"d0": [["region", "region"]]}}}, LINES,
@@ -352,8 +369,9 @@ def faint(step):
 
 
 def test_pointing_lights_the_same_value_on_each_chart_that_has_it(clicked):
-    on, off = clicked["lit: hover"]
+    on, off, name = clicked["lit: hover"]
     assert faint(on) == [1, 1, 0] and faint(off) == [0, 0, 0]
+    assert faint(name) == [1, 1, 0]                                         # a name does as its marks
     assert on["params"] == {}                                               # and asks nothing of the data
 
 
