@@ -42,7 +42,8 @@ formula it cannot translate safely is left out, never guessed.
 ## Use
 
 Start a chat, attach your workbook, and say **"Migrate this Tableau workbook."**
-Claude asks which BigQuery project should run and pay for the queries.
+Claude shows which BigQuery project will run and pay for each data source's
+queries, and asks you to confirm or change it.
 
 If the workbook uses data sources published on Tableau Server, Claude asks
 for those files too (`.tds` or `.tdsx`). If a `.twbx` is too big to attach,
@@ -56,9 +57,38 @@ save it as `.twb` in Tableau: the skill does not need the data inside.
   maps of countries, US states and cities.
 - A **migration report** in plain words.
 
-Not yet supported: maps of ZIP codes, counties or shapes from a spatial
-file, unions, forecasts, wildcard filters and a few rarer forms. Each sheet
-that does not migrate gets a card on the dashboard that says why.
+## Not supported yet
+
+**These stop a sheet from migrating.** It gets a card on the dashboard that
+says why; the other sheets still migrate.
+
+- **Data:** unions, all the files of a folder, initial SQL, BigQuery legacy
+  SQL, and some rarer relationships and blends.
+- **Maps:** ZIP codes, counties, shapes from a spatial file, and maps with
+  layers of different marks.
+- **Analytics:** forecasts, clusters, and R or Python scripts (`SCRIPT_`
+  functions).
+- **Filters:** wildcard filters and a few rarer forms.
+- **Functions:** `MEDIAN`, `PERCENTILE`, regular expressions (`REGEXP_`),
+  trigonometry, spatial functions and raw SQL (`RAWSQL_`), among others.
+- **Table calculations:** `PREVIOUS_VALUE`, window medians, percentiles,
+  deviations and correlations, and nested calculations with their own settings.
+- **Row-level security:** sheets that use user filters or functions such as
+  `USERNAME()`. Set the rule in BigQuery instead.
+
+**These are left out; the sheet still migrates.** The report lists them.
+
+- Dashboard actions, such as click to filter.
+- Totals and subtotals, reference lines and trend lines.
+- Images, web pages and extensions on a dashboard.
+- Stories (their sheets still migrate), and phone and tablet layouts.
+
+**These look different.** The numbers are the same.
+
+- Charts split by a second field, such as stacked bars or one line per
+  region, become tables. So do pie charts and most other chart types.
+- Area charts become line charts.
+- Measures on two axes become one chart per measure, or a table.
 
 ## Access, sharing and cost
 
@@ -67,9 +97,11 @@ that does not migrate gets a card on the dashboard that says why.
   Sharing it with live data needs an organization plan; elsewhere, only you see numbers.
 - **Each viewer's own access applies.** Someone who cannot read a table sees
   no numbers for the charts that use it.
-- **Queries cost money.** They are billed to the project you choose, during
-  the migration and every time the dashboard loads. A chart whose query
-  would scan more than 100 GB is not migrated.
+- **Queries cost money.** Each data source's queries are billed to the
+  project you confirm for it, during the migration and every time the
+  dashboard loads. Viewers need permission to run queries in that project.
+  The dashboard and the report show how much data each opening scans.
+  A chart whose query would scan more than 100 GB is not migrated.
 - **No secrets copied.** Extract data is never opened; usernames, servers
   and tokens are left out.
 
