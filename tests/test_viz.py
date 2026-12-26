@@ -102,3 +102,73 @@ def test_a_bin_s_size_from_a_parameter(text, filters, want):
     s["xs"][0][0]["col"]["bin"] = "[Parameters].[Parameter 1]"
     build._live(s, filters, {"Parameter 1": {"text": text, "blank": "p1"}}, {}, {})
     assert s["xs"][0][0]["col"]["bin"] == want
+
+
+LINE = ('<reference-line id="r" axis-column="[ds].[sum:sales:qk]" value-column="[ds].[sum:sales:qk]" '
+        'formula="average" scope="per-pane" {}>{}</reference-line>')
+
+
+def line(xml="", inside=""):
+    e = ET.fromstring(LINE.format("", inside))
+    e.attrib |= ET.fromstring(f"<a {xml}/>").attrib
+    return parse._line_of(e)
+
+
+@pytest.mark.parametrize("xml, inside, want", [
+    ('label-type="custom" label="Avg: &lt;Value&gt;"', "", {"how": "average", "scope": "pane", "words": "Avg: <Value>"}),
+    ('formula="constant" value="975.0"', "", {"at": 975.0}),
+    ('formula="constant" value="#2024-12-15 00:00:00#"', "", {"at": "2024-12-15 00:00:00"}),
+    ('formula="quantiles" tile-count="4" symmetric="true"', "", {"tiles": 4, "symmetric": True}),
+    ('percentage-bands="true"', '<reference-line-value percentage="80"/><reference-line-value percentage="60"/>', {"steps": [60.0, 80.0]}),
+    ('formula="stdev" type="population"', '<reference-line-value factor="-1"/>', {"steps": [-1.0], "population": True}),
+])
+def test_a_reference_line_is_read(xml, inside, want):
+    assert want.items() <= line(xml, inside).items()
+
+
+@pytest.mark.parametrize("xml, inside", [
+    ('formula="medianconfidence"', ""), ('boxplot-whisker-type="standard"', ""), ('formula="constant" value="x"', ""),
+    ('formula="constant"', ""), ('formula="stdev"', ""), ('formula="quantiles" tile-count="9999"', ""), ('scope="per-x"', ""),
+    ('axis-column=""', ""), ('percentage-bands="true"', '<reference-line-value percentage="nan"/>'),
+    ('', '<reference-line-value factor="1"/>'),
+])
+def test_a_line_that_is_not_understood_is_left_out(xml, inside):
+    assert line(xml, inside) is None
+
+
+def lines(styles=(), more=(), **how):
+    one = {"id": "r", "axis": field("sales"), "value": ref("sales"), "how": "average", "scope": "pane", "label": "none"} | how
+    s = spec("sales", "region", pane("Bar") | {"lines": [one, *more]}, more={"line_styles": [
+        {"of": of, "id": i, "scope": None, "attr": a, "value": v} for of, i, a, v in styles]})
+    return s["layers"][0].get("lines"), s.get("notes", [])
+
+
+def test_a_line_looks_as_its_author_made_it():
+    (x,), _ = lines([("refline", "", "line-visibility", "off"), ("refline", "r", "line-visibility", "on"),
+                     ("refline", "r", "stroke-color", "#ff000080"), ("refline", "r", "line-pattern-only", "dashed"),
+                     ("refline", "r", "color", "red;x"), ("refline", "r", "stroke-size", "1e9"),
+                     ("refline", "r", "text-format", "c\"$\"#,##0;(\"$\"#,##0)")])
+    assert x["ink"] == ["#ff0000", 0.502] and x["dash"] == "5 4" and x["fmt"]
+    assert not {"bare", "word_ink", "width"} & set(x)
+
+
+def test_both_sides_of_a_band_share_a_style():
+    other = {"id": "q", "axis": field("sales"), "value": ref("sales"), "how": "max", "scope": "pane", "label": "none", "pair": "r"}
+    got, _ = lines([("refband", "r", "fill-color", "#ffc5c6"), ("refband", "r", "line-visibility", "on")], [other], how="min", pair="q")
+    assert [(x["fill"], x["to"], "bare" in x) for x in got] == [(["#ffc5c6", 1.0], "q", False), (["#ffc5c6", 1.0], "r", False)]
+
+
+@pytest.mark.parametrize("how", [
+    {"value": {"datasource": "d", "name": "sum:gone:qk"}},          # a field this chart has not
+    {"axis": "sum:gone:qk"}, {"how": "constant", "at": "2024-01-01"},
+    {"value": ref("price"), "how": "total"},                        # an average's total
+])
+def test_a_line_this_chart_cannot_work_out_is_said(how):
+    got, notes = lines(**how)
+    assert not got and any("reference line" in n for n in notes)
+
+
+def test_a_table_says_its_reference_lines_are_left_out():
+    one = {"id": "r", "axis": field("sales"), "value": ref("sales"), "how": "average", "scope": "pane", "label": "none"}
+    s = spec("region", "", pane("Text", text="sales") | {"lines": [one]})
+    assert s["kind"] != "viz" and any("reference line" in n for n in s["notes"])

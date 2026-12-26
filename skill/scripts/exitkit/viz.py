@@ -8,7 +8,7 @@ as it is, or a number would be wrong: the sheet is then a table."""
 
 import re
 
-from . import inks, looks
+from . import inks, looks, reflines
 from .parse import field_ref
 
 VALUES, NAMES = "Multiple Values", looks.NAMES
@@ -95,7 +95,7 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
     if any(len(b) > 1 for b in axes["rows"]) and any(len(b) > 1 for b in axes["cols"]):
         return None
 
-    layers = []
+    layers, placed = [], []
     several = "rows" if sum(map(len, axes["rows"])) >= sum(map(len, axes["cols"])) else "cols"
     dims = {f for f, c in by.items() if c["role"] == "dimension"}
     for yi, yb in enumerate(axes["rows"] or [[None]]):
@@ -109,6 +109,7 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
                     if layer is None:
                         return None
                     layers.append(layer | {"y": [yi, ya] if y else None, "x": [xi, xa] if x else None})
+                    placed.append((layers[-1], pane, y, x))
     if not any(axes.values()) and all(x["mark"] == "Text" for x in layers):
         return None                 # written out: a table
     for side, name in (("rows", "ys"), ("cols", "xs")):
@@ -120,7 +121,7 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
         out["unlabelled"] = ws["unlabelled"]
     if hidden := [known[f]["name"] for f in ws.get("unheaded") or [] if f in known]:
         out["unheaded"] = hidden
-    notes = sorted({n for x in layers for n in x.pop("notes", [])})
+    notes = sorted({n for x in layers for n in x.pop("notes", [])} | reflines.add(ws, placed, known))
     return out | ({"notes": notes} if notes else {})
 
 

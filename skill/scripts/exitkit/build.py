@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, inks, looks, params as params_mod, viz
+from . import TOOL_VERSION, inks, looks, params as params_mod, reflines, viz
 from .errors import CATALOGUE
 from .parse import bracket_parts
 
@@ -223,6 +223,8 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
             spec["tint"] = _axis_col(hit[0]) | {"fill": square}
         elif (p := next((x for p in ws_inv["panes"] if (x := looks._hex(p.get("colour")))), None)):
             spec["paint"] = p
+    if spec["kind"] != "viz" and any(p.get("lines") for p in ws_inv["panes"]):
+        notes = notes + [reflines.LOST]
     if order:
         spec["order"] = order
     notes = notes + spec.pop("notes", [])
@@ -315,6 +317,10 @@ def _live(spec: dict, filters: dict, params: dict, names: dict, own: dict) -> No
             axis["col"] = axis["col"] | {"bin": {
                 **({"w": saved["blank"]} if saved.get("blank") in filters else {}),
                 **({"size": float(saved["text"])} if re.fullmatch(r"\d+(\.\d+)?", saved.get("text") or "") else {})}}
+    for line in (x for s in spec.get("layers") or [] for x in s.get("lines") or []):
+        if isinstance(at := line.get("at"), dict):
+            saved = params.get(at["param"], {})
+            line["at"] = {**({"w": saved["blank"]} if saved.get("blank") in filters else {}), "saved": saved.get("raw") or saved.get("text")}
     for s in spec.get("layers") or spec.get("panels") or [spec]:
         for key in ("tip", "says"):
             if not s.get(key):
@@ -983,7 +989,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     file_name = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook")
     par = {p["name"]: {"text": next((m["alias"] for m in p.get("members") or [] if m.get("alias") and
                                      m["value"]["raw"] == p.get("value")), None)
-                       or str(looks.member(p.get("value"))["value"] or "")} for p in inv["parameters"]}
+                       or str(looks.member(p.get("value"))["value"] or ""),
+                       "raw": looks.member(p.get("value"))["value"]} for p in inv["parameters"]}
     for p in (cat or {}).get("parameters") or []:
         par.setdefault(p["name"], {})["blank"] = p["blank"]
     tab = {n: i for i, n in enumerate(inv.get("tabs") or [])}

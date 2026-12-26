@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from exitkit import build
-from test_charts import COLS, field_of, pane, spec
+from test_charts import COLS, field_of, pane, ref, spec
 
 NODE = shutil.which("node")
 DRAW = r"""
@@ -29,12 +29,14 @@ const { chromium } = require('playwright'), fs = require('fs');
     await p.addScriptTag({ content: charts });
     const got = await p.evaluate(() => {
       const c = document.getElementById('c'), at = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
-      const painted = (e) => e.style.fill && e.style.fill !== 'none' && !e.closest('.tek-legend');
+      const painted = (e) => e.style.fill && e.style.fill !== 'none' && !e.closest('.tek-legend') && !e.matches('.tek-band');
       return {
         bars: [...c.querySelectorAll('svg.tek-plot rect')].filter(painted).map((e) => ({ at: at(e), fill: e.style.fill, stroke: e.style.stroke })),
         marks: [...c.querySelectorAll('svg.tek-plot path, svg.tek-plot circle')].filter(painted).map((e) => ({ at: at(e), fill: e.style.fill })),
         words: [...c.querySelectorAll('svg.tek-plot text')].filter((e) => !e.closest('defs')).map((e) => e.textContent),
         places: [...c.querySelectorAll('svg.tek-plot text')].map((e) => [e.textContent, ...at(e)]),
+        lines: [...c.querySelectorAll('.tek-ref')].map(at),
+        bands: [...c.querySelectorAll('.tek-band')].map(at),
         notes: [...c.querySelectorAll('.tek-note')].map((e) => e.textContent),
         head: [...c.querySelectorAll('thead tr')].map((r) => [...r.children].map((t) => [t.textContent, t.colSpan, t.rowSpan])),
       };
@@ -77,6 +79,19 @@ def bins(size):
     return s
 
 
+def lined(rows_, cols, mark, *lines, more=None, **on):
+    """A sheet with reference lines, on Sales unless a line says otherwise."""
+    lines = [{"id": f"r{i}", "axis": field_of("sales"), "value": ref("sales"), "how": "average", "scope": "pane",
+              "label": "none"} | x for i, x in enumerate(lines)]
+    return spec(rows_, cols, pane(mark, **on) | {"lines": lines}, more=more)
+
+
+def by_parameter():
+    s = lined("sales", "region", "Bar", {"value": {"datasource": "Parameters", "name": "P"}})
+    build._live(s, {"p": {}}, {"P": {"blank": "p", "raw": "12", "text": "12"}}, {}, {})
+    return s
+
+
 def crosstab():
     """Region, Measure Names, Segment across the top, and a grand total."""
     c = {n: {"name": n, "label": n.title(), "type": "text", "dim": True} for n in ("region", "segment", "year")}
@@ -88,6 +103,26 @@ def crosstab():
 
 
 CASES = {
+    "average line": (lined("sales", "region", "Bar", {"label": "custom", "words": "Avg: <Value>"}),
+                     rows("region sales", ("A", 10), ("B", 30), ("C", 20))),
+    "line over an empty value": (lined("sales", "region", "Bar", {}), rows("region sales", ("A", 10), ("B", None), ("C", 30), ("D", 20))),
+    "line per cell": (lined("region", "sales", "Bar", {"value": ref("profit"), "scope": "cell"}, tooltip="profit"),
+                      rows("region sales profit", ("A", 10, 20), ("B", 40, 30))),
+    "line beyond the marks": (lined("sales", "region", "Bar", {"how": "constant", "at": 400.0, "label": "value"}),
+                              rows("region sales", ("A", 10), ("B", 30))),
+    "line of a parameter": (by_parameter(),
+                            rows("region sales", ("A", 10), ("B", 30)), {"p": 30}),
+    "parts of a value": (lined("sales", "region", "Bar", {"how": "max", "steps": [50.0, 100.0], "below": True, "label": "automatic"}),
+                         rows("region sales", ("A", 10), ("B", 40))),
+    "quartiles": (lined("sales", "region", "Circle", {"how": "quantiles", "tiles": 4}),
+                  rows("region sales", *(("ABCDE"[i], 10 * i) for i in range(5)))),
+    "band": (lined("sales", "region", "Bar", {"how": "min", "pair": "r1"}, {"how": "max", "pair": "r0"}),
+             rows("region sales", ("A", 10), ("B", 40))),
+    "deviation": (lined("sales", "region", "Bar", {"how": "stdev", "steps": [-1.0, 1.0]}),
+                  rows("region sales", ("A", 10), ("B", 20), ("C", 30))),
+    "deviation of one": (lined("sales", "region", "Bar", {"how": "stdev", "steps": [-1.0, 1.0]}), rows("region sales", ("A", 10))),
+    "fixed day": (lined("sales", "month", "Circle", {"axis": field_of("month"), "value": ref("month"), "how": "constant", "at": "2024-02-01 00:00:00"}),
+                  rows("month sales", ("2024-01-01", 5), ("2024-02-01", 9), ("2024-03-01", 5))),
     "log": (spec("sales", "region", BAR, more=axes("sales", log=True)), SALES),
     "log of zero": (spec("sales", "region", BAR, more=axes("sales", log=True)), rows("region sales", ("A", -10), ("B", 1000))),
     "past the axis": (spec("sales", "region", BAR, more=axes("sales", min=0.0, max=100.0)), rows("region sales", ("A", 150), ("B", 50))),
@@ -262,3 +297,77 @@ def test_one_scale_where_only_the_first_axis_is_each_pane_s_own(drawn):
 def test_data_that_is_all_past_a_fixed_end_is_not_drawn_backwards(drawn, name):
     d = drawn[name]
     assert "2020" not in d["words"] and any("go past this axis" in n for n in d["notes"])
+
+
+def tops(d):
+    return [b["at"][1] for b in d["bars"]]
+
+
+def middle(line):
+    return line[1] + line[3] / 2
+
+
+def test_a_line_stands_at_the_average_with_the_author_s_words(drawn):
+    d = drawn["average line"]
+    (line,) = d["lines"]
+    assert middle(line) == pytest.approx(tops(d)[2], abs=1) and "Avg: 20" in d["words"]
+
+
+def test_an_empty_value_is_not_a_zero_in_the_average(drawn):
+    d = drawn["line over an empty value"]
+    assert middle(d["lines"][0]) == pytest.approx(tops(d)[-1], abs=1)
+
+
+def test_a_line_of_another_number_in_each_bar_s_own_band(drawn):
+    d = drawn["line per cell"]
+    (a, b), (one, two) = d["bars"], d["lines"]
+    zero, unit = a["at"][0], a["at"][2] / 10
+    assert [x[0] + x[2] / 2 for x in (one, two)] == pytest.approx([zero + 20 * unit, zero + 30 * unit], abs=1.5)
+    assert one[1] + one[3] <= two[1] + 1 and one[1] <= a["at"][1]
+
+
+def test_the_axis_reaches_a_line_beyond_the_marks(drawn):
+    d = drawn["line beyond the marks"]
+    (line,) = d["lines"]
+    bottom = d["bars"][1]["at"][1] + d["bars"][1]["at"][3]
+    assert (bottom - middle(line)) / d["bars"][1]["at"][3] == pytest.approx(400 / 30, rel=0.03)
+    assert d["words"].count("400") == 2             # its label, and the axis
+
+
+def test_a_line_follows_the_viewer_s_parameter(drawn):
+    d = drawn["line of a parameter"]
+    assert middle(d["lines"][0]) == pytest.approx(tops(d)[1], abs=1)
+
+
+def test_parts_of_a_value_are_bands_and_have_no_lines(drawn):
+    d = drawn["parts of a value"]
+    low, high = d["bands"]
+    assert not d["lines"] and low[3] == pytest.approx(high[3], abs=1) and high[1] == pytest.approx(tops(d)[1], abs=1)
+    assert {"50% of Maximum", "100% of Maximum"} <= set(d["words"])
+
+
+def test_quartiles_shade_the_middle_half(drawn):
+    d = drawn["quartiles"]
+    y = [m["at"][1] + m["at"][3] / 2 for m in d["marks"]]
+    a, b = d["bands"]
+    assert [b[1], a[1], a[1] + a[3]] == pytest.approx([y[3], y[2], y[1]], abs=1)
+
+
+def test_two_lines_that_belong_together_are_one_band(drawn):
+    d = drawn["band"]
+    (band,) = d["bands"]
+    assert [band[1], band[1] + band[3]] == pytest.approx([tops(d)[1], tops(d)[0]], abs=1)
+
+
+def test_a_deviation_is_of_a_sample(drawn):
+    d = drawn["deviation"]
+    (band,) = d["bands"]
+    assert [band[1], band[1] + band[3]] == pytest.approx([tops(d)[2], tops(d)[0]], abs=1)
+    assert not drawn["deviation of one"]["bands"] and not drawn["deviation of one"]["wrong"]
+
+
+def test_a_fixed_day_is_the_same_day_in_any_time_zone(drawn):
+    d = drawn["fixed day"]
+    (line,) = d["lines"]
+    dot = d["marks"][1]["at"]
+    assert line[3] > 100 and line[0] + line[2] / 2 == pytest.approx(dot[0] + dot[2] / 2, abs=1)

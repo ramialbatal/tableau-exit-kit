@@ -865,6 +865,24 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.43 (reference lines)
+
+- Reference lines, bands and distributions, as the workbook has them:
+  average, median, least, most, sum, a constant or a parameter; per cell, pane
+  or table; percentages of a value, quantiles and standard deviations.
+  `parse.py` reads them, `reflines.py` tells the page, and `charts.js` works
+  them out from the marks it draws, so they follow the filters. Total rows
+  are not counted.
+- The value may be another number of the sheet, as a target in a bullet chart.
+  The total of a value that cannot be added up is left out and said.
+- Copied: the label's words, its place and number format, the line's colour,
+  thickness and dashes, and the fills. Tableau keeps a line's look under
+  `refline` and a band's under `refband`, where both sides share one.
+  The default greys were measured in Tableau's own pictures.
+- An axis reaches as far as its lines, unless its ends are fixed.
+- **Not drawn:** confidence intervals, box plots, Tableau's named palettes
+  (`rf_...`) for a distribution, and a line's own tooltip text.
+
 ### v0.42 (compared with Tableau's own pictures)
 
 - Every sheet of the sample workbooks that Tableau saved a preview of was put

@@ -80,7 +80,7 @@ says why; the other sheets still migrate.
 **These are left out; the sheet still migrates.** The report lists them.
 
 - Dashboard actions, such as click to filter.
-- Reference lines and trend lines.
+- Trend lines, and a reference line's confidence interval.
 - Totals of table calculations (running totals, percent of total), of most
   level of detail expressions, and on blended or related tables. The other
   totals and subtotals are drawn. Where one is left out, the chart says so.
@@ -93,7 +93,11 @@ says why; the other sheets still migrate.
   axes, grids of small charts, histograms, scatter plots, dots, Gantt bars,
   polygons, pies and donuts, tree maps, bubbles and maps. A few layouts, such
   as a heat map by density, are still a table with the same numbers.
-- Box plots are their dots without the box, as reference lines are not drawn.
+- Reference lines, bands and distributions are drawn from the numbers on the
+  chart, so they follow the filters. A line of a value the chart does not have
+  is left out, and the card says so. A distribution in a colour palette of
+  Tableau's is in greys.
+- Box plots are their dots without the box.
 - An author's own picture shapes are plain circles.
 - Colours, a sheet's background, titles, axis titles, texts, the order of sheets and filters, and
   where each sheet stands on a dashboard are copied from the workbook, and so
