@@ -522,7 +522,8 @@ CSS = """
 .tek-code { font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs) !important; }
 .tek-msg { color: var(--color-bad); margin: 0; }
 .tek-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; margin: 0 0 var(--cds-gap-md); }
-.tek-filter { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.tek-filter { max-width: 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.tek-filter select, .tek-filter input { max-width: 100%; }
 .tek-long { width: min(28rem, 80vw); resize: vertical; }
 .tek-input { font: inherit; color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
 .tek-checks { position: relative; }
