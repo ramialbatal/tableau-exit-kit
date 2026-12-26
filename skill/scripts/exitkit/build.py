@@ -225,6 +225,8 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
             spec["paint"] = p
     if spec["kind"] != "viz" and any(p.get("lines") for p in ws_inv["panes"]):
         notes = notes + [reflines.LOST]
+    if spec["kind"] != "viz" and any(p.get("trend") for p in ws_inv["panes"]):
+        notes = notes + [reflines.NO_TREND]
     if order:
         spec["order"] = order
     notes = notes + spec.pop("notes", [])

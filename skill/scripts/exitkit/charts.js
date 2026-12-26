@@ -282,6 +282,60 @@
     return String(v);
   }
   // The same on an axis, where room is short: "Mar 2025".
+  // --- trend lines: least squares, as Tableau's models ---
+  // How likely a value below x is, of a beta distribution (a continued fraction).
+  const lnGamma = (z) => { const y = z + 7.5; return (z + 0.5) * Math.log(y) - y + Math.log(Math.sqrt(2 * Math.PI) / z * [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7].reduce((s, c, i) => s + c / (z + i + 1), 0.99999999999980993)); };
+  const betaBelow = (x, a, b) => {
+    if (x <= 0 || x >= 1) return x <= 0 ? 0 : 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - betaBelow(1 - x, b, a);
+    let c = 1, d = 1 - (a + b) * x / (a + 1), h;
+    d = 1 / (d || 1e-30); h = d;
+    for (let m = 1; m < 300; m += 1) {
+      const was = h;
+      [m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)), -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))].forEach((n) => { d = 1 / (1 + n * d || 1e-30); c = 1 + n / c || 1e-30; h *= c * d; });
+      if (Math.abs(h - was) < 1e-14 * Math.abs(h)) break;
+    }
+    return h * Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+  };
+  // How many deviations 95% of the cases are within.
+  const within95 = (df) => { let lo = 0, hi = 700; for (let i = 0; i < 60; i += 1) { const t = (lo + hi) / 2; if (betaBelow(df / (df + t * t), df / 2, 0.5) > 0.05) lo = t; else hi = t; } return lo; };
+  // points: [[x, y]]. None where they are too few, or all at one x.
+  const trendOf = (points, { fit, degree, zero }) => {
+    const lx = fit === 'log' || fit === 'power', ly = fit === 'exp' || fit === 'power';
+    const p = points.filter(([x, y]) => (!lx || x > 0) && (!ly || y > 0)).map(([x, y]) => [lx ? Math.log(x) : x, ly ? Math.log(y) : y]);
+    const powers = d3.range(zero ? 1 : 0, (degree || 1) + 1), k = powers.length, n = p.length;
+    const mid = zero ? 0 : d3.mean(p, (q) => q[0]), wide = d3.max(p, (q) => Math.abs(q[0] - mid));
+    if (n < k || !wide) return null;
+    // Each power made square to those before it; one that adds nothing ends it.
+    const terms = (x) => powers.map((j) => ((x - mid) / wide) ** j), dot = (a, b) => d3.sum(a, (v, i) => v * b[i]);
+    const rows = p.map((q) => terms(q[0])), Q = [], R = powers.map(() => []);
+    for (let j = 0; j < k; j += 1) {
+      let v = rows.map((r) => r[j]);
+      const full = Math.sqrt(dot(v, v));
+      Q.forEach((q, i) => { R[i][j] = dot(q, v); v = v.map((x, a) => x - R[i][j] * q[a]); });
+      R[j][j] = Math.sqrt(dot(v, v));
+      if (R[j][j] <= 1e-9 * full) return null;
+      Q.push(v.map((x) => x / R[j][j]));
+    }
+    const ys = p.map((q) => q[1]), b = [];
+    for (let j = k - 1; j >= 0; j -= 1) b[j] = (dot(Q[j], ys) - d3.sum(d3.range(j + 1, k), (i) => R[j][i] * b[i])) / R[j][j];
+    const of = (x) => dot(terms(x), b), df = n - k, base = zero ? 0 : d3.mean(ys);
+    const left = d3.sum(p, (q) => (q[1] - of(q[0])) ** 2), all = d3.sum(ys, (y) => (y - base) ** 2), out = (y) => (ly ? Math.exp(y) : y);
+    const spread = df > 0 ? within95(df) * Math.sqrt(left / df) : null, used = zero ? k : k - 1;
+    const at = (x) => (lx && !(x > 0) ? null : lx ? Math.log(x) : x);
+    return {
+      at: (x) => (at(x) === null ? NaN : out(of(at(x)))),
+      ends: (x) => {
+        if (spread === null || at(x) === null) return [NaN, NaN];
+        const g_ = terms(at(x)), z = [];
+        g_.forEach((v, j) => { z[j] = (v - d3.sum(z, (q, i) => q * R[i][j])) / R[j][j]; });
+        const half = spread * Math.sqrt(dot(z, z));
+        return [out(of(at(x)) - half), out(of(at(x)) + half)];
+      },
+      slope: b[k - 1] / wide, start: zero ? 0 : b[0] - b[1] / wide * mid, lx, ly, r2: all > 0 ? 1 - left / all : null,
+      p: df > 0 && all > 0 ? betaBelow(df / (df + Math.max(0, all - left) / used / (left / df || 1e-300) * used), df / 2, used / 2) : null,
+    };
+  };
   const brief = (v, c) => (c.type === 'date' ? word(v, c).replace(/^([A-Z][a-z]{2})[a-z]+(?= )/, '$1') : word(v, c));
   const idOf = (v) => (v === null || v === undefined ? '\u0000' : String(v));
   // A total's place among names: after them all. Its text is what it is called.
@@ -1593,8 +1647,9 @@
     // --- the marks, now as shapes ---
     const clipId = `tek-clip-${name}`;
     const limited = s.ys.concat(s.xs).some((b) => b.some((a) => a.min !== undefined || a.max !== undefined || a.log));
+    const trended = s.layers.some((L) => L.trend);
     const clipOf = (m) => (limited ? `url(#${clipId}-${m.y.t}-${m.x.t})` : null);
-    if (limited) {
+    if (limited || trended) {
       const defs = f.svg.append('defs');
       Y.tracks.forEach((t, i) => X.tracks.forEach((q, j) => defs.append('clipPath').attr('id', `${clipId}-${i}-${j}`).append('rect').attr('x', q.at - 1).attr('y', t.at - 1).attr('width', q.len + 2).attr('height', t.len + 2)));
     }
@@ -1633,6 +1688,7 @@
     s.layers.forEach((L, li) => {
       const gg = body.append('g').attr('fill-opacity', L.alpha ?? null).attr('stroke-opacity', L.alpha ?? null);
       const mine = marks.filter((m) => m.li === li);
+      L.group = gg;
       const real = mine.filter((m) => !m.gap && !m.boxed);
       const up = stands(L), scale = L.scale || 1;
       real.forEach((m) => { m.color = inkFor(L, m.r); m.cx = onlyPies ? wide / 2 : mid(X, m, false); m.cy = onlyPies ? H / 2 : mid(Y, m, true); });
@@ -1921,6 +1977,49 @@
         const beside = p + 16 > wide + right ? p - 9 : p + 9, turned = q.turn ? `rotate(${q.turn} ${beside} ${y})` : null;
         rules.append('text').attr('x', turned ? beside : x).attr('y', y).attr('transform', turned).attr('dy', '0.32em').attr('text-anchor', turned ? 'middle' : up ? { left: 'start', center: 'middle', right: 'end' }[side_] : left_ ? 'end' : 'start').text(t)
           .call(styleText, q.word_ink).style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').attr('stroke-width', 3).attr('stroke-linejoin', 'round');
+      });
+    });
+
+    // --- trend lines: across each pane, one for each colour ---
+    s.layers.forEach((L, li) => {
+      const q = L.trend, up = stands(L), O = up ? X : Y, T = up ? Y : X, axis = up ? L.x : L.y, value_ = up ? L.y : L.x;
+      const names = up ? s.across : s.down, c = axis ? (up ? s.xs : s.ys)[axis[0]][axis[1]].col : names[names.length - 1];
+      const out = value_ && (up ? s.ys : s.xs)[value_[0]][value_[1]].col;
+      if (!q || !c || !out || out.type !== 'number' || (c.type !== 'number' && c.type !== 'date')) return;
+      // Dates by the day, as Tableau counts them; names by their place.
+      const day = axis && c.type === 'date', xOf = (m) => (!axis ? (up ? m.x.i : m.y.i) : day ? (up ? m.vx : m.vy) / 864e5 + 25569 : up ? m.vx : m.vy);
+      const own = marks.filter((m) => m.li === li && !m.gap && !(SUM in m.r) && (axis || m.r[c.name] !== null));
+      const pooled = (q.without || []).some((n) => [...s.down, ...s.across].some((d) => d.name === n));
+      const factors = [...s.down, ...s.across].filter((d) => (axis || d !== c) && !(q.without || []).includes(d.name)).map((d) => d.name);
+      // By colour, unless the colour is only what the rows or columns say
+      // again, or every mark has its own.
+      const pane = (m) => `${m.y.t}|${m.x.t}`, tinted = q.by && ![...s.down, ...s.across].some((d) => d.name === q.by)
+        && new Set(own.map((m) => pane(m) + SEP + idOf(m.r[q.by]))).size < own.length, by = (m) => (tinted ? idOf(m.r[q.by]) : '');
+      const fits = d3.groups(own, (m) => `${pooled ? factors.map((n) => idOf(m.r[n])).join(SEP) : pane(m)}${SEP}${by(m)}`);
+      fits.forEach(([, ms]) => {
+        const fit = trendOf(ms.map((m) => [xOf(m), up ? m.vy : m.vx]), q);
+        if (!fit || q.bare) return;
+        new Map(ms.map((m) => [pane(m), m])).forEach((m) => {
+          const o = O.tracks[(up ? m.x : m.y).t], t = T.tracks[(up ? m.y : m.x).t], sc = t.scales[value_[1]], along = axis && o.scales[axis[1]], step = up ? stepX : stepY;
+          const places = d3.extent(ms, xOf), [a, b] = axis ? [o.at, o.at + o.len] : places.map((i) => o.at + step * (i + 0.5));
+          const at = d3.range(65).map((i) => a + (b - a) * i / 64), xs = at.map((p) => (!axis ? (p - o.at) / step - 0.5 : day ? +along.invert(p - o.at) / 864e5 + 25569 : +along.invert(p - o.at)));
+          const put = (ys) => ys.map((y, i) => { const v = t.at + sc(y); return [at[i], Number.isFinite(v) ? Math.max(-1e4, Math.min(1e4, v)) : NaN]; });
+          const line = d3.line(up ? (d) => d[0] : (d) => d[1], up ? (d) => d[1] : (d) => d[0]).defined((d) => !Number.isNaN(d[1]));
+          const flat = ['Line', 'Area'].includes(L.mark), over = ['Bar', 'Area', 'GanttBar'].includes(L.mark);
+          const ink = tinted ? [m.color, 1] : q.ink || ['var(--cds-text-secondary)', 1];
+          const gg = body.insert('g', () => (over ? L.group.node().nextSibling : L.group.node())).attr('clip-path', `url(#${clipId}-${m.y.t}-${m.x.t})`).style('pointer-events', 'none');
+          const path = (d, name, w, dash) => gg.append('path').attr('class', name).attr('d', line(d)).style('fill', 'none').style('stroke', ink[0]).attr('stroke-opacity', ink[1]).attr('stroke-width', w).attr('stroke-dasharray', dash || null);
+          const main = put(xs.map(fit.at)), dash = q.dash ?? (flat ? '5 3' : '');
+          if (q.likely) [0, 1].forEach((i) => path(put(xs.map((x) => fit.ends(x)[i])), 'tek-likely', 0.75, flat ? '1 1.5' : ''));
+          path(main, 'tek-trend', q.width || 1.5, dash);
+          const near_ = (p) => main[Math.round((p - a) / (b - a || 1) * 64)];
+          const n6 = d3.format('.6~g'), x_ = c.title || c.label, y_ = out.title || out.label;
+          const said = [axis && !q.degree && { name: fit.ly ? `ln(${y_})` : y_, text: `${n6(fit.slope)} × ${fit.lx ? `ln(${x_})` : x_}${fit.start ? ` ${fit.start < 0 ? '−' : '+'} ${n6(Math.abs(fit.start))}` : ''}` },
+            // Of one line only: with several, Tableau's are of them all.
+            fits.length === 1 && fit.r2 !== null && { name: 'R-Squared', text: d3.format('.4~f')(fit.r2) },
+            fits.length === 1 && fit.p !== null && { name: 'P-value', text: fit.p < 0.0001 ? '< 0.0001' : d3.format('.4~g')(fit.p) }].filter(Boolean).map((x) => ({ id: '', v: null, ...x }));
+          ruled.push({ hit: (px, py) => { const d = near_(up ? px : py); return Boolean(d) && Math.abs((up ? py : px) - d[1]) <= 4 && (up ? py : px) >= t.at && (up ? py : px) <= t.at + t.len; }, show: ['Trend line', said] });
+        });
       });
     });
 

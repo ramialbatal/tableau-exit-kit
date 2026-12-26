@@ -37,6 +37,7 @@ const { chromium } = require('playwright'), fs = require('fs');
         places: [...c.querySelectorAll('svg.tek-plot text')].map((e) => [e.textContent, ...at(e)]),
         lines: [...c.querySelectorAll('.tek-ref')].map(at),
         bands: [...c.querySelectorAll('.tek-band')].map(at),
+        trends: [...c.querySelectorAll('.tek-trend, .tek-likely')].map((e) => { const n = e.getTotalLength(), m = e.getScreenCTM(), q = (l) => { const p = e.getPointAtLength(l).matrixTransform(m); return [p.x, p.y]; }; return { name: e.getAttribute('class'), ink: e.style.stroke, dash: e.getAttribute('stroke-dasharray'), ends: [q(0), q(n)], on: q(n / 4) }; }),
         stems: c.querySelectorAll('.tek-stem').length,
         notes: [...c.querySelectorAll('.tek-note')].map((e) => e.textContent),
         head: [...c.querySelectorAll('thead tr')].map((r) => [...r.children].map((t) => [t.textContent, t.colSpan, t.rowSpan])),
@@ -48,7 +49,12 @@ const { chromium } = require('playwright'), fs = require('fs');
       await p.mouse.move(x + 3, y + h / 2);
       got.tip = await p.evaluate(() => { const t = document.querySelector('.tek-tip'); return t && !t.hidden ? t.textContent : ''; });
     }
-    if (got.bars.length) {
+    if (got.trends.length) {
+      // On the first trend line, a quarter of the way.
+      const t = got.trends.find((x) => x.name === 'tek-trend'), [x, y] = t.on;
+      await p.mouse.move(x, y);
+      got.tip = await p.evaluate(() => { const t = document.querySelector('.tek-tip'); return t && !t.hidden ? t.textContent : ''; });
+    } else if (got.bars.length) {
       // In the middle of the first bar, as far as it can be seen.
       const [x, y, w, h] = got.bars[0].at, box = await p.locator('svg.tek-plot').boundingBox();
       const lo = Math.max(y, box.y + 20), hi = Math.min(y + h, box.y + box.height - 40);
@@ -93,6 +99,17 @@ def lined(rows_, cols, mark, *lines, more=None, **on):
     return spec(rows_, cols, pane(mark, **on) | {"lines": lines}, more=more)
 
 
+def trended(rows_, cols, mark, color="", more=None, **how):
+    return spec(rows_, cols, pane(mark, lod="region", **({"color": color} if color else {}))
+                | {"trend": {"fit": "linear"} | how}, more=more)
+
+
+FIVE = rows("region sales profit", *((r, x, y) for r, x, y in zip("ABCDE", (1, 2, 3, 4, 5), (2, 4, 5, 4, 5), strict=True)))
+FIXED = {"axes": [{"field": field_of("sales"), "index": 0, "min": 0.0, "max": 10.0},
+                  {"field": field_of("profit"), "index": 0, "min": 0.0, "max": 10.0}]}
+PAIRS = rows("region segment sales profit", ("A", "s", 0, 2), ("B", "s", 10, 4), ("C", "t", 0, 8), ("D", "t", 10, 6))
+
+
 def boxed(values, cols="", **how):
     """A box plot of the values, one dot each."""
     return (lined("sales", cols, "Circle", {"how": "box", "scope": "cell", "far": False, "alone": False} | how, lod="segment"),
@@ -116,6 +133,15 @@ def crosstab():
 
 
 CASES = {
+    "trend": (trended("profit", "sales", "Circle", more=FIXED, likely=True), FIVE),
+    "trend by colour": (trended("profit", "sales", "Circle", "segment", more=FIXED), PAIRS),
+    "one trend": (trended("profit", "sales", "Circle", "segment", more=FIXED, one=True), PAIRS),
+    "trend in panes": (trended("segment profit", "sales", "Circle", more=FIXED), PAIRS),
+    "trend over all panes": (trended("segment profit", "sales", "Circle", more=FIXED, without=[field_of("segment")]), PAIRS),
+    "trend of a line": (trended("sales", "year", "Line"), rows("region year sales", ("A", 2020, 10), ("A", 2021, 20), ("A", 2022, 30))),
+    "trend, exponential": (trended("profit", "sales", "Circle", more=FIXED, fit="exp"),
+                           rows("region sales profit", ("A", 0, 1), ("B", 5, 2), ("C", 10, 4), ("D", 2.5, 0))),
+    "trend of one": (trended("profit", "sales", "Circle", likely=True), FIVE[:1]),
     "box": boxed([10, 20, 30, 40, 50, 60, 70, 200]),
     "box, odd": boxed([10, 20, 30, 40, 50, 60, 70], "region"),
     "box, all the way": boxed([10, 20, 30, 40, 50, 60, 70, 200], far=True),
@@ -420,3 +446,53 @@ def test_whiskers_have_stems_where_there_are_columns(drawn):
 
 def test_marks_under_a_box_can_be_hidden(drawn):
     assert len(drawn["box, only what is past it"]["marks"]) == 1 and len(drawn["box"]["marks"]) == 8
+
+
+def on_ten(d, name="tek-trend"):
+    """Where each trend line begins and ends, on axes from 0 to 10."""
+    left = sorted(d["places"], key=lambda p: -p[1])         # the first axis's own, last
+    at = {p[0]: p[2] + p[4] / 2 for p in left if p[0] in ("0", "10")}
+    return [[round((at["0"] - y) / (at["0"] - at["10"]) * 10, 1) for _x, y in t["ends"]] for t in d["trends"] if t["name"] == name]
+
+
+def test_a_trend_line_is_least_squares_across_the_pane(drawn):
+    d = drawn["trend"]
+    assert on_ten(d) == [[pytest.approx(2.2, abs=0.15), pytest.approx(8.2, abs=0.15)]]
+    assert "0.6 × Sales + 2.2" in d["tip"] and "R-Squared0.6" in d["tip"] and "P-value0.124" in d["tip"]
+    assert d["trends"][-1]["dash"] is None and len(d["trends"]) == 3
+
+
+def test_a_trend_line_has_its_likely_range(drawn):
+    # At 0: 2.2, give or take 3.182 * sqrt(0.8 * (1/5 + 9/10)).
+    low, high = on_ten(drawn["trend"], "tek-likely")
+    assert high[0] == pytest.approx(2.2 + 2.985, abs=0.2) and low[0] <= 0
+
+
+def test_a_trend_line_for_each_colour_or_for_all(drawn):
+    a, b = drawn["trend by colour"]["trends"]
+    assert a["ink"] != b["ink"] and [round(x) for x in on_ten(drawn["trend by colour"])[0]] == [2, 4]
+    assert "R-Squared" not in drawn["trend by colour"]["tip"]
+    assert on_ten(drawn["one trend"]) == [[pytest.approx(5, abs=0.15)] * 2]
+
+
+def test_a_trend_line_for_each_pane_or_for_all(drawn):
+    def rise(t):
+        return t["ends"][0][1] - t["ends"][1][1]
+    up, down = drawn["trend in panes"]["trends"]
+    assert rise(up) > 5 and rise(down) < -5 and up["ink"] == down["ink"]
+    assert [rise(t) for t in drawn["trend over all panes"]["trends"]] == pytest.approx([0, 0], abs=0.5)
+
+
+def test_a_trend_line_over_names_goes_from_the_first_to_the_last(drawn):
+    d = drawn["trend of a line"]
+    (t,) = d["trends"]
+    first, last = (next(p for p in d["places"] if p[0] == y) for y in ("2020", "2022"))
+    assert t["dash"] and [x for x, _ in t["ends"]] == pytest.approx([first[1] + first[3] / 2, last[1] + last[3] / 2], abs=1.5)
+
+
+def test_an_exponential_trend_leaves_out_what_has_no_logarithm(drawn):
+    assert "ln(Profit)0.138629 × Sales" in drawn["trend, exponential"]["tip"]
+
+
+def test_one_mark_has_no_trend(drawn):
+    assert not drawn["trend of one"]["trends"]

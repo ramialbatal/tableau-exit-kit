@@ -352,6 +352,23 @@ def _line_of(e) -> dict | None:
                   if a.get(name) == "true"}
 
 
+_FITS = {"linear", "log", "exp", "power", "polynomial"}
+
+
+def _trend_of(e) -> dict | None:
+    """A trend line, or None for one the page does not draw."""
+    a = attrs(e)
+    fit, degree = a.get("fit"), _int(a.get("degree"))
+    if fit not in _FITS or fit == "polynomial" and not 2 <= (degree or 0) <= 8:
+        return None
+    out = {"fit": fit} | ({"degree": degree} if fit == "polynomial" else {})
+    # One line for all colours; through zero; the range it is likely to be in.
+    out |= {k: True for k, name in (("one", "exclude-color"), ("zero", "exclude-intercept"), ("likely", "enable-confidence-bands"))
+            if a.get(name) == "true"}
+    apart = [r["name"] for t, x in kids(e) if t == "excluded-factors" for _t, c in kids(x) if (r := field_ref((c.text or "").strip()))]
+    return out | ({"without": apart} if apart else {})
+
+
 _SIZE = re.compile(r"[1-9]\d{0,2}(?:\.\d+)?")
 
 
@@ -1629,7 +1646,7 @@ class Parser:
                 ws["colours"] += _colours(rule)
                 for t2, e in kids(rule):
                     ea = attrs(e)
-                    if element in ("refline", "refband", "refboxplot") and ea.get("attr") and ea.get("value"):
+                    if element in ("refline", "refband", "refboxplot", "trendline") and ea.get("attr") and ea.get("value"):
                         ws.setdefault("line_styles", []).append({"of": element, "id": ea.get("id") or "", "scope": ea.get("scope"),
                                                                  "attr": ea["attr"], "value": ea["value"]})
                     if element == "table" and ea.get("attr") == "background-color" and not ea.get("scope"):
@@ -1747,6 +1764,9 @@ class Parser:
                     continue
                 if found := _colours(rule):
                     out.setdefault("colours", []).extend(found)
+                if attrs(rule).get("element") == "trendline":
+                    out["trend_style"] = {a["attr"]: a["value"] for _t, x in kids(rule)
+                                          if (a := attrs(x)).get("attr") and a.get("value")}
                 for _t, f in kids(rule):
                     fa = attrs(f)
                     if attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-color" and fa.get("value"):
@@ -1795,6 +1815,14 @@ class Parser:
             else:
                 self.flag("TEK-N004", scope, p)
 
+        def trend(t):
+            if attrs(t).get("enabled") == "false":
+                return
+            if one := _trend_of(t):
+                out["trend"] = one
+            else:
+                self.flag("TEK-N012", scope, p)
+
         self.each(el, {
             "view": view, "style": style,
             # The author's own words for a mark's tooltip and its label.
@@ -1805,7 +1833,7 @@ class Parser:
             "mark-sizing": lambda z: out.update(as_sized=attrs(z).get("mark-sizing-setting") == "marks-scaling-off"),
             "label-data": IGNORE,
             "reference-line": line,
-            "trendline": lambda _t: self.flag("TEK-N012", scope, p),
+            "trendline": trend,
             "dropline": IGNORE,         # lines from a mark to the axis on hover
         }, scope, p)
         return out
@@ -2194,7 +2222,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "page": page,
             "map": the_map,
             **{k: ws[k] for k in ("totals", "total_labels") if k in ws},
-            **({"line_styles": ws["line_styles"]} if "line_styles" in ws and any(p.get("lines") for p in ws["panes"]) else {}),
+            **({"line_styles": ws["line_styles"]} if "line_styles" in ws and any(p.get("lines") or p.get("trend") for p in ws["panes"]) else {}),
             "dashboards": sorted(shown_on.get(ws["name"], ())),
             "hidden": ws["name"] in st["hidden_sheets"],
         })

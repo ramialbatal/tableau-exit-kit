@@ -1,4 +1,4 @@
-"""Reference lines, bands, distributions and box plots, as the page is told of them.
+"""Reference lines, bands, distributions, box plots and trend lines, as the page is told of them.
 parse.py reads them from the workbook; charts.js works them out from the
 marks on the page, so a line follows the filters as Tableau's does."""
 
@@ -9,9 +9,11 @@ from . import looks
 # Tableau's name of a computation -> the word its label has for it.
 COMPUTED = {"average": "Average", "median": "Median", "min": "Minimum", "max": "Maximum",
             "sum": "Sum", "total": "Total", "constant": "Constant", "stdev": "", "quantiles": "", "box": ""}
-DASHES = {"dotted": "1 3", "dashed": "5 4"}
+DASHES = {"dotted": "1 3", "dashed": "5 4", "solid": ""}
 VALUE, STEP = {"v": 1}, {"p": 1}        # a label's pieces that the page fills in
 LOST = "Tableau also draws a reference line here, of a value this chart cannot work out."
+NO_TREND = "Tableau also draws a trend line here. A table has none."
+LOST_TREND = "Tableau also draws a trend line here, of a kind that needs numbers on both axes."
 
 
 def add(ws: dict, layers: list, known: dict) -> set:
@@ -30,7 +32,25 @@ def add(ws: dict, layers: list, known: dict) -> set:
                 continue
             for layer, _p, side, a in on:
                 layer.setdefault("lines", []).append({"side": side} | what | _look(ws, line, side, a["col"]))
+        if trend := pane.get("trend"):
+            for layer, p, y, x in layers:
+                if p is pane and not (x and y) and (trend["fit"] in ("log", "power") or "zero" in trend):
+                    notes.add(LOST_TREND)       # names have a place, but no zero to start from
+                elif p is pane:
+                    layer["trend"] = _trend(ws, pane, layer, "y" if y else "x", known)
     return notes
+
+
+def _trend(ws: dict, pane: dict, layer: dict, side: str, known: dict) -> dict:
+    """One line in each pane for each colour, but for the fields left out."""
+    trend = pane["trend"]
+    look = _style(ws, "trendline", ("",), side) | pane.get("trend_style", {})
+    out = {k: trend[k] for k in ("fit", "degree", "zero", "likely") if k in trend} | _stroke(look)
+    without = [known[f]["name"] for f in trend.get("without", []) if f in known]
+    colour = layer.get("color") or {}
+    if colour.get("dim") and "one" not in trend and colour["name"] not in without:
+        out["by"] = colour["name"]
+    return out | ({"without": without} if without else {})
 
 
 def _line(line: dict, col: dict, known: dict, given: set) -> dict | None:
@@ -84,6 +104,21 @@ def _style(ws: dict, of: str, ids: tuple, side: str) -> dict:
             if x["of"] == of and x["id"] == own and x["scope"] in (None, "rows" if side == "y" else "cols")}
 
 
+def _stroke(style: dict, shown: bool = True) -> dict:
+    out, size = {}, style.get("stroke-size") or ""
+    size = float(size) if re.fullmatch(r"\d{1,2}(\.\d+)?", size) else None
+    if style.get("line-visibility", "on" if shown else "off") == "off" or size == 0:
+        out["bare"] = True
+    if size:
+        out["width"] = min(size, 10)
+    if ink := _tint(style.get("stroke-color")):
+        out["ink"] = ink
+    pattern = style.get("line-pattern-only") or style.get("line-pattern")
+    if pattern in DASHES:
+        out["dash"] = DASHES[pattern]
+    return out
+
+
 def _look(ws: dict, line: dict, side: str, col: dict) -> dict:
     """Its colours, thickness and dashes: the sheet's for every line, then its
     own. Both sides of a band share one style, which either may hold. A band
@@ -99,16 +134,7 @@ def _look(ws: dict, line: dict, side: str, col: dict) -> dict:
     words = {k: style.get(k, "") for k in ("color", "vertical-align", "text-align", "text-orientation", "text-format")}
     if not alone:
         style = _style(ws, "refband", ("", line.get("pair"), line["id"]), side)
-    out, size = {}, style.get("stroke-size") or ""
-    size = float(size) if re.fullmatch(r"\d{1,2}(\.\d+)?", size) else None
-    if style.get("line-visibility", "on" if alone else "off") == "off" or size == 0:
-        out["bare"] = True
-    if size:
-        out["width"] = min(size, 10)
-    if ink := _tint(style.get("stroke-color")):
-        out["ink"] = ink
-    if dash := DASHES.get(style.get("line-pattern-only") or style.get("line-pattern")):
-        out["dash"] = dash
+    out = _stroke(style, alone)
     if colour := looks._hex(words["color"]):
         out["word_ink"] = colour
     if words["vertical-align"] in ("top", "center", "bottom"):
