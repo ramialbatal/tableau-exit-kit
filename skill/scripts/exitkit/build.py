@@ -106,11 +106,17 @@ def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
     if len(set(on)) != len(on) or any(
             f != looks.NAMES and (f not in by_field or f.rsplit(":", 1)[-1] in CONTINUOUS) for f in on):
         return None
-    if not (looks.NAMES in shelves[0] or any(f in by_field for f in shelves[1])):
-        return None
     channels = _channels(ws_inv)
     inside = [c for c in dims + meas if "text" in channels.get(c["field"], ())]
-    if any(c["field"] not in on and c not in inside for c in dims) \
+    if on:
+        if not (looks.NAMES in shelves[0] or any(f in by_field for f in shelves[1])):
+            return None
+    elif mark == "Square" or not any(c in dims for c in inside):
+        return None                     # only words with a name among them stand alone
+    # A name that only colours the words: a line of its own in the cell.
+    inks_ = {f for f, ch in channels.items() if "color" in ch}
+    extra = [c for c in dims if c["field"] not in on and c not in inside]
+    if (extra and (named or mark == "Square" or not inside or {c["field"] for c in extra} != inks_)) \
             or any("size" in ch for ch in channels.values()):
         return None
     loose = [m for m in meas if m["field"] not in channels]
@@ -120,26 +126,39 @@ def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
             return None
     else:
         cells = inside
-        if loose or (not cells and not any("color" in channels.get(m["field"], ()) for m in meas)):
+        bare = not meas and not channels and mark != "Square"      # names alone: Tableau writes "Abc"
+        if loose or (not cells and not bare and not any("color" in channels.get(m["field"], ()) for m in meas)):
             return None
-    return {"kind": "cross", "cells": [_axis_col(c) for c in cells], "blank": not cells,
-            **{side: [{"measures": True} if f == looks.NAMES else _axis_col(by_field[f]) for f in shelf]
+    hidden = set(ws_inv.get("unheaded") or [])
+    spec = {"kind": "cross", "cells": [_axis_col(c) for c in cells], "blank": not cells,
+            **{side: [({"measures": True} if f == looks.NAMES else _axis_col(by_field[f]))
+                      | ({"dark": True} if f in hidden else {}) for f in shelf]
                for side, shelf in zip(("down", "across"), shelves, strict=True)},
-            "tips": [_axis_col(m) for m in meas if m not in cells]}
+            "tips": [_axis_col(m) for m in extra + [m for m in meas if m not in cells]]}
+    if not named and bare:
+        spec |= {"abc": True, "blank": False}
+    if ws_inv.get("unlabelled"):
+        spec["unlabelled"] = ws_inv["unlabelled"]
+    return spec
 
 
 def constant_fields(inv: dict) -> frozenset:
     """Calculated fields that are one number, such as MIN(0): the empty axes
-    Tableau authors build donuts on."""
-    names = {c["name"] for ds in inv["datasources"] for c in ds["columns"]
-             if re.fullmatch(r"\s*(?:(?:SUM|AVG|MIN|MAX)\s*\(\s*)?-?\d+(?:\.\d+)?\s*\)?\s*",
-                             str(c.get("formula") or ""), re.I)}
+    Tableau authors build donuts on. The sum of a 1 for each row is not one."""
+    names = {}
+    for ds in inv["datasources"]:
+        for c in ds["columns"]:
+            if m := re.fullmatch(r"\s*(?:(SUM|AVG|MIN|MAX)\s*\(\s*)?(-?\d+(?:\.\d+)?)\s*\)?\s*",
+                                 str(c.get("formula") or ""), re.I):
+                names[c["name"]] = (m.group(1) or "").upper(), float(m.group(2))
     out = set()
     for w in inv["worksheets"]:
         for shelf in ("rows", "cols"):
             for f in w[shelf]["fields"]:
-                if f and f["name"].count(":") >= 2 and f["name"].split(":", 1)[1].rsplit(":", 1)[0] in names:
-                    out.add(f["name"])
+                if f and f["name"].count(":") >= 2 and (one := names.get(f["name"].split(":", 1)[1].rsplit(":", 1)[0])):
+                    how = one[0] or f["name"].split(":", 1)[0].upper()
+                    if one[1] == 0 or how in ("AVG", "MIN", "MAX", "ATTR"):
+                        out.add(f["name"])
     return frozenset(out)
 
 
@@ -153,10 +172,15 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         meas = [c for c in cols if c["role"] == "measure"]
         m = next((c for c in cols if c["alias"] == ((spec.get("val") or {}).get("name") or spec.get("y"))), meas[0] if meas else None)
         spec["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
+    # A number on Rows or Columns has an axis there, with nothing beside it too.
+    measures = {c["field"] for c in cols if c["role"] == "measure"} | {viz.VALUES}
+    on_axis = any(f and f["name"] in measures and viz.is_continuous(f["name"])
+                  for s in ("rows", "cols") for f in ws_inv[s]["fields"])
     drawn = viz.spec_of(ws_inv, cols, datasources, _axis_col, lambda ws: _words(ws, cols),
-                        bool(q.get("rows_only")), constants) if spec["kind"] == "table" else None
+                        bool(q.get("rows_only")), constants) \
+        if spec["kind"] == "table" or spec["kind"] in ("kpi", "kpis") and on_axis else None
     if drawn:
-        spec |= drawn
+        spec = {k: spec[k] for k in ("source", "label", "columns")} | drawn
         inside = {n for x in spec["layers"] for n in x.pop("inside", [])}
         if inside:
             spec["notes"] = spec.get("notes", []) + _inside(inside)
@@ -419,15 +443,18 @@ def _loader(ds_id: str, cols: list, totals: dict | None = None) -> str:
 
 
 def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill: str | None = None,
-          said: list = (), title_html: str | None = None, untitled: bool = False) -> str:
+          said: list = (), title_html: str | None = None, untitled: bool = False, ground: str | None = None) -> str:
     """left_out: what the chart does not draw, each a line under it, such
     as a parameter on Tableau's Marks card (TEK-N016). bill: the line that
-    says which project its query bills to, and what a run scans. said: notes in full sentences."""
+    says which project its query bills to, and what a run scans. said: notes in full
+    sentences. ground: the sheet's own background."""
     t = "" if untitled else title_html or html.escape(title)
     notes = "".join(f'<p class="tek-note">Not drawn: {html.escape(x)}.</p>' for x in left_out or [])
     notes += "".join(f'<p class="tek-note">{html.escape(x)}</p>' for x in said)
     if bill:
         notes += f'<p class="tek-note tek-bill">{html.escape(bill)}</p>'
+    on = f' style="--color-panel:{ground};--tek-ink:{_ink_on(ground)}"' if ground else ""
+    cls_ = "tek-card tek-ground" if ground else "tek-card"
     if spec["kind"] in ("panels", "kpis"):
         # Each panel is a drawing of its own; its title is known now, so it
         # is in the HTML.
@@ -435,10 +462,18 @@ def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill:
         inner = "".join(f'<div class="tek-panel"><h4>{html.escape(p["title"])}</h4>'
                         + _body(p, f"{draw}p{i}") + "</div>"
                         for i, p in enumerate(spec["panels"], 1))
-        return (f'<article class="tek-card" id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
+        return (f'<article class="{cls_}"{on} id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
                 f'<h3>{t}</h3><div class="{cls}">{inner}</div>{notes}</article>')
-    return (f'<article class="tek-card" id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
+    return (f'<article class="{cls_}"{on} id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
             f'<h3>{t}</h3>{_body(spec, draw)}{notes}</article>')
+
+
+def _ink_on(ground: str) -> str:
+    """White or near-black, whichever reads better on a background."""
+    r, g, b = (int(ground[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    light = sum(k * (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4)
+                for k, x in ((0.2126, r), (0.7152, g), (0.0722, b)))
+    return "#ffffff" if 1.05 / (light + 0.05) > (light + 0.05) / 0.058 else "#1a1a1a"
 
 
 def _body(spec: dict, draw: str) -> str:
@@ -506,6 +541,8 @@ CSS = """
 .tek-about summary { cursor: pointer; }
 .tek-ramp { flex: none; width: 120px; height: 10px; border-radius: 2px; }
 .tek-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+/* A sheet with a background of its own: the card has it, and words that read on it. */
+.tek-ground { color: var(--tek-ink); --color-fg: var(--tek-ink); --color-fg-muted: color-mix(in srgb, var(--tek-ink) 78%, var(--color-panel)); --cds-text-secondary: var(--color-fg-muted); --color-border-line: color-mix(in srgb, var(--tek-ink) 22%, var(--color-panel)); --cds-chart-grid: color-mix(in srgb, var(--tek-ink) 14%, var(--color-panel)); --cds-chart-axis: color-mix(in srgb, var(--tek-ink) 45%, var(--color-panel)); --cds-surface-popover: var(--color-panel); --cds-border: var(--color-border-line); }
 .tek-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
 .tek-chart { min-height: 260px; }
 .tek-panel h4, .tek-card > h4 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
@@ -526,6 +563,8 @@ CSS = """
 .tek-cross tbody th { font-size: inherit; font-weight: inherit; color: inherit; background: var(--color-panel); }
 .tek-cross .tek-stuck { position: sticky; left: 0; z-index: 1; background: var(--color-panel); max-width: 40vw; }
 .tek-cross td { min-width: 4rem; }
+.tek-cross .tek-abc { color: var(--color-fg-muted); }
+.tek-cross .tek-alone td { border: 0; text-align: center; white-space: pre-line; }
 .tek-cross td.tek-fill { min-width: 2.4rem; height: 1.6rem; }
 .tek-card:has(.tek-many) { grid-column: 1 / -1; }
 .tek-named th:first-child, .tek-named td:first-child { position: sticky; left: 0; background: var(--color-panel); max-width: 40vw; }
@@ -1020,7 +1059,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                 bills.setdefault(n, bill_line(c_by[n], limits))
                 untitled = any(z["type"] == "worksheet" and z["name"] == n and z.get("untitled")
                                for z in (boards.get(gname) or {"zones": []})["zones"])
-                cards.append(_card(spec, f"c{draw_n}", n, gone, None, said, title_html, untitled))
+                cards.append(_card(spec, f"c{draw_n}", n, gone, None, said, title_html, untitled, looks.ground_of(w)))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
                 if reason is None and n in ws_inv and ws_inv[n]["blocking"]:

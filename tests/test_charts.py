@@ -147,12 +147,13 @@ def test_a_pie_that_is_not_plain_is_drawn_from_its_marks(p, split):
     assert s["kind"] == "viz" and layers(s, "mark", "split") == [("Pie", split)]
 
 
-def test_a_pie_with_no_angle_stays_a_table():
-    assert spec("", "", pane("Pie", color="region", text="sales"))["kind"] == "table"
+def test_a_pie_with_no_angle_has_slices_of_one_size():
+    s = spec("", "", pane("Pie", color="region", text="sales"))
+    assert s["kind"] == "viz" and s["layers"][0]["mark"] == "Pie" and "angle" not in s["layers"][0]
 
 
 @pytest.mark.parametrize("formula, constant", [
-    ("0", True), ("MIN(0)", True), ("avg( 1.0 )", True), ("SUM([Sales])", False), ("MIN(0) + [x]", False), (None, False)])
+    ("0", True), ("1", False), ("MIN(0)", True), ("avg( 1.0 )", True), ("SUM([Sales])", False), ("MIN(0) + [x]", False), (None, False)])
 def test_constant_fields(formula, constant):
     inv = {"datasources": [{"columns": [{"name": "Calculation_1", "formula": formula}]}],
            "worksheets": [{"rows": {"fields": [ref("zero"), ref("sales")]}, "cols": {"fields": [None]}}]}
@@ -177,3 +178,55 @@ def test_a_series_keeps_its_colour_and_none_is_used_twice():
     assert first == {"A": a, "B": b, "C": c} == back
     assert fewer == {"B": b, "C": c} and new == {"B": b, "C": c, "D": d}
     assert len(set(many.values())) == len(many) == 10       # Tableau's ten, then its twenty
+
+
+def test_a_number_alone_on_an_axis_is_a_bar_and_on_text_a_number():
+    assert layers(spec("", "sales", pane("Automatic")), "mark") == [("Bar",)]
+    assert spec("", "", pane("Automatic", text="sales"))["kind"] == "kpi"
+
+
+def test_rows_of_the_data_are_lines_and_open_circles_not_bars():
+    """Aggregate Measures off: Tableau's Automatic, a mark for each row."""
+    def raw(rows, cols):
+        inv = {"name": "W", "title": None, "rows": {"fields": [ref(rows)]}, "cols": {"fields": [ref(cols)]},
+               "panes": [pane("Automatic")]}
+        columns = [{"field": COLS[n][0], "alias": n, "label": n, "type": COLS[n][1], "role": COLS[n][2]} for n in (rows, cols)]
+        return build.chart_spec(inv, {"columns": columns, "rows_only": True}, "src")["layers"][0]
+    assert raw("sales", "month")["mark"] == "Line"
+    assert (raw("sales", "profit")["mark"], raw("sales", "profit")["symbol"]) == ("Shape", "circle-open")
+    assert raw("sales", "region")["mark"] == "Circle"
+
+
+def test_a_line_s_own_name_is_written_once_at_its_end():
+    assert spec("sales", "month", pane("Automatic", color="region", text="region"))["layers"][0]["only"] == {"first": False, "last": True}
+    assert "only" not in spec("sales", "month", pane("Automatic", color="region", text="sales"))["layers"][0]
+
+
+def test_squares_with_a_size_keep_their_cells():
+    """A tree map only where Tableau chose the mark, or there is no grid."""
+    square = pane("Square", color="segment", size="sales")
+    assert "layout" not in spec("region", "month_no", square)["layers"][0]
+    assert spec("", "", square)["layers"][0]["layout"] == "tree"
+
+
+def test_words_alone_and_names_alone_are_written_as_tableau_does():
+    s = spec("", "", pane("Automatic", text="region sales"))
+    assert (s["kind"], s["down"], s["across"]) == ("cross", [], [])
+    s = spec("region", "year", pane("Automatic"))
+    assert s["kind"] == "cross" and s["abc"] and not s["blank"]
+    s = spec("region", "year", pane("Automatic", text="sales", color="segment"))
+    assert s["kind"] == "cross" and s["tint"]["name"] == "segment" and names(s["tips"]) == ["segment"]
+
+
+def test_a_crosstab_s_hidden_names_stay_hidden():
+    s = spec("region", "year", pane("Text", text="sales"), more={"unheaded": [COLS["year"][0]], "unlabelled": ["rows"]})
+    assert s["across"][0]["dark"] and "dark" not in s["down"][0] and s["unlabelled"] == ["rows"]
+
+
+@pytest.mark.parametrize("ground, card", [
+    ("#19222D", "--color-panel:#19222d;--tek-ink:#ffffff"), ("#f5eddc", "--color-panel:#f5eddc;--tek-ink:#1a1a1a"),
+    ("#00000000", None), ("red;x", None), (None, None)])
+def test_a_card_has_its_sheet_s_background_and_words_that_read_on_it(ground, card):
+    from exitkit import looks
+    out = build._card({"kind": "kpi", "source": "s", "y": "a"}, "c1", "T", ground=looks.ground_of({"ground": ground}))
+    assert ("tek-ground" in out) == bool(card) and (card or "tek-card") in out

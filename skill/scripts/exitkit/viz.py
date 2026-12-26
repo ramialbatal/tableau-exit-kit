@@ -21,6 +21,10 @@ SYMBOLS = {"Circle", "Square", "Shape"}
 AXIS_MARKS = {"Bar", "Line", "Area", "GanttBar", "Polygon", "Text", "Pie"} | SYMBOLS
 
 
+def is_continuous(f: str) -> bool:
+    return f == VALUES or f.rsplit(":", 1)[-1] in CONTINUOUS
+
+
 def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool = False,
             constants: frozenset = frozenset()) -> dict | None:
     """raw: a mark for each row of the data (Aggregate Measures off). axis_col: a column as the page reads it. told: a layer's tooltip and
@@ -62,7 +66,7 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
                                  for c in named]}
 
     def continuous(f):
-        return f == VALUES or f.rsplit(":", 1)[-1] in CONTINUOUS or (
+        return is_continuous(f) or (
             f in by and by[f]["role"] == "measure" and re.fullmatch(r".*:qk:\d+", f) is not None)
 
     axes = {}
@@ -108,7 +112,7 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
     for side, name in (("rows", "ys"), ("cols", "xs")):
         out[name] = [[{k: v for k, v in a.items() if k not in ("field", "index")} for a in b] for b in axes[side]]
     out["layers"] = layers
-    if ground := looks._hex(ws.get("ground")):
+    if ground := looks.ground_of(ws):
         out["ground"] = ground          # a mark in the sheet's own colour is a hole in it
     if ws.get("unlabelled"):
         out["unlabelled"] = ws["unlabelled"]
@@ -154,7 +158,7 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw, 
         angle = channels.get("wedge-size") or channels.get("size", [])
         if not angle and not channels.get("color"):
             mark = "Circle"         # the hole of a donut
-    if raw and pane["mark"] == "Automatic" and (y or x):
+    if raw and pane["mark"] == "Automatic" and mark == "Bar":
         mark = "Circle"             # rows are dots, not one bar of them all
     if mark not in AXIS_MARKS:
         return None
@@ -190,10 +194,11 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw, 
     if mark == "GanttBar" and y and x and "size" not in out and not ({y["col"]["dim"], x["col"]["dim"]} == {True, False}):
         return None
     if mark == "Pie":
-        if len(angle) != 1 or known[angle[0]]["type"] != "number":
+        if len(angle) > 1 or angle and known[angle[0]]["type"] != "number":
             return None
-        out["angle"] = known[angle[0]]
-        out.pop("size", None) if out.get("size") == out["angle"] else None
+        if angle:                   # no angle: slices of the same size
+            out["angle"] = known[angle[0]]
+        out.pop("size", None) if out.get("size") == out.get("angle") else None
         # The whole pie has one place on an axis.
         for a, side in ((y, "y"), (x, "x")):
             if a and not a["col"]["dim"] and a["field"] not in constants:
@@ -225,6 +230,8 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw, 
         return None
     if pane.get("size"):
         out["scale"] = max(0.05, min(8.0, pane["size"]))
+        if pane.get("as_sized") and mark == "Bar" and y and x:
+            out["thick"] = round(9 * out["scale"], 1)       # as wide as set, however many there are
     if "alpha" in pane:
         out["alpha"] = round(pane["alpha"] / 255, 3)
     if channels.get("path"):
@@ -258,11 +265,15 @@ def _layer(ws, pane, y, x, on, known, by, dims, datasources, told, melted, raw, 
         if "size" in out and out["split"]:
             if mark == "Shape":
                 return None
-            out["layout"] = "tree" if mark == "Square" else "bubbles"
+            if mark != "Square" or pane["mark"] == "Automatic" or not on:
+                out["layout"] = "tree" if mark == "Square" else "bubbles"
         elif not on and "size" not in out and "shape" not in out and mark != "Shape":
             return None             # marks with no place of their own
     out["split"] = list(dict.fromkeys(out["split"]))
     out |= told(ws | {"panes": [pane]})
+    if mark == "Line" and out.get("labels") and "only" not in out and any(
+            (p.get("c") or {}).get("name") in out["split"] or p.get("n") and N in out["split"] for p in out.get("says") or []):
+        out["only"] = {"first": False, "last": True}        # a line's own name, once
     shown = [f for f in dict.fromkeys([*(f["name"] for s in ("rows", "cols") for f in ws[s]["fields"] if f),
                                        *(f for ch in channels.values() for f in ch)]) if f in known]
     out["tips"] = [known[f] for f in sorted(shown, key=lambda f: not known[f]["dim"])]

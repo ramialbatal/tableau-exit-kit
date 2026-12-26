@@ -95,13 +95,13 @@ says why; the other sheets still migrate.
   as a heat map by density, are still a table with the same numbers.
 - Box plots are their dots without the box, as reference lines are not drawn.
 - An author's own picture shapes are plain circles.
-- Colours, titles, axis titles, texts, the order of sheets and filters, and
+- Colours, a sheet's background, titles, axis titles, texts, the order of sheets and filters, and
   where each sheet stands on a dashboard are copied from the workbook, and so
   are hand-written tooltips and labels, and which marks have a label. Fonts,
-  text colours, backgrounds, borders and sizes to the pixel are not, nor are
+  text colours, borders and sizes to the pixel are not, nor are
   a sheet drawn inside a tooltip, or a plain table's tooltip.
-- A crosstab with more fields on Detail or Color than its names show is a
-  plain list, one row per value.
+- A crosstab with more fields on Detail than its names show is a plain
+  list, one row per value.
 - Past forty values, a chart's smallest share one grey, unless the workbook
   gives them colours. Each is still drawn on its own.
 - Sort order, number formats (such as $ or %) and renamed values are carried

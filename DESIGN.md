@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.5.0; 0.4.0 is the last release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.0; 0.4.0 is the last release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 26 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -864,6 +864,29 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.42 (compared with Tableau's own pictures)
+
+- Every sheet of the sample workbooks that Tableau saved a preview of was put
+  beside its chart here, 662 in all, and looked at. The causes of what was
+  wrong, each fixed for every workbook:
+  - A number on Rows or Columns has an axis, so it is a bar, with nothing
+    beside it too. Only one on Text is a plain number.
+  - A pie with no angle has slices of one size. Pies alone on a sheet are in
+    its middle, whatever axis their author placed them on.
+  - With Aggregate Measures off, only bars become dots. Lines stay lines, and
+    a number against a number is open circles.
+  - A field that names a line labels it once, at its end. A label of several
+    lines keeps them. Names under bars go on a few lines where they fit.
+  - A square with a size is a tree map only where Tableau chose the mark or
+    there is no grid; else it stays in its cell.
+  - Crosstabs hide the names their author hid. Words with nothing on Rows and
+    Columns are written as words, and names alone as Tableau's "Abc".
+  - A card has its sheet's own background, with words that read on it.
+- `constant_fields`: the sum of a 1 for each row is no longer taken for one
+  number, so a layer that adds up rows adds it too.
+- What still differs: reference lines, bands and box plots, trend lines, an
+  author's own pictures, and what a card's note says.
 
 ### v0.41 (totals and subtotals)
 

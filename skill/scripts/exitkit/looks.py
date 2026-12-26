@@ -205,6 +205,15 @@ def _hex(x: str | None) -> str | None:
     return m.group(0).lower() if m else None
 
 
+def ground_of(ws: dict) -> str | None:
+    """The sheet's own background; None for none, or one that is mostly
+    see-through (#rrggbbaa)."""
+    x = ws.get("ground") or ""
+    if re.fullmatch(r"#[0-9a-fA-F]{8}", x) and int(x[7:], 16) < 128:
+        return None
+    return _hex(x)
+
+
 def base_of(field: str) -> str:
     """The field an instance is of: "Sales" for "sum:Sales:qk"."""
     parts = field.split(":")

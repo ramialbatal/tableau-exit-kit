@@ -1741,7 +1741,8 @@ class Parser:
             "customized-label": lambda c: out.update(label_runs=_runs(c, sizes=True)),
              "mark": mark, "encodings": encodings,
             # Mark size and which field labels a mark: how it looks, not a number.
-            "mark-sizing": IGNORE, "label-data": IGNORE,
+            "mark-sizing": lambda z: out.update(as_sized=attrs(z).get("mark-sizing-setting") == "marks-scaling-off"),
+            "label-data": IGNORE,
             "reference-line": lambda _r: self.flag("TEK-N004", scope, p),
             "trendline": lambda _t: self.flag("TEK-N012", scope, p),
             "dropline": IGNORE,         # lines from a mark to the axis on hover
