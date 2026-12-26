@@ -495,7 +495,7 @@ def test_custom_sql_calling_a_table_function(tmp_path):
     of the workbook's dataset. A free text too long for a viewer to type is
     written in at its saved value (and reported) instead of being a filter."""
     from exitkit import checks, params
-    long_text = ",".join(["label_one"] * 20)
+    long_text = ",".join(["label#one"] * 20)
     rel = ("<relation connection='bq' name='Custom SQL Query' type='text'>"
            "SELECT * FROM `p.s.metrics`(&lt;[Parameters].[from_date]&gt;, "
            "SPLIT(&lt;[Parameters].[labels]&gt;, ','))</relation>")
@@ -513,7 +513,7 @@ def test_custom_sql_calling_a_table_function(tmp_path):
     cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {"ds": {"tables": CUSTOM_SQL_TABLES}}})
     ok, kept = params.filters(inv, cat)
     assert ok["from_date"]["control"]["kind"] == "date" and ok["from_date"]["default"] == "2025-01-01"
-    assert "longer than 100 characters" in kept["labels"]
+    assert "signs a viewer cannot type" in kept["labels"]
     plan = checks.plan(inv, cat, query.build_queries(inv, cat), "billing")
     entry = plan["worksheets"][0]
     assert entry["status"] == "to_check", entry["reason"]

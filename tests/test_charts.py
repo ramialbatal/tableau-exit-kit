@@ -60,6 +60,13 @@ def test_a_dimension_on_colour_stacks_bars_or_splits_lines(rows, cols, mark, kin
     assert len(s["cats"]) == 1 and s["additive"]
 
 
+@pytest.mark.parametrize("measures", ["sales", "sales profit"])
+def test_numbers_on_no_axis_are_a_table(measures):
+    """Tableau's Automatic writes them out: a table of Measure Values."""
+    assert spec("region", "", pane("Automatic", text=measures))["kind"] == "table"
+    assert spec("region", measures, pane("Automatic", text=measures))["kind"] in ("hbar", "panels")
+
+
 def test_two_fields_on_a_shelf_are_groups_the_outer_first():
     s = spec("sales", "region segment", pane("Automatic"))
     assert (s["kind"], names(s["cats"]), s["series"]) == ("bar", ["region", "segment"], None)

@@ -291,7 +291,7 @@ is mapped by kind:
 | A date or date range with a control | A blank with a date pattern as its rule. |
 | A numeric parameter | A blank with a number rule, with the parameter's own minimum and maximum. |
 | A text parameter with a fixed list | A blank with a rule that lists the values. |
-| A free-text parameter | A blank whose rule allows short text a viewer can type: letters, digits, spaces and a few signs, 100 characters at most. A saved value outside that rule (longer, or with other signs) cannot be sent, so the parameter is written in at its saved value instead, and the report lists it. |
+| A free-text parameter | A blank whose rule allows short text a viewer can type: letters, digits, spaces and a few signs, 100 characters at most, or any length where the saved value is longer. A saved value with other signs cannot be sent, so the parameter is written in at its saved value instead, and the report lists it. |
 | A wildcard filter, a relative date filter set by the viewer | Flagged in v1. |
 
 Known limits, each one reported per filter:
@@ -896,6 +896,13 @@ Answered since v0.1:
   public sheet a "Top 5" marked the first five years, not the five highest.
   These are now refused. Three of the 1,010 public sheets change: 1,007
   build a query.
+- **Numbers on no axis are a table.** A sheet of Measure Values, or of one
+  total per name, with the Automatic mark was drawn as bars, one chart per
+  measure: a real sheet of 67 measures became 67 charts. 68 public
+  sheets change. A table of more than six columns takes the page's width,
+  and the headers and the first column stay in sight.
+- **Long text parameters** are filters too: a saved list of names over 100
+  characters gets a box of several lines, and may be emptied.
 - **Also:** a scatter plot's legend shows its colours, and its axis title no
   longer lies over the points.
 

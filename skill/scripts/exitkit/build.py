@@ -195,7 +195,7 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
     return spec | ({"notes": notes} if notes else {})
 
 
-def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset) -> dict:
+def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool = False) -> dict:
     """Which chart: Tableau's own choice for the shelves, for the kinds this
     version draws (DESIGN.md section 12). Anything else is a table."""
     cols = q["columns"]
@@ -237,12 +237,18 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset) -> dict:
         return spec | {"kind": "kpis", "panels": [
             {"kind": "kpi", "y": m["alias"], "val": _axis_col(m), "title": m["label"],
              "source": source, "label": m["label"], "columns": spec["columns"]} for m in meas]}
+    # Numbers on no axis are written out, as Tableau does: a table of
+    # Measure Values, or of one total per name. part: one panel of a chart.
+    axes = on_rows | on_cols
+    if not part and "Multiple Values" not in axes and not any(m["field"] in axes for m in meas):
+        return spec | {"kind": "table"}
     if len(dims) == 1 and len(meas) > 1 and mark != "Text":
         # Several measures against one dimension: one panel per measure, each
         # on its own axis, as Tableau draws separate panes.
         panels = []
         for m in meas:
-            sub = _chart(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source, constants)
+            sub = _chart(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source, constants,
+                         part=True)
             if sub["kind"] == "table":
                 return spec | {"kind": "table"}
             panels.append(sub | {"title": m["label"], "label": f"{spec['label']}: {m['label']}"})
@@ -371,11 +377,16 @@ def _body(spec: dict, draw: str) -> str:
         body = (f'<div class="tek-kpi dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}" data-field="{html.escape(spec["y"])}" data-row="0">—</div>')
     elif spec["kind"] == "table":
+        # A table of many columns takes the page's width, and the names on its
+        # left stay in sight.
+        wide = " tek-wide" if len(spec["columns"]) > 6 else ""
+        if spec["columns"] and spec["columns"][0]["dim"]:
+            wide += " tek-named"
         ths = "".join(f'<th data-field="{html.escape(c["name"])}"'
                       + (' class="tek-num"' if c["type"] == "number" and not c.get("names") and not c.get("unit") else "")
                       + f'>{html.escape(c["label"])}</th>'
                       for c in spec["columns"])
-        body = (f'<div class="tek-table-wrap"><table class="tek-table" data-source="{src}">'
+        body = (f'<div class="tek-table-wrap{wide}"><table class="tek-table" data-source="{src}">'
                 f'<thead><tr>{ths}</tr></thead>'
                 f'<tbody class="dash-skeleton" data-draw="{draw}" data-chart="{attr}"></tbody></table></div>')
     else:
@@ -411,7 +422,12 @@ CSS = """
 .tek-kpis { display: flex; flex-wrap: wrap; gap: var(--cds-gap-lg); }
 .tek-chart-box { position: relative; }
 .tek-kpi { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.6rem; font-variant-numeric: tabular-nums; min-height: 3rem; }
-.tek-table-wrap { overflow-x: auto; }
+.tek-table-wrap { overflow: auto; max-height: 560px; }
+.tek-card:has(.tek-wide) { grid-column: 1 / -1; }
+.tek-table thead th { position: sticky; top: 0; z-index: 1; background: var(--color-panel); vertical-align: bottom; }
+.tek-wide th { min-width: 6.5rem; }
+.tek-named th:first-child, .tek-named td:first-child { position: sticky; left: 0; background: var(--color-panel); max-width: 40vw; }
+.tek-named thead th:first-child { z-index: 2; }
 .tek-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .tek-table th, .tek-table td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
 .tek-table .tek-num { text-align: right; }
@@ -444,6 +460,7 @@ CSS = """
 .tek-msg { color: var(--color-bad); margin: 0; }
 .tek-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; margin: 0 0 var(--cds-gap-md); }
 .tek-filter { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.tek-long { width: min(28rem, 80vw); resize: vertical; }
 .tek-input { font: inherit; color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
 .tek-checks { position: relative; }
 .tek-checks summary { list-style: none; cursor: pointer; min-width: 10rem; }
@@ -504,8 +521,11 @@ def _controls(filters: list) -> str:
         elif c["kind"] == "date":
             el = f'<input type="date" class="tek-input" {attrs}>'
         else:
-            el = (f'<input type="text" class="tek-input" maxlength="100" {attrs} '
-                  f'data-pattern="{html.escape(params_mod.FREE_TEXT)}">')
+            pattern = html.escape(f["rule"]["pattern"])
+            if c.get("long"):
+                el = f'<textarea class="tek-input tek-long" rows="3" {attrs} data-pattern="{pattern}"></textarea>'
+            else:
+                el = f'<input type="text" class="tek-input" maxlength="100" {attrs} data-pattern="{pattern}">'
         out.append(f'<label class="tek-filter"><span>{cap}</span>{el}</label>')
     return ('<div class="tek-filters" id="filters">' + "".join(out)
             + '<button type="button" class="tek-reset">Reset</button></div>')
@@ -550,7 +570,10 @@ CONTROLS_JS = """
     if (t === 'bound') {                              // empty: no limit
       if (!new RegExp(el.dataset.pattern, 'u').test(v)) return false;
     } else {
-      if (!v && el.tagName !== 'SELECT') return false; // a list's "(All)" is empty
+      // A list's "(All)" is empty, and a text may be.
+      if (!v && el.tagName !== 'SELECT' && !el.dataset.pattern) return false;
+      // A value is one line: a list pasted down the box is joined up.
+      if (el.tagName === 'TEXTAREA') v = v.replace(/,\\s*\\n\\s*/g, ',').replace(/\\s*\\n\\s*/g, ' ');
       if (t === 'number') v = Number(v);
       else if (t === 'boolean') v = v === 'true';
       else if (el.dataset.pattern && !new RegExp(el.dataset.pattern, 'u').test(v)) return false;
