@@ -109,7 +109,7 @@ def test_connection_calculation_that_disagrees_is_flagged(tmp_path):
 
 def test_dashboard_action_link_is_not_a_set(tmp_path):
     """Tableau adds a hidden group per dashboard action. It is not a set the
-    author made, and the filter on it is left out with a note."""
+    author made. Nothing was chosen with it, so nothing is left out."""
     inv, ws = book(
         tmp_path,
         ds_extra="<group caption='Action (A)' hidden='true' name='[Action (A)]' "
@@ -121,7 +121,7 @@ def test_dashboard_action_link_is_not_a_set(tmp_path):
                    "user:ui-marker='enumerate'/></filter>"
                    "<slices><column>[ds].[Action (A)]</column></slices>")
     assert ws["parse_status"] == "ok", inv["flags"]
-    assert ws["notes"] == ["TEK-N010"]
+    assert ws["notes"] == []
     assert ws["filters"][0]["kind"] == "action"
     assert inv["datasources"][0]["action_fields"] == ["Action (A)"]
 

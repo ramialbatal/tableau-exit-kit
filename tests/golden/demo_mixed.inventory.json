@@ -675,7 +675,7 @@
     },
     {
       "code": "TEK-N008",
-      "detail": "1",
+      "detail": "open a web page (1)",
       "path": "workbook/actions",
       "scope": {
         "kind": "workbook"

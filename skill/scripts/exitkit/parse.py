@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from urllib.parse import unquote
 
 from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, formula
 from .errors import CATALOGUE, BugError, StopError
@@ -369,6 +370,37 @@ def _trend_of(e) -> dict | None:
     return out | ({"without": apart} if apart else {})
 
 
+_LINK = re.compile(r"[?&](%5B[^=]*?)~s0=<(.*?)~na>")
+
+
+def _action_of(e) -> dict | None:
+    """A "filter" action from a dashboard's sheets, or None for any other.
+    links: the fields its author named, or None for all."""
+    parts = dict(kids(e))
+    src, cmd = attrs(parts["source"]) if "source" in parts else {}, parts.get("command")
+    if cmd is None or attrs(cmd).get("command") != "tsc:tsl-filter" or src.get("type") != "sheet":
+        return None
+    ps = {attrs(x).get("name"): attrs(x).get("value") for t, x in kids(cmd) if t == "param"}
+    links = None
+    if ps.get("special-fields") != "all":
+        said = attrs(parts["link"]).get("expression", "") if "link" in parts else ""
+        links = [{"to": to["name"], "from": (field_ref(of) or {}).get("name") or of}
+                 for x, of in _LINK.findall(said) if (to := field_ref(unquote(x)))]
+    if not ps.get("target") or links == []:
+        return None
+    auto = attrs(parts["activation"]).get("auto-clear") if "activation" in parts else None
+    return {"dashboard": src.get("dashboard"), "sheet": src.get("worksheet"), "target": ps["target"],
+            "except": [attrs(x).get("name") for t, x in kids(parts["source"]) if t == "exclude-sheet"],
+            "without": [x.replace("\\,", ",") for x in re.findall(r"(?:\\,|[^,])+", ps.get("exclude") or "")],
+            "links": links, "clear": "none" if ps.get("on-empty") == "none" else "all" if auto == "true" else "keep"}
+
+
+def _is_chosen(el) -> bool:
+    """Whether a click had chosen something when the workbook was saved."""
+    return any(attrs(g).get("function") not in ("level-members", "crossjoin", "union")
+               for g in el.iter() if tag(g) == "groupfilter")
+
+
 _SIZE = re.compile(r"[1-9]\d{0,2}(?:\.\d+)?")
 
 
@@ -589,7 +621,7 @@ class Parser:
             },
             "datasources": [], "parameters": [], "worksheets": [],
             "dashboards": [], "shared_views": [], "hidden_sheets": [], "cards": {}, "tabs": [], "current_pages": {},
-            "blend_links": [],
+            "blend_links": [], "actions": [],
         }
         p = "workbook"
 
@@ -655,8 +687,23 @@ class Parser:
                                                   "from": src, "to": tgt})
 
         def actions(el):
-            if kids(el):
-                self.flag("TEK-N008", WORKBOOK, p + "/actions", str(len(kids(el))))
+            left: dict = {}
+            for t, x in kids(el):
+                if not t.endswith("action"):
+                    continue            # the fields the actions name
+                one = _action_of(x) if t == "action" else None
+                if one:
+                    st["actions"].append(one)
+                else:
+                    cmd = next((attrs(c).get("command") for k, c in kids(x) if k == "command"), None)
+                    what = {"nav-action": "go to a sheet", "edit-parameter-action": "change a parameter",
+                            "edit-group-action": "change a set"}.get(t) or (
+                        "highlight" if cmd == "tsc:brush" else "filter from a data source"
+                        if cmd == "tsc:tsl-filter" else "open a web page")
+                    left[what] = left.get(what, 0) + 1
+            if left:
+                self.flag("TEK-N008", WORKBOOK, p + "/actions",
+                          ", ".join(f"{what} ({n})" for what, n in sorted(left.items())))
 
         def shared_views(el):
             self.each(el, {"shared-view": lambda v: st["shared_views"].append(
@@ -1333,7 +1380,8 @@ class Parser:
              "ui": ui, "kind": "unsupported"}
         if (f["field"] or {}).get("name", "").startswith("Action ("):
             # A field Tableau made for a dashboard action: set by a click.
-            self.flag("TEK-N010", scope, p)
+            if _is_chosen(el):
+                self.flag("TEK-N010", scope, p)
             f["kind"] = "action"
             return f
         if cls == "categorical":
@@ -1466,7 +1514,8 @@ class Parser:
                 self.flag("TEK-F001", scope, p, t)
 
         if "user:ui-action-filter" in a:
-            self.flag("TEK-N010", scope, p)
+            if _is_chosen(el):
+                self.flag("TEK-N010", scope, p)
             return {"kind": "action"}
         if fn == "member" and not children:
             m = member(a.get("member"))
@@ -2293,6 +2342,7 @@ def build_inventory(loaded, provided=()) -> dict:
         "worksheets": worksheets,
         "dashboards": sorted(st["dashboards"], key=lambda d: d["name"]),
         "tabs": st["tabs"],
+        **({"actions": st["actions"]} if st["actions"] else {}),
         "flags": flags,
         "summary": {
             "worksheets": {"total": len(worksheets),
