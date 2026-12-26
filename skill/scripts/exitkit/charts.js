@@ -1861,7 +1861,7 @@
         axis.step = d3.min(d3.pairs([...new Set(vals)].sort(d3.ascending)), ([a, b]) => b - a) || 1;
         hi += axis.step;
       }
-      if (lo === hi) { if (lo === 0) hi = 1; else if (c.dim) { lo -= c.type === 'date' ? 864e5 : 1; hi += c.type === 'date' ? 864e5 : 1; } else if (lo > 0) lo = Math.min(0, lo - 1); else hi = 0; }
+      if (lo === hi) { if (lo === 0) { hi = 1; if (!bars) lo = -1; } else if (c.dim) { lo -= c.type === 'date' ? 864e5 : 1; hi += c.type === 'date' ? 864e5 : 1; } else if (lo > 0) lo = Math.min(0, lo - 1); else hi = 0; }
       const fixed = axis.min !== undefined || axis.max !== undefined;
       const log = axis.log && (axis.min ?? lo) > 0;
       let scale;
@@ -1907,7 +1907,7 @@
     const gapY = Y.tracks.length > 1 ? (s.ys.length ? 16 : 8) : 0, gapX = X.tracks.length > 1 ? (s.xs.length ? 20 : 10) : 0;
     let stepY = 0, trackY = 0;
     if (!s.ys.length) {
-      const big_ = kinds.has('Pie') ? 110 : s.layers.some((L) => L.layout) ? 130 : cells && s.layers.some((L) => L.size) ? 40 : 24;
+      const big_ = kinds.has('Pie') ? 110 : s.layers.some((L) => L.layout) ? 130 : cells && s.layers.some((L) => L.size) ? 40 : cells && s.layers.some((L) => L.mark !== 'Square') ? 32 : 24;
       stepY = lone ? 280 : Math.min(kinds.has('Pie') ? 200 : 44, Math.max(big_, 240 / nb(Y)));
     } else trackY = Y.tracks.length === 1 ? 240 : Math.max(92, Math.min(170, 460 / Y.tracks.length));
 
@@ -2098,6 +2098,8 @@
       const up = stands(m.L), t = up ? Y.tracks[m.y.t] : X.tracks[m.x.t], q = t.scales[(up ? m.L.y : m.L.x)[1]];
       return t.at + q(q.base && v <= 0 ? q.domain()[0] : v);
     };
+    const card = d3.lab(getComputedStyle(el).getPropertyValue('--color-panel').trim() || '#fff');
+    const pale = (c) => { const q = d3.lab(c); return Math.hypot(q.l - card.l, q.a - card.a, q.b - card.b) < 6; };
     const cellR = Math.min(stepY || Infinity, stepX || Infinity, 64) / 2 - 2;
     const all = [];       // what the pointer can be on
     const layerNodes = [];
@@ -2219,6 +2221,11 @@
       L.drawnAs = drawnAs;
       const top_ = cells ? Math.max(6, cellR) : Math.max(8, Math.min(26, 13 * Math.max(0.6, scale)));
       const lots = real.length > 400 ? 0.8 : 1;
+      // A donut's hole goes by the pie's own measure, a dot in a cell by the
+      // cell; one at the end of a thin bar is wider than the bar.
+      const hole = !cells && kinds.has('Pie'), dot = cells ? Math.max(4, Math.min(stepX, stepY) / 4) : hole ? 14 : 4;
+      const bar = s.layers.find((q) => q.mark === 'Bar');
+      const over = bar && !L.size && (share(bar.scale) < 0.35) ? Math.min(24, (stands(bar) ? stepX : stepY) * share(bar.scale) * 0.8) : 0;
       const mates = new Map();
       if (cells) {
         d3.groups(real, (m) => `${m.y.t}|${m.x.t}|${m.y.i}|${m.x.i}`).forEach(([, list]) => {
@@ -2234,17 +2241,17 @@
           add(m, node, (px, py) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h);
           return;
         }
-        let r = L.size ? Math.max(1.5, top_ * bySize(m)) : Math.max(1.5, Math.min(cells ? cellR : 24, (cells ? 7 : 4) * scale * lots));
+        let r = L.size ? Math.max(1.5, top_ * bySize(m)) : Math.max(1.5, Math.min(cells ? cellR : Infinity, dot * scale * lots), over);
         if (m.most < r) r = m.most;
-        const sym = symbol(drawnAs(m), r);
-        const node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', sym.d).style('fill', sym.line ? 'none' : m.color).style('stroke', sym.line ? m.color : 'var(--color-panel)').attr('stroke-width', sym.line ? 1.5 : 0.5).attr('fill-opacity', sym.line ? null : L.alpha ?? 0.8);
+        if (pale(m.color)) m.color = hole ? 'var(--color-panel)' : m.color;
+        const sym = symbol(drawnAs(m), r), faint = !hole && !sym.line && pale(m.color);
+        const node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', sym.d).style('fill', sym.line ? 'none' : m.color).style('stroke', sym.line ? m.color : faint ? 'var(--cds-text-secondary)' : 'var(--color-panel)').attr('stroke-width', sym.line ? 1.5 : faint ? 1 : 0.5).attr('fill-opacity', sym.line ? null : L.alpha ?? (hole || faint ? 1 : 0.85));
         m.r0 = r; m.tipAt = { x: m.cx, y: m.cy };
         add(m, node, (px, py) => Math.hypot(px - m.cx, py - m.cy) <= r + 2);
       });
     });
 
     // Marks the colour of the page, where there are no others: an outline.
-    const pale = (c) => { const q = d3.lab(c), p = d3.lab(getComputedStyle(el).getPropertyValue('--color-panel').trim() || '#fff'); return Math.abs(q.l - p.l) < 6; };
     if (all.every((m) => pale(m.color || m.L.paint))) all.forEach((m) => { if (m.node && m.L.mark !== 'Line') m.node.style('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 1).attr('stroke-opacity', 1); });
 
     // --- labels, as many as stand clear of each other ---
@@ -2286,7 +2293,7 @@
               // At a line's end, beside it.
               const first = i === 0, room_ = first ? x + leftAxis - 8 : wide + right - x - 8;
               if (ww <= room_) { anchor = first ? 'end' : 'start'; x += first ? -7 : 7; } else y -= 9;
-            } else if (m.beside) { [x, y] = m.beside; anchor = Math.abs(m.beside[2]) < 0.3 ? 'middle' : m.beside[2] > 0 ? 'start' : 'end'; } else if (m.r0) y -= m.r0 + 8;
+            } else if (m.beside) { [x, y] = m.beside; anchor = Math.abs(m.beside[2]) < 0.3 ? 'middle' : m.beside[2] > 0 ? 'start' : 'end'; } else if (m.r0) y += m.r0 + 8;
             else if (L.mark !== 'Text') y -= 9;
           }
           const x0 = anchor === 'middle' ? x - ww / 2 : anchor === 'end' ? x - ww : x;
