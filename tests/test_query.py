@@ -441,7 +441,7 @@ def test_a_parameter_beside_a_field_on_the_marks_card(tmp_path):
     inv, w = marks_book(tmp_path, "<color column='[ds].[none:category:nk]'/>"
                                   "<tooltip column='[Parameters].[Parameter 3]'/>")
     assert w["status"] == "compiled", w["reason"]
-    assert [c["label"] for c in w["columns"]] == ["region", "Sum of sales", "category"]
+    assert [c["label"] for c in w["columns"]] == ["region", "sales", "category"]
     assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-N016"] == ["Highlight on Tooltip"]
     fill = w["sql"].replace("{{category}}", "A").replace("{{min_sales}}", "5")
     assert sorted(run(fill), key=lambda r: (r[0] is None, r[0] or "")) == \

@@ -52,6 +52,32 @@ def test_every_migrated_sheet_matches_tableau():
     assert len(seen) >= 37
 
 
+def test_titles_are_tableau_s():
+    """Tableau is the reference for words too: "Sales", never "Sum of
+    Sales"; "Avg. Per Customer"; "% of Total Sales"."""
+    import csv
+    import io
+
+    from exitkit import parity
+    stored = json.loads((ROOT / "truth" / "answers.json").read_text())
+    ours = {n: s for sheets in stored.values() for n, s in sheets.items()}
+    # Exports with columns ours has not: a page, a hidden measure, a map's
+    # coordinates, measures as rows, pills taken off for the export.
+    other = {"P1 Pages", "M1 Measure Names filter", "M1 Cities", "M2 Ambiguous cities, no state",
+             "M3 Ambiguous cities with their state", "MV1 Measure Values of All",
+             "F1 Text functions", "F2 Functions with known answers"}
+    seen = 0
+    for f in sorted(SESSION.glob("*.csv")) + sorted(SESSION_2.glob("*.csv")):
+        name = truth.sheet_of(f)
+        if name not in ours or name in other:
+            continue
+        text = parity.decode(f.read_bytes())
+        head = next(csv.reader(io.StringIO(text), delimiter="\t" if "\t" in text.split("\n")[0] else ","))
+        assert sorted(c["label"] for c in ours[name]["columns"]) == sorted(head), name
+        seen += 1
+    assert seen >= 45
+
+
 # The session of 16 December 2026 (truth/README.md), on truth-5.twb, and
 # Tableau's own save of it after the session's changes, truth-5-saved.twb.
 SESSION_2 = ROOT / "truth" / "tableau-2026-12-16"

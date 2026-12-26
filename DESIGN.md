@@ -901,6 +901,14 @@ Answered since v0.1:
   measure: a real sheet of 67 measures became 67 charts. 68 public
   sheets change. A table of more than six columns takes the page's width,
   and the headers and the first column stay in sight.
+- **Tableau's words.** Tableau is the reference for what a page says, not
+  only for its numbers. A sum is headed by its field's name ("Sales", not
+  "Sum of Sales"), an average "Avg. Sales"; a set's members are In and Out;
+  a month is "March 2025", a quarter "2025 Q1"; a number is written out, not
+  shortened to 1.2M; a chart names its measure. Every title is tested
+  against Tableau's own exports (`test_titles_are_tableau_s`). The words for
+  Min., Max., standard deviation, variance, True and False follow Tableau's
+  usual ones: no export has them yet.
 - **Long text parameters** are filters too: a saved list of names over 100
   characters gets a box of several lines, and may be emptied.
 - **Also:** a scatter plot's legend shows its colours, and its axis title no

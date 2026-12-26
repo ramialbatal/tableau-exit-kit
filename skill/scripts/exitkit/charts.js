@@ -14,7 +14,7 @@
   const tiny = d3.format('.2~r');
   const fmt = (v, type) => {
     if (v === null || v === undefined || v === '') return 'Null';
-    if (type === 'number') return Math.abs(v) >= 1e6 ? big(v) : v && Math.abs(v) < 0.01 ? tiny(v) : num(v);
+    if (type === 'number') return v && Math.abs(v) < 0.01 ? tiny(v) : num(v);
     if (type === 'date' && v instanceof Date) return d3.utcFormat('%Y-%m-%d')(v);
     return String(v);
   };
@@ -50,7 +50,7 @@
       : c.type === 'date' ? String(v).replace('T', ' ').replace(/ 00:00:00(\.0+)?( UTC|Z)?$/, '') : String(v));
   const renamed = (v, c) => { const x = (c.names || []).find((n) => n[0] === keyOf(v, c)); return x && x[1]; };
   // A measure's value, and any column's.
-  const value = (v, c) => (v === null || v === undefined || v === '' ? 'Null'
+  const value = (v, c) => (v === null || v === undefined || v === '' ? 'Null' : c.names && renamed(v, c) ? renamed(v, c)
     : c.fmt && typeof v === 'number' ? written(c.fmt, v) : c.type === 'date' ? word(v, c) : fmt(v, c.type));
   const cell = (v, c) => (c.dim ? word(v, c) : value(v, c));
 
@@ -209,10 +209,10 @@
     'October', 'November', 'December'];
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const SVG_TEXT = { size: 'var(--cds-font-size-caption)', ink: 'var(--cds-text-secondary)' };
-  const utc = { year: d3.utcFormat('%Y'), month: d3.utcFormat('%b %Y'), day: d3.utcFormat('%b %-d, %Y') };
+  const utc = { year: d3.utcFormat('%Y'), month: d3.utcFormat('%B %Y'), day: d3.utcFormat('%B %-d, %Y') };
 
   // A category's or a date's value in words: a month's number as its name, a
-  // month's first day as "Mar 2025". A year stays 2025, never 2,025.
+  // month's first day as "March 2025", as Tableau does. A year stays 2025.
   function word(v, c) {
     const given = c.names && renamed(v, c);
     if (given) return given;
@@ -224,7 +224,7 @@
       const d = parseDate(v);
       if (!(d instanceof Date) || Number.isNaN(+d)) return String(v);
       if (c.unit === 'year') return utc.year(d);
-      if (c.unit === 'quarter-year') return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${utc.year(d)}`;
+      if (c.unit === 'quarter-year') return `${utc.year(d)} Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
       if (c.unit === 'month-year') return utc.month(d);
       const clock = +d % 86400000 ? d3.utcFormat(' %H:%M')(d) : '';
       return utc.day(d) + clock;
@@ -233,6 +233,8 @@
     if (c.type === 'number' && !Number.isInteger(v)) return fmt(v, 'number');
     return String(v);
   }
+  // The same on an axis, where room is short: "Mar 2025".
+  const brief = (v, c) => (c.type === 'date' ? word(v, c).replace(/^([A-Z][a-z]{2})[a-z]+(?= )/, '$1') : word(v, c));
   const idOf = (v) => (v === null || v === undefined ? '\u0000' : String(v));
   const ordered = (a, b) => (a === b ? 0 : a === null || a === undefined ? -1 : b === null || b === undefined ? 1
     : typeof a === 'number' && typeof b === 'number' ? a - b : a < b ? -1 : 1);
@@ -446,7 +448,7 @@
     const by = new Map();
     const add = (g, v) => {
       const id = (outer ? idOf(g) + '\u0001' : '') + idOf(v);
-      if (!by.has(id)) by.set(id, { id, v, g: outer ? idOf(g) : '', gname: outer ? word(g, outer) : '', name: word(v, inner), rows: [] });
+      if (!by.has(id)) by.set(id, { id, v, g: outer ? idOf(g) : '', gname: outer ? word(g, outer) : '', name: word(v, inner), brief: brief(v, inner), rows: [] });
       return by.get(id);
     };
     rows.forEach((r) => add(outer ? r[outer.name] : null, r[inner.name]).rows.push(r));
@@ -459,7 +461,7 @@
       const [a, b] = d3.extent([...have.keys()]);
       const all = a === undefined ? [] : every.range(new Date(a), new Date(b + 1));
       if (all.length <= 400 && [...have.keys()].every((t) => all.some((d) => +d === t))) {
-        out = [...nulls, ...all.map((d) => have.get(+d) || { id: String(+d), v: d.toISOString(), g: '', gname: '', name: word(d.toISOString(), inner), rows: [] })];
+        out = [...nulls, ...all.map((d) => have.get(+d) || { id: String(+d), v: d.toISOString(), g: '', gname: '', name: word(d.toISOString(), inner), brief: brief(d.toISOString(), inner), rows: [] })];
       }
     }
     return out;
@@ -471,7 +473,7 @@
     const inner = s.cats[s.cats.length - 1];
     // Bars side by side in colours are named by the legend.
     if (s.series && s.series.name === inner.name) return { turn: false, text: at.map(() => ''), show: () => false, h: 4 };
-    let text = at.map((p) => p.name);
+    let text = at.map((p) => p.brief);
     let widest = d3.max(measure(el, text)) || 0;
     if (widest + 8 > step && (inner.unit === 'month' || inner.unit === 'weekday')) {
       text = text.map((t) => (t === 'Null' ? t : t.slice(0, 3)));
@@ -789,7 +791,7 @@
     if (direct) m.r = (d3.max(measure(el, endNames)) || 0) + 18;
 
     let w = W, pos, step = 0, foot = null, x = null;
-    const texts = at.map((p) => p.name);
+    const texts = at.map((p) => p.brief);
     if (s.continuous) {
       const half = (d3.max(measure(el, [texts[0], texts[texts.length - 1]])) || 0) / 2;
       m.r = Math.max(m.r, half + 4);
@@ -971,7 +973,7 @@
       .attr('stroke-width', (a) => (arcs.length < 2 ? 0 : (a.endAngle - a.startAngle) * R < 5 ? 0.5 : 2));
     if (s.donut && s.additive) {
       // The total, short where the format's own would not fit in the hole.
-      const whole = [value(total, s.val), s.val.fmt ? written(s.val.fmt, total, 0, true) : '', fmt(total, 'number')]
+      const whole = [value(total, s.val), s.val.fmt ? written(s.val.fmt, total, 0, true) : '', fmt(total, 'number'), big(total)]
         .filter(Boolean).find((t) => measure(el, [t])[0] * 1.5 < inner * 2 - 16) || '';
       g.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em').style('fill', 'var(--color-fg)')
         .style('font-size', 'var(--cds-font-size-heading)').style('font-weight', 'var(--cds-font-weight-medium)')

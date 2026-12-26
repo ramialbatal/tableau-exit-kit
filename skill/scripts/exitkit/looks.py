@@ -162,11 +162,16 @@ def _key(raw: str | None, kind: str) -> str | None:
 def names_of(ws: dict, c: dict, datasources: list) -> list | None:
     """The names an author gave a field's values: [[key, name]]."""
     parts = _parts(c["field"])
+    if parts and parts[0] == "io":
+        return [["true", "In"], ["false", "Out"]]       # a set's members
     if parts and parts[0] not in ("none", "attr"):
         return None                     # a part of a date, a total
     col = _column(ws, c["field"], datasources)
     out = [[_key(a["key"], c["type"]), a["value"]] for a in (col or {}).get("aliases") or []]
-    return [x for x in out if x[0] is not None and x[1] not in (None, "")] or None
+    out = [x for x in out if x[0] is not None and x[1] not in (None, "")]
+    if c["type"] == "boolean":
+        out += [x for x in (["true", "True"], ["false", "False"]) if x[0] not in {k for k, _ in out}]
+    return out or None
 
 
 def _measure_names(ws: dict, datasources: list) -> dict | None:

@@ -79,7 +79,7 @@ def test_a_secondary_measure_joins_the_marks_on_the_link(tmp_path):
     w = blended(tmp_path, "[o].[none:region:nk]", "([o].[sum:sales:qk] + [g].[sum:target:qk])",
                 deps("o", REGION, SALES) + deps("g", TARGET))
     assert w["status"] == "compiled", w["reason"]
-    assert [c["label"] for c in w["columns"]] == ["Region", "Sum of sales", "Sum of target"]
+    assert [c["label"] for c in w["columns"]] == ["Region", "sales", "target"]
     assert run(w["sql"]) == [(None, 1, None), ("East", 15, 20), ("West", 7, 7)]
 
 

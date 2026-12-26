@@ -366,8 +366,10 @@ def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill:
                         for i, p in enumerate(spec["panels"], 1))
         return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
                 f'<h3>{t}</h3><div class="{cls}">{inner}</div>{notes}</article>')
+    # What the axis counts, as Tableau writes beside it.
+    measure = f'<h4>{html.escape(spec["val"]["label"])}</h4>' if spec["kind"] in ("bar", "hbar", "line") else ""
     return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
-            f'<h3>{t}</h3>{_body(spec, draw)}{notes}</article>')
+            f'<h3>{t}</h3>{measure}{_body(spec, draw)}{notes}</article>')
 
 
 def _body(spec: dict, draw: str) -> str:
@@ -418,14 +420,15 @@ CSS = """
 .tek-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
 .tek-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
 .tek-chart { min-height: 260px; }
-.tek-panel h4 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
+.tek-panel h4, .tek-card > h4 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
 .tek-kpis { display: flex; flex-wrap: wrap; gap: var(--cds-gap-lg); }
 .tek-chart-box { position: relative; }
 .tek-kpi { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.6rem; font-variant-numeric: tabular-nums; min-height: 3rem; }
 .tek-table-wrap { overflow: auto; max-height: 560px; }
 .tek-card:has(.tek-wide) { grid-column: 1 / -1; }
 .tek-table thead th { position: sticky; top: 0; z-index: 1; background: var(--color-panel); vertical-align: bottom; }
-.tek-wide th { min-width: 6.5rem; }
+.tek-table th { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--cds-text-secondary); }
+.tek-wide th { min-width: 8.5rem; }
 .tek-named th:first-child, .tek-named td:first-child { position: sticky; left: 0; background: var(--color-panel); max-width: 40vw; }
 .tek-named thead th:first-child { z-index: 2; }
 .tek-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }

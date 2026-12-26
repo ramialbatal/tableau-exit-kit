@@ -110,6 +110,26 @@ def split_instance(name: str) -> tuple[str | None, str]:
     return None, name or ""
 
 
+# How Tableau heads a total: a sum by its field's name alone. From its own
+# exports (truth/): "Sales", "Avg. Per Customer", "Count of customers".
+TITLES = {"Sum": "", "Avg": "Avg. ", "Min": "Min. ", "Max": "Max. ", "Count": "Count of ",
+          "Stdev": "Std. dev. of ", "StdevP": "Std. dev. (pop.) of ", "Var": "Variance of ",
+          "VarP": "Variance (pop.) of ", "InOut": "In / Out of "}
+
+
+def title_of(derivation: str | None, label: str) -> str:
+    """A field's title in Tableau's words. The query's own column names keep
+    the longer form: a total named as its column would be ambiguous in SQL."""
+    if derivation not in TITLES:
+        return label
+    plain = f"{derivation} of "
+    if label.startswith(plain):
+        label = label[len(plain):]
+    elif derivation != "InOut":
+        return label                    # already a title: "Rank of Sales"
+    return TITLES[derivation] + label
+
+
 def alias_for(label: str, taken: set) -> str:
     """A readable column name for the result: letters, digits and _ only."""
     base = re.sub(r"[^0-9A-Za-z]+", "_", label or "").strip("_").lower()[:40] or "field"
@@ -577,9 +597,7 @@ class Worksheet:
         """A quick table calculation on a mark's total."""
         if r["role"] != "measure":
             raise NotCompiled("TEK-F020", "a quick table calculation on a dimension")
-        x, label = r["sql"], r["label"]
-        if derivation == "Sum" and label.startswith("Sum of "):
-            label = label[len("Sum of "):]          # Tableau's "% of Total Sales"
+        x, label = r["sql"], title_of(derivation, r["label"])     # "% of Total Sales"
         if rules.TC_PART in x or rules.TC_ORDER in x:
             raise NotCompiled("TEK-F020", "a quick table calculation on a table calculation")
         part, order = rules.TC_PART, rules.TC_ORDER
@@ -1043,6 +1061,8 @@ class Worksheet:
         own = self.ws["name"] if origin == "worksheet" else ""
         tag = hashlib.sha256(f"{self.ds['name']}|{ref['name']}|{own}".encode()).hexdigest()[:6]
         blank = f"f_{alias_for(r['label'], set())[:30]}_{tag}"
+        inst = self.instances.get(key)
+        r = dict(r, label=title_of(inst["derivation"] if inst else split_instance(ref["name"])[0], r["label"]))
         if f["kind"] == "range":
             return self._range_control(f, r, blank)
         if f["kind"] not in ("include", "all") or f.get("ranges") or r["role"] != "dimension":
@@ -1581,7 +1601,9 @@ class Worksheet:
             columns.append({"alias": alias_for(r["label"], taken), "field": ref["name"],
                             "column": inst["column"] if inst else split_instance(ref["name"])[1],
                             "role": r["role"], "type": r["type"], "sql": r["sql"],
-                            "label": r["label"], "table_calc": r.get("table_calc")})
+                            "label": title_of(inst["derivation"] if inst else split_instance(ref["name"])[0],
+                                              r["label"]),
+                            "table_calc": r.get("table_calc")})
             if r.get("table"):
                 columns[-1]["row_table"] = r["table"]
 
@@ -2053,7 +2075,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
             continue
         expr, c = got
         col = {k: v for k, v in c.items() if k != "alias"}
-        col["alias"] = alias_for(c["label"], taken)
+        col["alias"] = alias_for(c["alias"], taken)
         out_cols.append(col)
         select.append(f"{expr} AS `{col['alias']}`")
     for key, (expr, c) in picks.items():
@@ -2061,7 +2083,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
             # The primary source's own columns the shelves name otherwise
             # (a field on Detail, say): kept, after the others.
             col = {k: v for k, v in c.items() if k != "alias"}
-            col["alias"] = alias_for(c["label"], taken)
+            col["alias"] = alias_for(c["alias"], taken)
             out_cols.append(col)
             select.append(f"{expr} AS `{col['alias']}`")
     dims = [i for i, c in enumerate(out_cols, 1) if c["role"] == "dimension"]

@@ -45,7 +45,7 @@
         {
           "alias": "avg_of_customer_sales",
           "field": "avg:Calculation_1002:qk",
-          "label": "Avg of Customer Sales",
+          "label": "Avg. Customer Sales",
           "role": "measure",
           "type": "real"
         }
@@ -65,7 +65,7 @@
         {
           "alias": "sum_of_sales",
           "field": "sum:sales:qk",
-          "label": "Sum of Sales",
+          "label": "Sales",
           "role": "measure",
           "type": "real"
         },
@@ -157,7 +157,7 @@
         {
           "alias": "sum_of_sales",
           "field": "sum:sales:qk",
-          "label": "Sum of Sales",
+          "label": "Sales",
           "role": "measure",
           "type": "real"
         }
