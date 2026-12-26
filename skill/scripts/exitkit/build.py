@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, params as params_mod
+from . import TOOL_VERSION, looks, params as params_mod
 from .errors import CATALOGUE
 
 CONNECTOR = "Google Cloud BigQuery"
@@ -36,6 +36,15 @@ CHARTS_JS = Path(__file__).with_name("charts.js")
 # The map files a page loads, by the kind of place: name in the dashboard -> source.
 GEO_FILES = {"country": "geo-world.js", "us_state": "geo-us.js", "city": "geo-cities.js"}
 OTHER_SHEETS = "Other sheets"
+# How a date field's values read on a chart, by the prefix Tableau gives the
+# field: "tmn:Order Date:qk" is a whole month, "mn:Order Date:ok" its number.
+DATE_UNITS = {"tyr": "year", "tqr": "quarter-year", "tmn": "month-year", "my": "month-year",
+              "twk": "week", "tdy": "day", "md": "day", "qr": "quarter", "mn": "month", "wd": "weekday"}
+DATE_PARTS = frozenset(DATE_UNITS) | {"yr", "dy", "wk", "hr"}
+# Totals whose parts add up, so a stack's or a pie's whole means something.
+ADDITIVE = ("sum", "cnt")
+# Marks card channels that name a value without changing the drawing.
+READ_ONLY_CHANNELS = frozenset({"text", "tooltip", "lod"})
 
 
 def dataset_id(name: str, taken: set) -> str:
@@ -51,7 +60,142 @@ def _kind(t: str) -> str:
     return "number" if t in NUMBER_TYPES else "date" if t in DATE_TYPES else "text"
 
 
-def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
+def _prefix(c: dict) -> str:
+    """Tableau's own word for how a field is cut or totalled: "sum", "tmn"."""
+    return c["field"].split(":", 1)[0] if ":" in c["field"] else ""
+
+
+def _is_date(c: dict) -> bool:
+    return _kind(c["type"]) == "date" or _prefix(c) in DATE_PARTS
+
+
+def _axis_col(c: dict) -> dict:
+    """A column as the page writes it: its unit for a part of a date, its
+    number format, its axis's own, and the names given to its values."""
+    return {"name": c["alias"], "label": c["label"], "type": _kind(c["type"]),
+            "unit": DATE_UNITS.get(_prefix(c)), "dim": c["role"] == "dimension",
+            **{k: c[k] for k in ("fmt", "axis", "names") if c.get(k)}}
+
+
+def _channels(ws_inv: dict) -> dict:
+    """field name -> the Marks card channels it is on."""
+    out = {}
+    for pane in ws_inv["panes"]:
+        for e in pane["encodings"]:
+            if e["field"]:
+                out.setdefault(e["field"]["name"], set()).add(e["channel"])
+    return out
+
+
+def _marks_spec(kind: str, cats: list, m: dict, channels: dict, series: dict | None = None,
+                tips: list = ()) -> dict:
+    """Bars or lines. cats: one category field, or two, the outer first.
+    series: the field whose values split them by colour."""
+    x, y = cats[-1], m
+    if kind == "hbar":
+        x, y = y, x
+    return {"kind": kind, "x": x["alias"], "y": y["alias"],
+            "cats": [_axis_col(c) for c in cats],
+            "continuous": len(cats) == 1 and cats[0]["field"].rsplit(":", 1)[-1] in CONTINUOUS
+            and _kind(cats[0]["type"]) in ("date", "number"),
+            "val": _axis_col(m), "series": _axis_col(series) if series else None,
+            "additive": _prefix(m) in ADDITIVE, "labels": "text" in channels.get(m["field"], ()),
+            "tips": [_axis_col(c) for c in tips]}
+
+
+def _split_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict | None:
+    """Two dimensions and one measure on an axis: stacked bars or a line per
+    value (the second on Color), or bars side by side (both on one shelf).
+    None when the sheet is anything else."""
+    order = {"rows": [f["name"] for f in ws_inv["rows"]["fields"] if f],
+             "cols": [f["name"] for f in ws_inv["cols"]["fields"] if f]}
+    channels = _channels(ws_inv)
+    axis = [m for m in meas if m["field"] in order["rows"] + order["cols"]]
+    if len(dims) != 2 or len(axis) != 1 or mark not in ("Bar", "Line", "Automatic"):
+        return None
+    m = axis[0]
+    tips = [c for c in meas if c is not m]
+    # A measure that sizes or colours the marks says something the drawing
+    # would drop, so that sheet stays a table.
+    if any(not channels.get(c["field"]) or not channels[c["field"]] <= READ_ONLY_CHANNELS for c in tips) \
+            or channels.get(m["field"], set()) - READ_ONLY_CHANNELS:
+        return None
+    upright = m["field"] in order["rows"]
+    across = order["cols" if upright else "rows"]
+    cats = sorted((d for d in dims if d["field"] in across), key=lambda d: across.index(d["field"]))
+    rest = [d for d in dims if d not in cats]
+    if not cats or (rest and ("color" not in channels.get(rest[0]["field"], ())
+                              or rest[0]["field"] in order["rows"] + order["cols"])):
+        return None
+    if not rest and any("color" in channels.get(d["field"], ()) for d in cats[:1]):
+        return None             # coloured by the outer field: not drawn
+    series = rest[0] if rest else cats[1] if "color" in channels.get(cats[1]["field"], ()) else None
+    inner = cats[-1]
+    lines = mark == "Line" or (mark == "Automatic" and (
+        _is_date(inner) or inner["field"].rsplit(":", 1)[-1] in CONTINUOUS))
+    if lines and (not upright or (series and not rest)):
+        return None             # a line running down the page
+    return _marks_spec("line" if lines else "bar" if upright else "hbar", cats, m, channels, series, tips)
+
+
+def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dict | None:
+    """One pie: a dimension on Color, a measure on Angle. Tableau's donut is
+    several pies on axes of a constant; its slices are the pane with an
+    angle. None when the axes hold data: a pie per place on an axis."""
+    axes = {f["name"] for shelf in ("rows", "cols") for f in ws_inv[shelf]["fields"] if f}
+    if not axes <= constants or len(dims) != 1:
+        return None
+    sliced = [p for p in ws_inv["panes"] if any(e["channel"] == "wedge-size" for e in p["encodings"])]
+    if len(sliced) != 1 or sliced[0]["mark"] != "Pie":
+        return None
+    on = {}
+    for e in sliced[0]["encodings"]:
+        if e["field"]:
+            on.setdefault(e["channel"], set()).add(e["field"]["name"])
+    angle = [m for m in meas if m["field"] in on["wedge-size"]]
+    if len(angle) != 1 or on.get("color") != {dims[0]["field"]}:
+        return None
+    m = angle[0]
+    # Tableau's own percent of the same total is the slice's share, which
+    # the pie prints itself.
+    tips = [c for c in meas if c is not m and c["field"] not in constants
+            and not (_prefix(m) in ADDITIVE and c["field"] == f"pcto:{m['field']}")]
+    return {"kind": "pie", "series": _axis_col(dims[0]), "val": _axis_col(m),
+            "additive": _prefix(m) in ADDITIVE, "donut": bool(axes) and len(ws_inv["panes"]) > 1,
+            "tips": [_axis_col(c) for c in tips]}
+
+
+def constant_fields(inv: dict) -> frozenset:
+    """Calculated fields that are one number, such as MIN(0): the empty axes
+    Tableau authors build donuts on."""
+    names = {c["name"] for ds in inv["datasources"] for c in ds["columns"]
+             if re.fullmatch(r"\s*(?:(?:SUM|AVG|MIN|MAX)\s*\(\s*)?-?\d+(?:\.\d+)?\s*\)?\s*",
+                             str(c.get("formula") or ""), re.I)}
+    out = set()
+    for w in inv["worksheets"]:
+        for shelf in ("rows", "cols"):
+            for f in w[shelf]["fields"]:
+                if f and f["name"].count(":") >= 2 and f["name"].split(":", 1)[1].rsplit(":", 1)[0] in names:
+                    out.add(f["name"])
+    return frozenset(out)
+
+
+def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozenset(),
+               datasources: list = ()) -> dict:
+    """The chart a sheet becomes, with its values written and ordered as
+    Tableau's (looks.py). "notes": what the reader is told about its order."""
+    cols = looks.dress(ws_inv, q["columns"], datasources)
+    spec = _chart(ws_inv, q | {"columns": cols}, source, constants)
+    if spec["kind"] in ("kpi", "kpis", "map", "scatter"):
+        return spec                     # places and points have no order
+    order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
+    for s in spec.get("panels") or [spec]:
+        if order:
+            s["order"] = order
+    return spec | ({"notes": notes} if notes else {})
+
+
+def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset) -> dict:
     """Which chart: Tableau's own choice for the shelves, for the kinds this
     version draws (DESIGN.md section 12). Anything else is a table."""
     cols = q["columns"]
@@ -61,7 +205,7 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
     mark = marks.pop() if len(marks) == 1 else None
     on_rows = {f["name"] for f in ws_inv["rows"]["fields"] if f}
     spec = {"source": source, "label": ws_inv["title"] or ws_inv["name"],
-            "columns": [{"name": c["alias"], "label": c["label"], "type": _kind(c["type"])} for c in cols]}
+            "columns": [_axis_col(c) for c in cols]}
 
     if q.get("map"):
         return spec | map_spec(ws_inv, q)
@@ -75,26 +219,30 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
         by_field = {c["field"]: c for c in cols}
         c = by_field.get(colour)
         return spec | {"kind": "scatter", "x": across[0]["alias"], "y": up[0]["alias"],
-                       "xLabel": across[0]["label"], "yLabel": up[0]["label"],
+                       "xCol": _axis_col(across[0]), "yCol": _axis_col(up[0]),
                        "color": c["alias"] if c and c["role"] == "dimension" else None,
-                       "tips": [{"name": x["alias"], "label": x["label"], "type": _kind(x["type"])}
-                                for x in cols]}
+                       "colorCol": _axis_col(c) if c else None,
+                       "tips": [_axis_col(x) for x in cols]}
     if q.get("rows_only"):
         # One mark per row, not a scatter plot: its rows, as a table.
         return spec | {"kind": "table"}
+    if "Pie" in {p["mark"] for p in ws_inv["panes"]}:
+        return spec | (_pie_spec(ws_inv, dims, meas, constants) or {"kind": "table"})
+    if len(dims) == 2:
+        return spec | (_split_spec(ws_inv, dims, meas, mark) or {"kind": "table"})
     if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
-        return spec | {"kind": "kpi", "y": meas[0]["alias"], "yType": "number"}
+        return spec | {"kind": "kpi", "y": meas[0]["alias"], "val": _axis_col(meas[0])}
     if not dims and len(meas) > 1 and mark in ("Automatic", "Text", None):
         # Several headline numbers, each with its own label.
         return spec | {"kind": "kpis", "panels": [
-            {"kind": "kpi", "y": m["alias"], "yType": "number", "title": m["label"],
+            {"kind": "kpi", "y": m["alias"], "val": _axis_col(m), "title": m["label"],
              "source": source, "label": m["label"], "columns": spec["columns"]} for m in meas]}
     if len(dims) == 1 and len(meas) > 1 and mark != "Text":
         # Several measures against one dimension: one panel per measure, each
         # on its own axis, as Tableau draws separate panes.
         panels = []
         for m in meas:
-            sub = chart_spec(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source)
+            sub = _chart(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source, constants)
             if sub["kind"] == "table":
                 return spec | {"kind": "table"}
             panels.append(sub | {"title": m["label"], "label": f"{spec['label']}: {m['label']}"})
@@ -103,16 +251,15 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
         d, m = dims[0], meas[0]
         continuous = d["field"].rsplit(":", 1)[-1] in CONTINUOUS
         dkind = _kind(d["type"])
-        if mark in ("Line", "Area") or (mark == "Automatic" and continuous and dkind in ("date", "number")):
-            if dkind in ("date", "number"):
-                return spec | {"kind": "line", "x": d["alias"], "y": m["alias"],
-                               "xType": dkind, "yType": "number"}
+        channels = _channels(ws_inv)
+        # Tableau's Automatic draws a line for a date, whole or one part of
+        # it (the year, the month), and bars for any other category.
+        if mark in ("Line", "Area") or (mark == "Automatic" and (
+                (continuous and dkind in ("date", "number")) or (_is_date(d) and d["field"] in on_cols))):
+            if dkind in ("date", "number") or d["field"] in on_cols:
+                return spec | _marks_spec("line", [d], m, channels)
         if mark in ("Bar", "Automatic"):
-            if d["field"] in on_rows:
-                return spec | {"kind": "hbar", "x": m["alias"], "y": d["alias"],
-                               "xType": "number", "yType": "text"}
-            return spec | {"kind": "bar", "x": d["alias"], "y": m["alias"],
-                           "xType": "text", "yType": "number"}
+            return spec | _marks_spec("hbar" if d["field"] in on_rows else "bar", [d], m, channels)
     return spec | {"kind": "table"}
 
 
@@ -148,11 +295,10 @@ def map_spec(ws_inv: dict, q: dict) -> dict:
             "context": context, "defaults": m.get("defaults") or {},
             "geo": m["geo"][0]["alias"] if m["geo"] else None, "lat": m.get("lat"), "lon": m.get("lon"),
             "color": color["alias"] if color else None, "colorType": _kind(color["type"]) if color else None,
-            "colorLabel": color["label"] if color else None,
+            "colorCol": _axis_col(color) if color else None,
             "size": size["alias"] if size else None,
-            "text": text["alias"] if text else None, "textType": _kind(text["type"]) if text else None,
-            "tips": [{"name": c["alias"], "label": c["label"], "type": _kind(c["type"])}
-                     for c in q["columns"] if c["alias"] not in shown]}
+            "text": text["alias"] if text else None, "textCol": _axis_col(text) if text else None,
+            "tips": [_axis_col(c) for c in q["columns"] if c["alias"] not in shown]}
 
 
 def geo_file(level: str, countries=None) -> str:
@@ -195,12 +341,14 @@ def _loader(ds_id: str, cols: list) -> str:
             f"}});\n")
 
 
-def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill: str | None = None) -> str:
+def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill: str | None = None,
+          said: list = ()) -> str:
     """left_out: what the chart does not draw, each a line under it, such
     as a parameter on Tableau's Marks card (TEK-N016). bill: the line that
-    says which project its query bills to, and what a run scans."""
+    says which project its query bills to, and what a run scans. said: notes in full sentences."""
     t = html.escape(title)
     notes = "".join(f'<p class="tek-note">Not drawn: {html.escape(x)}.</p>' for x in left_out or [])
+    notes += "".join(f'<p class="tek-note">{html.escape(x)}</p>' for x in said)
     if bill:
         notes += f'<p class="tek-note tek-bill">{html.escape(bill)}</p>'
     if spec["kind"] in ("panels", "kpis"):
@@ -223,7 +371,9 @@ def _body(spec: dict, draw: str) -> str:
         body = (f'<div class="tek-kpi dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}" data-field="{html.escape(spec["y"])}" data-row="0">—</div>')
     elif spec["kind"] == "table":
-        ths = "".join(f'<th data-field="{html.escape(c["name"])}">{html.escape(c["label"])}</th>'
+        ths = "".join(f'<th data-field="{html.escape(c["name"])}"'
+                      + (' class="tek-num"' if c["type"] == "number" and not c.get("names") and not c.get("unit") else "")
+                      + f'>{html.escape(c["label"])}</th>'
                       for c in spec["columns"])
         body = (f'<div class="tek-table-wrap"><table class="tek-table" data-source="{src}">'
                 f'<thead><tr>{ths}</tr></thead>'
@@ -265,7 +415,30 @@ CSS = """
 .tek-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .tek-table th, .tek-table td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
 .tek-table .tek-num { text-align: right; }
-.tek-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+.tek-scroll { overflow: auto; max-height: 420px; }
+.tek-scroll svg { display: block; }
+.tek-plot:focus { outline: none; }
+.tek-plot:focus-visible { outline: 2px solid var(--color-fg-muted); outline-offset: 2px; border-radius: var(--cds-radius); }
+.tek-keys { display: flex; flex-wrap: wrap; gap: 2px var(--cds-gap-sm); margin: 0 0 var(--cds-gap-xs); }
+.tek-key { font: inherit; font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); background: none; border: 0; border-radius: var(--cds-radius); padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; cursor: pointer; text-align: left; }
+.tek-key:hover { color: var(--color-fg); }
+.tek-key:focus-visible { outline: 2px solid var(--color-fg-muted); }
+.tek-key[aria-pressed="true"] { color: var(--color-fg); text-decoration: underline; text-underline-offset: 3px; }
+.tek-key i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+.tek-key i.tek-line { height: 2px; width: 14px; border-radius: 1px; }
+.tek-key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tek-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--cds-gap-md) var(--cds-gap-lg); min-height: 260px; }
+.tek-pie .tek-keys { flex: 1 1 180px; max-width: 340px; flex-direction: column; flex-wrap: nowrap; margin: 0; min-width: 0; }
+.tek-pie .tek-key { width: 100%; }
+.tek-pie .tek-key b { margin-left: auto; padding-left: var(--cds-gap-sm); flex: none; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.tek-pie .tek-key em { flex: none; font-style: normal; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.tek-tip-row { display: flex; align-items: center; gap: 6px; color: var(--cds-text-secondary); }
+.tek-tip-row i { flex: none; width: 10px; height: 2px; }
+.tek-tip-row span { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.tek-tip-row b { margin-left: auto; padding-left: 12px; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.tek-tip-on, .tek-tip-head { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.tek-tip-sum { border-top: 1px solid var(--color-border-line); margin-top: 2px; padding-top: 2px; }
+.tek-tip { z-index: 4; max-width: 100%; box-sizing: border-box; position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: pre; }
 .tek-missing p { color: var(--color-fg-muted); margin: 0; }
 .tek-code { font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs) !important; }
 .tek-msg { color: var(--color-bad); margin: 0; }
@@ -305,7 +478,8 @@ def _controls(filters: list) -> str:
         attrs = f'data-param="{f["blank"]}" data-type="{typ}" aria-label="{cap}"'
         if c["kind"] == "checks":
             boxes = "".join(f'<label class="tek-check"><input type="checkbox" value="{html.escape(v)}">'
-                            f'<span>{html.escape(v)}</span></label>' for v in c["values"])
+                            f'<span>{html.escape(lab)}</span></label>'
+                            for v, lab in zip(c["values"], c.get("labels") or c["values"], strict=True))
             out.append(f'<div class="tek-filter"><span>{cap}</span>'
                        f'<details class="tek-checks" {attrs}><summary class="tek-input">'
                        f'<span data-draw="pick-{f["blank"]}">—</span></summary>'
@@ -359,7 +533,9 @@ CONTROLS_JS = """
     if (el.dataset.type !== 'list') return;
     dash.draw('pick-' + el.dataset.param, (span) => {
       const p = picks(el);
-      span.textContent = p.length === 0 ? 'All' : p.length === 1 ? p[0] : p.length + ' selected';
+      const one = boxes(el).find((b) => b.value === p[0]);
+      span.textContent = p.length === 0 ? 'All' : p.length > 1 ? p.length + ' selected'
+        : one ? one.nextElementSibling.textContent : p[0];
     });
   });
   // Send a box's value. True when it was sent, or was already the value in
@@ -415,15 +591,19 @@ CONTROLS_JS = """
 """
 
 
-def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
+def card_filters(queries: dict, checks: dict, inv: dict | None = None) -> tuple[dict, dict]:
     """Tableau's filter cards as dashboard filters: blank -> filter, for each
     card whose values were read, and blank -> reason for each kept at its
     saved picks."""
     read = checks.get("controls") or {}
-    cards = {}
+    sheets = {w["name"]: w for w in (inv or {}).get("worksheets", [])}
+    cards, renamed = {}, {}
     for w in sorted(queries["worksheets"], key=lambda w: w["name"]):
         for c in w.get("controls") or []:
             cards.setdefault(c["blank"], c)
+            field = next((f["field"] for f in w.get("filters") or [] if f.get("blank") == c["blank"]), None)
+            if field and w["name"] in sheets and c["blank"] not in renamed:
+                renamed[c["blank"]] = dict(looks.filter_names(sheets[w["name"]], field, inv["datasources"]))
     ok, kept = {}, {}
     for b, c in sorted(cards.items()):
         if c.get("kind") == "range":
@@ -443,22 +623,23 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
             kept[b] = f"{c['label']}: {reason['message']} {reason.get('detail') or ''}".strip()
             continue
         values = got["values"]
+        labels = [renamed.get(b, {}).get(v, v) for v in values]
         f = {"blank": b, "name": c["label"], "caption": c["label"], "type": "string"}
         if c["one"] and c.get("all") is False:
             # A page: one value, always.
             ok[b] = f | {"default": c["default"], "rule": {"enum": values},
-                         "control": {"kind": "list", "values": values, "labels": values}}
+                         "control": {"kind": "list", "values": values, "labels": labels}}
         elif c["one"]:
             # One pick, or "" for every value, as Tableau's "(All)".
             ok[b] = f | {"default": c["default"], "rule": {"enum": [""] + values},
                          "control": {"kind": "list", "values": [""] + values,
-                                     "labels": ["(All)"] + values}}
+                                     "labels": ["(All)"] + labels}}
         else:
             # Several picks; none means every value.
             ok[b] = f | {"type": "list", "default": c["default"],
                          "rule": {"type": "array", "items": {"enum": values},
                                   "minItems": 0, "maxItems": len(values)},
-                         "control": {"kind": "checks", "values": values}}
+                         "control": {"kind": "checks", "values": values, "labels": labels}}
     return ok, kept
 
 
@@ -497,9 +678,10 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     from .errors import BugError
     limits = checks.get("limits") or DEFAULT_LIMITS
     filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
-    cards, kept_cards = card_filters(queries, checks)
+    cards, kept_cards = card_filters(queries, checks, inv)
     filters, kept = filters | cards, kept | kept_cards
     plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
+    constants = constant_fields(inv)
     ws_inv = {w["name"]: w for w in inv["worksheets"]}
     q_by = {w["name"]: w for w in queries["worksheets"]}
     c_by = {w["name"]: dict(w, billing_project=w.get("billing_project") or project)
@@ -560,7 +742,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                     used[n] = (ds_id, q)
                 ds_id, q = used[n]
                 draw_n += 1
-                spec = chart_spec(ws_inv[n], q, ds_id)
+                spec = chart_spec(ws_inv[n], q, ds_id, constants, inv["datasources"])
+                said = spec.pop("notes", [])
                 if spec["kind"] == "map":
                     # Points and cities are drawn on the world's outlines.
                     levels.add("country" if spec["level"] in ("xy", "city") else spec["level"])
@@ -572,7 +755,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                         if spec.get("defaults", {}).get("country"):
                             city_countries.add(spec["defaults"]["country"])
                 cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n, left_out(inv, n),
-                                   bill_line(c_by[n], limits)))
+                                   bill_line(c_by[n], limits), said))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
                 if reason is None and n in ws_inv and ws_inv[n]["blocking"]:
@@ -621,6 +804,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
             "datasets": {n: used[n][0] for n in sorted(used)},
             "billing": {n: c_by[n]["billing_project"] for n in sorted(used)},
             "cost_per_open": cost,
+            "renamed": {n: got for n, (_, q) in sorted(used.items())
+                        if (got := looks.renamed(ws_inv[n], q["columns"], inv["datasources"]))},
             "sections": [{"name": g, "worksheets": names} for g, names in groups],
             "filters": [{"caption": filters[b]["caption"], "blank": b, "rule": filters[b]["rule"]}
                         for b in sorted(used_filters)],

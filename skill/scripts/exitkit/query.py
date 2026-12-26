@@ -31,6 +31,7 @@ import hashlib
 import re
 
 from . import geo as geo_mod
+from . import looks
 from . import params as params_mod
 from . import rules
 from .catalogue import _relations, _table_path, connections
@@ -757,8 +758,9 @@ class Worksheet:
         on_rows = {(r or {}).get("name") for r in ws["rows"]["fields"]}
         on_cols = {(r or {}).get("name") for r in ws["cols"]["fields"]}
         dims = [c for c in columns if c["role"] == "dimension"]
-        sorted_fields = {(field_ref((s_.get("settings") or {}).get("column")) or {}).get("name")
-                         for s_ in ws.get("sorts") or []}
+        # By the sheet's sort or the field's default order, any but its own
+        # values upwards.
+        sorted_fields = {d["field"] for d in dims if looks.reorders(looks.sort_of(ws, d["field"], [self.ds]))}
         for c in columns:
             tc = c.pop("table_calc", None)
             if tc is None:

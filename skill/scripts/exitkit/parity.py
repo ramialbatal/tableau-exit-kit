@@ -186,7 +186,11 @@ def line_up(columns: list, header: list) -> list:
     # By name with the aggregation first ("Avg. Sales" beside "Sales"), then
     # without, so that a name two of Tableau's columns share is decided by
     # the aggregation, or by the columns already taken.
-    for norm, keys in ((_norm_agg, lambda c: (c["label"],)), (_norm, lambda c: (c["label"], c["name"]))):
+    # A measure the author renamed is listed under its new name.
+    def new(c):
+        return ((c.get("renamed") or {}).get("label") or c["label"],)
+    for norm, keys in ((str.strip, new), (_norm_agg, lambda c: (c["label"],)),
+                       (_norm, lambda c: (c["label"], c["name"]))):
         normed = [norm(h) for h in header]
         for i, c in enumerate(columns):
             if out[i] is not None:
@@ -245,6 +249,16 @@ def _same_rows(columns, o_rows, t_rows, where, dims, meas, shown) -> dict:
             "mismatch_count": len(bad), "mismatches": bad[:MAX_MISMATCHES]}
 
 
+def _own_values(columns: list, where: list, rows: list) -> list:
+    """Tableau's rows with the names an author gave values (aliases) back as
+    the values themselves, which the query returns."""
+    back = {where[i]: {name: key for key, name in c["renamed"]["names"]}
+            for i, c in enumerate(columns) if (c.get("renamed") or {}).get("names")}
+    if not back:
+        return rows
+    return [[back[j].get(str(v).strip(), v) if j in back else v for j, v in enumerate(r)] for r in rows]
+
+
 def _unpivot_measure_values(header: list, rows: list) -> tuple:
     """Tableau's View Data lists a Measure Values sheet one measure per row
     (the dimensions, Measure Names, Measure Values); the query has one
@@ -274,6 +288,7 @@ def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False) -> d
     if [c["name"] for c in columns] != o_header:
         raise NotReadable("the query's answer does not have the query's columns")
     where = line_up(columns, t_header)
+    t_rows = _own_values(columns, where, t_rows)
     dims = [i for i, c in enumerate(columns) if c["role"] == "dimension"]
     meas = [i for i, c in enumerate(columns) if c["role"] != "dimension"]
     if not o_rows and not t_rows:

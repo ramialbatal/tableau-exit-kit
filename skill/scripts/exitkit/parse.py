@@ -242,6 +242,14 @@ def field_ref(s: str | None) -> dict | None:
     return _ref(bracket_parts(s or ""))
 
 
+def _sort(s) -> dict:
+    out = {"kind": tag(s), "settings": {k: v for k, v in sorted(attrs(s).items())},
+           "order": [b.text or "" for b in s.iter("bucket")]}
+    if any(tag(x) == "sort-filter-info" for x in s.iter()):
+        out["filtered"] = True          # by one column of a crosstab only
+    return out
+
+
 def shelf(text: str) -> dict:
     """A rows or cols shelf: its fields in order, and the operators between them."""
     text = text or ""
@@ -561,7 +569,7 @@ class Parser:
             "columns": [], "metadata": [], "column_map": [],
             "extract": None, "filters": [], "object_graph": None,
             "date_options": {}, "groups": [], "action_fields": [],
-            "geo_defaults": {},
+            "geo_defaults": {}, "default_sorts": [],
             "provided_file": provided_file,
             "repository_id": None,
         }
@@ -604,6 +612,10 @@ class Parser:
             else:
                 ds["date_options"].pop("start_of_week", None)
 
+        def default_sort(s):
+            # A field's own order, on every sheet that does not sort it.
+            ds["default_sorts"].append(_sort(s))
+
         def semantic_values(sv):
             # Edit Locations' fixed country and state: the place a city
             # map's names are looked for in when the view does not say.
@@ -631,7 +643,8 @@ class Parser:
             "repository-location": repository,
             "aliases": IGNORE, "layout": IGNORE, "style": IGNORE,
             "semantic-values": semantic_values, "folders-common": IGNORE, "folder": IGNORE,
-            "drill-paths": IGNORE, "default-sorts": IGNORE,
+            "drill-paths": IGNORE, "sort": default_sort,
+            "default-sorts": lambda ss: [default_sort(c) for _t, c in kids(ss)],
             "field-sort-info": IGNORE,  # the order of fields in the data pane
             "mapped-images": IGNORE,    # pictures used as mark shapes
             "analytic-model": IGNORE,   # a cluster's model: its field blocks where used
@@ -1433,9 +1446,7 @@ class Parser:
 
         def sort(s):
             # Sorting changes the order of what is shown, never a number.
-            view["sorts"].append({"kind": tag(s),
-                                  "settings": {k: v for k, v in sorted(attrs(s).items())},
-                                  "order": [b.text or "" for b in s.iter("bucket")]})
+            view["sorts"].append(_sort(s))
 
         def shelf_sorts(ss):
             for _t, c in kids(ss):
@@ -1448,9 +1459,8 @@ class Parser:
             "sort": sort, "manual-sort": sort, "computed-sort": sort,
             "shelf-sorts": shelf_sorts,
             "mapsources": IGNORE,
-            # The order of marks and of a filter's list. No number changes.
-            "natural-sort": IGNORE, "alphabetic-sort": IGNORE,
-            "single-value-per-nest-shelf-sorts": IGNORE, "hide-sort-controls": IGNORE,
+            "natural-sort": sort, "alphabetic-sort": sort,
+            "single-value-per-nest-shelf-sorts": shelf_sorts, "hide-sort-controls": IGNORE,
             "calcs-on-densified-marks": IGNORE,     # only table calculations read it
         }, scope, p)
         return view
@@ -1470,13 +1480,27 @@ class Parser:
         p = f"{path}/worksheet[{name}]"
         self.take(el, {"name", "lock-updates", "lock-quick-filters", "tab-color"}, scope, p)
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
-              "cols": shelf(""), "panes": [], "pages": []}
+              "cols": shelf(""), "panes": [], "pages": [], "formats": []}
+
+        def style(st):
+            # The sheet's own number formats: of the marks ("cell") and of
+            # the axes and headers ("label"). The rest is colours and fonts.
+            for t, rule in kids(st):
+                element = attrs(rule).get("element")
+                if t != "style-rule" or element not in ("cell", "label"):
+                    continue
+                for _t, f in kids(rule):
+                    fa = attrs(f)
+                    if fa.get("attr") == "text-format" and fa.get("value") and field_ref(fa.get("field")) \
+                            and not {"scope", "data-class", "id"} & set(fa):
+                        ws["formats"].append({"element": element, "field": field_ref(fa["field"]),
+                                              "value": fa["value"]})
 
         def table(t):
             tp = p + "/table"
             self.each(t, {
                 "view": lambda v: ws.update(view=self._view(v, scope, tp + "/view")),
-                "style": IGNORE,
+                "style": style,
                 "panes": lambda ps: self._panes(ps, ws, scope, tp + "/panes"),
                 "rows": lambda r: ws.update(rows=shelf(r.text or "")),
                 "cols": lambda c: ws.update(cols=shelf(c.text or "")),
@@ -1928,7 +1952,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "instances": sorted(view["instances"], key=lambda i: (i["datasource"] or "", i["name"] or "")),
             "filters": view["filters"], "shared_filters": shared_filters,
             "slices": view["slices"], "aggregated": view["aggregated"],
-            "sorts": view["sorts"], "percentages": ws.get("percentages"),
+            "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],
             "parameters_used": sorted(params),

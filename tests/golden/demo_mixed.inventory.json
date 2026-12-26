@@ -145,6 +145,7 @@
       "date_options": {
         "start_of_week": "sunday"
       },
+      "default_sorts": [],
       "extract": {
         "enabled": true,
         "filters": [
@@ -404,6 +405,7 @@
       "date_options": {
         "start_of_week": "sunday"
       },
+      "default_sorts": [],
       "extract": null,
       "filters": [],
       "geo_defaults": {},
@@ -480,6 +482,7 @@
       "date_options": {
         "start_of_week": "sunday"
       },
+      "default_sorts": [],
       "extract": null,
       "filters": [],
       "geo_defaults": {},
@@ -547,6 +550,7 @@
       "date_options": {
         "start_of_week": "sunday"
       },
+      "default_sorts": [],
       "extract": null,
       "filters": [],
       "geo_defaults": {},
@@ -741,6 +745,7 @@
       "datasources": [],
       "fields_used": [],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [],
       "map": null,
@@ -820,6 +825,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -905,6 +911,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -1016,6 +1023,7 @@
           "ui": {}
         }
       ],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -1098,6 +1106,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -1183,6 +1192,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -1268,6 +1278,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -1380,6 +1391,7 @@
           "within": null
         }
       ],
+      "formats": [],
       "hidden": false,
       "instances": [
         {

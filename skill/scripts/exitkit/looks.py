@@ -1,0 +1,339 @@
+"""How a sheet's values look: number formats, renamed values and the order
+of its categories (DESIGN.md section 12).
+
+None of it changes a number or a query: the page writes and orders the rows
+it already has. Only what is certain is read. A format this does not know
+leaves the number as it was, and an order the page cannot work out from its
+own rows is told to the reader, on the card.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .parse import field_ref, member
+
+NUMBERS = frozenset({"integer", "real", "decimal"})
+PERCENT = "p0.00%"
+# Tableau writes its own percentages of a total and differences this way.
+PERCENT_PREFIXES = frozenset({"pcto", "pcdf"})
+# A number of rows has no currency, whatever its field's format.
+PLAIN_PREFIXES = frozenset({"cnt", "ctd", "rank"})
+PREFIXES = PERCENT_PREFIXES | PLAIN_PREFIXES | {
+    "none", "attr", "sum", "avg", "min", "max", "usr", "cum", "win", "diff", "yr", "qr", "mn", "dy", "wk",
+    "wd", "hr", "md", "my", "mdy", "tyr", "tqr", "tmn", "twk", "tdy", "thr", "io", "std", "stp", "var", "vrp", "med"}
+# How to add up a measure over the rows of one category.
+ADD_UP = {"sum": "sum", "cnt": "sum", "min": "min", "max": "max"}
+NAMES = ":Measure Names"
+BY_ITSELF = frozenset({"natural-sort", "alphabetic-sort"})
+
+
+# --------------------------------------------------------------------------
+# Number formats
+# --------------------------------------------------------------------------
+
+_DIGITS = re.compile(r"[0#][0#,]*(?:\.[0#]*)?,*|\.[0#]+,*")
+_LOCALES = {"C1033%": 'c"$"#,##0.00;("$"#,##0.00)'}     # US dollars, "standard"
+
+
+def _sections(body: str) -> list:
+    """Split on ";" outside quotes."""
+    out, quoted, i = [""], False, 0
+    while i < len(body):
+        ch = body[i]
+        if ch == "\\" and i + 1 < len(body) and not quoted:
+            out[-1] += body[i:i + 2]
+            i += 2
+            continue
+        if ch == '"':
+            quoted = not quoted
+        if ch == ";" and not quoted:
+            out.append("")
+        else:
+            out[-1] += ch
+        i += 1
+    return out
+
+
+def _section(text: str) -> dict | None:
+    """One section: what is written before and after the number, and the
+    number's own shape. None for anything not certain."""
+    pre, post, shape, i, percent = "", "", None, 0, 0
+    while i < len(text):
+        ch = text[i]
+        lit = None
+        if ch == '"':
+            end = text.find('"', i + 1)
+            if end < 0:
+                return None
+            lit, i = text[i + 1:end], end + 1
+        elif ch == "\\":
+            if i + 1 >= len(text):
+                return None
+            lit, i = text[i + 1], i + 2
+        elif ch in "[]?_*@/":           # colours, conditions, fractions, padding
+            return None
+        elif ch in "0#." and (m := _DIGITS.match(text, i)):
+            if shape is not None:
+                return None             # two runs of digits: a phone number
+            shape, i = m.group(), m.end()
+            if re.match(r"[eE][+-]", text[i:]):
+                return None
+            continue
+        else:
+            percent += ch == "%"
+            lit, i = ch, i + 1
+        if shape is None:
+            pre += lit
+        else:
+            post += lit
+    if shape is None:
+        return {"pre": pre}
+    whole, _, part = shape.partition(".")
+    cut = len(whole) - len(whole.rstrip(",")) + len(part) - len(part.rstrip(","))
+    whole, part = whole.rstrip(","), part.rstrip(",")
+    return {"pre": pre, "post": post, "int": max(1, whole.count("0")), "lo": part.count("0"),
+            "hi": len(part), "group": "," in whole, "scale": 2 * percent - 3 * cut}
+
+
+def number_format(text: str | None) -> list | None:
+    """A Tableau number format -> its sections (for numbers, below zero, and
+    zero), or None when it is automatic, for dates, or not known.
+
+    The first letter is Tableau's kind (c currency, n number, p percentage,
+    * custom); the rest is written as in Excel. "scale" is the power of ten a
+    number is moved by: 2 for "%", -3 for each comma that ends the digits."""
+    text = _LOCALES.get(text or "", text or "")
+    if text[:1] not in ("c", "n", "p", "*") or len(text) < 2:
+        return None
+    out = []
+    for s in _sections(text[1:])[:3]:
+        if not s.strip():
+            break                       # an empty section would hide the number
+        got = _section(s)
+        if got is None:
+            return None
+        out.append(got)
+    return out if out and "int" in out[0] else None
+
+
+# --------------------------------------------------------------------------
+# Columns
+# --------------------------------------------------------------------------
+
+def _parts(field: str) -> list:
+    """The prefixes of an instance name: "pcto:sum:Sales:qk" -> [pcto, sum]."""
+    parts, out = field.split(":"), []
+    while len(parts) > 2 and parts[0] in PREFIXES:
+        out.append(parts.pop(0))
+    return out
+
+
+def _column(ws: dict, field: str, datasources: list) -> dict | None:
+    """The data source's column behind a field on a sheet."""
+    inst = next((i for i in ws.get("instances") or [] if i["name"] == field), None)
+    name = inst["column"] if inst else field
+    for ds in datasources:
+        if ds["name"] in (ws.get("datasources") or []):
+            for c in ds["columns"]:
+                if c["name"] == name:
+                    return c
+    return None
+
+
+def _key(raw: str | None, kind: str) -> str | None:
+    """A saved value as the page's own key for it (keyOf in charts.js). None
+    when it is of a kind the page may write in another way."""
+    m = member(raw)
+    if m["type"] == "null":
+        return "\0"
+    if m["type"] == "number" and kind in NUMBERS:
+        v = float(m["value"])
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v) if "e" not in repr(v) else None
+    if m["type"] == "boolean":
+        return "true" if m["value"] else "false"
+    if m["type"] == "string" and kind == "string":
+        return m["value"]
+    if m["type"] == "date" and kind in ("date", "datetime", "timestamp"):
+        return re.sub(r" 00:00:00(\.0+)?$", "", m["value"].replace("T", " "))
+    return None
+
+
+def names_of(ws: dict, c: dict, datasources: list) -> list | None:
+    """The names an author gave a field's values: [[key, name]]."""
+    parts = _parts(c["field"])
+    if parts and parts[0] not in ("none", "attr"):
+        return None                     # a part of a date, a total
+    col = _column(ws, c["field"], datasources)
+    out = [[_key(a["key"], c["type"]), a["value"]] for a in (col or {}).get("aliases") or []]
+    return [x for x in out if x[0] is not None and x[1] not in (None, "")] or None
+
+
+def _measure_names(ws: dict, datasources: list) -> dict | None:
+    """field -> the name given it in Measure Names; None when the sheet does
+    not show Measure Names."""
+    on = [f["name"] for s in ("rows", "cols") for f in ws[s]["fields"] if f]
+    on += [e["field"]["name"] for p in ws["panes"] for e in p["encodings"] if e["field"]]
+    if NAMES not in on:
+        return None
+    out = {}
+    for ds in datasources:
+        if ds["name"] in (ws.get("datasources") or []):
+            for a in next((c["aliases"] for c in ds["columns"] if c["name"] == NAMES), []):
+                ref = field_ref((a["key"] or "").strip('"'))
+                if ref and a["value"]:
+                    out[ref["name"]] = a["value"]
+    return out
+
+
+def dress(ws: dict, columns: list, datasources: list) -> list:
+    """The query's columns, each with how its values are written: "fmt" for
+    a number, "axis" where its axis has a format of its own, "names" for
+    renamed values; and the measures by the names and in the order the
+    sheet's Measure Names has them."""
+    given = {(f["element"], f["field"]["name"]): f["value"] for f in ws.get("formats") or []}
+    named = _measure_names(ws, datasources)
+    out = []
+    for c in columns:
+        c = dict(c)
+        parts = _parts(c["field"])
+        if c["type"] in NUMBERS:
+            usual = None
+            if set(parts) & PERCENT_PREFIXES or (ws.get("percentages") and c["role"] == "measure"):
+                usual = PERCENT
+            elif not set(parts) & PLAIN_PREFIXES:
+                usual = (_column(ws, c["field"], datasources) or {}).get("default_format")
+            cell, label = (given.get((e, c["field"])) for e in ("cell", "label"))
+            if c["role"] == "dimension":
+                cell, label = label or cell, None       # its names are a header
+            fmt = number_format(cell) or number_format(usual)
+            if fmt:
+                c["fmt"] = fmt
+            if number_format(label):
+                c["axis"] = number_format(label)
+        names = names_of(ws, c, datasources)
+        if names:
+            c["names"] = names
+        if named and c["role"] == "measure" and c["field"] in named:
+            c["label"] = named[c["field"]]
+        out.append(c)
+    order = next((s["order"] for s in reversed(ws.get("sorts") or []) if s["order"] and
+                  (field_ref(s["settings"].get("column")) or {}).get("name") == NAMES), None)
+    if named is not None and order:
+        rank = {(field_ref(b.strip('"')) or {}).get("name"): i for i, b in enumerate(order)}
+        places = [i for i, c in enumerate(out) if c["role"] == "measure"]
+        moved = sorted((out[i] for i in places), key=lambda c: rank.get(c["field"], len(rank)))
+        for i, c in zip(places, moved, strict=True):
+            out[i] = c
+    return out
+
+
+# --------------------------------------------------------------------------
+# Order
+# --------------------------------------------------------------------------
+
+def _sorted_field(s: dict) -> str | None:
+    st = s["settings"]
+    return (field_ref(st.get("column") or st.get("dimension-to-sort")) or {}).get("name")
+
+
+def _by(s: dict) -> dict | None:
+    """The field a sort goes by; None for one that goes by its own values."""
+    ref = field_ref(s["settings"].get("using") or s["settings"].get("measure-to-sort-by"))
+    return None if not ref or ref["name"] == _sorted_field(s) else ref
+
+
+def sort_of(ws: dict, field: str, datasources: list) -> dict | None:
+    """The sort a field has: the sheet's own, else the field's default order
+    in its data source."""
+    mine = [s for s in ws.get("sorts") or [] if _sorted_field(s) == field]
+    for ds in datasources:
+        if not mine and ds["name"] in (ws.get("datasources") or [ds["name"]]):
+            mine = [s for s in ds.get("default_sorts") or [] if _sorted_field(s) == field]
+    return mine[-1] if mine else None
+
+
+def reorders(s: dict | None) -> bool:
+    """Whether a sort gives another order than the values' own, upwards."""
+    return bool(s) and not (not s["order"] and _by(s) is None
+                            and (s["kind"] in BY_ITSELF or s["kind"].endswith("shelf-sort-v2")
+                                 or s["kind"].endswith("shelf-sort"))
+                            and s["settings"].get("direction") != "DESC")
+
+
+def order_of(ws: dict, columns: list, datasources: list, rows_only: bool = False) -> tuple[list | None, list]:
+    """(the order of the rows, notes). One entry per dimension, the outermost
+    first, as the query orders them:
+
+        list    the values' keys, in the author's order
+        by      a measure's column: its total ("agg") for each value, within
+                each value of the "within" columns
+        desc    downwards
+        shown   by the names given to the values
+
+    None when the query's order is already the sheet's. A sort the page
+    cannot do from its own rows leaves that field in its own order, and a
+    note says so."""
+    dims = [c for c in columns if c["role"] == "dimension"]
+    shelves = [[f["name"] for f in ws[s]["fields"] if f] for s in ("rows", "cols")]
+    out, notes, moved = [], [], False
+    for i, c in enumerate(dims):
+        entry = {"name": c["alias"]}
+        out.append(entry)
+        if c["field"].rsplit(":", 1)[-1] in ("qk", "qi"):
+            continue                    # an axis has its own order
+        s = sort_of(ws, c["field"], datasources)
+        down = bool(s) and s["settings"].get("direction") == "DESC"
+        why = None
+        if reorders(s):
+            by = _by(s)
+            if s["order"] or "manual" in (s["kind"], s["settings"].get("class")) or s["kind"] == "manual-sort":
+                keys = [_key(b, c["type"]) for b in s["order"] if b != "%all%"]     # "%all%": the total
+                if down or not keys or None in keys:
+                    why = "in an order set by hand, which could not be read"
+                else:
+                    entry["list"] = keys
+            elif by:
+                hits = [m for m in columns if m["field"] == by["name"] and m["role"] == "measure"]
+                shelf = next((x for x in shelves if c["field"] in x), [])
+                nested = "shelf-sort" in s["kind"]
+                within = [d["alias"] for d in dims[:i] if nested and d["field"] in shelf]
+                whole = {c["alias"], *within} == {d["alias"] for d in dims} and not rows_only
+                agg = "sum" if whole else None if ws.get("percentages") or rows_only else \
+                    ADD_UP.get((_parts(by["name"]) or [""])[0])
+                if len(hits) != 1 or not agg or s.get("filtered") or hits[0]["type"] not in NUMBERS:
+                    col = _column(ws, by["name"], datasources) or {}
+                    why = f"by {col.get('caption') or col.get('name') or 'another field'}"
+                else:
+                    entry.update(by=hits[0]["alias"], agg=agg, within=within, desc=down)
+            elif down:
+                entry["desc"] = True
+            else:
+                why = "in a way this version does not read"
+        if why:
+            notes.append(f"{c['label']} is in its own order here. Tableau sorts it {why}.")
+        if c.get("names") and c["type"] == "string" and not {"list", "by"} & set(entry):
+            entry["shown"] = True
+        moved = moved or len(entry) > 1
+    return (out if moved else None), notes
+
+
+def filter_names(ws: dict, field: str, datasources: list) -> list:
+    """The names given to the values a filter offers, by the value as text."""
+    if (_parts(field) or ["none"])[0] != "none":
+        return []
+    aliases = (_column(ws, field, datasources) or {}).get("aliases") or []
+    return [[str(member(a["key"])["value"]), a["value"]] for a in aliases if a["value"]
+            and member(a["key"])["type"] in ("string", "number")]
+
+
+def renamed(ws: dict, columns: list, datasources: list) -> dict:
+    """What verification needs to line Tableau's own numbers up with the
+    query's: column -> the names of its values, and its own new name."""
+    out, given = {}, _measure_names(ws, datasources) or {}
+    for c in columns:
+        names = [x for x in names_of(ws, c, datasources) or [] if x[0] != "\0"]
+        label = given.get(c["field"])
+        if names or label:
+            out[c["alias"]] = {"names": names, "label": label}
+    return out
