@@ -191,12 +191,21 @@
   }
 
   function table(el, s, rows) {
+    // Its numbers in the marks' colour, or on it in a highlight table.
+    const t = s.tint;
+    const sh = t && t.ramp && shades(t.ramp, rows.map((r) => r[t.name]));
+    const by = t && !sh && colours(t, rows.map((r) => r[t.name]));
+    const tone = (r) => (sh ? sh.of(r[t.name]) : by ? by.get(keyOf(r[t.name], t)) : s.paint);
     el.replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr');
       s.columns.forEach((c) => {
         const td = document.createElement('td');
         td.textContent = cell(r[c.name], c);
         if (c.type === 'number' && !c.names && !c.unit) td.className = 'tek-num';
+        if (!c.dim && (t || s.paint)) {
+          td.style[t && t.fill ? 'background' : 'color'] = tone(r);
+          if (t && t.fill) td.style.color = inkOf(tone(r));
+        }
         tr.appendChild(td);
       });
       return tr;
@@ -243,6 +252,7 @@
   // In the axis's own format, or the marks', with the decimals its numbers
   // need: a tick is never rounded to a number it does not stand at.
   function axisNumber(ticks, c) {
+    if (c.bare) return () => '';        // an axis its author hid
     const top = d3.max(ticks, Math.abs) || 0;
     const f = c.axis || c.fmt;
     if (f) {
@@ -259,11 +269,51 @@
   // The series of a chart and their colours. A series keeps its colour when a
   // filter takes others away. Past the palette, the smallest share one grey:
   // each is still drawn and named on its own, and no colour is used twice.
+  // Its colours are the workbook's own, then Tableau's in the order of the
+  // values, nothing first: ten, or twenty for more.
+  const TEN = %TEN%;
+  const TWENTY = %TWENTY%;
   const KEPT = new Map();
-  function palette(name, c, rows, val, rank) {
+  const inked = (list) => new Map(list || []);
+  // The colours of a field's values: key -> colour.
+  function colours(c, values) {
+    const own = inked(c.inks);
+    const rest = [...new Map(values.map((v) => [keyOf(v, c), v])).values()].sort(ordered);
+    const from = rest.length > 10 ? TWENTY : TEN;
+    return new Map(rest.map((v, i) => [keyOf(v, c), own.get(keyOf(v, c)) || from[i % from.length]]));
+  }
+  // A number's colour on a gradient, as Tableau spreads it: from the lowest
+  // to the highest, or both ways from a centre.
+  function shades(ramp, values) {
+    const nums = values.filter((v) => typeof v === 'number');
+    const lo = ramp.min ?? d3.min(nums) ?? 0, hi = ramp.max ?? d3.max(nums) ?? 0;
+    const across = lo < 0 && hi > 0;
+    const two = ramp.two || (ramp.across && across);
+    const mix = d3.piecewise(d3.interpolateRgb, ramp.across && across ? ramp.across : ramp.stops);
+    const mid = ramp.center ?? (across ? 0 : (lo + hi) / 2);
+    const far = Math.max(hi - mid, mid - lo) || 1;
+    const at = (v) => {
+      let t = two ? 0.5 + 0.5 * (v - mid) / (ramp.whole ? (v < mid ? mid - lo : hi - mid) || 1 : far) : hi > lo ? (v - lo) / (hi - lo) : 1;
+      t = Math.max(0, Math.min(1, t));
+      return ramp.steps > 1 ? Math.min(ramp.steps - 1, Math.floor(t * ramp.steps)) / (ramp.steps - 1) : t;
+    };
+    return { lo, hi, of: (v) => (typeof v === 'number' ? mix(at(v)) : 'var(--cds-chart-muted)') };
+  }
+  // The gradient's legend: its name, its two ends and what lies between.
+  function rampKey(c, sh) {
+    const box = document.createElement('div');
+    box.className = 'tek-legend';
+    const bar = document.createElement('i');
+    bar.className = 'tek-ramp';
+    bar.style.background = `linear-gradient(to right, ${d3.range(13).map((i) => sh.of(sh.lo + (sh.hi - sh.lo) * i / 12)).join(', ')})`;
+    const part = (x) => { const e = document.createElement('span'); e.append(x); return e; };
+    box.append(part(c.title || c.label), part(value(sh.lo, c)), bar, part(value(sh.hi, c)));
+    return box;
+  }
+  function palette(name, c, rows, val, rank, paint) {
     if (!KEPT.has(name)) KEPT.set(name, { slot: new Map(), picked: new Set() });
     const kept = KEPT.get(name);
-    if (!c) return { list: [{ id: '', name: '', color: dash.colors[0] }], of: () => '', kept };
+    if (!c) return { list: [{ id: '', name: '', color: paint || TEN[0] }], of: () => '', kept };
     const seen = new Map();
     rows.forEach((r) => {
       const id = idOf(r[c.name]);
@@ -272,9 +322,12 @@
       seen.set(id, s);
     });
     const all = [...seen.values()].sort((a, b) => byRank(rank)(a.v, b.v));
-    const max = Math.min(8, dash.colors.length);
+    const own = inked(c.inks);
+    const max = 40;
     const named = new Set((all.length <= max ? all
       : all.slice().sort((a, b) => b.size - a.size).slice(0, max - 1)).map((s) => s.id));
+    const colourAt = (i) => (kept.from || TEN)[i % (kept.from || TEN).length];
+    if (all.length > 10) kept.from = TWENTY;
     const free = () => {
       const used = new Set(kept.slot.values());
       for (let i = 0; i < max; i += 1) if (!used.has(i)) return i;
@@ -283,10 +336,10 @@
       kept.slot.delete(gone);
       return i;
     };
-    all.forEach((s) => {
+    all.slice().sort((a, b) => ordered(a.v, b.v)).forEach((s) => {
       s.other = !named.has(s.id);
       if (!s.other && !kept.slot.has(s.id)) kept.slot.set(s.id, free());
-      s.color = s.other ? 'var(--cds-chart-muted)' : dash.colors[kept.slot.get(s.id)];
+      s.color = own.get(keyOf(s.v, c)) || (s.other ? 'var(--cds-chart-muted)' : colourAt(kept.slot.get(s.id)));
     });
     return { list: [...all.filter((s) => !s.other), ...all.filter((s) => s.other)], of: (r) => idOf(r[c.name]), kept };
   }
@@ -380,10 +433,41 @@
   const extras = (s, r) => (s.tips || []).map((c) => [c.label, cell(r[c.name], c)]);
 
   // White or near-black, whichever reads better on a fill, once it is drawn.
-  function inkOn(node) {
-    const m = /^rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/.exec(getComputedStyle(node).fill || '');
-    if (!m) return '#fff';
-    const [r, g, b] = m.slice(1, 4).map((x) => { const c = x / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  // A colour made for another background can vanish on this one: a mark
+  // too close to the card's colour gets an outline, a line or a number the
+  // text's colour. Everything else keeps the workbook's colour.
+  const light = (colour) => {
+    const is = d3.rgb(colour);
+    const [r, g, b] = [is.r, is.g, is.b].map((x) => { const c = x / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  function cardOf(el) {
+    for (let at = el; at; at = at.parentElement) {
+      const c = d3.color(getComputedStyle(at).backgroundColor);
+      if (c && c.opacity > 0) return light(c);
+    }
+    return 1;
+  }
+  const apart = (colour, card) => { const a = light(colour); return (Math.max(a, card) + 0.05) / (Math.min(a, card) + 0.05); };
+  function visible(el) {
+    const card = cardOf(el);
+    const fades = (c) => c && c !== 'none' && d3.color(c) && d3.color(c).opacity > 0 && apart(c, card) < 1.15;
+    el.querySelectorAll('svg path, svg circle').forEach((m) => {
+      if (m.closest('defs')) return;
+      const st = getComputedStyle(m);
+      if (st.fill === 'none') { if (fades(st.stroke)) m.style.stroke = 'var(--color-fg-muted)'; }
+      else if (fades(st.fill) && m.style.fill && !m.style.fill.includes('var(')) { m.style.stroke = 'var(--color-fg-muted)'; m.style.strokeWidth = '0.75'; }
+    });
+    el.querySelectorAll('td').forEach((td) => {
+      if (td.style.color && !td.style.background && apart(getComputedStyle(td).color, card) < 1.5) td.style.color = '';
+    });
+  }
+
+  const inkOn = (node) => inkOf(getComputedStyle(node).fill || '');
+  function inkOf(colour) {
+    const is = d3.rgb(colour);
+    if (Number.isNaN(is.r)) return '#191919';
+    const [r, g, b] = [is.r, is.g, is.b].map((x) => { const c = x / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
     const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0533 ? '#fff' : '#191919';
   }
@@ -553,14 +637,18 @@
     const flat = s.kind === 'hbar';
     const val = s.val.name;
     const at = places(s, rows, !flat);
-    const pal = palette(name, s.series, rows, val, s.series && s.rank[s.series.name]);
+    const pal = palette(name, s.series, rows, val, s.series && s.rank[s.series.name], s.paint);
+    // Coloured by the field on the axis, or shaded by a number.
+    const byValue = s.by && colours(s.by, rows.map((r) => r[s.by.name]));
+    const sh = s.tint && shades(s.tint.ramp, rows.map((r) => r[s.tint.name]));
+    const own = (r, x) => (sh ? { ...x, color: sh.of(r[s.tint.name]) } : byValue ? { ...x, color: byValue.get(keyOf(r[s.by.name], s.by)) } : x);
     const where = new Map(pal.list.map((x, i) => [x.id, i]));
     const stacked = s.series && !s.cats.some((c) => c.name === s.series.name);
 
     // Each place's pieces, up from zero and down from it, as Tableau stacks.
     at.forEach((p) => {
       let up = 0, down = 0;
-      p.parts = p.rows.map((r) => ({ r, id: pal.of(r), v: r[val], x: pal.list[where.get(pal.of(r))] }))
+      p.parts = p.rows.map((r) => ({ r, id: pal.of(r), v: r[val], x: own(r, pal.list[where.get(pal.of(r))]) }))
         .sort((a, b) => where.get(a.id) - where.get(b.id));
       p.parts.forEach((k) => {
         const v = typeof k.v === 'number' ? k.v : 0;
@@ -732,7 +820,7 @@
       values.forEach(([node, id]) => { node.style.opacity = !on || on.has(id) ? 1 : 0.2; });
     };
     const legend = s.series ? keys(pal, false, paint) : null;
-    place(el, ...(legend ? [legend.box] : []), f.box);
+    place(el, ...(legend ? [legend.box] : []), f.box, ...(sh && s.tint.name !== val ? [rampKey(s.tint, sh)] : []));
 
     // A piece's own number, where it fits inside with room to spare.
     if (s.labels && stacked) {
@@ -759,7 +847,7 @@
     const inner = s.cats[s.cats.length - 1];
     const real = rows.filter((r) => typeof r[val] === 'number' && !(s.continuous && idOf(r[inner.name]) === '\u0000'));
     if (!real.length) { nothing(el); return; }
-    const pal = palette(name, s.series, real, val, s.series && s.rank[s.series.name]);
+    const pal = palette(name, s.series, real, val, s.series && s.rank[s.series.name], s.paint);
     const at = places(s, real, false);
     const num_ = (v) => (inner.type === 'date' ? parseDate(v) : +v);
     if (s.continuous) at.sort((a, b) => num_(a.v) - num_(b.v));
@@ -1200,20 +1288,19 @@
     // Colour: shades of one colour for a number (a second for negatives),
     // the series colours for a category; the same colour without one.
     const colVals = s.color ? marks.map((m) => m.r[s.color]) : [];
-    let paint = () => dash.colors[0];
+    let paint = () => s.paint || TEN[0];
     let shade = () => 0.85;
     let legend = null;
     if (s.color && s.colorType === 'number') {
       const nums = colVals.filter((v) => typeof v === 'number');
-      const lo = d3.min(nums) ?? 0, hi = d3.max(nums) ?? 0;
-      const top = Math.max(Math.abs(lo), Math.abs(hi)) || 1;
-      const neg = lo < 0;
-      paint = (m) => ((m.r[s.color] ?? 0) < 0 ? dash.colors[1] : dash.colors[0]);
-      shade = (m) => (typeof m.r[s.color] === 'number' ? 0.15 + 0.85 * Math.abs(m.r[s.color]) / (neg ? top : (hi || 1)) : 0.08);
-      legend = { kind: 'range', lo, hi, label: s.colorCol.label };
+      const sh = shades(s.colorCol.ramp || { stops: ['#b9ddf1', '#2a5783'] }, nums);
+      paint = (m) => sh.of(m.r[s.color]);
+      shade = (m) => (typeof m.r[s.color] === 'number' ? 1 : 0.3);
+      legend = { kind: 'range', sh };
     } else if (s.color) {
-      const cats = [...new Set(colVals.map((v) => cell(v, s.colorCol)))];
-      const pick = new Map(cats.map((c, i) => [c, dash.colors[i % dash.colors.length]]));
+      const by = colours(s.colorCol, colVals);
+      const pick = new Map(colVals.slice().sort(ordered).map((v) => [cell(v, s.colorCol), by.get(keyOf(v, s.colorCol))]));
+      const cats = [...pick.keys()];
       paint = (m) => pick.get(cell(m.r[s.color], s.colorCol));
       legend = { kind: 'cats', cats, pick };
     }
@@ -1259,10 +1346,7 @@
       const lg = document.createElement('div');
       lg.className = 'tek-legend';
       if (legend.kind === 'range') {
-        const span = document.createElement('span');
-        span.textContent = `${legend.label}: ${value(legend.lo, s.colorCol)} to ${value(legend.hi, s.colorCol)}, `
-          + (legend.lo < 0 ? 'darker is further from 0, the second colour below 0' : 'darker is more');
-        lg.appendChild(span);
+        lg.append(...rampKey(s.colorCol, legend.sh).childNodes);
       } else {
         legend.cats.forEach((c) => {
           const item = document.createElement('span');
@@ -1322,20 +1406,24 @@
       .call(styleAxis);
     g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(axisNumber(yt, s.yCol))).call(styleAxis);
     g.append('text').attr('x', iw).attr('y', ih + 34).attr('text-anchor', 'end')
-      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.xCol.label);
+      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.xCol.bare ? '' : s.xCol.title ?? s.xCol.label);
     g.append('text').attr('x', -m.l).attr('y', -14)
-      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.yCol.label);
-    const cats = s.color ? [...new Set(pts.map((r) => cell(r[s.color], s.colorCol)))] : [];
-    const pick = new Map(cats.map((c, i) => [c, dash.colors[i % dash.colors.length]]));
+      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.yCol.bare ? '' : s.yCol.title ?? s.yCol.label);
+    const seen = s.color ? pts.map((r) => r[s.color]).sort(ordered) : [];
+    const sh = s.color && !s.colorCol.dim && s.colorCol.ramp && shades(s.colorCol.ramp, seen);
+    const by = s.color && !sh && colours(s.colorCol, seen);
+    const pick = new Map(sh ? [] : seen.map((v) => [cell(v, s.colorCol), by.get(keyOf(v, s.colorCol))]));
+    const cats = [...pick.keys()];
     const describe = (r) => [...(s.tips || []).map((c) => `${c.label}: ${cell(r[c.name], c)}`)].join('\n');
     g.selectAll('circle').data(pts).join('circle').attr('r', 3.5)
       .attr('cx', (r) => x(r[s.x])).attr('cy', (r) => y(r[s.y]))
-      .style('fill', (r) => (s.color ? pick.get(cell(r[s.color], s.colorCol)) : dash.colors[0]))
+      .style('fill', (r) => (sh ? sh.of(r[s.color]) : s.color ? pick.get(cell(r[s.color], s.colorCol)) : s.paint || TEN[0]))
       .style('fill-opacity', 0.75)
       .attr('aria-label', describe)
       .on('pointermove pointerdown', (ev, r) => tip.show(ev, describe(r)))
       .on('pointerleave', (ev) => tip.hide(ev));
     box.prepend(svg.node());
+    if (sh) box.appendChild(rampKey(s.colorCol, sh));
     if (cats.length > 1) {
       const legend = document.createElement('div');
       legend.className = 'tek-legend';
@@ -1352,18 +1440,34 @@
     el.replaceChildren(box);
   }
 
+  // A filter's value in a title or a text, as it changes.
+  document.querySelectorAll('[data-word]').forEach((at) => {
+    const said = new Map(JSON.parse(at.dataset.said));
+    const one = (v) => said.get(String(v)) ?? String(v).replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$2/$3/$1');
+    dash.draw(at.dataset.draw, (el) => {
+      const v = (dash.params ? dash.params() : {})[el.dataset.word];
+      if (v === undefined || v === null) return;
+      el.textContent = Array.isArray(v) ? (v.length ? v.map(one).join(', ') : 'All') : one(v);
+    });
+  });
+
   SPECS.forEach((s, name) => {
     dash.draw(name, (el) => {
       const d = dash.data(s.source);
       if (!state(el, d)) return;
       const rows = arrange(d.data, s);
-      if (s.kind === 'kpi') kpi(el, s, rows);
+      if (s.kind === 'word') {
+        // A value in a title: the one all the rows share, else the field's name.
+        const all = new Set(rows.map((r) => cell(r[s.col.name], s.col)));
+        el.textContent = all.size === 1 ? [...all][0] : all.size ? s.col.label : '';
+      } else if (s.kind === 'kpi') kpi(el, s, rows);
       else if (s.kind === 'table') table(el, s, rows);
       else if (s.kind === 'map') map(el, s, rows);
       else if (s.kind === 'scatter') scatter(el, s, rows);
       else if (s.kind === 'pie') pie(el, s, rows, name);
       else if (s.kind === 'line') lines(el, s, rows, name);
       else bars(el, s, rows, name);
+      visible(el);
     });
   });
 })();

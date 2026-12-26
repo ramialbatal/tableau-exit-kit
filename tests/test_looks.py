@@ -19,7 +19,7 @@ needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
 
 def in_node(body):
     """Run code beside the page's own functions for values and order."""
-    js = build.CHARTS_JS.read_text(encoding="utf-8")
+    js = build.charts_js()
     start = js.index("  // --- how values are written and ordered")
     code = js[start:js.index("  // A date and time with no zone", start)]
     code += re.search(r"  const idOf = .*?\n(?=\n)", js, re.S).group(0)

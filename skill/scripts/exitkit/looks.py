@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from . import inks
 from .parse import field_ref, member
 
 NUMBERS = frozenset({"integer", "real", "decimal"})
@@ -191,6 +192,116 @@ def _measure_names(ws: dict, datasources: list) -> dict | None:
     return out
 
 
+# --------------------------------------------------------------------------
+# Colours and titles
+# --------------------------------------------------------------------------
+
+_HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _hex(x: str | None) -> str | None:
+    """A colour a workbook gives, #rrggbb; nothing else reaches the page."""
+    m = _HEX.match(x or "")
+    return m.group(0).lower() if m else None
+
+
+def base_of(field: str) -> str:
+    """The field an instance is of: "Sales" for "sum:Sales:qk"."""
+    parts = field.split(":")
+    return parts[-2] if len(parts) > 2 else parts[-1] or field
+
+
+def on_colour(ws: dict) -> set:
+    return {e["field"]["name"] for p in ws["panes"] for e in p["encodings"]
+            if e["channel"] == "color" and e["field"]}
+
+
+def _colour_rule(ws: dict, field: str, datasources: list) -> dict | None:
+    """The colours a field was given: the marks' own, the sheet's, or its
+    data source's, which Tableau uses on every sheet."""
+    rules = [r for p in ws["panes"] for r in p.get("colours") or []] + list(ws.get("colours") or [])
+    for ds in datasources:
+        if ds["name"] in (ws.get("datasources") or [ds["name"]]):
+            rules += ds.get("colours") or []
+    base = base_of(field)
+    return next((r for r in rules if r["field"] == field), None) \
+        or next((r for r in rules if r["field"] == base), None)
+
+
+def ramp_of(rule: dict | None) -> tuple[dict, str | None]:
+    """A gradient for the page, and the name of one this does not know. With
+    none chosen, Tableau's own: blues, or orange to blue across zero."""
+    auto = {"stops": inks.RAMPS["blue_10_0"], "across": inks.RAMPS["orange_blue_diverging_10_0"]}
+    given = (rule or {}).get("ramp") or {}
+    stops = [h for h in map(_hex, given.get("stops") or []) if h]
+    name = given.get("palette") or ""
+    if len(stops) < 2:
+        stops = list(inks.RAMPS.get(name) or ())
+    out = {"stops": stops, "two": "center" in given or "diverging" in name or name.startswith("tableau-")} \
+        if stops else dict(auto)
+    if given.get("reverse") == "true":
+        out = {k: v[::-1] if isinstance(v, (list, tuple)) else v for k, v in out.items()}
+    for k, to in (("center", "center"), ("min", "min"), ("max", "max"), ("num-steps", "steps")):
+        try:
+            out[to] = float(given[k])
+        except (KeyError, ValueError):
+            pass
+    if given.get("symmetric") == "false":
+        out["whole"] = True             # each side of the centre uses its full colour
+    return out, name if name and not stops else None
+
+
+def colour_of(ws: dict, c: dict, datasources: list) -> dict:
+    """What colours a column on Color: "inks", each value's, or "ramp"."""
+    rule = _colour_rule(ws, c["field"], datasources)
+    if c["role"] == "measure" and c["type"] in NUMBERS:
+        return {"ramp": ramp_of(rule)[0]}
+    pairs = [[_key(k, c["type"]), _hex(h)] for k, h in (rule or {}).get("map") or []]
+    return {"inks": [p for p in pairs if None not in p]}
+
+
+def paint_of(ws: dict, m: dict, measures: list, datasources: list) -> str:
+    """The one colour of a measure's marks: its own under Measure Names, else
+    the colour set for its pane, else Tableau's blue."""
+    if NAMES in on_colour(ws):
+        rule = _colour_rule(ws, NAMES, datasources) or {}
+        for k, h in rule.get("map") or []:
+            if (field_ref(k.strip('"')) or {}).get("name") == m["field"] and _hex(h):
+                return _hex(h)
+        names = sorted((c["label"] for c in measures), key=str.lower)
+        return inks.TABLEAU10[names.index(m["label"]) % 10] if m["label"] in names else inks.TABLEAU10[0]
+    panes = [p for p in ws["panes"] if p.get("axis") == m["field"]] or ws["panes"]
+    return next((h for p in panes if (h := _hex(p.get("colour")))), inks.TABLEAU10[0])
+
+
+_TOKEN = re.compile(r"<(Sheet Name|Page Name|Workbook Name|(?:\[(?:[^\]]|\]\])*\]\.)?\[(?:[^\]]|\]\])*\])>")
+
+
+def words(runs: list) -> list:
+    """Formatted text as pieces: {"text"} or {"token"}, each with its bold
+    and italic. A token ("<Sheet Name>", "<[Parameters].[Parameter 1]>") may
+    lie across several runs."""
+    whole = "".join(r["text"] for r in runs)
+    ends, at = [], 0
+    for r in runs:
+        at += len(r["text"])
+        ends.append((at, {k: v for k, v in r.items() if k != "text"}))
+    out = []
+
+    def plain(a, b):
+        for end, how in ends:
+            if a < min(end, b):
+                out.append(how | {"text": whole[a:min(end, b)]})
+                a = min(end, b)
+    last = 0
+    for m in _TOKEN.finditer(whole):
+        plain(last, m.start())
+        out.append(next(how for end, how in ends if m.start() + 1 < end) | {"token": m.group(1)})
+        last = m.end()
+    plain(last, len(whole))
+    return out
+
+
 def dress(ws: dict, columns: list, datasources: list) -> list:
     """The query's columns, each with how its values are written: "fmt" for
     a number, "axis" where its axis has a format of its own, "names" for
@@ -198,6 +309,11 @@ def dress(ws: dict, columns: list, datasources: list) -> list:
     sheet's Measure Names has them."""
     given = {(f["element"], f["field"]["name"]): f["value"] for f in ws.get("formats") or []}
     named = _measure_names(ws, datasources)
+    coloured = on_colour(ws)
+    titles = {}
+    for t in ws.get("axis_titles") or []:
+        titles.setdefault(t["field"]["name"], {}).update(
+            {"bare": True} if t.get("hidden") else {"title": t["value"].strip()})
     out = []
     for c in columns:
         c = dict(c)
@@ -221,6 +337,9 @@ def dress(ws: dict, columns: list, datasources: list) -> list:
             c["names"] = names
         if named and c["role"] == "measure" and c["field"] in named:
             c["label"] = named[c["field"]]
+        if c["field"] in coloured:
+            c.update(colour_of(ws, c, datasources))
+        c.update(titles.get(c["field"]) or {})
         out.append(c)
     order = next((s["order"] for s in reversed(ws.get("sorts") or []) if s["order"] and
                   (field_ref(s["settings"].get("column")) or {}).get("name") == NAMES), None)

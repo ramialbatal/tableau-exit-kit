@@ -865,6 +865,31 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.38 (copied, not redrawn)
+
+The aim: a reader who knows the Tableau dashboard finds the same one. What
+the workbook says is copied; a rule fills in only what Tableau itself does
+not write in the file.
+
+- **Copied** (`parse.py`, `looks.py`, `inks.py`): each value's colour, the
+  one colour of a sheet's marks, gradients (stops, centre, ends, steps); axis
+  titles and hidden axes; sheet, dashboard and text words with their bold and
+  italic, and the values in them, which follow the filters; hidden titles;
+  filter titles; the order of tabs and of filters; where each sheet and text
+  stands, as rows and columns of the same shares (`build.arrange`).
+- **Filled in, as Tableau does:** titles it makes up ("Avg. Sales"), and its
+  own palette where nobody chose: ten colours in the order of the values,
+  nothing first, twenty past ten; blues for a number, orange to blue across
+  zero. The public workbooks' saved colours agree.
+- **Kept safe:** only `#rrggbb` reaches the page. A colour that would vanish
+  on the card gets an outline, and such a number the text's colour.
+- **Out of the way:** what a run scans and bills is under "About this page"
+  at the foot. The line that says the numbers are not checked stays on top.
+- A parameter on Detail is no longer named on the card: Tableau shows
+  nothing for it either. The report still lists it.
+- **Not copied:** fonts, text colours, backgrounds, borders, hand-written
+  tooltips and labels, crosstabs with fields across.
+
 ### v0.37 (sort orders, number formats, renamed values)
 
 - **Why.** A chart sorted largest first in Tableau came out in name order,

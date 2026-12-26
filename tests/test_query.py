@@ -466,7 +466,7 @@ def test_a_parameter_left_out_is_named_on_the_dashboard_and_in_the_report(tmp_pa
     out = build.build(inv, q, chk, "demo-billing", cat)
     assert out["outcomes"] == {"W": "migrated"}
     page = out["documents"]["files/index.html"]["text"]
-    assert '<p class="tek-note">Not drawn: Category on Detail.</p>' in page
+    assert "Category on Detail" not in page         # nor does Tableau show anything for it
     assert '<p class="tek-note">Not drawn: Highlight on Tooltip.</p>' in page
     text = report.render(inv, cat, q, chk, {k: v for k, v in out.items() if k != "documents"})
     assert "Not drawn (TEK-N016): Category on Detail, Highlight on Tooltip." in text

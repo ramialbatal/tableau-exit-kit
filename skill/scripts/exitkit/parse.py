@@ -242,6 +242,42 @@ def field_ref(s: str | None) -> dict | None:
     return _ref(bracket_parts(s or ""))
 
 
+def _colours(rule) -> list:
+    """The colours a style rule gives a field: each value's ("map"), or a
+    number's gradient, by Tableau's name for it or colour by colour."""
+    out = []
+    for t, e in kids(rule):
+        a = attrs(e)
+        if t != "encoding" or a.get("attr") != "color" or not a.get("field"):
+            continue
+        ref = field_ref(a["field"])
+        one = {"field": ref["name"] if ref else a["field"].strip("[]")}
+        if a.get("type") == "palette":
+            one["map"] = [[b.text or "", m.get("to")] for m in e.iter() if tag(m) == "map" and m.get("to")
+                          for b in m.iter() if tag(b) == "bucket"]
+        elif a.get("type") in ("interpolated", "custom-interpolated"):
+            stops = [(c.text or "").strip() for c in e.iter() if tag(c) == "color"]
+            one["ramp"] = {k: a[k] for k in ("palette", "center", "min", "max", "num-steps", "reverse", "symmetric")
+                           if a.get(k)} | ({"stops": stops} if stops else {})
+        else:
+            continue
+        out.append(one)
+    return out
+
+
+def _runs(el) -> list:
+    """Formatted text: its pieces, with what is bold or italic."""
+    out = []
+    for r in el.iter():
+        if tag(r) != "run" or not r.text:
+            continue
+        a = attrs(r)
+        text = r.text.replace("\u00c6\n", "\n").replace("\u00c6", "\n")       # Tableau's mark for a line's end
+        out.append({"text": text, **{k: True for k in ("bold", "italic") if a.get(k) == "true"},
+                    **({"align": a["fontalignment"]} if a.get("fontalignment") else {})})
+    return out
+
+
 def _sort(s) -> dict:
     out = {"kind": tag(s), "settings": {k: v for k, v in sorted(attrs(s).items())},
            "order": [b.text or "" for b in s.iter("bucket")]}
@@ -444,7 +480,7 @@ class Parser:
                 "features": [],
             },
             "datasources": [], "parameters": [], "worksheets": [],
-            "dashboards": [], "shared_views": [], "hidden_sheets": [], "current_pages": {},
+            "dashboards": [], "shared_views": [], "hidden_sheets": [], "cards": {}, "tabs": [], "current_pages": {},
             "blend_links": [],
         }
         p = "workbook"
@@ -470,8 +506,14 @@ class Parser:
                     self.flag("TEK-F001", WORKBOOK, p + "/windows", t)
                     continue
                 wa = attrs(w)
+                if wa.get("name"):
+                    st["tabs"].append(wa["name"])       # the tabs, from the left
                 if wa.get("hidden") == "true" and wa.get("name"):
                     st["hidden_sheets"].append(wa["name"])
+                # The filters and parameters shown beside a sheet, in order.
+                st["cards"][wa.get("name")] = [ref["name"] for c in w.iter() if tag(c) == "card"
+                                               and attrs(c).get("type") in ("filter", "parameter")
+                                               and (ref := field_ref(attrs(c).get("param")))]
                 # The page a worksheet with pages showed when it was saved.
                 buckets = [b.text for vp in w.findall("viewpoint") for cp in vp.findall("current-page")
                            for mb in cp.findall("multibucket") for b in mb.findall("bucket")]
@@ -569,7 +611,7 @@ class Parser:
             "columns": [], "metadata": [], "column_map": [],
             "extract": None, "filters": [], "object_graph": None,
             "date_options": {}, "groups": [], "action_fields": [],
-            "geo_defaults": {}, "default_sorts": [],
+            "geo_defaults": {}, "default_sorts": [], "colours": [],
             "provided_file": provided_file,
             "repository_id": None,
         }
@@ -641,7 +683,8 @@ class Parser:
             "object-graph": lambda g: self._object_graph(g, ds, scope, p + "/object-graph"),
             "date-options": date_options,
             "repository-location": repository,
-            "aliases": IGNORE, "layout": IGNORE, "style": IGNORE,
+            "aliases": IGNORE, "layout": IGNORE,
+            "style": lambda st: ds["colours"].extend(x for _t, rule in kids(st) for x in _colours(rule)),
             "semantic-values": semantic_values, "folders-common": IGNORE, "folder": IGNORE,
             "drill-paths": IGNORE, "sort": default_sort,
             "default-sorts": lambda ss: [default_sort(c) for _t, c in kids(ss)],
@@ -1480,13 +1523,25 @@ class Parser:
         p = f"{path}/worksheet[{name}]"
         self.take(el, {"name", "lock-updates", "lock-quick-filters", "tab-color"}, scope, p)
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
-              "cols": shelf(""), "panes": [], "pages": [], "formats": []}
+              "cols": shelf(""), "panes": [], "pages": [], "formats": [], "colours": [],
+              "axis_titles": [], "control_titles": [], "title_runs": []}
 
         def style(st):
             # The sheet's own number formats: of the marks ("cell") and of
-            # the axes and headers ("label"). The rest is colours and fonts.
+            # the axes and headers ("label"); its colours, and the titles
+            # its author gave an axis or a filter. The rest is fonts.
             for t, rule in kids(st):
                 element = attrs(rule).get("element")
+                ws["colours"] += _colours(rule)
+                if element in ("axis", "quick-filter", "parameter-ctrl"):
+                    for _t, f in kids(rule):
+                        fa = attrs(f)
+                        ref = field_ref(fa.get("field"))
+                        if ref and fa.get("attr") == "title" and fa.get("value") is not None:
+                            ws["axis_titles" if element == "axis" else "control_titles"].append(
+                                {"field": ref, "value": fa["value"]})
+                        elif ref and element == "axis" and fa.get("attr") == "display" and fa.get("value") == "false":
+                            ws["axis_titles"].append({"field": ref, "hidden": True})
                 if t != "style-rule" or element not in ("cell", "label"):
                     continue
                 for _t, f in kids(rule):
@@ -1536,6 +1591,9 @@ class Parser:
         def layout_options(lo):
             text = "".join(r.text or "" for r in lo.iter("run")).strip()
             ws["title"] = text or None
+            for t, c in kids(lo):
+                if t == "title":
+                    ws["title_runs"] = _runs(c)
 
         self.each(el, {"table": table, "layout-options": layout_options,
                        "simple-id": IGNORE, "repository-location": IGNORE}, scope, p)
@@ -1551,6 +1609,21 @@ class Parser:
 
     def _pane(self, el, scope, p: str) -> dict:
         out = {"mark": None, "encodings": [], "geometry": None}
+        a = attrs(el)
+        axis = field_ref(a.get("y-axis-name")) or field_ref(a.get("x-axis-name"))
+        if axis:
+            out["axis"] = axis["name"]          # the measure whose axis this pane is on
+
+        def style(st):
+            for t, rule in kids(st):
+                if t != "style-rule":
+                    continue
+                if found := _colours(rule):
+                    out.setdefault("colours", []).extend(found)
+                for _t, f in kids(rule):
+                    fa = attrs(f)
+                    if attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-color" and fa.get("value"):
+                        out["colour"] = fa["value"]
 
         def mark(m):
             out["mark"] = self.take(m, {"class"}, scope, p + "/mark").get("class")
@@ -1574,7 +1647,7 @@ class Parser:
                 out["encodings"].append({"channel": t, "field": field_ref(ca.get("column"))})
 
         self.each(el, {
-            "view": IGNORE, "style": IGNORE, "customized-tooltip": IGNORE,
+            "view": IGNORE, "style": style, "customized-tooltip": IGNORE,
             "customized-label": IGNORE, "mark": mark, "encodings": encodings,
             # Mark size and which field labels a mark: how it looks, not a number.
             "mark-sizing": IGNORE, "label-data": IGNORE,
@@ -1593,7 +1666,7 @@ class Parser:
         name = a.get("name") or ""
         scope = {"kind": "dashboard", "name": name}
         p = f"{path}/dashboard[{name}]"
-        db = {"name": name, "type": a.get("type"), "size": {}, "zones": []}
+        db = {"name": name, "type": a.get("type"), "size": {}, "zones": [], "title_runs": []}
         if a.get("type") == "storyboard":
             self.flag("TEK-N009", scope, p)
 
@@ -1611,7 +1684,9 @@ class Parser:
             "size": size, "zones": zones,
             "devicelayouts": lambda _d: self.flag("TEK-N001", scope, p),
             "style": IGNORE, "simple-id": IGNORE, "datasources": IGNORE,
-            "datasource-dependencies": IGNORE, "layout-options": IGNORE,
+            "datasource-dependencies": IGNORE,
+            "layout-options": lambda lo: db.update(title_runs=next(
+                (_runs(c) for t, c in kids(lo) if t == "title"), [])),
             "repository-location": IGNORE,
         }, scope, p)
         return db
@@ -1625,6 +1700,8 @@ class Parser:
                 "x": _int(a.get("x")), "y": _int(a.get("y")),
                 "w": _int(a.get("w")), "h": _int(a.get("h")),
                 "depth": depth, "parent": parent}
+        if a.get("show-title") == "false":
+            zone["untitled"] = True
         if ztype in ("filter", "paramctrl"):
             zone["field"] = field_ref(a.get("param"))
             zone["mode"] = a.get("mode")
@@ -1632,6 +1709,7 @@ class Parser:
             zone["direction"] = a.get("param")
         elif ztype == "text":
             zone["text"] = "".join(r.text or "" for r in el.iter("run")).strip()
+            zone["runs"] = _runs(el)
         if ztype in ZONE_LEFT_OUT or ztype not in ZONE_KNOWN:
             self.flag("TEK-N002", scope, p, ztype)
         db["zones"].append(zone)
@@ -1953,6 +2031,8 @@ def build_inventory(loaded, provided=()) -> dict:
             "filters": view["filters"], "shared_filters": shared_filters,
             "slices": view["slices"], "aggregated": view["aggregated"],
             "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
+            "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"],
+            "control_titles": ws["control_titles"], "cards": st["cards"].get(ws["name"], []),
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],
             "parameters_used": sorted(params),
@@ -2028,6 +2108,7 @@ def build_inventory(loaded, provided=()) -> dict:
         "provided_datasources": provided_ds,
         "worksheets": worksheets,
         "dashboards": sorted(st["dashboards"], key=lambda d: d["name"]),
+        "tabs": st["tabs"],
         "flags": flags,
         "summary": {
             "worksheets": {"total": len(worksheets),

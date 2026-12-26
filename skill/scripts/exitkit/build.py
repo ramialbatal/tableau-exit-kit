@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, looks, params as params_mod
+from . import TOOL_VERSION, inks, looks, params as params_mod
 from .errors import CATALOGUE
 
 CONNECTOR = "Google Cloud BigQuery"
@@ -45,6 +45,12 @@ DATE_PARTS = frozenset(DATE_UNITS) | {"yr", "dy", "wk", "hr"}
 ADDITIVE = ("sum", "cnt")
 # Marks card channels that name a value without changing the drawing.
 READ_ONLY_CHANNELS = frozenset({"text", "tooltip", "lod"})
+
+
+def charts_js() -> str:
+    """The drawing code, with Tableau's two palettes written in."""
+    return CHARTS_JS.read_text(encoding="utf-8").replace("%TEN%", json.dumps(inks.TABLEAU10)) \
+        .replace("%TWENTY%", json.dumps(inks.TABLEAU20))
 
 
 def dataset_id(name: str, taken: set) -> str:
@@ -74,7 +80,8 @@ def _axis_col(c: dict) -> dict:
     number format, its axis's own, and the names given to its values."""
     return {"name": c["alias"], "label": c["label"], "type": _kind(c["type"]),
             "unit": DATE_UNITS.get(_prefix(c)), "dim": c["role"] == "dimension",
-            **{k: c[k] for k in ("fmt", "axis", "names") if c.get(k)}}
+            **{k: c[k] for k in ("fmt", "axis", "names", "inks", "ramp", "bare") if c.get(k)},
+            **({"title": c["title"]} if "title" in c else {})}
 
 
 def _channels(ws_inv: dict) -> dict:
@@ -127,15 +134,15 @@ def _split_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
     if not cats or (rest and ("color" not in channels.get(rest[0]["field"], ())
                               or rest[0]["field"] in order["rows"] + order["cols"])):
         return None
-    if not rest and any("color" in channels.get(d["field"], ()) for d in cats[:1]):
-        return None             # coloured by the outer field: not drawn
+    by = cats[0] if not rest and "color" in channels.get(cats[0]["field"], ()) else None
     series = rest[0] if rest else cats[1] if "color" in channels.get(cats[1]["field"], ()) else None
     inner = cats[-1]
     lines = mark == "Line" or (mark == "Automatic" and (
         _is_date(inner) or inner["field"].rsplit(":", 1)[-1] in CONTINUOUS))
-    if lines and (not upright or (series and not rest)):
+    if lines and (not upright or by or (series and not rest)):
         return None             # a line running down the page
-    return _marks_spec("line" if lines else "bar" if upright else "hbar", cats, m, channels, series, tips)
+    return _marks_spec("line" if lines else "bar" if upright else "hbar", cats, m, channels, series, tips) \
+        | ({"by": _axis_col(by)} if by else {})
 
 
 def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dict | None:
@@ -186,12 +193,33 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
     Tableau's (looks.py). "notes": what the reader is told about its order."""
     cols = looks.dress(ws_inv, q["columns"], datasources)
     spec = _chart(ws_inv, q | {"columns": cols}, source, constants)
+    meas = [c for c in cols if c["role"] == "measure"]
+    by_alias = {c["alias"]: c for c in cols}
+    for s in spec.get("panels") or [spec]:
+        if s["kind"] in ("bar", "hbar", "line", "scatter", "map"):
+            m = by_alias.get((s.get("val") or {}).get("name") or s.get("y")) or (meas[0] if meas else None)
+            s["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
+    lost = sorted({x for c in cols if c.get("ramp")
+                   and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
+    if lost and spec["kind"] in ("bar", "hbar", "scatter", "map"):
+        spec["notes"] = [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
     if spec["kind"] in ("kpi", "kpis", "map", "scatter"):
         return spec                     # places and points have no order
     order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
+    if spec["kind"] == "table":
+        coloured = looks.on_colour(ws_inv)
+        spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
+        hit = [c for c in cols if c["field"] in coloured]
+        square = {p["mark"] for p in ws_inv["panes"]} == {"Square"}
+        if len(hit) == 1 and (hit[0].get("ramp") or hit[0]["role"] == "dimension"):
+            # The numbers in the mark's colour, or on it (a highlight table).
+            spec["tint"] = _axis_col(hit[0]) | {"fill": square}
+        elif (p := next((x for p in ws_inv["panes"] if (x := looks._hex(p.get("colour")))), None)):
+            spec["paint"] = p
     for s in spec.get("panels") or [spec]:
         if order:
             s["order"] = order
+    notes = notes + spec.pop("notes", [])
     return spec | ({"notes": notes} if notes else {})
 
 
@@ -220,7 +248,7 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
         c = by_field.get(colour)
         return spec | {"kind": "scatter", "x": across[0]["alias"], "y": up[0]["alias"],
                        "xCol": _axis_col(across[0]), "yCol": _axis_col(up[0]),
-                       "color": c["alias"] if c and c["role"] == "dimension" else None,
+                       "color": c["alias"] if c else None,
                        "colorCol": _axis_col(c) if c else None,
                        "tips": [_axis_col(x) for x in cols]}
     if q.get("rows_only"):
@@ -242,6 +270,17 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
     axes = on_rows | on_cols
     if not part and "Multiple Values" not in axes and not any(m["field"] in axes for m in meas):
         return spec | {"kind": "table"}
+    channels = _channels(ws_inv)
+    axis = [m for m in meas if m["field"] in axes]
+    others = [m for m in meas if m not in axis]
+    tint = [m for m in meas if "color" in channels.get(m["field"], ()) and m.get("ramp")]
+    if not part and len(dims) == 1 and len(axis) == 1 and tint and mark in ("Bar", "Automatic") \
+            and all(channels.get(m["field"], {"-"}) <= {"color", "tooltip", "lod"} for m in others):
+        # Bars of one measure, shaded by itself or another.
+        sub = _chart(ws_inv, q | {"columns": [dims[0], axis[0]]}, source, constants, part=True)
+        if sub["kind"] in ("bar", "hbar"):
+            return spec | {k: v for k, v in sub.items() if k != "columns"} | {
+                "tint": _axis_col(tint[0]), "tips": [_axis_col(m) for m in others]}
     if len(dims) == 1 and len(meas) > 1 and mark != "Text":
         # Several measures against one dimension: one panel per measure, each
         # on its own axis, as Tableau draws separate panes.
@@ -251,13 +290,12 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
                          part=True)
             if sub["kind"] == "table":
                 return spec | {"kind": "table"}
-            panels.append(sub | {"title": m["label"], "label": f"{spec['label']}: {m['label']}"})
+            panels.append(sub | {"title": "" if m.get("bare") else m.get("title", m["label"]), "label": f"{spec['label']}: {m['label']}"})
         return spec | {"kind": "panels", "panels": panels}
     if len(dims) == 1 and len(meas) == 1 and mark != "Text":
         d, m = dims[0], meas[0]
         continuous = d["field"].rsplit(":", 1)[-1] in CONTINUOUS
         dkind = _kind(d["type"])
-        channels = _channels(ws_inv)
         # Tableau's Automatic draws a line for a date, whole or one part of
         # it (the year, the month), and bars for any other category.
         if mark in ("Line", "Area") or (mark == "Automatic" and (
@@ -265,7 +303,8 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
             if dkind in ("date", "number") or d["field"] in on_cols:
                 return spec | _marks_spec("line", [d], m, channels)
         if mark in ("Bar", "Automatic"):
-            return spec | _marks_spec("hbar" if d["field"] in on_rows else "bar", [d], m, channels)
+            return spec | _marks_spec("hbar" if d["field"] in on_rows else "bar", [d], m, channels) \
+                | ({"by": _axis_col(d)} if "color" in channels.get(d["field"], ()) else {})
     return spec | {"kind": "table"}
 
 
@@ -348,11 +387,11 @@ def _loader(ds_id: str, cols: list) -> str:
 
 
 def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill: str | None = None,
-          said: list = ()) -> str:
+          said: list = (), title_html: str | None = None, untitled: bool = False) -> str:
     """left_out: what the chart does not draw, each a line under it, such
     as a parameter on Tableau's Marks card (TEK-N016). bill: the line that
     says which project its query bills to, and what a run scans. said: notes in full sentences."""
-    t = html.escape(title)
+    t = "" if untitled else title_html or html.escape(title)
     notes = "".join(f'<p class="tek-note">Not drawn: {html.escape(x)}.</p>' for x in left_out or [])
     notes += "".join(f'<p class="tek-note">{html.escape(x)}</p>' for x in said)
     if bill:
@@ -364,12 +403,19 @@ def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill:
         inner = "".join(f'<div class="tek-panel"><h4>{html.escape(p["title"])}</h4>'
                         + _body(p, f"{draw}p{i}") + "</div>"
                         for i, p in enumerate(spec["panels"], 1))
-        return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
+        return (f'<article class="tek-card" id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
                 f'<h3>{t}</h3><div class="{cls}">{inner}</div>{notes}</article>')
     # What the axis counts, as Tableau writes beside it.
-    measure = f'<h4>{html.escape(spec["val"]["label"])}</h4>' if spec["kind"] in ("bar", "hbar", "line") else ""
-    return (f'<article class="tek-card" id="{draw}-card" data-embeddable>'
-            f'<h3>{t}</h3>{measure}{_body(spec, draw)}{notes}</article>')
+    def named(c):
+        return "" if c.get("bare") else c.get("title", c["label"])
+    measure = foot = ""
+    if spec["kind"] in ("bar", "hbar", "line"):
+        if named(spec["val"]):
+            measure = f'<h4>{html.escape(named(spec["val"]))}</h4>'
+        if spec["continuous"] and named(spec["cats"][0]):
+            foot = f'<p class="tek-axis">{html.escape(named(spec["cats"][0]))}</p>'
+    return (f'<article class="tek-card" id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
+            f'<h3>{t}</h3>{measure}{_body(spec, draw)}{foot}{notes}</article>')
 
 
 def _body(spec: dict, draw: str) -> str:
@@ -417,6 +463,20 @@ CSS = """
 .tek-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; margin: 0 0 var(--cds-gap-xs); }
 .tek-section h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-lg) 0 var(--cds-gap-md); }
 .tek-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--cds-gap-md); }
+.tek-col { display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+.tek-row { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: stretch; }
+.tek-part { flex: 1 1 280px; min-width: min(100%, 280px); display: flex; flex-direction: column; }
+.tek-part > * { flex: 1 1 auto; }
+.tek-part:has(.tek-wide) { flex-basis: 100%; }
+.tek-text { overflow-wrap: anywhere; white-space: pre-line; align-self: stretch; }
+.tek-mid { text-align: center; }
+.tek-end { text-align: right; }
+.tek-axis { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: center; margin: 0; }
+.tek-card h3 { white-space: pre-line; }
+.tek-card h3:empty { display: none; }
+.tek-about { margin-top: var(--cds-gap-lg); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.tek-about summary { cursor: pointer; }
+.tek-ramp { flex: none; width: 120px; height: 10px; border-radius: 2px; }
 .tek-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
 .tek-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
 .tek-chart { min-height: 260px; }
@@ -438,7 +498,7 @@ CSS = """
 .tek-scroll svg { display: block; }
 .tek-plot:focus { outline: none; }
 .tek-plot:focus-visible { outline: 2px solid var(--color-fg-muted); outline-offset: 2px; border-radius: var(--cds-radius); }
-.tek-keys { display: flex; flex-wrap: wrap; gap: 2px var(--cds-gap-sm); margin: 0 0 var(--cds-gap-xs); }
+.tek-keys { max-height: 190px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 2px var(--cds-gap-sm); margin: 0 0 var(--cds-gap-xs); }
 .tek-key { font: inherit; font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); background: none; border: 0; border-radius: var(--cds-radius); padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; cursor: pointer; text-align: left; }
 .tek-key:hover { color: var(--color-fg); }
 .tek-key:focus-visible { outline: 2px solid var(--color-fg-muted); }
@@ -485,6 +545,94 @@ BLANK = re.compile(r"\{\{([A-Za-z0-9_]+)\}\}")
 
 def _js_value(v) -> str:
     return "true" if v is True else "false" if v is False else str(v)
+
+
+def _us_date(v) -> str:
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)", str(v))
+    return f"{int(m.group(2))}/{int(m.group(3))}/{m.group(1)}" if m else str(v)
+
+
+def _text(runs: list, draw: str, ws: dict | None, spec: dict | None, filters: dict, params: dict,
+          names: dict, sources: list = ()) -> str:
+    """An author's own words, as Tableau shows them: bold and italic kept,
+    and each value in them ("<[Parameters].[Year]>") followed as it changes.
+    names: what "<Sheet Name>" and the like stand for."""
+    out, n = [], 0
+    cols = {c["field"]: c for c in (spec or {}).get("fields") or []}
+    own = {f["field"]: f["blank"] for f in (ws or {}).get("filters_live") or []
+           if f.get("field") and f.get("blank")}
+    for p in looks.words(runs):
+        if "token" not in p:
+            x = html.escape(p["text"])
+        elif p["token"] in names:
+            x = html.escape(names[p["token"]])
+        else:
+            ref = looks.field_ref(p["token"]) or {}
+            name = ref.get("name") or p["token"].strip("[]")
+            blank = params.get(name, {}).get("blank") if ref.get("datasource") == "Parameters" else own.get(name)
+            n += 1
+            at = f'data-draw="{draw}-w{n}"'
+            if blank in filters:
+                f = filters[blank]
+                c = f["control"]
+                said = [[_js_value(v), str(lab)] for v, lab in
+                        zip(c.get("values") or [], c.get("labels") or c.get("values") or [], strict=True)]
+                first = f["default"] if isinstance(f["default"], list) else [f["default"]]
+                now = ", ".join(dict(said).get(_js_value(v), _us_date(_js_value(v))) for v in first) or "All"
+                x = (f'<span {at} data-word="{html.escape(blank)}" '
+                     f'data-said="{html.escape(json.dumps(said), quote=True)}">{html.escape(now)}</span>')
+            elif ref.get("datasource") == "Parameters":
+                saved = params.get(name, {})
+                x = html.escape(_us_date(saved.get("text", "")))
+            elif name in cols:
+                chart = {"kind": "word", "source": spec["source"], "columns": [], "col": _axis_col(cols[name])}
+                x = (f'<span {at} data-chart="{html.escape(json.dumps(chart, sort_keys=True), quote=True)}" '
+                     f'data-source="{html.escape(spec["source"])}"></span>')
+            else:
+                col = looks._column(ws, name, sources) if ws else None
+                x = html.escape((col or {}).get("caption") or looks.base_of(name))
+        for k, el in (("bold", "strong"), ("italic", "em")):
+            if p.get(k):
+                x = f"<{el}>{x}</{el}>"
+        out.append(x)
+    return "".join(out).strip()
+
+
+def _cut(items: list, key: str, size: str) -> list | None:
+    """Items split into bands none of which crosses into the next, along
+    one side; None when they do not split."""
+    bands, end = [], None
+    for it in sorted(items, key=lambda i: i[key]):
+        if end is None or it[key] >= end - 800:         # of 100,000: less than 1% may overlap
+            bands.append([it])
+            end = it[key] + it[size]
+        else:
+            bands[-1].append(it)
+            end = max(end, it[key] + it[size])
+    return bands if len(bands) > 1 else None
+
+
+def arrange(items: list, down: bool = True) -> str:
+    """A dashboard's sheets and texts where Tableau has them: rows of
+    columns of rows, each as wide a share of the page as in Tableau. On a
+    narrow page they stand under each other, in reading order."""
+    if len(items) == 1:
+        return items[0]["html"]
+    for way in ((True, False) if down else (False, True)):
+        bands = _cut(items, "y" if way else "x", "h" if way else "w")
+        if not bands:
+            continue
+        if way:
+            return '<div class="tek-col">' + "".join(arrange(b, False) for b in bands) + "</div>"
+        whole = sum(max(i["x"] + i["w"] for i in b) - min(i["x"] for i in b) for b in bands) or 1
+        out = []
+        for b in bands:
+            share = (max(i["x"] + i["w"] for i in b) - min(i["x"] for i in b)) / whole
+            out.append(f'<div class="tek-part" style="flex-grow:{max(1, round(share * 100))}">{arrange(b, True)}</div>')
+        return '<div class="tek-row">' + "".join(out) + "</div>"
+    # Laid over each other: in reading order.
+    return '<div class="tek-grid">' + "".join(
+        i["html"] for i in sorted(items, key=lambda i: (i["y"], i["x"]))) + "</div>"
 
 
 def _controls(filters: list) -> str:
@@ -690,6 +838,32 @@ def billing_words(cost: dict) -> str:
             + "; ".join(parts) + ".")
 
 
+def _bar(inv: dict, queries: dict, filters: dict, used: set, par: dict, boards: dict) -> list:
+    """The filters shown, by the titles and in the order Tableau has them:
+    as they stand on the dashboards, then beside the sheets."""
+    blank = {n: [p["blank"]] for n, p in par.items() if p.get("blank")}
+    for w in queries["worksheets"]:
+        ends = {c["blank"]: c["blanks"] for c in w.get("controls") or [] if c.get("blanks")}
+        for f in w.get("filters") or []:
+            if f.get("blank") and f.get("field"):
+                blank.setdefault(f["field"], []).extend(ends.get(f["blank"], [f["blank"]]))
+    names = [z["field"]["name"] for db in boards.values() for z in sorted(
+        db["zones"], key=lambda z: (z.get("y") or 0, z.get("x") or 0))
+        if z["type"] in ("filter", "paramctrl") and z.get("field")]
+    names += [n for w in inv["worksheets"] for n in w.get("cards") or []]
+    rank, called = {}, {}
+    for n in names:
+        for b in blank.get(n, []):
+            rank.setdefault(b, len(rank))
+    for w in inv["worksheets"]:
+        for t in w.get("control_titles") or []:
+            for b in blank.get(t["field"]["name"], []):
+                if t["value"].strip() and "<" not in t["value"] and filters.get(b, {}).get("type") != "bound":
+                    called.setdefault(b, t["value"].strip())
+    return [filters[b] | ({"caption": called[b]} if b in called else {})
+            for b in sorted(used, key=lambda b: (rank.get(b, len(rank)), filters[b]["caption"].lower(), b))]
+
+
 def build(inv: dict, queries: dict, checks: dict, project: str | None = None, cat: dict | None = None,
           status: str | None = None) -> dict:
     """One plan per Claude dashboard: its title and its documents. status is
@@ -717,16 +891,25 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
         raise BugError("TEK-B002", "a query that passed with no billing project")
     cost = cost_per_open(list(c_by.values()), limits)
 
-    groups = []
+    groups, boards, bills = [], {}, {}
     on_a_dashboard = set()
-    for db in sorted(inv["dashboards"], key=lambda d: d["name"]):
+    file_name = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook")
+    par = {p["name"]: {"text": next((m["alias"] for m in p.get("members") or [] if m.get("alias") and
+                                     m["value"]["raw"] == p.get("value")), None)
+                       or str(looks.member(p.get("value"))["value"] or "")} for p in inv["parameters"]}
+    for p in (cat or {}).get("parameters") or []:
+        par.setdefault(p["name"], {})["blank"] = p["blank"]
+    tab = {n: i for i, n in enumerate(inv.get("tabs") or [])}
+    for db in sorted(inv["dashboards"], key=lambda d: (tab.get(d["name"], len(tab)), d["name"])):
         names = []
         for z in db["zones"]:
             if z["type"] == "worksheet" and z.get("name") and z["name"] not in names:
                 names.append(z["name"])
         on_a_dashboard |= set(names)
+        boards[db["name"]] = db
         groups.append((db["name"], names))
-    loose = sorted(n for n, w in ws_inv.items() if n not in on_a_dashboard and not w["hidden"])
+    loose = sorted((n for n, w in ws_inv.items() if n not in on_a_dashboard and not w["hidden"]),
+                   key=lambda n: (tab.get(n, len(tab)), n))
     if loose:
         groups.append((OTHER_SHEETS if groups else inv["source"].get("file", "Workbook"), loose))
 
@@ -780,8 +963,22 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                         city_countries.update(c_by[n].get("map_countries") or [])
                         if spec.get("defaults", {}).get("country"):
                             city_countries.add(spec["defaults"]["country"])
-                cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n, left_out(inv, n),
-                                   bill_line(c_by[n], limits), said))
+                w = ws_inv[n]
+                title_html = _text(w["title_runs"], f"c{draw_n}t", w | {"filters_live": q.get("filters") or []},
+                                   {"source": ds_id, "fields": looks.dress(w, q["columns"], inv["datasources"])},
+                                   filters, par, {"Sheet Name": n, "Workbook Name": file_name}, inv["datasources"]) \
+                    if w.get("title_runs") else None
+                # A parameter on Detail shows nothing in Tableau either, and one
+                # on Color is its one colour, which a table has.
+                if spec["kind"] == "table" and "tint" not in spec and any(
+                        x.endswith(" on Color") for x in left_out(inv, n)):
+                    spec["paint"] = inks.TABLEAU10[0]       # one value: Tableau's first colour
+                gone = [x for x in left_out(inv, n) if not x.endswith(" on Detail")
+                        and not (x.endswith(" on Color") and spec.get("paint"))]
+                bills.setdefault(n, bill_line(c_by[n], limits))
+                untitled = any(z["type"] == "worksheet" and z["name"] == n and z.get("untitled")
+                               for z in (boards.get(gname) or {"zones": []})["zones"])
+                cards.append(_card(spec, f"c{draw_n}", n, gone, None, said, title_html, untitled))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
                 if reason is None and n in ws_inv and ws_inv[n]["blocking"]:
@@ -790,24 +987,45 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                               "action": CATALOGUE[code].action}
                 cards.append(_placeholder(n, reason))
         sid = "s-" + dataset_id(gname, section_ids)
-        sections.append(f'<section class="tek-section" id="{sid}"><h2>{html.escape(gname)}</h2>'
-                        f'<div class="tek-grid">{"".join(cards)}</div></section>')
+        db = boards.get(gname)
+        called, body = html.escape(gname), f'<div class="tek-grid">{"".join(cards)}</div>'
+        if db:
+            say = {"Sheet Name": gname, "Workbook Name": file_name}
+            if db.get("title_runs") and any(z["type"] == "title" for z in db["zones"]):
+                called = _text(db["title_runs"], sid + "t", None, None, filters, par, say) or called
+            items = [{"html": c, **next({k: z.get(k) or 0 for k in "xywh"} for z in db["zones"]
+                                        if z["type"] == "worksheet" and z["name"] == n)}
+                     for n, c in zip(names, cards, strict=True)]
+            for i, z in enumerate(db["zones"]):
+                if z["type"] == "text" and (x := _text(z.get("runs") or [], f"{sid}x{i}", None, None, filters, par, say)):
+                    side = {"1": " tek-mid", "2": " tek-end"}.get(next(
+                        (r["align"] for r in z["runs"] if r.get("align")), ""), "")
+                    items.append({"html": f'<div class="tek-text{side}">{x}</div>',
+                                  **{k: z.get(k) or 0 for k in "xywh"}})
+            if items:
+                body = arrange(items)
+        sections.append(f'<section class="tek-section" id="{sid}">'
+                        + ("" if len(groups) == 1 and not db else f"<h2>{called}</h2>") + f"{body}</section>")
 
     loaders = "".join(_loader(ds_id, q["columns"])
                       for ds_id, q in sorted(used.values(), key=lambda v: v[0]))
-    bar = [filters[b] for b in sorted(used_filters, key=lambda b: filters[b]["caption"].lower())]
+    bar = _bar(inv, queries, filters, used_filters, par, boards)
     page = (
         '<meta name="dash-one-writer">\n<meta name="dash-form" content="dashboard">\n'
         f"<style>{CSS}</style>\n"
         f'<header class="tek-head"><h1>{html.escape(title)}</h1>'
-        f"<p>Migrated from the Tableau workbook {html.escape(inv['source'].get('file') or '')}. "
-        "Each chart runs live on BigQuery, with each viewer’s own access.</p>"
-        + (f'<p class="tek-bill">{html.escape(billing_words(cost))}</p>' if cost["projects"] else "")
         + (f'<p class="tek-status" id="status">{html.escape(SHOWN[status or "unverified"])}</p>'
            if (status or "unverified") in SHOWN else "")
         + "</header>\n"
         + _controls(bar) + "\n"
         + "\n".join(sections)
+        # What Tableau does not say is at the foot, out of the way.
+        + '\n<details class="tek-about"><summary>About this page</summary>'
+        f"<p>Migrated from the Tableau workbook {html.escape(inv['source'].get('file') or '')}. "
+        "Each chart runs live on BigQuery, with each viewer’s own access.</p>"
+        + (f'<p class="tek-bill">{html.escape(billing_words(cost))}</p>' if cost["projects"] else "")
+        + ("<ul>" + "".join(f'<li>{html.escape(n)}: {html.escape(b)}</li>' for n, b in bills.items()) + "</ul>"
+           if bills else "") + "</details>"
         + f"\n<script>\n{loaders}</script>\n"
         + "".join(f'<script src="{GEO_FILES[lv]}"></script>\n' for lv in sorted(levels))
         + "<script src=\"charts.js\"></script>\n"
@@ -816,7 +1034,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
 
     docs = {"dash/meta": {"title": title}, "files/index.html": {"text": page},
             **({"dash/params": {b: filters[b]["default"] for b in sorted(used_filters)}} if used_filters else {}),
-            "files/charts.js": {"text": CHARTS_JS.read_text(encoding="utf-8")},
+            "files/charts.js": {"text": charts_js()},
             **{f"files/{GEO_FILES[lv]}": {"text": geo_file(lv, city_countries)} for lv in sorted(levels)}}
     for ds_id, body in datasets.items():
         docs[f"datasets/{ds_id}"] = body
