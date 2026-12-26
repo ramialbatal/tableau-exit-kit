@@ -324,7 +324,7 @@
           "aggregation": null,
           "aliases": [],
           "auto_column": null,
-          "bin": true,
+          "bin": 100.0,
           "caption": "Amount (bin)",
           "datatype": "integer",
           "default_format": null,
@@ -729,7 +729,7 @@
     }
   },
   "tabs": [],
-  "tool_version": "0.4.0",
+  "tool_version": "0.6.0",
   "workbook": {
     "features": [],
     "original_version": "18.1",
@@ -740,6 +740,7 @@
   "worksheets": [
     {
       "aggregated": null,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -756,6 +757,7 @@
       "fields_used": [],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [],
       "map": null,
@@ -775,14 +777,18 @@
         "operators": [],
         "text": ""
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": {
         "links": [],
@@ -841,6 +847,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -890,14 +897,18 @@
         "operators": [],
         "text": "[sqlproxy.pub0001].[none:team:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -932,6 +943,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -982,14 +994,18 @@
         "operators": [],
         "text": "[federated.sql0001].[none:country:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [
@@ -1049,6 +1065,7 @@
         }
       ],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1093,14 +1110,18 @@
         "operators": [],
         "text": ""
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [
@@ -1137,6 +1158,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1186,14 +1208,18 @@
         "operators": [],
         "text": "[federated.sql0001].[none:country:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [
@@ -1228,6 +1254,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1277,14 +1304,18 @@
         "operators": [],
         "text": "[sqlproxy.pub0001].[none:team:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [
@@ -1319,6 +1350,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1370,14 +1402,18 @@
         "operators": [],
         "text": "[federated.rel0001].[none:segment:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -1437,6 +1473,7 @@
         }
       ],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1502,11 +1539,14 @@
         "operators": [],
         "text": "[federated.sql0001].[none:country:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     }
   ]
 }

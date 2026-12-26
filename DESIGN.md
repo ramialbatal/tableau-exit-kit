@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built and released (skill 0.4.0); this design is kept up to date with the code |
+| Status | Built (skill 0.6.0; 0.4.0 is the last release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 26 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -595,8 +595,8 @@ unlabelled.
   filters, relative dates
 - Sets, groups and bins in the forms Tableau commonly writes
 - Table calculations (section 7.4)
-- Bars (one, stacked, side by side), lines (one or one per value), pies and
-  donuts, scatter plots, tables and KPIs; Measure Names and Measure Values.
+- Drawings of every common mark on panes, axes and layers as Tableau builds
+  them, crosstabs, tables and KPIs; Measure Names and Measure Values.
   Any other form is drawn as a table of the same numbers
 - Maps of countries, US states and cities, and of latitude and longitude
 
@@ -712,7 +712,7 @@ step that does the first two at all.
 | Initial SQL, `RAWSQL` functions, legacy SQL connections, custom SQL that is not one `SELECT` | Flagged. |
 | Parameters inside custom SQL | Become blanks of the kinds in section 7.3, written where Tableau writes the value: text quoted, a date as `DATE '...'`, a whole number kept whole. A parameter that cannot be a filter is written in at its saved value and reported. One of an unknown type is flagged. |
 | Number and date formats, sort orders, renamed values (aliases) | Number formats, sort orders and renamed values are applied by the page, with no change to a query (section 19, v0.37). A sort the page cannot do from its own rows is told on the card. Date formats, and number formats that are not certain, keep the page's own style and are not reported. |
-| Totals and subtotals | Left out and reported. Tableau computes them itself, and distinct counts do not add up. |
+| Totals and subtotals | Worked out from the rows in the same query (section 19, v0.41). Left out and reported where that cannot be exact. |
 | Reference lines, trend lines, forecasts, dual axes | Left out and reported. |
 | Text, images and web page objects on a dashboard | Text is kept. Images and web pages are left out and reported. |
 | Phone and tablet layouts, floating objects | The default layout is used, in reading order. |
@@ -864,6 +864,101 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.42 (compared with Tableau's own pictures)
+
+- Every sheet of the sample workbooks that Tableau saved a preview of was put
+  beside its chart here, 662 in all, and looked at. The causes of what was
+  wrong, each fixed for every workbook:
+  - A number on Rows or Columns has an axis, so it is a bar, with nothing
+    beside it too. Only one on Text is a plain number.
+  - A pie with no angle has slices of one size. Pies alone on a sheet are in
+    its middle, whatever axis their author placed them on.
+  - With Aggregate Measures off, only bars become dots. Lines stay lines, and
+    a number against a number is open circles.
+  - A field that names a line labels it once, at its end. A label of several
+    lines keeps them. Names under bars go on a few lines where they fit.
+  - A square with a size is a tree map only where Tableau chose the mark or
+    there is no grid; else it stays in its cell.
+  - Crosstabs hide the names their author hid. Words with nothing on Rows and
+    Columns are written as words, and names alone as Tableau's "Abc".
+  - A card has its sheet's own background, with words that read on it.
+- `constant_fields`: the sum of a 1 for each row is no longer taken for one
+  number, so a layer that adds up rows adds it too.
+- A code review of the engine, with each case it found fixed. Among them:
+  - Axes: logarithmic for bars too, never over zero or less (the card says
+    so); a date's fixed range; dates never from 1970; two synchronized axes
+    are one scale in each pane.
+  - A mark is cut to its own pane. A bar that goes past a fixed axis still
+    tells its value.
+  - A histogram's bars are as wide as the workbook's bin, or its parameter.
+  - A blend's totals, and totals over Measure Names, are left out and said.
+- `tests/test_drawing.py` draws known rows in a real browser and checks the
+  bars, words and notes that come out. It is skipped without Node, d3 and
+  Playwright; continuous integration has them.
+- What still differs: reference lines, bands and box plots, trend lines, an
+  author's own pictures, and what a card's note says.
+
+### v0.41 (totals and subtotals)
+
+- A sheet's own query also returns its totals, with `GROUP BY GROUPING SETS`:
+  the same rows and filters, grouped without the names a total is over. So
+  an average or a distinct count is worked out again, not added up. The last
+  column (`total_level`) says which names a row is a total over, a bit for
+  each dimension, so a real empty name is never taken for a total.
+- A total is a mark like any other, with "Grand Total" or "Total" (or the
+  author's words) for its name, last on its shelf. In a chart, a name on the
+  Marks card still splits it. A colour from a number leaves totals out,
+  unless the author included them.
+- "Total using" (sum, average, minimum, maximum) is of the marks shown, so
+  the page works it out.
+- Left out, with the reason on the card and in the report (TEK-N011): totals
+  of table calculations, percentages and level of detail totals, with a
+  filter on a total, with Aggregate Measures off, on blended or related
+  tables, and of a field that is also on Color.
+- Parity compares marks only, so totals are not compared with Tableau's.
+- Not yet run on BigQuery itself: tested in DuckDB, and written to
+  BigQuery's documentation.
+
+### v0.40 (one engine)
+
+- `viz.py` and `viz()` draw every chart. The separate code for bars, lines,
+  pies and scatter plots is gone, with its kinds (`bar`, `hbar`, `line`,
+  `pie`, `scatter`, `panels`). `build.py` only tells a map, a crosstab, a
+  headline number and a list from a drawing.
+- So what a chart shows is read once: field names over headers, axes with no
+  ticks (`quiet`), the sheet's own colour (`ground`, in which a donut's hole
+  is painted), labels, tooltips.
+- A stack's tooltip tells the piece pointed at, as Tableau's does, not the
+  whole stack. Names run A to Z where the sheet has no sort.
+
+### v0.39 (the same shapes)
+
+Every sheet with marks on it is drawn, not listed. The guide is Tableau
+itself: public workbooks carry small pictures of their sheets, and each
+rule here was read from them.
+
+- **A grid of panes** (`viz.py`, kind `viz`): names on Rows and Columns make
+  panes, measures make axes in them, two measures share one when the workbook
+  folds them (a dual axis). Each pane of the Marks card is a layer with its
+  own mark, colour, size, shape and order. Ranges, log and reversed axes are
+  the workbook's. Measure Values is one value column the page makes.
+- **Marks:** bar, line, area, Gantt bar, polygon, text, pie, circle, square,
+  shape. Automatic is what Tableau picks. Marks with a size and no axis are a
+  tree map or bubbles.
+- **As in the pictures:** the first name of the legend is furthest from the
+  axis; bars fill three quarters of their place unless sized; lines have dots
+  only when switched on; bins touch; a pie's slices follow the legend and its
+  labels stand outside; Stack Marks off puts bars over each other. A field's
+  name stands over its values unless the workbook hides it.
+- **Never a wrong number:** a layer with fewer fields than the query is added
+  up only where sums, counts, least and most allow it. Any other value must
+  be the same on each of its rows, or the layer is left out and the card
+  says so.
+- A measure on an axis beside Measure Values was missing from the query. It
+  is there now.
+- **Not drawn:** reference and trend lines, boxes of a box plot, pictures as
+  shapes, density.
 
 ### v0.38 (copied, not redrawn)
 

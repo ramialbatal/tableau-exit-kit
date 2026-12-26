@@ -1,0 +1,264 @@
+"""What the page draws (charts.js), in a real browser: known rows in, and the
+bars, words and notes that must come out. Skipped where Node, d3 or Playwright
+is missing; the continuous integration has them (NODE_PATH says where)."""
+
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from exitkit import build
+from test_charts import COLS, field_of, pane, spec
+
+NODE = shutil.which("node")
+DRAW = r"""
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => {
+  const [d3, charts, cases] = [fs.readFileSync(require.resolve('d3').replace(/(src|dist).[^/\\]*$/, 'dist/d3.min.js'), 'utf8'), ...JSON.parse(fs.readFileSync(0, 'utf8'))];
+  const b = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
+  const p = await b.newPage({ viewport: { width: 700, height: 600 } }), out = {};
+  let wrong = [];
+  p.on('pageerror', (e) => wrong.push(e.message));
+  for (const [name, { spec, rows, params }] of Object.entries(cases)) {
+    wrong = [];
+    await p.setContent('<body style="margin:0;background:#fff"><div id="c" data-draw="c" style="width:600px"></div>');
+    await p.evaluate((s) => { document.getElementById('c').dataset.chart = JSON.stringify(s); }, spec);
+    await p.addScriptTag({ content: d3 });
+    await p.addScriptTag({ content: `window.dash = { params: () => (${JSON.stringify(params || {})}), data: () => ({ status: 'ok', data: ${JSON.stringify(rows)} }), draw: (n, f) => { const e = document.querySelector('[data-draw="' + n + '"]'); if (e) f(e); } };` });
+    await p.addScriptTag({ content: charts });
+    const got = await p.evaluate(() => {
+      const c = document.getElementById('c'), at = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
+      const painted = (e) => e.style.fill && e.style.fill !== 'none' && !e.closest('.tek-legend');
+      return {
+        bars: [...c.querySelectorAll('svg.tek-plot rect')].filter(painted).map((e) => ({ at: at(e), fill: e.style.fill, stroke: e.style.stroke })),
+        marks: [...c.querySelectorAll('svg.tek-plot path, svg.tek-plot circle')].filter(painted).map((e) => ({ at: at(e), fill: e.style.fill })),
+        words: [...c.querySelectorAll('svg.tek-plot text')].filter((e) => !e.closest('defs')).map((e) => e.textContent),
+        places: [...c.querySelectorAll('svg.tek-plot text')].map((e) => [e.textContent, ...at(e)]),
+        notes: [...c.querySelectorAll('.tek-note')].map((e) => e.textContent),
+        head: [...c.querySelectorAll('thead tr')].map((r) => [...r.children].map((t) => [t.textContent, t.colSpan, t.rowSpan])),
+      };
+    });
+    if (got.bars.length) {
+      // In the middle of the first bar, as far as it can be seen.
+      const [x, y, w, h] = got.bars[0].at, box = await p.locator('svg.tek-plot').boundingBox();
+      const lo = Math.max(y, box.y + 20), hi = Math.min(y + h, box.y + box.height - 40);
+      await p.mouse.move(x + w / 2, (lo + hi) / 2);
+      got.tip = await p.evaluate(() => { const t = document.querySelector('.tek-tip'); return t && !t.hidden ? t.textContent : ''; });
+    }
+    out[name] = { ...got, wrong };
+  }
+  await b.close();
+  console.log(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+READY = NODE and subprocess.run([NODE, "-e", "require.resolve('d3'); require.resolve('playwright')"],
+                                capture_output=True, timeout=60).returncode == 0
+pytestmark = pytest.mark.skipif(not READY, reason="Node, d3 or Playwright is not installed")
+
+
+def axes(name, **how):
+    return {"axes": [{"field": field_of(name), "index": 0, **how}]}
+
+
+def rows(names, *values):
+    return [dict(zip(names.split(), v, strict=True)) for v in values]
+
+
+BAR = pane("Bar")
+SALES = rows("region sales", ("A", 10), ("B", 1000), ("C", 100000))
+TWO = {"axes": [{"field": field_of("sales"), "index": 0, "alone": True},
+                {"field": field_of("profit"), "index": 0, "fold": True, "sync": True, "alone": True}]}
+
+
+def bins(size):
+    s = spec("sales", "bin", BAR)
+    s["xs"][0][0]["col"]["bin"] = size
+    return s
+
+
+def crosstab():
+    """Region, Measure Names, Segment across the top, and a grand total."""
+    c = {n: {"name": n, "label": n.title(), "type": "text", "dim": True} for n in ("region", "segment", "year")}
+    cells = [{"name": n, "label": n.title(), "type": "number", "dim": False} for n in ("sales", "profit")]
+    return {"kind": "cross", "source": "src", "label": "W", "down": [c["year"]], "cells": cells, "tips": [], "columns": [],
+            "across": [c["region"], {"measures": True, "label": ""}, c["segment"]],
+            "totals": {"name": "level", "dims": ["year", "region", "segment"],
+                       "sides": [[["year", "Grand Total"]], [["region", "Grand Total"], ["segment", "Total"]]]}}
+
+
+CASES = {
+    "log": (spec("sales", "region", BAR, more=axes("sales", log=True)), SALES),
+    "log of zero": (spec("sales", "region", BAR, more=axes("sales", log=True)), rows("region sales", ("A", -10), ("B", 1000))),
+    "past the axis": (spec("sales", "region", BAR, more=axes("sales", min=0.0, max=100.0)), rows("region sales", ("A", 150), ("B", 50))),
+    "fixed dates": (spec("sales", "month", pane("Line"), more=axes("month", min="2024-01-01", max="2024-12-31")),
+                    rows("month sales", *[(f"{y}-06-01", 5) for y in range(1990, 2030)])),
+    "date measure": (spec("region", "start", pane("GanttBar", size="sales")),
+                     rows("region start sales", ("A", "2024-01-01", 30), ("B", "2024-03-01", 30))),
+    "bins": (bins(10.0), rows("bin sales", (0, 5), (50, 5))),
+    "one bin": (bins({"w": "p", "size": 10}), rows("bin sales", (200, 5)), {"p": 25}),
+    "tree of nothing": (spec("", "region", pane("Square", color="segment", size="sales") | {"mark": "Automatic"}),
+                        rows("region segment sales", ("A", "x", 5), ("A", "y", 3), ("B", "x", -1), ("B", "y", None))),
+    "bars with a shape": (spec("sales", "region", pane("Bar", shape="segment")), rows("region segment sales", ("A", "x", 5), ("B", "y", 3))),
+    "one white": (spec("sales", "region", pane("Bar", color="segment")), rows("region segment sales", ("A", "x", 5), ("A", "y", 5))),
+    "many colours": (spec("sales", "region", pane("Bar", color="segment")),
+                     rows("region segment sales", *[("A", f"c{i:02}", 1) for i in range(59)], ("A", "zz", 500))),
+    "same axis for both": (spec("sales profit", "region", pane("Bar"), pane("Bar") | {"axis": field_of("profit")}, more=TWO),
+                           rows("region sales profit", ("A", 1000, 100))),
+    "crosstab": (crosstab(), rows("year region segment sales profit level", (2024, "A", "x", 1, 2, 0), (2024, "A", "y", 3, 4, 0),
+                                  (2024, None, None, 4, 6, 6))),
+}
+GRID = spec("region sales", "segment", BAR, more=axes("sales", min=50.0, max=100.0))
+BOTH_LOG = {"axes": [{"field": field_of("sales"), "index": 0, "log": True},
+                     {"field": field_of("profit"), "index": 0, "fold": True, "sync": True, "log": True}]}
+CASES |= {
+    "panes with a fixed axis": (GRID, rows("region segment sales", ("A", "x", 80), ("B", "x", 150))),
+    "two axes, one below zero": (spec("sales profit", "region", BAR, BAR | {"axis": field_of("profit")}, more=BOTH_LOG),
+                                 rows("region sales profit", ("A", 1000, -10), ("B", 50, 20))),
+    "log with no power of ten": (spec("sales", "region", pane("Circle"), more=axes("sales", log=True)),
+                                 rows("region sales", ("A", 200), ("B", 900))),
+    "log gantt": (spec("region", "price", pane("GanttBar", size="sales"), more=axes("price", log=True)),
+                  rows("region price sales", ("A", 10, 990), ("B", 500, 600))),
+    "area below zero": (spec("sales", "month", pane("Area", color="segment")),
+                        rows("month segment sales", *[(f"2024-0{m}-01", "y", 5) for m in (1, 2, 3)], ("2024-01-01", "x", -5), ("2024-03-01", "x", -5))),
+    "label of a cut part": (spec("sales", "region", pane("Bar", color="segment", text="sales") | {"labels": {"show": "true"}}, more=axes("sales", min=100.0, max=200.0)),
+                            rows("region segment sales", ("A", "y", 60), ("A", "x", 110))),
+}
+ONE_ALONE = {"axes": [{"field": field_of("sales"), "index": 0, "alone": True},
+                      {"field": field_of("profit"), "index": 0, "fold": True, "sync": True}]}
+CASES |= {
+    "one of two axes alone": (spec("sales profit", "region", BAR, BAR | {"axis": field_of("profit")}, more=ONE_ALONE),
+                              rows("region sales profit", ("A", 100, 10000))),
+    "all before a fixed date": (spec("sales", "month", pane("Line"), more=axes("month", min="2024-01-01")),
+                                rows("month sales", ("2020-01-01", 5), ("2020-12-01", 6))),
+    "all below a fixed log end": (spec("sales", "region", pane("Circle"), more=axes("sales", log=True, min=1000.0)),
+                                  rows("region sales", ("A", 200), ("B", 500))),
+}
+CASES["one white"][0]["layers"][0]["color"]["inks"] = [["x", "#ffffff"], ["y", "#4e79a7"]]
+
+
+@pytest.fixture(scope="module")
+def drawn():
+    given = {n: {"spec": c[0], "rows": c[1], "params": c[2] if len(c) > 2 else {}} for n, c in CASES.items()}
+    out = subprocess.run([NODE, "-e", DRAW], input=json.dumps([build.charts_js(), given]), capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout)
+
+
+def heights(d):
+    return [b["at"][3] for b in d["bars"]]
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_nothing_goes_wrong(drawn, name):
+    assert drawn[name]["wrong"] == []
+
+
+def test_bars_on_a_logarithmic_axis(drawn):
+    """Each is 100 times the one before: the same step taller. And with a
+    value below zero the axis is an ordinary one, and the card says so."""
+    a, b, c = heights(drawn["log"])
+    assert a > 5 and b - a == pytest.approx(c - b, abs=1) and drawn["log"]["notes"] == []
+    assert any("logarithmic" in n for n in drawn["log of zero"]["notes"]) and len(drawn["log of zero"]["bars"]) == 2
+
+
+def test_a_bar_past_a_fixed_axis_still_tells_its_value(drawn):
+    d = drawn["past the axis"]
+    assert "150" in d["tip"] and "150" not in d["words"] and any("go past this axis" in n for n in d["notes"])
+
+
+def test_dates_are_drawn_where_they_are(drawn):
+    assert not {"1990", "2000", "2020"} & set(drawn["fixed dates"]["words"])
+    assert any("go past this axis" in n for n in drawn["fixed dates"]["notes"])
+    # A month long, on an axis of three months: not a sliver since 1970.
+    assert "1970" not in drawn["date measure"]["words"] and all(b["at"][2] > 80 for b in drawn["date measure"]["bars"])
+
+
+def test_a_bin_is_as_wide_as_the_workbook_or_the_viewer_says(drawn):
+    a, b = (x["at"] for x in drawn["bins"]["bars"])
+    assert b[0] - a[0] == pytest.approx(5 * a[2], rel=0.05)
+    assert "225" in drawn["one bin"]["words"]           # from 200, by the parameter's 25
+
+
+def test_marks_with_no_size_are_left_out_and_said(drawn):
+    d = drawn["tree of nothing"]
+    assert len(d["bars"]) == 2 and any("size is zero" in n for n in d["notes"])
+
+
+def test_a_shape_kept_from_another_mark_is_not_drawn(drawn):
+    assert len(drawn["bars with a shape"]["bars"]) == 2
+
+
+def test_a_white_part_of_a_stack_has_an_outline(drawn):
+    white = [b for b in drawn["one white"]["bars"] if b["fill"] in ("rgb(255, 255, 255)", "#ffffff")]
+    assert len(white) == 1 and white[0]["stroke"]
+
+
+def test_the_largest_of_too_many_names_keeps_its_colour(drawn):
+    biggest = max(drawn["many colours"]["bars"], key=lambda b: b["at"][3])
+    assert "muted" not in biggest["fill"]
+
+
+def test_a_synchronized_axis_is_one_scale_in_each_pane(drawn):
+    a, b = heights(drawn["same axis for both"])
+    assert a == pytest.approx(10 * b, rel=0.05)
+
+
+def test_a_total_over_measure_names_keeps_the_header_in_line(drawn):
+    """The grand total's name stands over its two measures, not over them."""
+    top = drawn["crosstab"]["head"]
+    wide = [0] * 12
+    for i, r in enumerate(top):
+        at = 0
+        for _text, across, down in r:
+            while wide[at] > i:
+                at += 1
+            for k in range(at, at + across):
+                wide[k] = i + down
+            at += across
+        assert sum(1 for w in wide if w > i) == 7, (i, r)
+    assert [t for t, *_ in top[2]].count("Sales") == 2
+
+
+def test_a_bar_stays_in_its_own_pane(drawn):
+    """B's bar goes past the axis: it neither covers A's nor answers for it."""
+    d = drawn["panes with a fixed axis"]
+    (_, ya, _, ha), (_, yb, _, _) = (b["at"] for b in d["bars"])
+    assert ya + ha <= yb and "80" in d["tip"] and "150" not in d["tip"]
+
+
+def test_a_part_cut_by_the_axis_has_its_label_where_it_is_seen(drawn):
+    d = drawn["label of a cut part"]
+    part = max((b["at"] for b in d["bars"]), key=lambda b: b[3])
+    label = next((p for p in d["places"] if p[0] == "110"), None)
+    assert label and part[1] <= label[2] <= part[1] + part[3]
+
+
+def test_two_axes_that_are_one_are_logarithmic_together(drawn):
+    d = drawn["two axes, one below zero"]
+    assert len(d["bars"]) == 4 and max(heights(d)) > 100 and any("logarithmic" in n for n in d["notes"])
+
+
+def test_a_logarithmic_axis_always_has_numbers(drawn):
+    assert {"200", "500"} <= set(drawn["log with no power of ten"]["words"])
+
+
+def test_a_gantt_bar_on_a_logarithmic_axis_is_all_there(drawn):
+    a, b = (x["at"] for x in drawn["log gantt"]["bars"])
+    assert a[0] < b[0] and a[2] > 200
+
+
+def test_an_area_below_zero_closes_at_zero(drawn):
+    y, x = sorted((m["at"] for m in drawn["area below zero"]["marks"]), key=lambda a: a[1])
+    assert x[1] == pytest.approx(y[1] + y[3], abs=1.5)
+
+
+def test_one_scale_where_only_the_first_axis_is_each_pane_s_own(drawn):
+    a, b = heights(drawn["one of two axes alone"])
+    assert b == pytest.approx(100 * a, rel=0.2) and b < 300
+
+
+@pytest.mark.parametrize("name", ["all before a fixed date", "all below a fixed log end"])
+def test_data_that_is_all_past_a_fixed_end_is_not_drawn_backwards(drawn, name):
+    d = drawn[name]
+    assert "2020" not in d["words"] and any("go past this axis" in n for n in d["notes"])

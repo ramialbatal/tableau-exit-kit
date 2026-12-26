@@ -80,25 +80,30 @@ says why; the other sheets still migrate.
 **These are left out; the sheet still migrates.** The report lists them.
 
 - Dashboard actions, such as click to filter.
-- Totals and subtotals, reference lines and trend lines.
+- Reference lines and trend lines.
+- Totals of table calculations (running totals, percent of total), of most
+  level of detail expressions, and on blended or related tables. The other
+  totals and subtotals are drawn. Where one is left out, the chart says so.
 - Images, web pages and extensions on a dashboard.
 - Stories (their sheets still migrate), and phone and tablet layouts.
 
 **These look different.** The numbers are the same.
 
-- Heat maps with squares of several sizes, tree maps, box plots, stacked areas, Gantt charts and grids of
-  small charts become tables. So do charts split by three or more fields.
-- An area chart of one measure becomes a line chart.
-- Colours, titles, axis titles, texts, the order of sheets and filters, and
+- Charts are drawn in Tableau's own shapes: bars, stacks, lines, areas, dual
+  axes, grids of small charts, histograms, scatter plots, dots, Gantt bars,
+  polygons, pies and donuts, tree maps, bubbles and maps. A few layouts, such
+  as a heat map by density, are still a table with the same numbers.
+- Box plots are their dots without the box, as reference lines are not drawn.
+- An author's own picture shapes are plain circles.
+- Colours, a sheet's background, titles, axis titles, texts, the order of sheets and filters, and
   where each sheet stands on a dashboard are copied from the workbook, and so
   are hand-written tooltips and labels, and which marks have a label. Fonts,
-  text colours, backgrounds, borders and sizes to the pixel are not, nor are
+  text colours, borders and sizes to the pixel are not, nor are
   a sheet drawn inside a tooltip, or a plain table's tooltip.
-- A crosstab with more fields on Detail or Color than its names show is a
-  plain list, one row per value.
+- A crosstab with more fields on Detail than its names show is a plain
+  list, one row per value.
 - Past forty values, a chart's smallest share one grey, unless the workbook
   gives them colours. Each is still drawn on its own.
-- Measures on two axes become one chart per measure, or a table.
 - Sort order, number formats (such as $ or %) and renamed values are carried
   over, with exceptions: a sort by a field that is not on the sheet becomes
   name order, and the card says so. Date formats, and currency formats that

@@ -205,6 +205,15 @@ def _hex(x: str | None) -> str | None:
     return m.group(0).lower() if m else None
 
 
+def ground_of(ws: dict) -> str | None:
+    """The sheet's own background; None for none, or one that is mostly
+    see-through (#rrggbbaa)."""
+    x = ws.get("ground") or ""
+    if re.fullmatch(r"#[0-9a-fA-F]{8}", x) and int(x[7:], 16) < 128:
+        return None
+    return _hex(x)
+
+
 def base_of(field: str) -> str:
     """The field an instance is of: "Sales" for "sum:Sales:qk"."""
     parts = field.split(":")
@@ -432,6 +441,9 @@ def dress(ws: dict, columns: list, datasources: list) -> list:
         if c["field"] in coloured:
             c.update(colour_of(ws, c, datasources))
         c.update(titles.get(c["field"]) or {})
+        if c["role"] == "dimension" and c["field"].endswith(":qk") \
+                and (size := (_column(ws, c["field"], datasources) or {}).get("bin")):
+            c["bin"] = size             # a histogram's, along an axis
         out.append(c)
     order = next((s["order"] for s in reversed(ws.get("sorts") or []) if s["order"] and
                   (field_ref(s["settings"].get("column")) or {}).get("name") == NAMES), None)

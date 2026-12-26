@@ -607,7 +607,7 @@
     "Customers",
     "Loose Sheet"
   ],
-  "tool_version": "0.4.0",
+  "tool_version": "0.6.0",
   "workbook": {
     "features": [
       "ObjectModelEncapsulateLegacy",
@@ -621,6 +621,7 @@
   "worksheets": [
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -646,6 +647,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": true,
       "instances": [
         {
@@ -687,14 +689,18 @@
         "operators": [],
         "text": ""
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -735,6 +741,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -782,14 +789,18 @@
         "operators": [],
         "text": "[federated.demo0001].[none:category:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -864,6 +875,7 @@
         }
       ],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -929,6 +941,7 @@
         "operators": [],
         "text": "[federated.demo0001].[sum:sales:qk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [
         {
@@ -942,10 +955,13 @@
       ],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -988,6 +1004,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1037,14 +1054,18 @@
         "operators": [],
         "text": "[federated.demo0001].[none:Calculation_1003:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [
@@ -1085,6 +1106,7 @@
       ],
       "filters": [],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1132,14 +1154,18 @@
         "operators": [],
         "text": "[federated.demo0001].[usr:Calculation_1005:qk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [],
       "sorts": [],
       "title": null,
-      "title_runs": []
+      "title_runs": [],
+      "unheaded": [],
+      "unlabelled": []
     },
     {
       "aggregated": true,
+      "axes": [],
       "axis_titles": [],
       "blend": null,
       "blocking": [],
@@ -1204,6 +1230,7 @@
         }
       ],
       "formats": [],
+      "ground": null,
       "hidden": false,
       "instances": [
         {
@@ -1260,6 +1287,7 @@
         "operators": [],
         "text": "[federated.demo0001].[none:region:nk]"
       },
+      "shapes": [],
       "shared_filters": [],
       "slices": [
         {
@@ -1273,7 +1301,9 @@
         {
           "text": "Sales by region"
         }
-      ]
+      ],
+      "unheaded": [],
+      "unlabelled": []
     }
   ]
 }

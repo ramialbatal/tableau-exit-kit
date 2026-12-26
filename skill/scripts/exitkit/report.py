@@ -173,6 +173,9 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             if missing:
                 why = (why + " " if why else "") + "Not on the map: " + ", ".join(missing[:10]) \
                     + (", …" if len(missing) > 10 else "") + "."
+            summed = next((q.get("totals_left_out") for q in queries["worksheets"] if q["name"] == name), None)
+            if summed:
+                why = (why + " " if why else "") + f"Totals left out (TEK-N011): {summed}."
             gone = left_out(inv, name)
             if gone:
                 why = (why + " " if why else "") + "Not drawn (TEK-N016): " + ", ".join(gone) + "."

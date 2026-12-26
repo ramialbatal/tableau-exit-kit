@@ -261,7 +261,47 @@ def _colours(rule) -> list:
                            if a.get(k)} | ({"stops": stops} if stops else {})
         else:
             continue
+        if a.get("include-totals") == "true":
+            one["totals"] = True
         out.append(one)
+    return out
+
+
+def _number(x) -> float | None:
+    try:
+        n = float(x)
+    except (TypeError, ValueError):
+        return None
+    return n if abs(n) < 1e300 else None        # "nan" and "inf" are no numbers either
+
+
+_DAY = re.compile(r"#(\d{4}-\d\d-\d\d)(?: (\d\d:\d\d:\d\d))?#")
+
+
+def _axis_of(e) -> dict | None:
+    """How a style rule sets an axis: its range, its scale, whether it runs
+    backwards, and whether it is drawn over the axis before it ("fold", a
+    dual axis). "index": which one, for a field that is on a shelf twice."""
+    a = attrs(e)
+    ref = field_ref(a.get("field"))
+    if a.get("attr") != "space" or not ref or a.get("projection"):
+        return None
+    out = {"field": ref["name"], "index": int(a["class"]) if (a.get("class") or "").isdigit() else 0}
+    out |= {k: True for k, name in (("fold", "fold"), ("sync", "synchronized"), ("reverse", "reverse")) if a.get(name) == "true"}
+    if a.get("major-show") == "false":
+        out["quiet"] = True             # no tick marks, and so no numbers
+    if a.get("scale") == "log":
+        out["log"] = True
+    if a.get("domain-expand") == "false":
+        out["no_zero"] = True
+    kind = a.get("range-type") or ""
+    if kind == "independent":
+        out["alone"] = True
+    for k, kinds in (("min", ("fixed", "fixedmin")), ("max", ("fixed", "fixedmax"))):
+        day = _DAY.fullmatch(a.get(k) or "")
+        end = " ".join(filter(None, day.groups())) if day else _number(a.get(k))
+        if kind in kinds and end is not None:
+            out[k] = end
     return out
 
 
@@ -1109,7 +1149,7 @@ class Parser:
                     self.flag("TEK-F025", scope, pp + "/calculation", "bin")
                     return
                 col["formula"] = f"FLOOR(({field} - ({peg})) / ({size})) * ({size}) + ({peg})"
-                col["bin"] = True
+                col["bin"] = float(size) if number.fullmatch(size) else size
                 self._scan_formula(col, scope, pp)
                 return
             if cls == "categorical-bin":
@@ -1468,6 +1508,8 @@ class Parser:
                         "column": unbracket(ca.get("column")),
                         "derivation": ca.get("derivation"), "type": ca.get("type"),
                         "pivot": ca.get("pivot")}
+                if ca.get("visual-totals"):
+                    inst["total_using"] = ca["visual-totals"]       # "Total using": of the marks, not the rows
                 inst["table_calcs"] = []
                 self.each(ci, {"table-calc": lambda t: inst["table_calcs"].append(
                     self.table_calc(t, scope, dp + "/column-instance/table-calc"))},
@@ -1528,7 +1570,8 @@ class Parser:
         self.take(el, {"name", "lock-updates", "lock-quick-filters", "tab-color"}, scope, p)
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
               "cols": shelf(""), "panes": [], "pages": [], "formats": [], "colours": [],
-              "axis_titles": [], "control_titles": [], "title_runs": []}
+              "axis_titles": [], "control_titles": [], "title_runs": [], "axes": [], "shapes": [],
+              "unlabelled": [], "unheaded": [], "ground": None}
 
         def style(st):
             # The sheet's own number formats: of the marks ("cell") and of
@@ -1537,6 +1580,25 @@ class Parser:
             for t, rule in kids(st):
                 element = attrs(rule).get("element")
                 ws["colours"] += _colours(rule)
+                for t2, e in kids(rule):
+                    ea = attrs(e)
+                    if element == "table" and ea.get("attr") == "background-color" and not ea.get("scope"):
+                        ws["ground"] = ea.get("value")
+                    if element == "worksheet" and ea.get("attr") == "display-field-labels" and ea.get("value") == "false" \
+                            and ea.get("scope") in ("rows", "cols"):
+                        ws["unlabelled"].append(ea["scope"])    # no field names over its headers
+                    if element in ("header", "label") and ea.get("attr") == "display" and ea.get("value") == "false" \
+                            and field_ref(ea.get("field")):
+                        ws["unheaded"].append(field_ref(ea["field"])["name"])       # its values are not written
+                    if ea.get("attr") == "total-label" and field_ref(ea.get("field")) and ea.get("value"):
+                        ws.setdefault("total_labels", []).append(
+                            [ea.get("data-class"), field_ref(ea["field"])["name"], ea["value"]])
+                    if t2 == "encoding" and element == "axis" and (axis := _axis_of(e)):
+                        ws["axes"].append(axis)
+                    elif t2 == "encoding" and attrs(e).get("attr") == "shape" and field_ref(attrs(e).get("field")):
+                        ws["shapes"].append({"field": field_ref(attrs(e)["field"])["name"], "map": [
+                            [b.text or "", m.get("to")] for m in e.iter() if tag(m) == "map" and m.get("to")
+                            for b in m.iter() if tag(b) == "bucket"]})
                 if element in ("axis", "quick-filter", "parameter-ctrl"):
                     for _t, f in kids(rule):
                         fa = attrs(f)
@@ -1555,15 +1617,22 @@ class Parser:
                         ws["formats"].append({"element": element, "field": field_ref(fa["field"]),
                                               "value": fa["value"]})
 
+        def totals(e, side):
+            # A grand total after the names on this shelf.
+            if attrs(e).get("total") == "true":
+                ws.setdefault("totals", {})[side] = True
+
         def table(t):
             tp = p + "/table"
             self.each(t, {
                 "view": lambda v: ws.update(view=self._view(v, scope, tp + "/view")),
                 "style": style,
                 "panes": lambda ps: self._panes(ps, ws, scope, tp + "/panes"),
-                "rows": lambda r: ws.update(rows=shelf(r.text or "")),
-                "cols": lambda c: ws.update(cols=shelf(c.text or "")),
-                "subtotals": lambda _s: self.flag("TEK-N011", scope, tp),
+                "rows": lambda r: (ws.update(rows=shelf(r.text or "")), totals(r, "rows")),
+                "cols": lambda c: (ws.update(cols=shelf(c.text or "")), totals(c, "cols")),
+                # A total under each value of these fields.
+                "subtotals": lambda t: ws.setdefault("totals", {}).update(within=[
+                    f["name"] for c in t if (f := field_ref((c.text or "").strip()))]),
                 # The pages shelf: one page at a time, chosen by the viewer.
                 "pages": lambda pg: ws.update(pages=[field_ref((c.text or "").strip())
                                                      for t, c in kids(pg) if t == "column"]),
@@ -1618,6 +1687,9 @@ class Parser:
         axis = field_ref(a.get("y-axis-name")) or field_ref(a.get("x-axis-name"))
         if axis:
             out["axis"] = axis["name"]          # the measure whose axis this pane is on
+            index = a.get("y-index" if a.get("y-axis-name") else "x-index") or ""
+            if index.isdigit() and int(index):
+                out["index"] = int(index)       # ... the second time it is on the shelf
 
         def style(st):
             for t, rule in kids(st):
@@ -1629,11 +1701,25 @@ class Parser:
                     fa = attrs(f)
                     if attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-color" and fa.get("value"):
                         out["colour"] = fa["value"]
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "size" and _number(fa.get("value")):
+                        out["size"] = _number(fa["value"])
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-transparency" \
+                            and (fa.get("value") or "").isdigit():
+                        out["alpha"] = min(255, int(fa["value"]))
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "shape" and fa.get("value"):
+                        out["shape"] = fa["value"]
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-markers-mode":
+                        out["markers"] = fa.get("value")
                     elif str(fa.get("attr")).startswith("mark-labels-") and fa.get("value"):
                         out.setdefault("labels", {})[fa["attr"][len("mark-labels-"):]] = fa["value"]
 
         def mark(m):
             out["mark"] = self.take(m, {"class"}, scope, p + "/mark").get("class")
+
+        def view(v):
+            for t, b in kids(v):
+                if t == "breakdown" and attrs(b).get("value") in ("on", "off"):
+                    out["stack"] = attrs(b)["value"]        # Stack Marks, set by hand
 
         def encodings(e):
             for t, c in kids(e):
@@ -1654,13 +1740,14 @@ class Parser:
                 out["encodings"].append({"channel": t, "field": field_ref(ca.get("column"))})
 
         self.each(el, {
-            "view": IGNORE, "style": style, 
+            "view": view, "style": style, 
             # The author's own words for a mark's tooltip and its label.
             "customized-tooltip": lambda c: out.update(tooltip_runs=_runs(c)),
             "customized-label": lambda c: out.update(label_runs=_runs(c, sizes=True)),
              "mark": mark, "encodings": encodings,
             # Mark size and which field labels a mark: how it looks, not a number.
-            "mark-sizing": IGNORE, "label-data": IGNORE,
+            "mark-sizing": lambda z: out.update(as_sized=attrs(z).get("mark-sizing-setting") == "marks-scaling-off"),
+            "label-data": IGNORE,
             "reference-line": lambda _r: self.flag("TEK-N004", scope, p),
             "trendline": lambda _t: self.flag("TEK-N012", scope, p),
             "dropline": IGNORE,         # lines from a mark to the axis on hover
@@ -2041,7 +2128,8 @@ def build_inventory(loaded, provided=()) -> dict:
             "filters": view["filters"], "shared_filters": shared_filters,
             "slices": view["slices"], "aggregated": view["aggregated"],
             "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
-            "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"],
+            "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"], "axes": ws["axes"], "shapes": ws["shapes"],
+            "ground": ws["ground"], "unlabelled": sorted(set(ws["unlabelled"])), "unheaded": sorted(set(ws["unheaded"])),
             "control_titles": ws["control_titles"], "cards": st["cards"].get(ws["name"], []),
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],
@@ -2049,6 +2137,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "measure_values": measure_values,
             "page": page,
             "map": the_map,
+            **{k: ws[k] for k in ("totals", "total_labels") if k in ws},
             "dashboards": sorted(shown_on.get(ws["name"], ())),
             "hidden": ws["name"] in st["hidden_sheets"],
         })

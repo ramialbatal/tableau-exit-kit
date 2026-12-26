@@ -1,0 +1,104 @@
+"""Sheets drawn as grids of panes, each mark as Tableau draws it."""
+
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from exitkit import build, parse, viz
+from test_charts import COLS, layers, pane, ref, spec
+
+
+def field(n):
+    return COLS[n][0]
+
+
+def axis(xml):
+    return parse._axis_of(ET.fromstring(f'<encoding attr="space" field="[ds].[sum:sales:qk]" {xml}/>'))
+
+
+@pytest.mark.parametrize("xml, want", [
+    ('class="0"', {}),
+    ('class="0" fold="true" synchronized="true"', {"fold": True, "sync": True}),
+    ('class="1" reverse="true" scale="log"', {"index": 1, "reverse": True, "log": True}),
+    ('range-type="fixed" min="0" max="5"', {"min": 0.0, "max": 5.0}),
+    ('major-show="false"', {"quiet": True}),
+    ('range-type="fixedmin" min="2" max="5"', {"min": 2.0}),
+    ('range-type="fixed" min="#2016-09-26#" max="#2018-10-01 12:00:00#"', {"min": "2016-09-26", "max": "2018-10-01 12:00:00"}),
+    ('range-type="fixed" min="#x#" max="#2018-10-01#;"', {}),
+    ('range-type="fixed" min="nan" max="1e999"', {}),            # no numbers
+    ('range-type="fixed" min="&lt;script&gt;" max="5"', {"max": 5.0}),
+])
+def test_how_an_axis_is_set(xml, want):
+    assert axis(xml) == {"field": "sum:sales:qk", "index": 0} | want
+
+
+def test_what_is_no_axis_setting():
+    assert axis('projection="mercator"') is None
+    assert parse._axis_of(ET.fromstring('<encoding attr="color" field="[ds].[sum:sales:qk]"/>')) is None
+
+
+def test_a_field_twice_with_two_marks_is_a_dual_axis():
+    """The second axis stands over the first only when the workbook folds it."""
+    ws = {"name": "W", "title": None, "rows": {"fields": [ref("sales"), ref("profit")]}, "cols": {"fields": [ref("region")]},
+          "panes": [pane("Bar"), pane("Bar") | {"axis": field("sales")}, pane("Circle") | {"axis": field("profit")}]}
+    cols = [{"field": COLS[n][0], "alias": n, "label": n.title(), "type": COLS[n][1], "role": COLS[n][2]}
+            for n in ("sales", "profit", "region")]
+    apart = build.chart_spec(ws, {"columns": cols}, "src")
+    over = build.chart_spec(ws | {"axes": [{"field": field("profit"), "index": 0, "fold": True}]}, {"columns": cols}, "src")
+    assert [len(b) for b in apart["ys"]] == [1, 1] and [len(b) for b in over["ys"]] == [2]
+    assert [x["y"] for x in over["layers"]] == [[0, 0], [0, 1]]
+    assert layers(over, "mark") == [("Bar",), ("Circle",)]
+
+
+@pytest.mark.parametrize("mark, layout", [("Square", "tree"), ("Circle", "bubbles")])
+def test_sized_marks_with_no_axis_are_packed(mark, layout):
+    s = spec("", "", pane(mark, color="region", size="sales"))
+    assert s["kind"] == "viz" and layers(s, "layout") == [(layout,)]
+
+
+def test_stack_marks_switched_off():
+    s = spec("sales", "region", pane("Bar", color="segment") | {"stack": "off"})
+    assert s["kind"] == "viz" and layers(s, "mark", "loose") == [("Bar", True)]
+
+
+def test_a_gantt_bar_on_an_axis_is_drawn():
+    s = spec("region", "month", pane("GanttBar", size="sales"))
+    assert s["kind"] == "viz" and layers(s, "mark") == [("GanttBar",)]
+
+
+def test_a_total_the_rows_cannot_give_is_checked_on_the_page():
+    """An average over another layer's field is never added up."""
+    js = (Path(viz.__file__).parent / "charts.js").read_text("utf-8")
+    assert "how === 'same'" in js and "Not drawn: marks Tableau adds here" in js
+    assert not (viz.ADD | viz.LEAST) & {"avg", "med", "cntd", "stdev"}
+
+
+@pytest.mark.parametrize("rows, cols, side", [("region", "sales", "rows"), ("sales", "region", "cols")])
+def test_field_names_over_headers_go_where_the_workbook_hides_them(rows, cols, side):
+    ws = {"name": "W", "title": None, "rows": {"fields": [ref(rows)]}, "cols": {"fields": [ref(cols)]}, "panes": [pane("Bar")]}
+    q = {"columns": [{"field": COLS[n][0], "alias": n, "label": n.title(), "type": COLS[n][1], "role": COLS[n][2]} for n in (rows, cols)]}
+    assert "unlabelled" not in build.chart_spec(ws, q, "src")
+    assert build.chart_spec(ws | {"unlabelled": [side]}, q, "src")["unlabelled"] == [side]
+
+
+@pytest.mark.parametrize("ground, want", [("#070536", "#070536"), ("url(//x)", None), (None, None)])
+def test_the_sheets_own_colour_is_known_so_a_hole_in_it_is_one(ground, want):
+    s = spec("sales", "region", pane("Bar"), more={"ground": ground})
+    assert s.get("ground") == want
+
+
+def test_bars_of_dates_alone_are_ticks_and_not_added_up():
+    assert layers(spec("month", "region", pane("Bar")), "mark") == [("GanttBar",)]
+    assert layers(spec("sales", "month", pane("Bar")), "mark") == [("Bar",)]
+    sized = spec("month", "region", pane("Bar", size="sales"))      # as thick as that, not as long
+    assert "size" not in sized["layers"][0] and any("as the size" in n for n in sized["notes"])
+
+
+@pytest.mark.parametrize("text, filters, want", [
+    ("25", {}, {"size": 25.0}), ("25", {"p1": {"control": {}}}, {"w": "p1", "size": 25.0}), ("many", {}, {})])
+def test_a_bin_s_size_from_a_parameter(text, filters, want):
+    s = spec("sales", "bin", pane("Bar"))
+    s["xs"][0][0]["col"]["bin"] = "[Parameters].[Parameter 1]"
+    build._live(s, filters, {"Parameter 1": {"text": text, "blank": "p1"}}, {}, {})
+    assert s["xs"][0][0]["col"]["bin"] == want

@@ -15,7 +15,7 @@
         }
       },
       "fixed": [],
-      "formula_hash": "sha256:6e84dae2a1f6cb55b5bbb4da9d1ac0a1921b5877d4ca41d8bc471f2b69b4428d",
+      "formula_hash": "sha256:8ff1df27e746642219194e1f4e10d73a26ae36b491a9599e4d15757463acfa20",
       "functions": [
         "SUM"
       ],
@@ -59,7 +59,7 @@
           "type": "real"
         }
       ],
-      "formula_hash": "sha256:df00879fb86a6c7cbb7334fbb398fc9a424816a81372f1c1d207ff131af06180",
+      "formula_hash": "sha256:0fdfc48f110120f193ea6929d41836dae6291ca1c7e0ae63c4cfd7eb822726a3",
       "functions": [
         "SUM"
       ],
@@ -90,7 +90,7 @@
         }
       },
       "fixed": [],
-      "formula_hash": "sha256:ed11150277fd23d91fa556ab4d2586bba20d4ff6852db915fadee825f47f12bd",
+      "formula_hash": "sha256:01ad5e96c8f4c3f81d4de488b73eb5f91a07ff2d134b27f1f638cb126de07f03",
       "functions": [],
       "id": "federated.demo0001/Calculation_1003",
       "label": "Order Size",
@@ -319,7 +319,7 @@
       "untranslated": 0
     }
   },
-  "tool_version": "0.4.0",
+  "tool_version": "0.6.0",
   "worksheets": [
     {
       "name": "Customers",

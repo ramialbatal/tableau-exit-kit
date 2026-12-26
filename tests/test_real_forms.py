@@ -152,9 +152,9 @@ def test_a_set_of_another_form_is_flagged_once_as_a_set(tmp_path):
     assert ws["blocking"] == ["TEK-F025"]      # and not "missing field"
 
 
-def test_subtotals_are_a_note_and_pages_block(tmp_path):
+def test_totals_are_recorded_and_pages_block(tmp_path):
     _, ws = book(tmp_path, table_extra="<subtotals><column>[ds].[none:a:nk]</column></subtotals>")
-    assert ws["parse_status"] == "ok" and ws["notes"] == ["TEK-N011"]
+    assert ws["parse_status"] == "ok" and ws["notes"] == [] and ws["totals"] == {"within": ["none:a:nk"]}
     _, ws = book(tmp_path, table_extra="<pages><column>[ds].[none:a:nk]</column></pages>"
                                        "<page-trail-options enabled='true'/>")
     assert ws["blocking"] == ["TEK-F031"]
