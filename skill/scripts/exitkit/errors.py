@@ -161,8 +161,8 @@ _CODES = [
          "The chart's own numbers are unchanged. Add the line by hand on the new dashboard if needed."),
     Code("TEK-N013", "note", "A filter card stays at the choice saved in the workbook.",
          "Its values could not be read as a list a viewer can pick from. The detail says why."),
-    Code("TEK-N011", "note", "Totals and subtotals are left out.",
-         "The other numbers are unchanged. Add totals by hand on the new dashboard if needed."),
+    Code("TEK-N011", "note", "A sheet's totals or subtotals are left out.",
+         "They could not be worked out exactly: the detail says why. The other numbers are unchanged. Add totals by hand on the new dashboard if needed."),
     Code("TEK-N015", "note", "Weeks start on Sunday: the workbook does not say.",
          "Neither the data source nor the workbook's locale sets a week start, so Tableau takes it from "
          "the computer that opens the workbook. The migration uses Sunday, as Tableau does in English (US). "

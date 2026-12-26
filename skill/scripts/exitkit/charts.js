@@ -57,11 +57,13 @@
   // The rows in the sheet's order: by each field in turn, the outermost
   // first. s.rank has the order of a field's values where it is the same
   // everywhere, for legends.
-  function arrange(rows, s) {
+  function arrange(rows, s, sums = []) {
     s.rank = {};
     s.sorted = null;
-    if (!s.order) return rows;
+    const every = rows.concat(sums);
+    if (!s.order) return every;
     const cols = new Map(s.columns.map((c) => [c.name, c]));
+    const last = (f, n) => (a, b) => (isSum(a[n]) || isSum(b[n]) ? ordered(a[n], b[n]) : f(a, b));
     const steps = s.order.map((o) => {
       const c = cols.get(o.name);
       const own = (a, b) => ordered(a[o.name], b[o.name]);
@@ -87,7 +89,7 @@
       const seen = o.shown ? (a, b) => (idOf(a[o.name]) === idOf(b[o.name]) ? 0
         : a[o.name] === null ? -1 : b[o.name] === null ? 1 : word(a[o.name], c).localeCompare(word(b[o.name], c))) : own;
       return o.desc ? (a, b) => -seen(a, b) : seen;
-    });
+    }).map((f, i) => last(f, s.order[i].name));
     s.order.forEach((o, i) => {
       if (!o.list && !o.by && !o.desc && !o.shown) return;
       if (o.within && o.within.length) return;
@@ -97,9 +99,22 @@
     // The same order by some of the fields only: a crosstab's sides.
     s.sorted = (names) => {
       const some = names.map((n) => steps[s.order.findIndex((o) => o.name === n)]);
-      return rows.slice().sort((a, b) => { for (const f of some) { const d = f(a, b); if (d) return d; } return 0; });
+      return every.slice().sort((a, b) => { for (const f of some) { const d = f(a, b); if (d) return d; } return 0; });
     };
-    return rows.slice().sort((a, b) => { for (const f of steps) { const d = f(a, b); if (d) return d; } return 0; });
+    return every.slice().sort((a, b) => { for (const f of steps) { const d = f(a, b); if (d) return d; } return 0; });
+  }
+  // The rows that are totals, with what Tableau writes for the names they are
+  // over. "Total using" is worked out here, over the marks.
+  function summed(rows, sums, T) {
+    if (!rows.length) return [];
+    const how = { sum: d3.sum, avg: d3.mean, min: d3.min, max: d3.max };
+    return sums.map((r) => {
+      const out = { ...r, [SUM]: r[T.name] }, off = (n) => Math.floor(r[T.name] / 2 ** T.dims.indexOf(n)) % 2 === 1;
+      T.sides.forEach((side) => { let first = true; side.forEach(([n, text]) => { if (off(n)) { out[n] = SUM + (first ? text : ''); first = false; } }); });
+      const under = T.using && rows.filter((q) => T.dims.every((n) => off(n) || idOf(q[n]) === idOf(r[n])));
+      Object.entries(T.using || {}).forEach(([n, f]) => { out[n] = how[f](under, (q) => q[n]) ?? null; });
+      return out;
+    });
   }
   const byRank = (rank) => (a, b) => (rank ? rank.get(idOf(a)) - rank.get(idOf(b)) : ordered(a, b));
 
@@ -200,10 +215,13 @@
     }));
   }
 
+  // A total has no colour from a number, unless the author chose to include it.
+  const inScale = (s, rows) => (s.totals && !s.totals.coloured ? rows.filter((r) => !(SUM in r)) : rows);
+  const plainSum = (s, r) => SUM in r && s.tint && s.tint.ramp && !s.totals.coloured;
   function table(el, s, rows) {
     // Its numbers in the marks' colour, or on it in a highlight table.
     const t = s.tint;
-    const sh = t && t.ramp && shades(t.ramp, rows.map((r) => r[t.name]));
+    const sh = t && t.ramp && shades(t.ramp, inScale(s, rows).map((r) => r[t.name]));
     const by = t && !sh && colours(t, rows.map((r) => r[t.name]));
     const tone = (r) => (sh ? sh.of(r[t.name]) : by ? by.get(keyOf(r[t.name], t)) : s.paint);
     let last = null;
@@ -219,7 +237,7 @@
         td.textContent = same ? '' : cell(r[c.name], c);
         if (same) td.setAttribute('aria-label', cell(r[c.name], c));
         if (c.type === 'number' && !c.names && !c.unit) td.className = 'tek-num';
-        if (!c.dim && (t || s.paint)) {
+        if (!c.dim && (t || s.paint) && !plainSum(s, r)) {
           td.style[t && t.fill ? 'background' : 'color'] = tone(r);
           if (t && t.fill) td.style.color = inkOf(tone(r));
         }
@@ -240,6 +258,7 @@
   // A category's or a date's value in words: a month's number as its name, a
   // month's first day as "March 2025", as Tableau does. A year stays 2025.
   function word(v, c) {
+    if (isSum(v)) return v.slice(1);
     const given = c.names && renamed(v, c);
     if (given) return given;
     if (v === null || v === undefined || v === '') return 'Null';
@@ -262,7 +281,10 @@
   // The same on an axis, where room is short: "Mar 2025".
   const brief = (v, c) => (c.type === 'date' ? word(v, c).replace(/^([A-Z][a-z]{2})[a-z]+(?= )/, '$1') : word(v, c));
   const idOf = (v) => (v === null || v === undefined ? '\u0000' : String(v));
-  const ordered = (a, b) => (a === b ? 0 : a === null || a === undefined ? -1 : b === null || b === undefined ? 1
+  // A total's place among names: after them all. Its text is what it is called.
+  const SUM = '\u0002';
+  const isSum = (v) => typeof v === 'string' && v[0] === SUM;
+  const ordered = (a, b) => (isSum(a) || isSum(b) ? isSum(a) - isSum(b) : a === b ? 0 : a === null || a === undefined ? -1 : b === null || b === undefined ? 1
     : typeof a === 'number' && typeof b === 'number' ? a - b : a < b ? -1 : 1);
 
   // One way of writing an axis's numbers: 0, 500K, 1M rather than 0, 500,000, 1M.
@@ -676,7 +698,7 @@
     rows.forEach((r) => { const k = kl(r) + '\u0002' + kt(r); if (!at.has(k)) at.set(k, []); at.get(k).push(r); });
 
     const t = s.tint;
-    const sh = t && t.ramp && shades(t.ramp, rows.map((r) => r[t.name]));
+    const sh = t && t.ramp && shades(t.ramp, inScale(s, rows).map((r) => r[t.name]));
     const by = t && !sh && colours(t, rows.map((r) => r[t.name]));
     const tone = (r) => (sh ? sh.of(r[t.name]) : by ? by.get(keyOf(r[t.name], t)) : s.paint);
 
@@ -685,13 +707,21 @@
     tab.setAttribute('aria-label', s.label);
     const head = make('thead'), body = make('tbody');
     const title = (c) => (c.measures ? '' : c.label);
+    // A total's name is written across the names it is over: 0, none here.
+    const over_ = (path, n) => {
+      if (!isSum(path[n].id)) return 1;
+      if (n && isSum(path[n - 1].id)) return 0;
+      let k = 1;
+      while (path[n + k] && isSum(path[n + k].id)) k += 1;
+      return k;
+    };
     // How many entries from i on share the first n names of their path.
     const runs = (list, n) => {
       const out = [];
       list.forEach((x, i) => {
         const k = x.path.slice(0, n + 1).map((p) => p.id).join('\u0001');
         if (i && out[out.length - 1].k === k) out[out.length - 1].n += 1;
-        else out.push({ i, k, n: 1, text: x.path[n].text });
+        else out.push({ i, k, n: 1, text: x.path[n].text, over: over_(x.path, n) });
       });
       return out;
     };
@@ -713,7 +743,7 @@
     s.across.forEach((c, n) => {
       const tr = make('tr');
       corner(tr, n === s.across.length - 1);
-      runs(top, n).forEach((x) => { const th = make('th', x.text); th.colSpan = x.n; th.scope = 'colgroup'; tr.append(th); });
+      runs(top, n).forEach((x) => { if (!x.over) return; const th = make('th', x.text); th.colSpan = x.n; if (x.over > 1) th.rowSpan = x.over; th.scope = 'colgroup'; tr.append(th); });
       head.append(tr);
     });
     if (!s.across.length && s.down.some((c) => title(c))) { const tr = make('tr'); corner(tr, true); tr.append(make('th', '')); head.append(tr); }
@@ -721,11 +751,12 @@
     const about = new Map();
     const starts = s.down.map((c, n) => new Map(runs(left, n).map((x) => [x.i, x])));
     left.forEach((l, i) => {
-      const tr = make('tr');
+      const tr = make('tr', undefined, l.path.some((p) => isSum(p.id)) ? 'tek-sum' : '');
       starts.forEach((m) => {
         const x = m.get(i);
-        if (!x) return;
+        if (!x || !x.over) return;
         const th = make('th', x.text, stuck.trim());
+        if (x.over > 1) th.colSpan = x.over;
         th.rowSpan = x.n;
         th.scope = 'row';
         tr.append(th);
@@ -736,11 +767,11 @@
         const shown = l.m || c.m ? [l.m || c.m] : s.says ? s.cells.slice(0, 1) : s.cells;
         here.forEach((r) => shown.forEach((m) => {
           const line = make('div', s.says ? words(s.says, s, r, m) : cell(r[m.name], m));
-          if (!(t && t.fill) && (t || s.paint)) line.style.color = tone(r);
+          if (!(t && t.fill) && (t || s.paint) && !plainSum(s, r)) line.style.color = tone(r);
           td.append(line);
         }));
         if (shown.some((m) => m.type === 'number' && !m.dim)) td.className = 'tek-num';
-        if (here.length && t && t.fill) {
+        if (here.length && t && t.fill && !plainSum(s, here[0])) {
           td.classList.add(s.blank ? 'tek-fill' : 'tek-on');
           td.style.background = tone(here[0]);
           td.style.color = inkOf(tone(here[0]));
@@ -1117,13 +1148,14 @@
     s.layers.forEach((L) => {
       const c = L.color;
       if (!c || inkSets.has(c.name)) return;
-      if (!c.dim) { inkSets.set(c.name, { c, sh: shades(c.ramp || { stops: ['#b9ddf1', '#2a5783'] }, rows.map((r) => r[c.name])) }); return; }
+      if (!c.dim) { inkSets.set(c.name, { c, sh: shades(c.ramp || { stops: ['#b9ddf1', '#2a5783'] }, inScale(s, rows).map((r) => r[c.name])) }); return; }
       const id = `${name}/${c.name}`;
       const set = palette(id, c, c.name === N ? rows.filter((r) => r[N]).concat(s.layers.filter((q) => q.named).map((q) => ({ [N]: q.named }))) : rows, '', c.name === N ? place_ : s.rank[c.name]);
       inkSets.set(c.name, { c, pal: set, by: new Map(set.list.map((x) => [x.id, x])) });
     });
     const inkFor = (L, r) => {
       const k = L.color && inkSets.get(L.color.name);
+      if (k && k.sh && SUM in r && !s.totals.coloured) return L.paint || TEN[0];
       return !k ? L.paint : k.sh ? k.sh.of(r[L.color.name]) : k.by.get(idOf(r[L.color.name])).color;
     };
     const rankOf = (L, r) => { const k = L.color && inkSets.get(L.color.name); return k && k.pal ? k.pal.list.findIndex((x) => x.id === idOf(r[L.color.name])) : 0; };
@@ -1819,11 +1851,14 @@
     });
   });
 
+  const TOTALS = new Map([...SPECS.values()].filter((s) => s.totals).map((s) => [s.source, s.totals]));
   SPECS.forEach((s, name) => {
     dash.draw(name, (el) => {
       const d = dash.data(s.source);
       if (!state(el, d)) return;
-      const rows = arrange(d.data, s);
+      const T = TOTALS.get(s.source), own = T ? d.data.filter((r) => !+r[T.name]) : d.data;
+      if (T && !own.length) { nothing(el); return; }
+      const rows = arrange(own, s, s.totals ? summed(own, d.data.filter((r) => +r[T.name]), T) : []);
       if (s.kind === 'word') {
         // A value in a title: the one all the rows share, else the field's name.
         const all = new Set(rows.map((r) => cell(r[s.col.name], s.col)));

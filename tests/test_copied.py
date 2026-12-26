@@ -118,7 +118,7 @@ def test_a_dashboard_is_arranged_as_in_tableau():
 @pytest.mark.skipif(NODE is None, reason="Node is not installed")
 def test_colours_nobody_chose_are_tableau_s_nothing_first():
     js = build.charts_js()
-    ordered = re.search(r"  const ordered = .*?;\n", js, re.S).group(0)
+    ordered = re.search(r"  const SUM = .*?  const ordered = .*?;\n", js, re.S).group(0)
     part = re.search(r"  const TEN = .*?(?=  // A number's colour on a gradient)", js, re.S).group(0)
     script = "const keyOf = (v) => (v === null ? '0' : String(v));" + ordered + part + """
       const of = (c, v) => Object.fromEntries(colours(c, v));

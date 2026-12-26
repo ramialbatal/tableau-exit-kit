@@ -261,6 +261,8 @@ def _colours(rule) -> list:
                            if a.get(k)} | ({"stops": stops} if stops else {})
         else:
             continue
+        if a.get("include-totals") == "true":
+            one["totals"] = True
         out.append(one)
     return out
 
@@ -1501,6 +1503,8 @@ class Parser:
                         "column": unbracket(ca.get("column")),
                         "derivation": ca.get("derivation"), "type": ca.get("type"),
                         "pivot": ca.get("pivot")}
+                if ca.get("visual-totals"):
+                    inst["total_using"] = ca["visual-totals"]       # "Total using": of the marks, not the rows
                 inst["table_calcs"] = []
                 self.each(ci, {"table-calc": lambda t: inst["table_calcs"].append(
                     self.table_calc(t, scope, dp + "/column-instance/table-calc"))},
@@ -1581,6 +1585,9 @@ class Parser:
                     if element in ("header", "label") and ea.get("attr") == "display" and ea.get("value") == "false" \
                             and field_ref(ea.get("field")):
                         ws["unheaded"].append(field_ref(ea["field"])["name"])       # its values are not written
+                    if ea.get("attr") == "total-label" and field_ref(ea.get("field")) and ea.get("value"):
+                        ws.setdefault("total_labels", []).append(
+                            [ea.get("data-class"), field_ref(ea["field"])["name"], ea["value"]])
                     if t2 == "encoding" and element == "axis" and (axis := _axis_of(e)):
                         ws["axes"].append(axis)
                     elif t2 == "encoding" and attrs(e).get("attr") == "shape" and field_ref(attrs(e).get("field")):
@@ -1605,15 +1612,22 @@ class Parser:
                         ws["formats"].append({"element": element, "field": field_ref(fa["field"]),
                                               "value": fa["value"]})
 
+        def totals(e, side):
+            # A grand total after the names on this shelf.
+            if attrs(e).get("total") == "true":
+                ws.setdefault("totals", {})[side] = True
+
         def table(t):
             tp = p + "/table"
             self.each(t, {
                 "view": lambda v: ws.update(view=self._view(v, scope, tp + "/view")),
                 "style": style,
                 "panes": lambda ps: self._panes(ps, ws, scope, tp + "/panes"),
-                "rows": lambda r: ws.update(rows=shelf(r.text or "")),
-                "cols": lambda c: ws.update(cols=shelf(c.text or "")),
-                "subtotals": lambda _s: self.flag("TEK-N011", scope, tp),
+                "rows": lambda r: (ws.update(rows=shelf(r.text or "")), totals(r, "rows")),
+                "cols": lambda c: (ws.update(cols=shelf(c.text or "")), totals(c, "cols")),
+                # A total under each value of these fields.
+                "subtotals": lambda t: ws.setdefault("totals", {}).update(within=[
+                    f["name"] for c in t if (f := field_ref((c.text or "").strip()))]),
                 # The pages shelf: one page at a time, chosen by the viewer.
                 "pages": lambda pg: ws.update(pages=[field_ref((c.text or "").strip())
                                                      for t, c in kids(pg) if t == "column"]),
@@ -2117,6 +2131,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "measure_values": measure_values,
             "page": page,
             "map": the_map,
+            **{k: ws[k] for k in ("totals", "total_labels") if k in ws},
             "dashboards": sorted(shown_on.get(ws["name"], ())),
             "hidden": ws["name"] in st["hidden_sheets"],
         })

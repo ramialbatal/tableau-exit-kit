@@ -400,7 +400,7 @@ def _miss(k, column, a, b) -> dict:
     return {"row": list(k), "column": column["name"], "ours": a, "tableau": b}
 
 
-def check(columns: list, ours_answer: dict, truth: dict) -> dict:
+def check(columns: list, ours_answer: dict, truth: dict, totals: str | None = None) -> dict:
     """One worksheet. truth: {"kind": "export", "text": ...} or
     {"kind": "answer", "answer": ...}, with "taken_at" and "filters" as the
     person gave them. Never raises: an unreadable input is an outcome."""
@@ -410,12 +410,20 @@ def check(columns: list, ours_answer: dict, truth: dict) -> dict:
         if truth.get("unreadable"):
             raise NotReadable(truth["unreadable"])
         ours = read_answer(ours_answer)
+        if totals in ours[0]:
+            # The sheet's totals, which Tableau's exports of its marks leave out.
+            at = ours[0].index(totals)
+            ours = ([h for i, h in enumerate(ours[0]) if i != at],
+                    [[v for i, v in enumerate(r) if i != at] for r in ours[1] if str(r[at]) == "0"])
         if truth.get("kind") == "export":
             theirs = read_export(truth.get("text") or "")
         elif truth.get("kind") == "answer":
             theirs = read_answer(truth.get("answer"))
         else:
             raise NotReadable("Tableau's numbers of an unknown kind")
+        if totals:
+            # A crosstab's export has them, under these names.
+            theirs = (theirs[0], [r for r in theirs[1] if not {"Grand Total", "Total"} & set(r)])
         return base | compare(columns, ours, theirs, shown=truth.get("kind") == "export")
     except NotReadable as e:
         return base | {"outcome": NOT_READABLE, "detail": str(e), "mismatches": []}

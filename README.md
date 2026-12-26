@@ -80,7 +80,10 @@ says why; the other sheets still migrate.
 **These are left out; the sheet still migrates.** The report lists them.
 
 - Dashboard actions, such as click to filter.
-- Totals and subtotals, reference lines and trend lines.
+- Reference lines and trend lines.
+- Totals of table calculations (running totals, percent of total), of most
+  level of detail expressions, and on blended or related tables. The other
+  totals and subtotals are drawn. Where one is left out, the chart says so.
 - Images, web pages and extensions on a dashboard.
 - Stories (their sheets still migrate), and phone and tablet layouts.
 

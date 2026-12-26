@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built and released (skill 0.4.0); this design is kept up to date with the code |
+| Status | Built (skill 0.5.0; 0.4.0 is the last release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 26 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -712,7 +712,7 @@ step that does the first two at all.
 | Initial SQL, `RAWSQL` functions, legacy SQL connections, custom SQL that is not one `SELECT` | Flagged. |
 | Parameters inside custom SQL | Become blanks of the kinds in section 7.3, written where Tableau writes the value: text quoted, a date as `DATE '...'`, a whole number kept whole. A parameter that cannot be a filter is written in at its saved value and reported. One of an unknown type is flagged. |
 | Number and date formats, sort orders, renamed values (aliases) | Number formats, sort orders and renamed values are applied by the page, with no change to a query (section 19, v0.37). A sort the page cannot do from its own rows is told on the card. Date formats, and number formats that are not certain, keep the page's own style and are not reported. |
-| Totals and subtotals | Left out and reported. Tableau computes them itself, and distinct counts do not add up. |
+| Totals and subtotals | Worked out from the rows in the same query (section 19, v0.41). Left out and reported where that cannot be exact. |
 | Reference lines, trend lines, forecasts, dual axes | Left out and reported. |
 | Text, images and web page objects on a dashboard | Text is kept. Images and web pages are left out and reported. |
 | Phone and tablet layouts, floating objects | The default layout is used, in reading order. |
@@ -864,6 +864,27 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.41 (totals and subtotals)
+
+- A sheet's own query also returns its totals, with `GROUP BY GROUPING SETS`:
+  the same rows and filters, grouped without the names a total is over. So
+  an average or a distinct count is worked out again, not added up. The last
+  column (`total_level`) says which names a row is a total over, a bit for
+  each dimension, so a real empty name is never taken for a total.
+- A total is a mark like any other, with "Grand Total" or "Total" (or the
+  author's words) for its name, last on its shelf. In a chart, a name on the
+  Marks card still splits it. A colour from a number leaves totals out,
+  unless the author included them.
+- "Total using" (sum, average, minimum, maximum) is of the marks shown, so
+  the page works it out.
+- Left out, with the reason on the card and in the report (TEK-N011): totals
+  of table calculations, percentages and level of detail totals, with a
+  filter on a total, with Aggregate Measures off, on blended or related
+  tables, and of a field that is also on Color.
+- Parity compares marks only, so totals are not compared with Tableau's.
+- Not yet run on BigQuery itself: tested in DuckDB, and written to
+  BigQuery's documentation.
 
 ### v0.40 (one engine)
 

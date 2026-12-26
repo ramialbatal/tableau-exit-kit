@@ -451,6 +451,7 @@ class Worksheet:
         # Aggregate Measures off: one mark per row, each measure its row's value.
         self.rows_only = ws.get("aggregated") is False
         self._top_keys: dict = {}     # a Top N condition on relationships -> its field
+        self.no_totals = None         # why the sheet's totals are left out
         self._late: list = []         # filters on table calculations, over the marks
         self.parameters: set = set()
 
@@ -1842,9 +1843,17 @@ class Worksheet:
                               "on a table calculation")
         if any(c["role"] == "dimension" and c.get("table_calc") for c in columns):
             raise NotCompiled("TEK-F020", "a table calculation used as a dimension")
+        summed = self._totals(columns, taken, totals, built)     # while a table calculation is known as one
         self._percentages(columns)
         self._window(columns)
+        if summed and any(re.search(r"\bOVER\b", c["sql"]) for c in columns):
+            raise BugError("TEK-B002", "a total of a table calculation")
         select = ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in columns)
+        if summed:
+            # Which names a row is a total over, a bit for each dimension.
+            select += ",\n  " + " + ".join(
+                f"GROUPING({c['sql']})" + (f" * {2 ** i}" if i else "") for i, c in enumerate(dims)) \
+                + f" AS `{summed['name']}`"
         sql = ("WITH " + ",\n".join(ctes) + "\n") if ctes else ""
         if self.rows_only:
             # One mark per row: no grouping; a filter on a measure is on its row.
@@ -1861,7 +1870,12 @@ class Worksheet:
                     "parameters": sorted(self.parameters), "rows_only": True,
                     "controls": sorted(controls, key=lambda c: c["blank"])}
         sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{where_clause(keep)}"
-        if dims:
+        if summed:
+            at = {c["alias"]: str(columns.index(c) + 1) for c in dims}
+            sql += "\nGROUP BY GROUPING SETS (" + ", ".join(
+                "(" + ", ".join(at[c["alias"]] for c in dims if c["alias"] not in off) + ")"
+                for off in summed.pop("sets")) + ")"
+        elif dims:
             sql += "\nGROUP BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
         if totals:
             sql += "\nHAVING " + "\n  AND ".join(f"({c})" for c in totals)
@@ -1887,7 +1901,65 @@ class Worksheet:
             del c["sql"], c["column"]
         return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
                 "parameters": sorted(self.parameters),
-                "controls": sorted(controls, key=lambda c: c["blank"])}
+                "controls": sorted(controls, key=lambda c: c["blank"])} \
+            | ({"totals": summed} if summed else {})
+
+    def _totals(self, columns: list, taken: set, having: list, built: list) -> dict | None:
+        """The sheet's grand totals and subtotals: each is worked out from the
+        rows, as Tableau's are, by grouping the same query without the names
+        it is a total over (DESIGN.md 19, v0.41). None when it has none, or
+        when they cannot be known this way (self.no_totals says why)."""
+        dims = [c for c in columns if c["role"] == "dimension"]
+        sides = total_sides(self.ws, dims)
+        if not sides:
+            return None
+        using = {c["alias"]: self.instances[k]["total_using"] for c in columns
+                 for k in [(self.ds["name"], c["field"])] if self.instances.get(k, {}).get("total_using")}
+        dropped = {a for side in sides for off in side for a in off}
+        on_colour = {e["field"]["name"] for p in self.ws["panes"] for e in p["encodings"]
+                     if e["channel"] == "color" and e["field"]}
+        self.no_totals = (
+            "with Aggregate Measures off" if self.rows_only
+            else "of a table calculation" if any(c.get("table_calc") for c in columns) or self._late
+            else "as a percentage" if self.ws.get("percentages")
+            else "of a level of detail expression" if built or self.lod_steps
+            else "with a filter on a total" if having
+            else "on a map" if self.ws.get("map")
+            else "worked out in a way not known here" if set(using.values()) - set(TOTAL_USING)
+            else "of a constant" if any("`" not in c["sql"] for c in dims)
+            else "of a field that is also on Color" if any(
+                c["alias"] in dropped and c["field"] in on_colour for c in dims)
+            else None)
+        if self.no_totals:
+            return None
+        sets = [tuple(c["alias"] for c in dims if c["alias"] in a or c["alias"] in b)
+                for a in sides[0] for b in sides[1]]
+        out = {"name": alias_for("total_level", taken), "dims": [c["alias"] for c in dims],
+               "sets": list(dict.fromkeys(sets))}
+        if using:
+            out["using"] = {a: TOTAL_USING[u] for a, u in sorted(using.items())}
+        return out
+
+
+# "Total using", in the menu of a measure: over the marks and not the rows.
+TOTAL_USING = {"Sum": "sum", "Avg": "avg", "Min": "min", "Max": "max"}
+
+
+def total_sides(ws: dict, dims: list) -> tuple | None:
+    """For each shelf, the names each of its totals is over: () for none, the
+    whole shelf's for a grand total, those after a field for its subtotals.
+    None when the sheet has no total to show."""
+    want = ws.get("totals")
+    if not want:
+        return None
+    by_field, out = {c["field"]: c["alias"] for c in dims}, []
+    for side in ("rows", "cols"):
+        on = [f["name"] for f in ws[side]["fields"] if f and f["name"] in by_field
+              and f["name"].rsplit(":", 1)[-1] not in ("qk", "qi")]
+        offs = [()] + [tuple(by_field[f] for f in on[i:]) for i in range(len(on) - 1, -1, -1)
+                       if (want.get(side) if i == 0 else on[i - 1] in want.get("within", ()))]
+        out.append(offs)
+    return tuple(out) if len(out[0]) > 1 or len(out[1]) > 1 else None
 
 
 # --------------------------------------------------------------------------
@@ -2143,14 +2215,19 @@ def build_queries(inv: dict, cat: dict) -> dict:
             continue
         try:
             if ws.get("blend"):
+                sheet = None
                 built = _blend(ws, datasources, fields, controls.get(ws["name"], {}), blanks,
                                controls[SHARED])
             elif len(ws["datasources"]) != 1:
                 raise NotCompiled("TEK-T102", "more than one data source")
             else:
                 ds = datasources[ws["datasources"][0]]
-                built = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
-                                  controls[SHARED]).build()
+                sheet = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
+                                  controls[SHARED])
+                built = sheet.build()
+            if "totals" not in built and total_sides(
+                    ws, [c for c in built["columns"] if c["role"] == "dimension"]):
+                built["totals_left_out"] = (sheet and sheet.no_totals) or "on blended or related tables"
             # A parameter of custom SQL is in the query's text, not in any
             # field: it is one of the query's parameters all the same.
             from_sql = {n for d in ws["datasources"]

@@ -174,6 +174,10 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
                    and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
     if lost and spec["kind"] in ("map", "viz"):
         spec["notes"] = spec.get("notes", []) + [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
+    if q.get("totals"):
+        spec["totals"] = _totals(ws_inv, q, cols)
+    elif q.get("totals_left_out"):
+        spec["notes"] = spec.get("notes", []) + [f"Tableau also shows totals here. This version cannot work out totals {q['totals_left_out']}."]
     if spec["kind"] in ("kpi", "kpis", "map"):
         return spec                     # places have no order
     order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
@@ -198,6 +202,22 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         spec["order"] = order
     notes = notes + spec.pop("notes", [])
     return spec | ({"notes": notes} if notes else {})
+
+
+def _totals(ws_inv: dict, q: dict, cols: list) -> dict:
+    """The rows that are totals: how the page knows them, the names on each
+    shelf they are over, and what Tableau writes in those names' place."""
+    alias = {c["field"]: c["alias"] for c in cols if c["role"] == "dimension"}
+    said = {(kind, alias[f]): text for kind, f, text in ws_inv.get("total_labels") or [] if f in alias}
+    sides = [[alias[f["name"]] for f in ws_inv[s]["fields"] if f and f["name"] in alias
+              and f["name"].rsplit(":", 1)[-1] not in viz.CONTINUOUS] for s in ("rows", "cols")]
+    coloured = {f for p in [ws_inv] + ws_inv["panes"] for c in p.get("colours") or [] if c.get("totals")
+                for f in [c["field"]]}
+    return {k: v for k, v in q["totals"].items()} | {
+        "sides": [[[a, said.get(("total", a), "Grand Total") if not i else
+                    said.get(("subtotal", side[i - 1]), said.get(("subtotal", a), "Total"))]
+                   for i, a in enumerate(side)] for side in sides]} | (
+        {"coloured": True} if coloured & {c["field"] for c in cols} else {})
 
 
 def _plain_title(ws_inv: dict) -> str:
@@ -376,9 +396,9 @@ def geo_file(level: str, countries=None) -> str:
             + json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + ";\n")
 
 
-def _loader(ds_id: str, cols: list) -> str:
+def _loader(ds_id: str, cols: list, totals: dict | None = None) -> str:
     """Turn BigQuery's answer into rows, numbers as numbers where no digit is lost."""
-    nums = [c["alias"] for c in cols if c["type"] in NUMBER_TYPES]
+    nums = [c["alias"] for c in cols if c["type"] in NUMBER_TYPES] + ([totals["name"]] if totals else [])
     return (f"dash.loader({json.dumps(ds_id)}, {{\n"
             f"  description: 'Reads BigQuery\\'s answer into rows. Numbers become numbers unless a digit would be lost.',\n"
             f"  fn: async ({{answer, read}}) => {{\n"
@@ -1029,7 +1049,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
         sections.append(f'<section class="tek-section" id="{sid}">'
                         + ("" if len(groups) == 1 and not db else f"<h2>{called}</h2>") + f"{body}</section>")
 
-    loaders = "".join(_loader(ds_id, q["columns"])
+    loaders = "".join(_loader(ds_id, q["columns"], q.get("totals"))
                       for ds_id, q in sorted(used.values(), key=lambda v: v[0]))
     bar = _bar(inv, queries, filters, used_filters, par, boards)
     page = (
