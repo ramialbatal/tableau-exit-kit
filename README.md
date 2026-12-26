@@ -93,11 +93,10 @@ says why; the other sheets still migrate.
   axes, grids of small charts, histograms, scatter plots, dots, Gantt bars,
   polygons, pies and donuts, tree maps, bubbles and maps. A few layouts, such
   as a heat map by density, are still a table with the same numbers.
-- Reference lines, bands and distributions are drawn from the numbers on the
-  chart, so they follow the filters. A line of a value the chart does not have
-  is left out, and the card says so. A distribution in a colour palette of
-  Tableau's is in greys.
-- Box plots are their dots without the box.
+- Reference lines, bands, distributions and box plots are drawn from the
+  numbers on the chart, so they follow the filters. A line of a value the
+  chart does not have is left out, and the card says so. A distribution or a
+  box in a colour palette of Tableau's is in greys.
 - An author's own picture shapes are plain circles.
 - Colours, a sheet's background, titles, axis titles, texts, the order of sheets and filters, and
   where each sheet stands on a dashboard are copied from the workbook, and so

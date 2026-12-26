@@ -76,7 +76,7 @@ The item is left out or changed. The worksheet still migrates.
 | TEK-N001 | Phone and tablet layouts are ignored. | The default layout is used. |
 | TEK-N002 | A dashboard object is left out. | Images, web pages and extensions are not migrated. |
 | TEK-N003 | The connection has settings that were not read. | Only their names are listed. Values are never copied. |
-| TEK-N004 | A box plot or a confidence interval is left out. | The marks are drawn. Other reference lines are too. Add it by hand on the new dashboard if needed. |
+| TEK-N004 | A reference line's confidence interval is left out. | The marks and the other reference lines are drawn. Add it by hand on the new dashboard if needed. |
 | TEK-N005 | The data source is an extract. It is migrated as a live query. | Numbers will come from live data, not from the last extract refresh. |
 | TEK-N006 | A calculated field is not used by any worksheet. | It is not translated. |
 | TEK-N007 | A custom SQL query contains parameters. | Each becomes a dashboard filter where it can. One that cannot is written in at its saved value, and the report lists it. |

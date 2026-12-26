@@ -1270,6 +1270,13 @@
     });
 
     // --- reference lines, worked out from the marks that are shown ---
+    // A box plot's five numbers: Tukey's hinges (the medians of each half, the
+    // middle in both), and the last marks its whiskers may reach.
+    const five = (list, far) => {
+      const v = list.slice().sort(d3.ascending), half = Math.ceil(v.length / 2), lo = d3.median(v.slice(0, half)), hi = d3.median(v.slice(-half));
+      const reach_ = far ? Infinity : 1.5 * (hi - lo), in_ = v.filter((x) => x >= lo - reach_ && x <= hi + reach_);
+      return [in_[0], lo, d3.median(v), hi, in_[in_.length - 1]];
+    };
     const refs = [], COMPUTE = { median: d3.median, min: d3.min, max: d3.max, sum: d3.sum };
     s.layers.forEach((L, li) => (L.lines || []).forEach((q) => {
       const up = q.side === 'y', [bi, ai] = up ? L.y : L.x, { col } = (up ? s.ys : s.xs)[bi][ai];
@@ -1281,8 +1288,10 @@
         const from = (at === null ? ms.map((m) => num(m.r[q.of], col)) : [at]).filter((v) => !Number.isNaN(v));
         const v = from.length ? (COMPUTE[q.how] || d3.mean)(from) : NaN;
         const spread = q.how === 'stdev' ? (q.population ? Math.sqrt(d3.mean(from, (x) => (x - v) ** 2)) : d3.deviation(from)) : 0;
-        const vals = q.tiles ? d3.range(1, q.tiles).map((i) => d3.quantile(from, i / q.tiles)) : !q.steps ? [v] : q.steps.map((p) => (q.how === 'stdev' ? v + p * spread : v * p / 100));
+        const vals = q.how === 'box' ? (from.length ? five(from, q.far) : []) : q.tiles ? d3.range(1, q.tiles).map((i) => d3.quantile(from, i / q.tiles)) : !q.steps ? [v] : q.steps.map((p) => (q.how === 'stdev' ? v + p * spread : v * p / 100));
         if (!vals.length || vals.some((x) => !Number.isFinite(x))) return;
+        // Where only the box and what is past its whiskers are to be seen.
+        if (q.alone) ms.forEach((m) => { const at_ = num(m.r[q.of], col); m.boxed = at_ >= vals[0] && at_ <= vals[4]; });
         const first = d3.min(ms, (m) => (up ? m.x.t : m.y.t));
         new Map(ms.map((m) => [pane(m), m])).forEach((m) => {
           const cell = q.scope === 'cell' ? (up ? m.x.i : m.y.i) : null, k = `${pane(m)}|${bi}|${q.side}|${q.scope === 'cell' ? cell_(m) : ''}`;
@@ -1624,7 +1633,7 @@
     s.layers.forEach((L, li) => {
       const gg = body.append('g').attr('fill-opacity', L.alpha ?? null).attr('stroke-opacity', L.alpha ?? null);
       const mine = marks.filter((m) => m.li === li);
-      const real = mine.filter((m) => !m.gap);
+      const real = mine.filter((m) => !m.gap && !m.boxed);
       const up = stands(L), scale = L.scale || 1;
       real.forEach((m) => { m.color = inkFor(L, m.r); m.cx = onlyPies ? wide / 2 : mid(X, m, false); m.cy = onlyPies ? H / 2 : mid(Y, m, true); });
       // Size by a number: its area; by names: the first the largest.
@@ -1755,6 +1764,8 @@
       // cell; one at the end of a thin bar is wider than the bar.
       const hole = !cells && kinds.has('Pie'), dot = cells ? Math.max(4, Math.min(stepX, stepY) / 4) : hole ? 14 : 4;
       const bar = s.layers.find((q) => q.mark === 'Bar');
+      // Dots along one line: small ones still show in a wide column.
+      const strip = cells || (up ? L.x : L.y) ? 0 : Math.min(4, (up ? stepX : stepY) * 0.28 * scale);
       const over = bar && !L.size && (share(bar.scale) < 0.35) ? Math.min(24, (stands(bar) ? stepX : stepY) * share(bar.scale) * 0.8) : 0;
       const mates = new Map();
       if (cells) {
@@ -1771,7 +1782,7 @@
           add(m, node, (px, py) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h);
           return;
         }
-        let r = L.size ? Math.max(1.5, top_ * bySize(m)) : Math.max(1.5, Math.min(cells ? cellR : Infinity, dot * scale * lots), over);
+        let r = L.size ? Math.max(1.5, top_ * bySize(m)) : Math.max(1.5, Math.min(cells ? cellR : Infinity, Math.max(dot * scale, strip) * lots), over);
         if (onlyPies) r = pieR * scale / piesMost;
         if (m.most < r) r = m.most;
         if (pale(m.color) || (hole && near(m.color, ground, 15))) m.color = hole ? 'var(--color-panel)' : String(d3.rgb(card));
@@ -1849,6 +1860,7 @@
     });
 
     // --- reference lines: bands under the marks, lines and their words over them ---
+    const said_ = (v, q, c) => (c.type === 'date' ? brief(new Date(v).toISOString(), c) : value(v, q.fmt ? { ...c, fmt: q.fmt } : c));
     const ruled = [], tones = {}, GREY = (a) => ['var(--color-fg)', a];
     refs.forEach((o) => {
       const { q, up, vals, col } = o, T = (up ? Y : X).tracks[up ? o.y : o.x], O = (up ? X : Y).tracks[up ? o.x : o.y], sc = T.scales[o.ai];
@@ -1861,6 +1873,23 @@
         // One tone is one layer: it is no darker where two bands cross.
         (tones[ink + alpha] ||= shade.append('g').attr('opacity', alpha)).append('rect').attr('class', 'tek-band').attr('x', up ? from : at).attr('y', up ? at : from).attr('width', up ? to - from : n).attr('height', up ? n : to - from).style('fill', ink);
       };
+      if (q.how === 'box') {
+        // As Tableau's: half as wide as its column, over the marks, darker
+        // below the median, and a stem only where there are columns or rows.
+        const a = from + (to - from) / 4, b = to - (to - from) / 4, names = up ? s.across : s.down, seen = q.seen ?? 0.655;
+        const place = vals.map(place_at), GREYS = ['#9a9a9a', '#d3d3d3'];
+        const rule = (p, w, x1 = a, x2 = b) => rules.append('line').attr('class', 'tek-ref').attr('x1', up ? x1 : p).attr('x2', up ? x2 : p).attr('y1', up ? p : x1).attr('y2', up ? p : x2).style('stroke', 'var(--cds-text-secondary)').attr('stroke-width', w);
+        [1, 2].forEach((i) => rules.append('rect').attr('class', 'tek-band').attr('x', up ? a : Math.min(place[i], place[i + 1])).attr('y', up ? Math.min(place[i], place[i + 1]) : a)
+          .attr('width', up ? b - a : Math.abs(place[i + 1] - place[i])).attr('height', up ? Math.abs(place[i + 1] - place[i]) : b - a).style('fill', q.fill ? q.fill[0] : GREYS[i - 1]).attr('fill-opacity', seen * (q.fill && i === 2 ? 0.6 : 1)));
+        vals.forEach((v, i) => { if (i !== 2 && v >= lo && v <= hi) rule(place[i], i % 4 ? 1 : 2); });
+        if (names.length) [[0, 1], [3, 4]].forEach(([i, j]) => {
+          rules.append('line').attr('class', 'tek-stem').attr('x1', up ? (a + b) / 2 : place[i]).attr('x2', up ? (a + b) / 2 : place[j]).attr('y1', up ? place[i] : (a + b) / 2).attr('y2', up ? place[j] : (a + b) / 2).style('stroke', 'var(--cds-text-secondary)');
+        });
+        const said = ['Upper Whisker', 'Upper Hinge', 'Median', 'Lower Hinge', 'Lower Whisker'].map((name, i) => ({ id: '', name, v: null, text: said_(vals[4 - i], q, col) }));
+        const [l, h] = d3.extent(place);
+        ruled.push({ hit: (x, y) => (up ? x >= a && x <= b && y >= l - 3 && y <= h + 3 : y >= a && y <= b && x >= l - 3 && x <= h + 3), show: [col.title || col.label, said] });
+        return;
+      }
       const other = q.to && refs.find((x) => x.k === o.k && x.q.id === q.to);
       if (other && refs.indexOf(other) > refs.indexOf(o)) fill(vals[0], other.vals[0], q.fill || other.q.fill || GREY(0.16));
       if (q.steps || q.tiles) {
@@ -1875,11 +1904,11 @@
       if (q.fill_above) fill(vals[0], hi, q.fill_above);
       vals.forEach((v, i) => {
         if (v < lo || v > hi) return;
-        const p = place_at(v), said = col.type === 'date' ? brief(new Date(v).toISOString(), col) : value(v, q.fmt ? { ...col, fmt: q.fmt } : col);
+        const p = place_at(v), said = said_(v, q, col);
         if (!q.bare) {
           rules.append('line').attr('class', 'tek-ref').attr('x1', up ? from : p).attr('x2', up ? to : p).attr('y1', up ? p : from).attr('y2', up ? p : to)
             .style('stroke', q.ink ? q.ink[0] : 'var(--cds-text-secondary)').attr('stroke-opacity', q.ink ? q.ink[1] : 0.8).attr('stroke-width', q.width || 1).attr('stroke-dasharray', q.dash || null);
-          ruled.push({ up, p, from, to, text: `${q.word}${q.word && ' '}${col.title || col.label}: ${said}` });
+          ruled.push({ hit: (x, y) => Math.abs((up ? y : x) - p) <= 3 && (up ? x : y) >= from && (up ? x : y) <= to, show: [`${q.word}${q.word && ' '}${col.title || col.label}: ${said}`, []] });
         }
         if (!q.says || !o.named) return;
         const t = q.says.map((x) => (typeof x === 'string' ? x : x.v ? said : `${fmt(q.steps[i], 'number')}%`)).join('').trim(), ww = measure(el, [t])[0];
@@ -1919,8 +1948,8 @@
         // The nearest point of a line, or of an area under the pointer.
         m = d3.least(awake.filter((q) => q.near && Math.abs(q.tipAt.x - px) < 40 && Math.abs(q.tipAt.y - py) < 40), (q) => Math.hypot(q.tipAt.x - px, q.tipAt.y - py));
       }
-      const rule = !m && ruled.find((q) => Math.abs((q.up ? py : px) - q.p) <= 3 && (q.up ? px : py) >= q.from && (q.up ? px : py) <= q.to);
-      if (rule) { ring.style('display', 'none'); f.tip.show(ev, tipLines(rule.text, [])); return; }
+      const rule = !m && ruled.find((q) => q.hit(px, py));
+      if (rule) { ring.style('display', 'none'); f.tip.show(ev, tipLines(...rule.show)); return; }
       if (!m) {
         // The row or column of a bar answers too, not only its paint.
         const inPane = (q) => { const y = Y.tracks[q.y.t], x = X.tracks[q.x.t]; return px >= x.at && px <= x.at + x.len && py >= y.at && py <= y.at + y.len; };

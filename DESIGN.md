@@ -865,6 +865,21 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.44 (box plots)
+
+- A box plot is a reference line of its own kind, worked out from the marks
+  as the others are. Its box ends at Tukey's hinges (the medians of each half,
+  the middle value in both), not at quartiles: measured in Tableau's pictures,
+  and what Tableau's users report. Its whiskers go to the last mark within 1.5
+  times the box, or to the last mark. Marks under it can be hidden.
+- Drawn as in the pictures: half as wide as its column, over the marks, darker
+  below the median. The stem of a whisker is drawn only where the other shelf
+  has a field; Tableau's pictures of a single box have none.
+- A whisker type other than "standard" is read as the one other choice Tableau
+  offers, the full extent. No sample workbook has it.
+- Small dots along one line grow with their column, as measured.
+- **Not drawn:** a box plot's named palettes (`bp_...`) and border styles.
+
 ### v0.43 (reference lines)
 
 - Reference lines, bands and distributions, as the workbook has them:
@@ -880,7 +895,7 @@ Answered since v0.1:
   `refline` and a band's under `refband`, where both sides share one.
   The default greys were measured in Tableau's own pictures.
 - An axis reaches as far as its lines, unless its ends are fixed.
-- **Not drawn:** confidence intervals, box plots, Tableau's named palettes
+- **Not drawn:** confidence intervals, Tableau's named palettes
   (`rf_...`) for a distribution, and a line's own tooltip text.
 
 ### v0.42 (compared with Tableau's own pictures)

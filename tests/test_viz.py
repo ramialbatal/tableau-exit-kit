@@ -120,6 +120,8 @@ def line(xml="", inside=""):
     ('formula="constant" value="#2024-12-15 00:00:00#"', "", {"at": "2024-12-15 00:00:00"}),
     ('formula="quantiles" tile-count="4" symmetric="true"', "", {"tiles": 4, "symmetric": True}),
     ('percentage-bands="true"', '<reference-line-value percentage="80"/><reference-line-value percentage="60"/>', {"steps": [60.0, 80.0]}),
+    ('boxplot-whisker-type="standard" boxplot-mark-exclusion="true"', "", {"how": "box", "far": False, "alone": True}),
+    ('boxplot-whisker-type="other" formula="x"', "", {"how": "box", "far": True, "alone": False}),
     ('formula="stdev" type="population"', '<reference-line-value factor="-1"/>', {"steps": [-1.0], "population": True}),
 ])
 def test_a_reference_line_is_read(xml, inside, want):
@@ -127,7 +129,7 @@ def test_a_reference_line_is_read(xml, inside, want):
 
 
 @pytest.mark.parametrize("xml, inside", [
-    ('formula="medianconfidence"', ""), ('boxplot-whisker-type="standard"', ""), ('formula="constant" value="x"', ""),
+    ('formula="medianconfidence"', ""), ('formula="constant" value="x"', ""),
     ('formula="constant"', ""), ('formula="stdev"', ""), ('formula="quantiles" tile-count="9999"', ""), ('scope="per-x"', ""),
     ('axis-column=""', ""), ('percentage-bands="true"', '<reference-line-value percentage="nan"/>'),
     ('', '<reference-line-value factor="1"/>'),
@@ -172,3 +174,12 @@ def test_a_table_says_its_reference_lines_are_left_out():
     one = {"id": "r", "axis": field("sales"), "value": ref("sales"), "how": "average", "scope": "pane", "label": "none"}
     s = spec("region", "", pane("Text", text="sales") | {"lines": [one]})
     assert s["kind"] != "viz" and any("reference line" in n for n in s["notes"])
+
+
+@pytest.mark.parametrize("style, want", [
+    ([], {}), ([("fill-color", "#aabbcc"), ("opacity", "51")], {"fill": ["#aabbcc", 1.0], "seen": 0.2}),
+    ([("fill-color", "#aabbcc"), ("palette", "bp_grayblue"), ("opacity", "999")], {}),
+])
+def test_a_box_has_its_author_s_fill(style, want):
+    (x,), _ = lines([("refboxplot", "r", *s) for s in style], how="box", far=False, alone=False)
+    assert {k: v for k, v in x.items() if k in ("fill", "seen")} == want
