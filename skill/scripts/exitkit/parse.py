@@ -265,7 +265,10 @@ def _colours(rule) -> list:
     return out
 
 
-def _runs(el) -> list:
+_SIZE = re.compile(r"[1-9]\d{0,2}(?:\.\d+)?")
+
+
+def _runs(el, sizes: bool = False) -> list:
     """Formatted text: its pieces, with what is bold or italic."""
     out = []
     for r in el.iter():
@@ -274,6 +277,7 @@ def _runs(el) -> list:
         a = attrs(r)
         text = r.text.replace("\u00c6\n", "\n").replace("\u00c6", "\n")       # Tableau's mark for a line's end
         out.append({"text": text, **{k: True for k in ("bold", "italic") if a.get(k) == "true"},
+                    **({"size": float(a["fontsize"])} if sizes and _SIZE.fullmatch(a.get("fontsize") or "") else {}),
                     **({"align": a["fontalignment"]} if a.get("fontalignment") else {})})
     return out
 
@@ -1565,7 +1569,8 @@ class Parser:
                                                      for t, c in kids(pg) if t == "column"]),
                 "page-trail-options": IGNORE,
                 # How marks, labels and tooltips look. No number changes.
-                "tooltip-style": IGNORE, "mark-labels": IGNORE, "annotations": IGNORE,
+                "tooltip-style": lambda t: ws.update(no_tooltip=True) if attrs(t).get("tooltip-mode") == "none" else None,
+                "mark-labels": IGNORE, "annotations": IGNORE,
                 "table-calculations": IGNORE,   # only table calculations read it
                 # "Percentage of" in the Analysis menu: a table calculation.
                 # "Percentage of" in the Analysis menu: each total as a share
@@ -1624,6 +1629,8 @@ class Parser:
                     fa = attrs(f)
                     if attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-color" and fa.get("value"):
                         out["colour"] = fa["value"]
+                    elif str(fa.get("attr")).startswith("mark-labels-") and fa.get("value"):
+                        out.setdefault("labels", {})[fa["attr"][len("mark-labels-"):]] = fa["value"]
 
         def mark(m):
             out["mark"] = self.take(m, {"class"}, scope, p + "/mark").get("class")
@@ -1647,8 +1654,11 @@ class Parser:
                 out["encodings"].append({"channel": t, "field": field_ref(ca.get("column"))})
 
         self.each(el, {
-            "view": IGNORE, "style": style, "customized-tooltip": IGNORE,
-            "customized-label": IGNORE, "mark": mark, "encodings": encodings,
+            "view": IGNORE, "style": style, 
+            # The author's own words for a mark's tooltip and its label.
+            "customized-tooltip": lambda c: out.update(tooltip_runs=_runs(c)),
+            "customized-label": lambda c: out.update(label_runs=_runs(c, sizes=True)),
+             "mark": mark, "encodings": encodings,
             # Mark size and which field labels a mark: how it looks, not a number.
             "mark-sizing": IGNORE, "label-data": IGNORE,
             "reference-line": lambda _r: self.flag("TEK-N004", scope, p),

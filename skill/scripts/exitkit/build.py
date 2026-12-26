@@ -235,10 +235,11 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         if s["kind"] in ("bar", "hbar", "line", "scatter", "map"):
             m = by_alias.get((s.get("val") or {}).get("name") or s.get("y")) or (meas[0] if meas else None)
             s["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
+    spec = _told(spec, ws_inv, cols)
     lost = sorted({x for c in cols if c.get("ramp")
                    and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
     if lost and spec["kind"] in ("bar", "hbar", "scatter", "map"):
-        spec["notes"] = [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
+        spec["notes"] = spec.get("notes", []) + [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
     if spec["kind"] in ("kpi", "kpis", "map", "scatter"):
         return spec                     # places and points have no order
     order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
@@ -266,6 +267,87 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
     return spec | ({"notes": notes} if notes else {})
 
 
+def _plain_title(ws_inv: dict) -> str:
+    """The chart's name for a screen reader: its title, or the sheet's name
+    where the title holds values that change."""
+    title = (ws_inv["title"] or "").replace("\u00c6", "").strip()
+    return title if title and not looks._TOKEN.search(title) else ws_inv["name"]
+
+
+def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
+    """The spec with its marks' tooltips and labels as the author wrote them."""
+    by_field = {c["field"]: {k: v for k, v in _axis_col(c).items() if k not in ("inks", "ramp")} for c in cols}
+    field = {c["alias"]: c["field"] for c in cols}
+    if spec["kind"] == "kpis":
+        # Several numbers written as one text, without their names.
+        x = looks.told_of(ws_inv, None, by_field)
+        if x.get("says") and not any(k in p for p in x["says"] for k in ("v", "n", "param", "page", "token")):
+            first = spec["panels"][0]
+            return {k: v for k, v in spec.items() if k != "panels"} | {
+                "kind": "kpi", "y": first["y"], "val": first["val"], "says": x["says"]}
+        return spec
+    inside = set()
+    for s in spec.get("panels") or [spec]:
+        if s["kind"] == "table":
+            continue
+        # A donut's slices are one of its panes; the others are its hole.
+        ws = ws_inv if s["kind"] != "pie" else ws_inv | {
+            "panes": [p for p in ws_inv["panes"] if any(e["channel"] == "wedge-size" for e in p["encodings"])]}
+        x = looks.told_of(ws, None if s["kind"] == "pie" else field.get((s.get("val") or {}).get("name") or s.get("y")),
+                          by_field)
+        inside |= set(x.pop("inside", []))
+        says = x.get("says")
+        said = [{k: v for k, v in p.items() if k in "tcvn"} for p in says or [] if str(p.get("t", "x")).strip()]
+        if said in ([{"v": True}], [{"c": by_field.get(field.get((s.get("val") or {}).get("name")))}]):
+            x.pop("says")               # the number drawn, which every label is
+        if s["kind"] == "map":
+            if not x["labels"]:
+                s["text"] = None
+        if s["kind"] in ("map", "scatter", "kpi", "cross"):
+            x.pop("labels")
+            x.pop("only", None)
+        if s["kind"] == "cross" and (len(x.get("says") or []) < 2 or any(
+                "measures" in c for c in s["down"] + s["across"]) or not s["cells"]):
+            x.pop("says", None)
+        s.update(x)
+    if inside:
+        spec["notes"] = spec.get("notes", []) + [
+            "Tableau's tooltip also draws " + ", ".join(f"“{n}”" for n in sorted(inside)) + ". This one does not."]
+    return spec
+
+
+def _live(spec: dict, filters: dict, params: dict, names: dict, own: dict) -> None:
+    """The parameters in marks' words: followed where the page has a control
+    for them, else written as saved. own: a sheet's filtered field -> its
+    control's blank, for the page shown."""
+    for s in spec.get("panels") or [spec]:
+        for key in ("tip", "says"):
+            if not s.get(key):
+                continue
+            out = []
+            for p in s[key]:
+                how = {k: v for k, v in p.items() if k in ("b", "i", "size")}
+                if "token" in p:
+                    p = how | {"t": names.get(p["token"], "")}
+                elif "param" in p or "page" in p:
+                    saved = params.get(p["param"], {}) if "param" in p else {"blank": own.get(p["page"])}
+                    if saved.get("blank") in filters:
+                        c = filters[saved["blank"]]["control"]
+                        p = how | {"w": saved["blank"], "said": [[_js_value(v), str(lab)] for v, lab in zip(
+                            c.get("values") or [], c.get("labels") or c.get("values") or [], strict=True)]}
+                    elif "page" in p:
+                        out = None          # not known here: the page's own words
+                        break
+                    else:
+                        p = how | {"t": _us_date(saved.get("text", ""))}
+                out.append(p)
+            s[key] = out
+            if out is None:
+                del s[key]
+            elif key == "says" and any("w" in p for p in out):
+                del s[key]              # a label is drawn with its data, not with each choice
+
+
 def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool = False) -> dict:
     """Which chart: Tableau's own choice for the shelves, for the kinds this
     version draws (DESIGN.md section 12). Anything else is a table."""
@@ -275,7 +357,7 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool 
     marks = {p["mark"] for p in ws_inv["panes"]}
     mark = marks.pop() if len(marks) == 1 else None
     on_rows = {f["name"] for f in ws_inv["rows"]["fields"] if f}
-    spec = {"source": source, "label": ws_inv["title"] or ws_inv["name"],
+    spec = {"source": source, "label": _plain_title(ws_inv),
             "columns": [_axis_col(c) for c in cols]}
 
     if q.get("map"):
@@ -531,7 +613,7 @@ CSS = """
 .tek-panel h4, .tek-card > h4 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
 .tek-kpis { display: flex; flex-wrap: wrap; gap: var(--cds-gap-lg); }
 .tek-chart-box { position: relative; }
-.tek-kpi { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.6rem; font-variant-numeric: tabular-nums; min-height: 3rem; }
+.tek-kpi { white-space: pre-line; line-height: 1.2; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.6rem; font-variant-numeric: tabular-nums; min-height: 3rem; }
 .tek-table-wrap { overflow: auto; max-height: 560px; }
 .tek-card:has(.tek-wide) { grid-column: 1 / -1; }
 .tek-table thead th { position: sticky; top: 0; z-index: 1; background: var(--color-panel); vertical-align: bottom; }
@@ -575,6 +657,9 @@ CSS = """
 .tek-tip-row span { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 .tek-tip-row b { margin-left: auto; padding-left: 12px; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
 .tek-tip-on, .tek-tip-head { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.tek-said { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; white-space: pre-wrap; max-width: 320px; color: var(--color-fg); }
+.tek-said .tek-line { grid-column: 1 / -1; min-height: 1.2em; }
+.tek-said span { color: var(--cds-text-secondary); }
 .tek-tip-sum { border-top: 1px solid var(--color-border-line); margin-top: 2px; padding-top: 2px; }
 .tek-tip { z-index: 4; max-width: 100%; box-sizing: border-box; position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: pre; }
 .tek-missing p { color: var(--color-fg-muted); margin: 0; }
@@ -629,6 +714,8 @@ def _text(runs: list, draw: str, ws: dict | None, spec: dict | None, filters: di
         else:
             ref = looks.field_ref(p["token"]) or {}
             name = ref.get("name") or p["token"].strip("[]")
+            if name == "Page Name" and ws:
+                name = looks.page_of(ws) or name
             blank = params.get(name, {}).get("blank") if ref.get("datasource") == "Parameters" else own.get(name)
             n += 1
             at = f'data-draw="{draw}-w{n}"'
@@ -1012,6 +1099,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                 ds_id, q = used[n]
                 draw_n += 1
                 spec = chart_spec(ws_inv[n], q, ds_id, constants, inv["datasources"])
+                _live(spec, filters, par, {"Sheet Name": n, "Workbook Name": file_name},
+                      {f["field"]: f["blank"] for f in q.get("filters") or [] if f.get("field") and f.get("blank")})
                 said = spec.pop("notes", [])
                 if spec["kind"] == "map":
                     # Points and cities are drawn on the world's outlines.

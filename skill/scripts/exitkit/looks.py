@@ -274,7 +274,7 @@ def paint_of(ws: dict, m: dict, measures: list, datasources: list) -> str:
     return next((h for p in panes if (h := _hex(p.get("colour")))), inks.TABLEAU10[0])
 
 
-_TOKEN = re.compile(r"<(Sheet Name|Page Name|Workbook Name|(?:\[(?:[^\]]|\]\])*\]\.)?\[(?:[^\]]|\]\])*\])>")
+_TOKEN = re.compile(r"<(Sheet Name|Page Name|Workbook Name|(?:\[(?:[^\]]|\]\])*\]\.)*\[(?:[^\]]|\]\])*\])>")
 
 
 def words(runs: list) -> list:
@@ -299,6 +299,98 @@ def words(runs: list) -> list:
         out.append(next(how for end, how in ends if m.start() + 1 < end) | {"token": m.group(1)})
         last = m.end()
     plain(last, len(whole))
+    return out
+
+
+_SHEET = re.compile(r'<Sheet name="([^"]*)"(?:[^<>]|<[^<>]*>)*>')
+
+
+# "<SUM(Sales)>": a value named in a way this version does not read.
+_UNREAD = re.compile(r"<\w+\([^<>]*\)>|<\[[^<>]*>")
+
+
+def _said(runs: list, by_field: dict, here: set, page: str | None = None) -> list | None:
+    """An author's words about one mark, as pieces: "t" a text, "c" a column's
+    value, "v"/"n" the number drawn and its name (Measure Values, Measure
+    Names), "param", "page" and "token" for the caller. None where a value the sheet
+    shows is not in its query: the page then uses its own words."""
+    out = []
+    if _UNREAD.search(_TOKEN.sub("", "".join(r["text"] for r in runs))):
+        return None
+    for p in words(runs):
+        how = {k[0]: True for k in ("bold", "italic") if p.get(k)} | ({"size": p["size"]} if "size" in p else {})
+        if "token" not in p:
+            out.append(how | {"t": p["text"]})
+            continue
+        ref = field_ref(p["token"]) or {}
+        name = ref.get("name") or p["token"].strip("[]")
+        if page and name in (page, "Page Name"):
+            out.append(how | {"page": page})        # one value for the whole sheet: the page shown
+        elif "[" not in p["token"]:
+            out.append(how | {"token": p["token"]})
+        elif ref.get("datasource") == "Parameters":
+            out.append(how | {"param": name})
+        elif name in by_field:
+            out.append(how | {"c": by_field[name]})
+        elif name in ("Multiple Values", NAMES):
+            out.append(how | {"v" if name != NAMES else "n": True})
+        elif name in here:
+            return None
+        # A field the author has since taken off the sheet: Tableau has
+        # nothing to write for it.
+    while out and not str(out[-1].get("t", "x")).strip():
+        out.pop()
+    if out and "t" in out[-1]:
+        out[-1] = out[-1] | {"t": out[-1]["t"].rstrip()}
+    return out
+
+
+def page_of(ws: dict) -> str | None:
+    """The field on the Pages shelf."""
+    return ((ws.get("page") or {}).get("field") or {}).get("name")
+
+
+def told_of(ws: dict, m: str | None, columns: dict) -> dict:
+    """What a chart's marks say, from the pane of the measure m. "tip": the
+    tooltip's words, or False for none; "says": the label's words; "labels":
+    whether marks are labelled; "only": which of them. columns: field name ->
+    the column as the page reads it."""
+    panes = [p for p in ws["panes"] if p.get("axis") == m] or ws["panes"]
+    pane = panes[-1] if m is None else panes[0]
+    here = {f["name"] for s in ("rows", "cols") for f in ws[s]["fields"] if f} | \
+        {e["field"]["name"] for p in ws["panes"] for e in p["encodings"] if e["field"]}
+    out = {}
+    if ws.get("no_tooltip"):
+        out["tip"] = False
+    elif "tooltip_runs" in pane:
+        runs = pane["tooltip_runs"]
+        whole = "".join(r["text"] for r in runs)
+        inside = sorted({x.group(1) for x in _SHEET.finditer(whole)})
+        if inside:
+            runs = [{"text": _SHEET.sub("", whole)}]
+            out["inside"] = inside
+        tip = _said(runs, columns, here, page_of(ws))
+        if tip is not None:
+            out["tip"] = tip or False
+    how = pane.get("labels") or {}
+    texts = [e["field"]["name"] for e in pane["encodings"] if e["channel"] == "text" and e["field"]]
+    out["labels"] = how.get("show", "true" if texts else "false") == "true"
+    mode = how.get("mode")
+    if mode in ("selection", "highlight"):
+        out["labels"] = False
+    elif mode in ("line-ends", "most-recent"):
+        out["only"] = {"first": mode == "line-ends" and how.get("line-first") != "false",
+                       "last": how.get("line-last") != "false"}
+    elif mode == "range":
+        out["only"] = {"min": how.get("range-min") != "false", "max": how.get("range-max") != "false"}
+    if out["labels"]:
+        if pane.get("label_runs"):
+            says = _said(pane["label_runs"], columns, here, page_of(ws))
+        else:
+            known = [columns[t] for t in texts if t in columns]
+            says = [x for c in known for x in ({"t": "\n"}, {"c": c})][1:] if len(known) == len(texts) else None
+        if says:
+            out["says"] = says
     return out
 
 

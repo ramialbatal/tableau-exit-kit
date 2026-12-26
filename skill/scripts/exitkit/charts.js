@@ -167,7 +167,7 @@
   // A tooltip that follows the mouse, and opens on a tap on a phone: a tap
   // shows it, and stays until the next tap elsewhere in the chart (on touch
   // screens the pointer "leaves" as soon as the finger lifts).
-  function tooltip(box) {
+  function tooltip(box, s) {
     const t = document.createElement('div');
     t.className = 'tek-tip';
     t.hidden = true;
@@ -177,6 +177,7 @@
     return {
       // what: a text, or elements. ev: a pointer event, or a place in the box.
       show(ev, what) {
+        if (s.tip === false) return;        // switched off in Tableau
         const r = box.getBoundingClientRect();
         shownBy = ev;
         t.replaceChildren(...(Array.isArray(what) ? what : [what]));
@@ -193,7 +194,15 @@
   }
 
   function kpi(el, s, rows) {
-    el.textContent = rows.length ? value(rows[0][s.y], s.val) : '—';
+    if (!rows.length || !s.says) { el.textContent = rows.length ? value(rows[0][s.y], s.val) : '—'; return; }
+    // The author's words, each as large beside the others as in Tableau.
+    const top = d3.max(s.says, (p) => p.size || 9);
+    el.replaceChildren(...s.says.map((p) => {
+      const x = document.createElement('span');
+      x.textContent = piece(p, s, rows[0]);
+      x.style.fontSize = Math.max(0.35, (p.size || 9) / top) + 'em';
+      return x;
+    }));
   }
 
   function table(el, s, rows) {
@@ -443,6 +452,66 @@
     });
     return out;
   }
+  // One value of a parameter as the reader sees it.
+  const chosen = (v, said) => {
+    const names = new Map(said);
+    const one = (x) => names.get(String(x)) ?? String(x).replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$2/$3/$1');
+    return Array.isArray(v) ? (v.length ? v.map(one).join(', ') : 'All') : one(v);
+  };
+  // The author's own words about one mark, with the mark's values in them.
+  // m: the number it draws, where a sheet has several.
+  const piece = (p, s, r, m) => {
+    if ('t' in p) return p.t;
+    if (p.c) return cell(r[p.c.name], p.c);
+    if (p.w) { const v = (dash.params ? dash.params() : {})[p.w]; return v === undefined || v === null ? '' : chosen(v, p.said); }
+    const c = m || s.val;
+    return !c ? '' : p.n ? c.label : cell(r[c.name], c);
+  };
+  const words = (pieces, s, r, m) => pieces.map((p) => piece(p, s, r, m)).join('');
+  const label = (s, r, m) => (s.says ? words(s.says, s, r, m) : value(r[(m || s.val).name], m || s.val));
+  const flatLabel = (s, r, m) => label(s, r, m).trim().replace(/\s*\n\s*/g, ' ');
+  // The same as a tooltip: a line with a tab is a name and its value.
+  function told(s, r, m) {
+    const box = div('tek-said');
+    let line = [[], []], tab = false;
+    const end = () => {
+      if (tab) {
+        const a = document.createElement('span'), b = div('');
+        a.append(...line[0]); b.append(...line[1]);
+        box.append(a, b);
+      } else { const a = div('tek-line'); a.append(...line[0]); box.append(a); }
+      line = [[], []]; tab = false;
+    };
+    s.tip.forEach((p) => piece(p, s, r, m).split(/(\n|\t)/).forEach((x) => {
+      if (x === '\n') end();
+      else if (x === '\t' && !tab) tab = true;
+      else if (x) {
+        let n = document.createTextNode(x);
+        if (p.i) { const e = document.createElement('em'); e.append(n); n = e; }
+        if (p.b) { const e = document.createElement('strong'); e.append(n); n = e; }
+        line[+tab].push(n);
+      }
+    }));
+    end();
+    return [box];
+  }
+  // Takes the place of a text if no other has it.
+  const clear = () => {
+    const had = [];
+    return (x, y, w) => {
+      if (had.some((b) => x < b.x + b.w + 6 && b.x < x + w + 6 && Math.abs(b.y - y) < 13)) return false;
+      had.push({ x, y, w });
+      return true;
+    };
+  };
+  // Which marks Tableau labels: the first and last, or the least and most.
+  const labelled = (s, list) => {
+    if (!s.only) return () => true;
+    const vs = list.map((p) => p.v).filter((v) => typeof v === 'number');
+    const lo = d3.min(vs), hi = d3.max(vs);
+    return (p, i) => (s.only.first && i === 0) || (s.only.last && i === list.length - 1)
+      || (s.only.min && p.v === lo) || (s.only.max && p.v === hi) || false;
+  };
   const extras = (s, r) => (s.tips || []).map((c) => [c.label, cell(r[c.name], c)]);
 
   // White or near-black, whichever reads better on a fill, once it is drawn.
@@ -495,7 +564,7 @@
       .attr('role', 'img').attr('aria-label', s.label);
     scroll.appendChild(svg.node());
     box.appendChild(scroll);
-    const tip = tooltip(box);
+    const tip = tooltip(box, s);
     box.lastChild.setAttribute('role', 'status');
     return { box, scroll, svg, tip };
   }
@@ -678,14 +747,18 @@
     const lin = d3.scaleLinear().domain([Math.min(0, d3.min(at, (p) => p.down)), Math.max(0, d3.max(at, (p) => p.up)) || (d3.min(at, (p) => p.down) < 0 ? 0 : 1)]);
     const groups = s.cats.length === 2 ? groupsOf(at) : [];
     const gap = groups.length ? 12 : 0;
-    const W = Math.max(el.clientWidth || 600, 240);
     // The number at a bar's end (on the free side of zero for a loss, clear
-    // of the names on the left), where the Tableau sheet shows labels: a
-    // stack's is its total, which only a sum has.
-    const ends = s.labels && (!stacked || s.additive);
+    // of the names on the left), where the Tableau sheet shows labels. A
+    // stack's pieces have theirs inside.
+    const alone = !stacked || at.every((p) => p.parts.length < 2);
+    const ends = s.labels && alone;
+    const pick = labelled(s, at.map((p) => ({ v: p.sum })));
     // Nothing where there is no number: a missing value is not a zero.
-    const endText = (p) => (p.sum === null ? '' : value(p.sum, s.val));
-    const endW = ends ? (d3.max(measure(el, at.map(endText))) || 0) + 8 : 0;
+    const endText = (p, i) => (p.sum === null || !pick({ v: p.sum }, i) ? '' : flatLabel(s, p.rows[0]));
+    const W = Math.max(el.clientWidth || 600, 240);
+    // Long words beside a bar leave the bar its room.
+    const endTexts = ends ? at.map((p, i) => (flat ? fit(el, endText(p, i), W * 0.3) : endText(p, i))) : [];
+    const endW = ends ? (d3.max(measure(el, endTexts)) || 0) + 8 : 0;
 
     let w = W, h, m, pos, step, names, outer, foot, ticks, say;
     if (flat) {
@@ -733,7 +806,7 @@
     const f = frame(s, w, h);
     const g = f.svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
     // Wider where the numbers go inside the columns.
-    const thick = Math.min(!flat && stacked && s.labels ? 64 : 24, step * 0.72);
+    const thick = Math.min(!flat && s.labels && !ends ? 64 : 24, step * 0.72);
 
     const lit = g.append('rect').style('fill', 'var(--cds-chart-grid)').style('opacity', 0.35).style('display', 'none')
       .attr(flat ? 'height' : 'width', step).attr(flat ? 'width' : 'height', flat ? iw : ih);
@@ -787,7 +860,7 @@
 
     if (ends) {
       g.append('g').selectAll('text').data(at.map((p, i) => ({ p, i })).filter((x) => x.p.rows.length
-        && (flat || step >= endW - 4))).join('text').text((x) => endText(x.p))
+        && (flat || step >= endW - 4))).join('text').text((x) => endTexts[x.i])
         .attr('x', (x) => (flat ? lin(x.p.up) + 6 : pos[x.i]))
         .attr('y', (x) => (flat ? pos[x.i] : x.p.up > 0 || !x.p.down ? lin(x.p.up) - 6 : lin(x.p.down) + 14))
         .attr('dy', flat ? '0.32em' : null)
@@ -800,11 +873,13 @@
       const head = (p.gname ? p.gname + ' · ' : '') + p.name;
       if (!stacked) {
         const r = p.rows[0];
+        if (r && s.tip) return told(s, r);
         return tipLines(head, p.rows.length ? [{ id: '', name: s.val.label, v: r[val], text: value(r[val], s.val), color: p.parts[0].x.color }] : [],
           null, r ? extras(s, r) : [['No data', '']]);
       }
       if (!p.parts.length) return tipLines(head, [], null, [['No data', '']]);
-      const one = p.parts.find((k) => k.id === on);
+      const one = p.parts.find((k) => k.id === on) || (p.parts.length === 1 ? p.parts[0] : null);
+      if (one && s.tip) return told(s, one.r);
       return tipLines(head, p.parts.map((k) => ({ id: k.id, name: k.x.name, v: k.v, text: value(k.v, s.val), color: k.x.color })), on,
         [...(s.additive && p.parts.length > 1 ? [['Total', value(p.sum, s.val)]] : []), ...(one ? extras(s, one.r) : [])]);
     };
@@ -836,14 +911,15 @@
     place(el, ...(legend ? [legend.box] : []), f.box, ...(sh && s.tint.name !== val ? [rampKey(s.tint, sh)] : []));
 
     // A piece's own number, where it fits inside with room to spare.
-    if (s.labels && stacked) {
-      const text = parts.map((x) => value(x.k.v, s.val));
+    if (s.labels && !ends) {
+      const text = parts.map((x) => flatLabel(s, x.k.r));
+      const some = labelled(s, parts.map((x) => ({ v: x.k.v })));
       const wide = measure(el, text);
       const layer = g.append('g').style('pointer-events', 'none');
       const nodes = marks.nodes();
       parts.forEach((x, n) => {
         const len = Math.abs(lin(x.k.to) - lin(x.k.from));
-        if ((flat ? len < wide[n] + 12 || thick < 14 : len < 18 || thick < wide[n] + 4)) return;
+        if (!some({ v: x.k.v }, n) || (flat ? len < wide[n] + 12 || thick < 14 : len < 18 || thick < wide[n] + 4)) return;
         const mid = (lin(x.k.to) + lin(x.k.from)) / 2;
         const t = layer.append('text').attr('x', flat ? mid : pos[x.i]).attr('y', flat ? pos[x.i] : mid).attr('dy', '0.32em')
           .attr('text-anchor', 'middle').text(text[n]).call(styleText, inkOn(nodes[n]));
@@ -927,7 +1003,7 @@
     });
     if (!s.across.length && s.down.some((c) => title(c))) { const tr = make('tr'); corner(tr, true); tr.append(make('th', '')); head.append(tr); }
 
-    const told = new Map();
+    const about = new Map();
     const starts = s.down.map((c, n) => new Map(runs(left, n).map((x) => [x.i, x])));
     left.forEach((l, i) => {
       const tr = make('tr');
@@ -942,9 +1018,9 @@
       top.forEach((c) => {
         const td = make('td');
         const here = at.get(l.key + '\u0002' + c.key) || [];
-        const shown = l.m || c.m ? [l.m || c.m] : s.cells;
+        const shown = l.m || c.m ? [l.m || c.m] : s.says ? s.cells.slice(0, 1) : s.cells;
         here.forEach((r) => shown.forEach((m) => {
-          const line = make('div', cell(r[m.name], m));
+          const line = make('div', s.says ? words(s.says, s, r, m) : cell(r[m.name], m));
           if (!(t && t.fill) && (t || s.paint)) line.style.color = tone(r);
           td.append(line);
         }));
@@ -956,7 +1032,7 @@
         }
         if (here.length) {
           const what = here.flatMap((r) => [...shown, ...s.tips].map((m) => ({ id: '', name: m.label, v: r[m.name], text: cell(r[m.name], m) })));
-          told.set(td, [[...l.path, ...c.path].filter((p) => p.text).map((p) => p.text).join(' · '), what]);
+          about.set(td, s.tip ? [here, l.m || c.m] : [[...l.path, ...c.path].filter((p) => p.text).map((p) => p.text).join(' · '), what]);
           if (s.blank) td.setAttribute('aria-label', what.map((w) => `${w.name}: ${w.text}`).join(', '));
         }
         tr.append(td);
@@ -970,11 +1046,11 @@
     if (all.length > top.length) extra.push(make('p', `The first ${top.length} of ${all.length} columns are shown.`, 'tek-note'));
     el.classList.toggle('tek-many', top.length > 6);
     el.replaceChildren(box, ...extra);
-    const tip = tooltip(el);
+    const tip = tooltip(el, s);
     const point = (ev) => {
       const td = ev.target.closest && ev.target.closest('td');
-      const x = told.get(td);
-      if (x) tip.show(ev, tipLines(x[0], x[1])); else tip.hide(ev);
+      const x = about.get(td);
+      if (x) tip.show(ev, s.tip ? x[0].slice(0, 10).flatMap((r) => told(s, r, x[1])) : tipLines(x[0], x[1])); else tip.hide(ev);
     };
     tab.addEventListener('pointermove', point);
     tab.addEventListener('pointerdown', point);
@@ -1000,7 +1076,7 @@
     const y = d3.scaleLinear().domain([Math.min(0, d3.min(real, (r) => r[val])), Math.max(0, d3.max(real, (r) => r[val])) || (d3.min(real, (r) => r[val]) < 0 ? 0 : 1)]).nice(5);
     const ticks = y.ticks(5);
     const say = axisNumber(ticks, s.val);
-    const m = { t: s.labels && !s.series ? 22 : 10, r: 16, b: 28, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
+    const m = { t: s.labels ? 22 : 10, r: 16, b: 28, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
 
     // Each series' points, by place.
     const series = pal.list.map((x) => ({ ...x, pts: [] }));
@@ -1095,21 +1171,31 @@
           .call(styleText, 'var(--color-fg)');
       });
     }
-    if (s.labels && !s.series) {
+    const numbers = [];
+    if (s.labels) {
       // The number at each point, where the sheet shows labels, as many as
-      // stand clear of each other.
-      let right = -Infinity;
-      const t = series[0].pts.map((p) => value(p.v, s.val));
-      const wide = measure(el, t);
-      series[0].pts.forEach((p, i) => {
-        const a = Math.max(2, Math.min(iw + m.r - wide[i], pos[p.i] - wide[i] / 2));
-        // Under a low point, over any other, clear of the line.
-        const [b, c] = [series[0].pts[i - 1], series[0].pts[i + 1]].map((q) => (q && q.g === p.g ? q.v : null));
-        const low = (b === null || b > p.v) && (c === null || c > p.v) && y(p.v) < ih - 20;
-        if (a < right + 6) return;
-        right = a + wide[i];
-        g.append('text').attr('x', a).attr('y', y(p.v) + (low ? 18 : -9)).text(t[i]).call(styleText, 'var(--color-fg)')
-          .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').attr('stroke-width', 3).attr('stroke-linejoin', 'round');
+      // stand clear of each other and of the lines' names.
+      const put = clear();
+      if (direct) {
+        const wide = measure(el, endNames);
+        series.forEach((k, i) => { const p = k.pts[k.pts.length - 1]; put(pos[p.i] + 10, y(p.v), wide[i]); });
+      }
+      series.filter((k) => !k.other).forEach((k) => {
+        const some = labelled(s, k.pts);
+        const t = k.pts.map((p) => flatLabel(s, p.r));
+        const wide = measure(el, t);
+        k.pts.forEach((p, i) => {
+          if (!some(p, i) || !t[i]) return;
+          const a = Math.max(2, Math.min(iw + m.r - wide[i] - 2, pos[p.i] - wide[i] / 2));
+          // Under a low point, over any other, clear of the line.
+          const [b, c] = [k.pts[i - 1], k.pts[i + 1]].map((q) => (q && q.g === p.g ? q.v : null));
+          const low = (b === null || b > p.v) && (c === null || c > p.v) && y(p.v) < ih - 20;
+          const down = y(p.v) + (low ? 18 : -9);
+          if (!put(a, down - 4, wide[i])) return;
+          const node = g.append('text').attr('x', a).attr('y', down).text(t[i]).call(styleText, 'var(--color-fg)')
+            .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').attr('stroke-width', 3).attr('stroke-linejoin', 'round');
+          numbers.push([node, k.id]);
+        });
       });
     }
 
@@ -1125,7 +1211,7 @@
       const p = at[i];
       return { here, head: (p.gname ? p.gname + ' · ' : '') + p.name };
     };
-    const tell = ({ here, head }, near) => (s.series
+    const tell = ({ here, head }, near) => (s.tip && (near || here.length === 1) ? told(s, (near || here[0]).r) : s.series
       ? tipLines(head, here.map((p) => ({ id: p.k.id, name: p.k.name, v: p.v, text: value(p.v, s.val), color: p.k.color })), near && near.k.id, near ? extras(s, near.r) : [])
       : tipLines(head, here.map((p) => ({ id: '', name: s.val.label, v: p.v, text: value(p.v, s.val), color: p.k.color })), null, here[0] ? extras(s, here[0].r) : []));
     const leave = (ev) => {
@@ -1147,6 +1233,7 @@
     const paint = (ids) => {
       on = ids;
       layers.style('opacity', (k) => (!ids || ids.has(k.id) ? 1 : 0.2));
+      numbers.forEach(([node, id]) => node.style('opacity', !ids || ids.has(id) ? 1 : 0.2));
       layers.select('path').attr('stroke-width', (k) => (ids && ids.has(k.id) ? 3 : k.other ? 1.5 : 2));
     };
     const legend = s.series && !direct ? keys(pal, true, paint) : null;
@@ -1208,8 +1295,8 @@
         .style('font-size', 'var(--cds-font-size-heading)').style('font-weight', 'var(--cds-font-weight-medium)')
         .style('font-family', 'var(--font-anthropic-sans)').text(whole);
     }
-    const tell = (a) => tipLines(a.data.x.name, [{ id: '', name: s.val.label, v: a.data.v, text: value(a.data.v, s.val), color: a.data.x.color }], null,
-      [...(s.additive ? [['Share', pc(a.data.v)]] : []), ...extras(s, a.data.r)]);
+    const tell = (a) => (s.tip ? told(s, a.data.r) : tipLines(a.data.x.name, [{ id: '', name: s.val.label, v: a.data.v, text: value(a.data.v, s.val), color: a.data.x.color }], null,
+      [...(s.additive ? [['Share', pc(a.data.v)]] : []), ...extras(s, a.data.r)]));
     const paint = (on) => {
       slices.style('opacity', (a) => (!on || on.has(a.data.x.id) ? 1 : 0.2));
       texts.forEach(([node, id]) => { node.style.opacity = !on || on.has(id) ? 1 : 0.2; });
@@ -1246,17 +1333,20 @@
     box.append(f.box, legend.box);
     place(el, box);
 
-    if (s.additive) {
-      const said = arcs.map((a) => pc(a.data.v));
-      const wide = measure(el, said);
+    if (s.labels) {
+      const said = arcs.map((a) => label(s, a.data.r).trim().split('\n'));
+      const wide = said.map((t) => d3.max(measure(el, t)));
+      const some = labelled(s, arcs.map((a) => ({ v: a.data.v })));
       const mid = d3.arc().innerRadius(inner || R * 0.3).outerRadius(R);
       const nodes = slices.nodes();
       arcs.forEach((a, i) => {
         const at = inner ? (inner + R) / 2 : R * 0.65;
         const chord = 2 * at * Math.sin(Math.min(Math.PI, a.endAngle - a.startAngle) / 2);
-        if (chord < wide[i] + 8 || (inner && R - inner < wide[i] + 4)) return;
-        const t = g.append('text').attr('transform', `translate(${mid.centroid(a)})`).attr('text-anchor', 'middle').attr('dy', '0.35em')
-          .style('pointer-events', 'none').text(said[i]).call(styleText, inkOn(nodes[i]));
+        if (!some({ v: a.data.v }, i) || chord < Math.max(wide[i], said[i].length * 14) + 8 || (inner && R - inner < wide[i] + 4)) return;
+        const t = g.append('text').attr('transform', `translate(${mid.centroid(a)})`).attr('text-anchor', 'middle')
+          .style('pointer-events', 'none').call(styleText, inkOn(nodes[i]));
+        t.selectAll('tspan').data(said[i]).join('tspan').attr('x', 0)
+          .attr('y', (d, n) => (n - (said[i].length - 1) / 2) * 14).attr('dy', '0.35em').text((d) => d);
         texts.push([t.node(), a.data.x.id]);
       });
     }
@@ -1422,8 +1512,8 @@
     };
     const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
       .attr('aria-label', s.label);
-    const tip = tooltip(box);
-    const describe = (m) => [m.name, ...s.tips.map((c) => `${c.label}: ${cell(m.r[c.name], c)}`)]
+    const tip = tooltip(box, s);
+    const describe = (m) => (s.tip ? words(s.tip, s, m.r) : '') || [m.name, ...s.tips.map((c) => `${c.label}: ${cell(m.r[c.name], c)}`)]
       .filter(Boolean).join(' · ');
 
     // Colour: shades of one colour for a number (a second for negatives),
@@ -1455,7 +1545,7 @@
         .attr('d', (m) => path(m.shape)).style('fill', paint).style('fill-opacity', shade)
         .style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5)
         .attr('aria-label', describe)
-        .on('pointermove pointerdown', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', (ev) => tip.hide(ev));
+        .on('pointermove pointerdown', (ev, m) => tip.show(ev, s.tip ? told(s, m.r) : describe(m))).on('pointerleave', (ev) => tip.hide(ev));
     }
     // Points: every place in a point map, and the places too small for an
     // outline in a filled one.
@@ -1470,16 +1560,16 @@
       .style('fill', paint).style('fill-opacity', (m) => (s.color && s.colorType === 'number' ? shade(m) : 0.75))
       .style('stroke', 'var(--color-panel)').attr('stroke-width', 1)
       .attr('aria-label', describe)
-      .on('pointermove pointerdown', (ev, m) => tip.show(ev, describe(m))).on('pointerleave', (ev) => tip.hide(ev));
+      .on('pointermove pointerdown', (ev, m) => tip.show(ev, s.tip ? told(s, m.r) : describe(m))).on('pointerleave', (ev) => tip.hide(ev));
     // Labels where an outline has room for one.
-    if (s.text) {
+    if (s.text || s.says) {
       const room = marks.filter((m) => pos(m) && (filled && m.shape ? path.area(m.shape) > 900 : !filled));
       svg.append('g').selectAll('text').data(room).join('text')
         .attr('x', (m) => pos(m)[0])
         .attr('y', (m) => pos(m)[1] - (filled ? 0 : 10))
         .attr('text-anchor', 'middle').attr('dy', '0.35em').style('pointer-events', 'none')
         .style('font-size', 'var(--cds-font-size-caption)').style('fill', 'var(--color-fg)')
-        .text((m) => cell(m.r[s.text], s.textCol));
+        .text((m) => (s.says ? flatLabel(s, m.r) : cell(m.r[s.text], s.textCol)));
     }
     box.prepend(svg.node());
 
@@ -1541,7 +1631,7 @@
     const g = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
     const box = document.createElement('div');
     box.className = 'tek-chart-box';
-    const tip = tooltip(box);
+    const tip = tooltip(box, s);
     g.append('g').attr('transform', `translate(0,${ih})`)
       .call(d3.axisBottom(x).tickValues(xt).tickFormat(axisNumber(xt, s.xCol)))
       .call(styleAxis);
@@ -1555,14 +1645,25 @@
     const by = s.color && !sh && colours(s.colorCol, seen);
     const pick = new Map(sh ? [] : seen.map((v) => [cell(v, s.colorCol), by.get(keyOf(v, s.colorCol))]));
     const cats = [...pick.keys()];
-    const describe = (r) => [...(s.tips || []).map((c) => `${c.label}: ${cell(r[c.name], c)}`)].join('\n');
+    const describe = (r) => (s.tip ? words(s.tip, s, r) : '') || [...(s.tips || []).map((c) => `${c.label}: ${cell(r[c.name], c)}`)].join('\n');
     g.selectAll('circle').data(pts).join('circle').attr('r', 3.5)
       .attr('cx', (r) => x(r[s.x])).attr('cy', (r) => y(r[s.y]))
       .style('fill', (r) => (sh ? sh.of(r[s.color]) : s.color ? pick.get(cell(r[s.color], s.colorCol)) : s.paint || TEN[0]))
       .style('fill-opacity', 0.75)
       .attr('aria-label', describe)
-      .on('pointermove pointerdown', (ev, r) => tip.show(ev, describe(r)))
+      .on('pointermove pointerdown', (ev, r) => tip.show(ev, s.tip ? told(s, r) : describe(r)))
       .on('pointerleave', (ev) => tip.hide(ev));
+    if (s.says) {
+      // Beside its point, where it is clear of the others.
+      const put = clear();
+      const said = pts.map((r) => flatLabel(s, r));
+      const wide = measure(el, said);
+      pts.forEach((r, i) => {
+        const a = x(r[s.x]) + 6, b = y(r[s.y]);
+        const at = a + wide[i] <= iw + 8 ? a : a - 12 - wide[i];
+        if (said[i] && put(at, b, wide[i])) g.append('text').attr('x', at).attr('y', b).attr('dy', '0.32em').style('pointer-events', 'none').text(said[i]).call(styleText);
+      });
+    }
     box.prepend(svg.node());
     if (sh) box.appendChild(rampKey(s.colorCol, sh));
     if (cats.length > 1) {
@@ -1583,12 +1684,11 @@
 
   // A filter's value in a title or a text, as it changes.
   document.querySelectorAll('[data-word]').forEach((at) => {
-    const said = new Map(JSON.parse(at.dataset.said));
-    const one = (v) => said.get(String(v)) ?? String(v).replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$2/$3/$1');
+    const said = JSON.parse(at.dataset.said);
     dash.draw(at.dataset.draw, (el) => {
       const v = (dash.params ? dash.params() : {})[el.dataset.word];
       if (v === undefined || v === null) return;
-      el.textContent = Array.isArray(v) ? (v.length ? v.map(one).join(', ') : 'All') : one(v);
+      el.textContent = chosen(v, said);
     });
   });
 

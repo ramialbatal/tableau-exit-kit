@@ -90,9 +90,10 @@ says why; the other sheets still migrate.
   small charts become tables. So do charts split by three or more fields.
 - An area chart of one measure becomes a line chart.
 - Colours, titles, axis titles, texts, the order of sheets and filters, and
-  where each sheet stands on a dashboard are copied from the workbook. Fonts,
-  text colours, backgrounds, borders, sizes to the pixel and hand-written
-  tooltips are not.
+  where each sheet stands on a dashboard are copied from the workbook, and so
+  are hand-written tooltips and labels, and which marks have a label. Fonts,
+  text colours, backgrounds, borders and sizes to the pixel are not, nor are
+  a sheet drawn inside a tooltip, or a plain table's tooltip.
 - A crosstab with more fields on Detail or Color than its names show is a
   plain list, one row per value.
 - Past forty values, a chart's smallest share one grey, unless the workbook

@@ -203,3 +203,94 @@ def test_each_number_is_under_its_own_names(measures):
     full = {k: v for k, v in out.items() if v}
     assert len(full) == n * (2 if measures else 1) and len(out) > len(full)
     assert all(v == (k if measures else k + "m") for k, v in full.items())
+
+
+@pytest.mark.skipif(NODE is None, reason="Node is not installed")
+def test_the_pages_code_is_sound():
+    subprocess.run([NODE, "--check", "-"], input=build.charts_js(), text=True, check=True, timeout=60)
+
+
+def said(text, **more):
+    return [{"text": text, **more}]
+
+
+SALES = "<[d].[%s]>" % ref("sales")["name"]
+REGION = "<[d].[%s]>" % ref("region")["name"]
+
+
+def words_of(pieces):
+    return [(p["c"]["name"],) if "c" in p else p["t"] for p in pieces]
+
+
+def test_a_tooltip_keeps_its_author_s_words():
+    p = pane("Bar") | {"tooltip_runs": said("Where:\t") + said(REGION, bold=True) + said("\nSold " + SALES + " there\n\n")}
+    s = spec("sales", "region", p)
+    assert words_of(s["tip"]) == ["Where:\t", ("region",), "\nSold ", ("sales",), " there"]
+    assert s["tip"][1]["b"]
+
+
+@pytest.mark.parametrize("text, tip", [
+    ("", False),                                                    # emptied by its author
+    ("Gone: <[d].[sum:gone:qk]>", ["Gone:"]),                       # a field since taken off the sheet
+    ("A<Sheet name=\"Other\" maxwidth=\"300\" filter=\"<All Fields>\">B", ["AB"]),
+])
+def test_what_a_tooltip_cannot_show(text, tip):
+    s = spec("sales", "region", pane("Bar") | {"tooltip_runs": said(text)})
+    assert (words_of(s["tip"]) if s["tip"] else s["tip"]) == tip
+    assert ("Other" in str(s.get("notes"))) == ("Other" in text)
+
+
+def test_a_value_the_query_lacks_keeps_the_page_s_own_tooltip():
+    here = {ref("profit")["name"]}
+    assert looks._said(said("<[d].[%s]>" % ref("profit")["name"]), {}, here) is None
+    assert looks._said(said("Sales: <SUM(Sales)>"), {}, set()) is None
+    counted = {"cnt:orders_1:qk": {"name": "n"}}
+    assert looks._said(said("<[d].[__tableau_internal_object_id__].[cnt:orders_1:qk]>"), counted, set()) == [
+        {"c": {"name": "n"}}]
+
+
+@pytest.mark.parametrize("p, labels, only", [
+    (pane("Bar"), False, None),
+    (pane("Bar", text="sales"), True, None),
+    (pane("Bar") | {"labels": {"show": "true"}}, True, None),
+    (pane("Bar", text="sales") | {"labels": {"show": "false"}}, False, None),
+    (pane("Bar") | {"labels": {"show": "true", "mode": "highlight"}}, False, None),
+    (pane("Bar") | {"labels": {"show": "true", "mode": "range", "range-min": "false"}}, True, {"min": False, "max": True}),
+    (pane("Bar") | {"labels": {"show": "true", "mode": "line-ends"}}, True, {"first": True, "last": True}),
+])
+def test_marks_are_labelled_where_tableau_labels_them(p, labels, only):
+    s = spec("sales", "region", p)
+    assert (s["labels"], s.get("only")) == (labels, only)
+
+
+def test_a_label_keeps_its_author_s_words():
+    p = pane("Bar", text="sales") | {"label_runs": said(REGION + "\n(" + SALES + ")")}
+    assert words_of(spec("sales", "region", p)["says"]) == [("region",), "\n(", ("sales",), ")"]
+    assert "says" not in spec("sales", "region", pane("Bar", text="sales") | {"label_runs": said(SALES, size=9.0)})
+
+
+def test_a_headline_keeps_the_sizes_of_its_words():
+    p = pane("Automatic", text="sales") | {"label_runs": said("Total\n", size=10.0) + said(SALES, size=20.0)}
+    s = drawn(sheet(p), "sales")
+    assert s["kind"] == "kpi" and [x["size"] for x in s["says"]] == [10.0, 20.0]
+
+
+def test_parameters_in_a_tooltip():
+    s = {"kind": "bar", "tip": [{"param": "P"}, {"param": "Q", "b": True}, {"token": "Sheet Name"}],
+         "says": [{"param": "P"}]}
+    filters = {"p1": {"control": {"values": [1], "labels": ["One"]}}}
+    build._live(s, filters, {"P": {"blank": "p1"}, "Q": {"text": "saved"}}, {"Sheet Name": "S"}, {})
+    assert s["tip"] == [{"w": "p1", "said": [["1", "One"]]}, {"t": "saved", "b": True}, {"t": "S"}] and "says" not in s
+
+
+def test_the_page_shown_in_a_tooltip():
+    page = {"page": {"field": ref("year"), "current": 2024}}
+    p = pane("Bar") | {"tooltip_runs": said("Year: <[d].[%s]>, <Page Name>" % ref("year")["name"])}
+    ws = sheet(p, rows={"fields": [ref("sales")]}, cols={"fields": [ref("region")]}, **page)
+    filters = {"y": {"control": {"values": [2024], "labels": ["2024"]}}}
+    s = drawn(ws, "region", "sales")
+    build._live(s, filters, {}, {}, {ref("year")["name"]: "y"})
+    assert [x.get("w") or x["t"] for x in s["tip"]] == ["Year: ", "y", ", ", "y"]
+    s = drawn(ws, "region", "sales")
+    build._live(s, filters, {}, {}, {})
+    assert "tip" not in s

@@ -887,8 +887,17 @@ not write in the file.
   at the foot. The line that says the numbers are not checked stays on top.
 - A parameter on Detail is no longer named on the card: Tableau shows
   nothing for it either. The report still lists it.
-- **Not copied:** fonts, text colours, backgrounds, borders, hand-written
-  tooltips and labels.
+- **Not copied:** fonts, text colours, backgrounds, borders, a sheet inside
+  a tooltip, a plain table's tooltip.
+- **Tooltips and labels** (`looks.told_of`, `told` and `label` in
+  `charts.js`): the author's words with the mark's values and parameters in
+  them; tooltips switched off or emptied stay so. Marks are labelled where
+  Tableau labels them: all, the ends of a line, or the least and most. So a
+  stack no longer has its total on top, nor a pie its shares, unless the
+  sheet does. Labels that would touch are left out. A field taken off the
+  sheet leaves its place empty; a value that is on the sheet and not in its
+  query, or named in a form not read here, brings back the page's own
+  tooltip, which names every number.
 - **Crosstabs** (`_cross_spec`, `cross` in `charts.js`): fields across the
   top, measures as rows or columns, highlight tables and plain heat maps.
   Each name is written once over what it heads. A cell shows what is on
