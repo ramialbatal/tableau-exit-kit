@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, inks, looks, params as params_mod, reflines, viz
+from . import TOOL_VERSION, clicks, inks, looks, params as params_mod, reflines, viz
 from .errors import CATALOGUE
 from .parse import bracket_parts
 
@@ -974,7 +974,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     limits = checks.get("limits") or DEFAULT_LIMITS
     filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
     cards, kept_cards = card_filters(queries, checks, inv)
-    filters, kept = filters | cards, kept | kept_cards
+    clicked = clicks.filters(queries)
+    filters, kept = filters | cards | clicked, kept | kept_cards
     plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
     constants = constant_fields(inv)
     ws_inv = {w["name"]: w for w in inv["worksheets"]}
@@ -1016,6 +1017,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     draw_n = 0
     levels: set = set()
     city_countries: set = set()
+    sids = {g: "s-" + dataset_id(g, section_ids) for g, _ in groups}
     for gname, names in groups:
         cards = []
         for n in names:
@@ -1050,7 +1052,10 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                 spec = chart_spec(ws_inv[n], q, ds_id, constants, inv["datasources"])
                 _live(spec, filters, par, {"Sheet Name": n, "Workbook Name": file_name},
                       {f["field"]: f["blank"] for f in q.get("filters") or [] if f.get("field") and f.get("blank")})
-                said = spec.pop("notes", [])
+                here = gname if gname in boards else None
+                said = spec.pop("notes", []) + clicks.notes(queries, n, here)
+                if spec["kind"] in ("viz", "cross", "table", "map") and (does := clicks.picks(queries, here, n, sids)):
+                    spec["picks"] = does
                 if spec["kind"] == "map":
                     # Points and cities are drawn on the world's outlines.
                     levels.add("country" if spec["level"] in ("xy", "city") else spec["level"])
@@ -1084,7 +1089,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                     reason = {"code": code, "message": CATALOGUE[code].message,
                               "action": CATALOGUE[code].action}
                 cards.append(_placeholder(n, reason))
-        sid = "s-" + dataset_id(gname, section_ids)
+        sid = sids[gname]
         db = boards.get(gname)
         called, body = html.escape(gname), f'<div class="tek-grid">{"".join(cards)}</div>'
         if db:
@@ -1107,7 +1112,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
 
     loaders = "".join(_loader(ds_id, q["columns"], q.get("totals"))
                       for ds_id, q in sorted(used.values(), key=lambda v: v[0]))
-    bar = _bar(inv, queries, filters, used_filters, par, boards)
+    used_controls = used_filters - set(clicked)
+    bar = _bar(inv, queries, filters, used_controls, par, boards)
     page = (
         '<meta name="dash-one-writer">\n<meta name="dash-form" content="dashboard">\n'
         f"<style>{CSS}</style>\n"
@@ -1150,7 +1156,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                         if (got := looks.renamed(ws_inv[n], q["columns"], inv["datasources"]))},
             "sections": [{"name": g, "worksheets": names} for g, names in groups],
             "filters": [{"caption": filters[b]["caption"], "blank": b, "rule": filters[b]["rule"]}
-                        for b in sorted(used_filters)],
+                        for b in sorted(used_controls)],
+            "clicks": [{k: c[k] for k in ("dashboard", "sheet", "targets", "lost")} for c in queries.get("clicks") or []],
             "kept_at_saved_value": kept,
             "summary": {k: list(outcome.values()).count(k) for k in ("migrated", "placeholder", "skipped")}
                        | {"total": len(outcome)}}

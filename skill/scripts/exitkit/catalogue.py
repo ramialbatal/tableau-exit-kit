@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import re
 
-from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, calc, canon, parse, rules
+from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, calc, clicks, canon, parse, rules
 from .errors import CATALOGUE, BugError, StopError
 
 CATALOGUE_SCHEMA_VERSION = 2       # 2: row_level, and INCLUDE, EXCLUDE and totals as steps
@@ -299,6 +299,11 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
                 for col in _filter_columns(datasources.get(ds_name)):
                     used.setdefault((ds_name, col), []).append(ws["name"])
 
+    # What a click may filter, though no sheet shows it. It is on no sheet, so
+    # it can stop none: where it does not translate, it is not in the catalogue.
+    far = clicks.far_fields(inv) - set(used)
+    used |= {key: [] for key in far}
+
     translators = {}
     for name, ds in datasources.items():
         if not parse._is_bigquery(ds):
@@ -342,6 +347,8 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
         except rules.Untranslatable as e:
             entry["reason"] = {"code": e.code, "message": CATALOGUE[e.code].message,
                                "action": CATALOGUE[e.code].action, "detail": e.detail}
+        if entry["status"] != "translated" and (ds_name, col_name) in far:
+            continue
         entry["fixed"] = ctx.fixed
         entry["parameters"] = sorted(ctx.parameters)
         entry["functions"] = sorted(ctx.functions)

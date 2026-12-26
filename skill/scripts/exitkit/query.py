@@ -30,6 +30,7 @@ import copy
 import hashlib
 import re
 
+from . import clicks as clicks_mod
 from . import geo as geo_mod
 from . import looks
 from . import params as params_mod
@@ -1701,6 +1702,18 @@ class Worksheet:
             if cond is not None:
                 (base if step == "base" else rows if step == "where" else totals).append(cond)
 
+        for c in ws.get("clicks") or []:
+            # A click on another sheet: a dimension filter like any other.
+            if c["datasource"] in ws["datasources"] and c["datasource"] != self.ds["name"]:
+                continue
+            try:
+                r = self.resolve({"datasource": self.ds["name"], "name": c["name"]})
+            except (rules.Untranslatable, NotCompiled):
+                continue                # not a field of this sheet's data
+            if r["role"] == "dimension" and r["type"] in clicks_mod.KINDS and rules.TC_PART not in r["sql"] \
+                    and rules.TC_ORDER not in r["sql"]:
+                rows.append(clicks_mod.condition(_atom(r["sql"]), r["type"], c["blank"]))
+
         if any(_uses_a_step(c) for c in base):
             # Tableau works out FIXED after context filters, so a context
             # filter cannot depend on one.
@@ -2039,7 +2052,7 @@ def _part(ws: dict, ds_name: str, rows: list, instances: list) -> dict:
         shared_filters=[f for f in ws.get("shared_filters", []) if mine(f.get("field"))],
         instances=list(ws["instances"]) + instances, datasources=[ds_name], blend=None,
         page=ws.get("page") if ws.get("page") and mine(ws["page"]["field"]) else None,
-        sorts=[], measure_values=None, percentages=None, totals=None)
+        sorts=[], measure_values=None, percentages=None, totals=None, clicks=None)
     return part
 
 
@@ -2213,6 +2226,23 @@ def build_queries(inv: dict, cat: dict) -> dict:
     blanks = {p["name"]: p["blank"] for p in cat.get("parameters", [])}
     in_sql_of = {name: "{{" + p.blank + "}}" for name, p in parameters.items()}
 
+    def compiled(ws: dict) -> dict:
+        if ws.get("blend"):
+            sheet = None
+            built = _blend(ws, datasources, fields, controls.get(ws["name"], {}), blanks, controls[SHARED])
+        elif len(ws["datasources"]) != 1:
+            raise NotCompiled("TEK-T102", "more than one data source")
+        else:
+            sheet = Worksheet(ws, datasources[ws["datasources"][0]], fields, controls.get(ws["name"], {}),
+                              blanks, controls[SHARED])
+            built = sheet.build()
+        if "totals" not in built and total_sides(
+                ws, [c for c in built["columns"] if c["role"] == "dimension"]):
+            built["totals_left_out"] = (sheet and sheet.no_totals) or "on blended or related tables"
+        elif _over_measures(ws):
+            built["totals_left_out"] = "across Measure Names"
+        return built
+
     out, taken = [], set()
     for ws in sorted(inv["worksheets"], key=lambda w: w["name"]):
         entry = {"name": ws["name"], "status": "not_compiled", "file": None, "sql": None,
@@ -2224,22 +2254,7 @@ def build_queries(inv: dict, cat: dict) -> dict:
             out.append(entry)
             continue
         try:
-            if ws.get("blend"):
-                sheet = None
-                built = _blend(ws, datasources, fields, controls.get(ws["name"], {}), blanks,
-                               controls[SHARED])
-            elif len(ws["datasources"]) != 1:
-                raise NotCompiled("TEK-T102", "more than one data source")
-            else:
-                ds = datasources[ws["datasources"][0]]
-                sheet = Worksheet(ws, ds, fields, controls.get(ws["name"], {}), blanks,
-                                  controls[SHARED])
-                built = sheet.build()
-            if "totals" not in built and total_sides(
-                    ws, [c for c in built["columns"] if c["role"] == "dimension"]):
-                built["totals_left_out"] = (sheet and sheet.no_totals) or "on blended or related tables"
-            elif _over_measures(ws):
-                built["totals_left_out"] = "across Measure Names"
+            built = compiled(ws)
             # A parameter of custom SQL is in the query's text, not in any
             # field: it is one of the query's parameters all the same.
             from_sql = {n for d in ws["datasources"]
@@ -2252,8 +2267,21 @@ def build_queries(inv: dict, cat: dict) -> dict:
             entry["reason"] = _reason(e.code, e.detail)
         out.append(entry)
 
+    # The sheets a click filters, once it is known what each sheet shows.
+    done, sheets = {w["name"]: w for w in out if w["status"] == "compiled"}, {w["name"]: w for w in inv["worksheets"]}
+    clicks = clicks_mod.plan(inv, done, lambda sheet, field: next(
+        (r["datasource"] for r in _shown_refs(sheets[sheet]) if r["name"] == field), sheets[sheet]["datasources"][0]))
+    for name in sorted({t for c in clicks for t in c["wants"]} & set(done)):
+        try:
+            done[name].update({k: v for k, v in compiled(dict(sheets[name], clicks=[
+                w for c in clicks for w in c["wants"].get(name, [])])).items() if k != "parameters"})
+        except (rules.Untranslatable, NotCompiled):
+            pass                        # it stays as it was, and its card says so
+    clicks = clicks_mod.settle(clicks, done)
+
     statuses = [w["status"] for w in out]
     return {
+        **({"clicks": clicks} if clicks else {}),
         "schema_version": QUERIES_SCHEMA_VERSION,
         "tool_version": TOOL_VERSION,
         "source": inv["source"],

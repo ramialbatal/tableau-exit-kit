@@ -187,7 +187,7 @@ def test_each_number_is_under_its_own_names(measures):
         setAttribute() {} addEventListener() {}
         get text() { return this.textContent ?? this.kids.map((k) => k.text).join('+'); } }
       const document = { createElement: (t) => new E(t) };
-      const word = (v) => String(v), cell = (v) => String(v), tooltip = () => ({}), nothing = () => {};
+      const word = (v) => String(v), cell = (v) => String(v), tooltip = () => ({}), nothing = () => {}, choice = () => null;
     """ + ordered + cross + """
       const D = (name) => ({ name, label: name }), rows = [], M = %s;
       for (const a of ['A', 'B', 'C']) for (const b of ['x', 'y']) for (const y of [2024, 2025]) {

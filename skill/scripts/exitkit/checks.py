@@ -199,7 +199,7 @@ def control_defaults(queries: dict) -> dict:
                 out.update(zip(c["blanks"], d, strict=True))
             else:
                 out[c["blank"]] = d if isinstance(d, str) else ",".join(d)
-    return out
+    return out | {f["blank"]: "" for c in queries.get("clicks") or [] for f in c["fields"]}
 
 
 def plan(inv: dict, cat: dict, queries: dict, project: str | None = None,

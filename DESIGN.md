@@ -608,7 +608,7 @@ unlabelled.
 - Maps of ZIP codes, counties or shapes from a spatial file; maps with
   layers
 - Forecasts, clusters, wildcard filters
-- Dashboard actions (left out and reported)
+- Dashboard actions other than click to filter (left out and reported)
 - Row-level rules (user filters and user functions): Blocked, section 11
 - Anything in the workbook the parser has no handler for
 
@@ -864,6 +864,34 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.46 (click to filter)
+
+- A dashboard's filter actions work: a click on a mark, or on a name beside or
+  above the marks, keeps the rows with its values on the sheets the action
+  names. `clicks.py` reads what a click does, `query.py` puts it in the
+  queries and `charts.js` sends the choice.
+- Each clicked field is one blank in the other sheets' queries, empty until
+  something is chosen, and placed with the dimension filters: after context
+  filters, `FIXED` and Top N. Text is sent as hexadecimal and compared so. Any
+  name can be chosen, quotes and all, and the rule lets in only hexadecimal, so
+  no list of values has to be read. Numbers, dates and true or false have rules
+  of their own, and an empty value is `null`.
+- Checked against the filters Tableau itself saved in 76 public workbooks with
+  actions: of 224 it recorded, 206 name the same fields. The others are
+  clicks on a name, which stands for fewer fields, or records of an earlier
+  state of the sheet. No sheet ever filters itself (48 of 48).
+- Where the clicked field is not on any sheet of the other data source, it is
+  translated all the same; where it cannot be, the chart keeps its query and
+  its card says that Tableau filters it.
+- Clicking again, or on nothing, lets go, unless the action keeps its filter.
+  What is not chosen is faint. Enter chooses for the keyboard. An action to
+  another dashboard scrolls to it. One that runs from a tooltip's menu runs on
+  the click.
+- **Not done:** several marks at once; opening with the choice the workbook
+  was saved with (TEK-N010); a chart that is empty until a choice is made
+  shows everything, and says so; actions from a data source, and the other
+  kinds of action (TEK-N008).
 
 ### v0.45 (trend lines)
 

@@ -79,7 +79,8 @@ says why; the other sheets still migrate.
 
 **These are left out; the sheet still migrates.** The report lists them.
 
-- Dashboard actions, such as click to filter.
+- Dashboard actions other than click to filter: highlighting, links, going to
+  another sheet, and changing a parameter or a set.
 - A reference line's confidence interval.
 - Totals of table calculations (running totals, percent of total), of most
   level of detail expressions, and on blended or related tables. The other
@@ -97,6 +98,10 @@ says why; the other sheets still migrate.
   numbers on the chart, so they follow the filters. A line of a value the
   chart does not have is left out, and the card says so. A distribution or a
   box in a colour palette of Tableau's is in greys.
+- Click to filter works as in Tableau: click a mark or a name on one chart and
+  the others follow; click it again, or an empty spot, to let go. One mark is
+  chosen at a time, and each click runs the other charts' queries again. A
+  dashboard opens with nothing chosen.
 - Trend lines are fitted on the page to the marks shown: straight,
   logarithmic, exponential, power and polynomial, with their confidence bands.
 - An author's own picture shapes are plain circles.

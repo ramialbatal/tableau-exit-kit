@@ -206,6 +206,34 @@
     };
   }
 
+  // --- click to filter (clicks.py) ---
+  // A value as a query's blank takes it: a text in hexadecimal.
+  const sent = (v, type) => (v === null || v === undefined ? 'null'
+    : type === 'text' ? '=' + [...new TextEncoder().encode(String(v))].map((b) => b.toString(16).padStart(2, '0')).join('')
+      : type === 'date' ? String(v).slice(0, 10)
+        : type === 'time' ? String(v).replace(' ', 'T').replace(/( UTC|Z|\+00(:?00)?)$/, '') : String(v));
+  const params = () => (dash.params ? dash.params() : {});
+  // What is chosen on this chart: whether a mark is part of it, or null for
+  // nothing. A mark is a row, and the fields it stands for (none: all).
+  const choice = (s) => {
+    if (!s.picks) return null;
+    const now = params(), on = Object.entries(s.picks.fields).filter(([, [b]]) => now[b]);
+    return on.length ? (r, names) => on.every(([n, [b, type]]) => (!names || names.has(n)) && !isSum(r[n]) && sent(r[n], type) === now[b]) : null;
+  };
+  // A click on a mark, or on nothing (no row). The same again, or nothing,
+  // lets go, unless Tableau keeps the filter then.
+  const pick = (s, r, names) => {
+    const now = params(), all = Object.entries(s.picks.fields);
+    const next = Object.fromEntries(all.map(([n, [b, type]]) => [b, r && (!names || names.has(n)) && !isSum(r[n]) ? sent(r[n], type) : '']));
+    const none = Object.values(next).every((v) => !v), same = all.every(([, [b]]) => (now[b] || '') === next[b]);
+    if (none ? same || s.picks.keep : same && s.picks.keep) return;
+    if (same) Object.keys(next).forEach((b) => { next[b] = ''; });
+    dash.setParams(next);
+    const to = !none && !same && s.picks.go && document.getElementById(s.picks.go);
+    if (to) to.scrollIntoView({ behavior: 'smooth' });
+  };
+  const FAINT = 0.25;
+
   function kpi(el, s, rows) {
     if (!rows.length || !s.says) { el.textContent = rows.length ? value(rows[0][s.y], s.val) : '—'; return; }
     // The author's words, each as large beside the others as in Tableau.
@@ -248,6 +276,14 @@
       });
       return tr;
     }));
+    if (!s.picks) return;
+    const on = choice(s);
+    [...el.rows].forEach((tr, i) => { tr.style.cursor = 'pointer'; tr.style.opacity = !on || on(rows[i]) ? '' : FAINT; });
+    // The table's body stays from one drawing to the next: one handler.
+    el.onclick = (ev) => {
+      const td = ev.target.closest('td'), n = td ? td.cellIndex : 0;
+      if (td) pick(s, rows[td.parentElement.sectionRowIndex], n < (s.once || 0) ? new Set(s.columns.slice(0, n + 1).map((c) => c.name)) : undefined);
+    };
   }
 
   // --- bars, lines and pies ---------------------------------------------------
@@ -643,11 +679,12 @@
 
   // The arrow keys walk the chart's places, as the mouse does. at(i) shows
   // place i and gives where its tooltip goes, in the drawing.
-  function walk(f, n, at, leave) {
+  function walk(f, n, at, leave, choose) {
     let i = -1;
     f.svg.attr('tabindex', 0).on('keydown', (ev) => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
       if (ev.key === 'Escape') { leave(); return; }
+      if (choose && i >= 0 && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); choose(i); return; }
       if (!step || !n) return;
       ev.preventDefault();
       i = i < 0 ? (step > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, i + step));
@@ -665,7 +702,9 @@
   function place(el, ...nodes) {
     const a = document.activeElement;
     const key = a && el.contains(a) && a.dataset ? a.dataset.key : undefined;
+    const plot = a && el.contains(a) && a.classList.contains('tek-plot');
     el.replaceChildren(...nodes);
+    if (plot) el.querySelector('.tek-plot').focus({ preventScroll: true });
     if (key !== undefined) [...el.querySelectorAll('.tek-key')].filter((b) => b.dataset.key === key).forEach((b) => b.focus());
   }
 
@@ -802,19 +841,24 @@
       tr.append(th);
       head.append(tr);
     }
+    const tops = [];
     acrosses.forEach(([, n], i) => {
       const tr = make('tr');
       corner(tr, i === acrosses.length - 1);
-      runs(top, n, acrosses).forEach((x) => { if (!x.over) return; const th = make('th', x.text); th.colSpan = x.n; if (x.over > 1) th.rowSpan = x.over; th.scope = 'colgroup'; tr.append(th); });
+      runs(top, n, acrosses).forEach((x) => { if (!x.over) return; const th = make('th', x.text); th.colSpan = x.n; if (x.over > 1) th.rowSpan = x.over; th.scope = 'colgroup'; tr.append(th); tops.push([th, top[x.i], n]); });
       head.append(tr);
     });
+    const can = new Map(), on = choice(s);
+    // A name stands for itself and the names it is under.
+    const heads = (th, x, n, levels) => { if (s.picks && x.rows.length) can.set(th, [x.rows[0], new Set(levels.slice(0, n + 1).map((c) => c.name))]); };
     if (!acrosses.length && !off('rows') && s.down.some(title)) { const tr = make('tr'); corner(tr, true); tr.append(make('th', '')); head.append(tr); }
 
+    tops.forEach(([th, x, n]) => heads(th, x, n, s.across));
     const about = new Map();
     const starts = downs.map(([, n]) => new Map(runs(left, n, downs).map((x) => [x.i, x])));
     left.forEach((l, i) => {
       const tr = make('tr', undefined, l.path.some((p) => isSum(p.id)) ? 'tek-sum' : '');
-      starts.forEach((m) => {
+      starts.forEach((m, d) => {
         const x = m.get(i);
         if (!x || !x.over) return;
         const th = make('th', x.text, stuck.trim());
@@ -823,6 +867,7 @@
         th.rowSpan = x.n;
         th.scope = 'row';
         tr.append(th);
+        heads(th, l, downs[d][1], s.down);
       });
       top.forEach((c) => {
         const td = make('td');
@@ -844,6 +889,10 @@
           const what = here.flatMap((r) => [...shown, ...s.tips].map((m) => ({ id: '', name: m.label, v: r[m.name], text: cell(r[m.name], m) })));
           about.set(td, s.tip ? [here, l.m || c.m] : [[...l.path, ...c.path].filter((p) => p.text).map((p) => p.text).join(' · '), what]);
           if (s.blank) td.setAttribute('aria-label', what.map((w) => `${w.name}: ${w.text}`).join(', '));
+          if (s.picks) {
+            can.set(td, [here[0], here.length > 1 ? new Set([...s.down, ...s.across].map((q) => q.name)) : undefined]);
+            if (on && !here.some((r) => on(r))) td.style.opacity = FAINT;
+          }
         }
         tr.append(td);
       });
@@ -872,6 +921,9 @@
     tab.addEventListener('pointermove', point);
     tab.addEventListener('pointerdown', point);
     tab.addEventListener('pointerleave', (ev) => tip.hide(ev));
+    if (!s.picks) return;
+    can.forEach((_, e) => { e.style.cursor = 'pointer'; });
+    tab.addEventListener('click', (ev) => pick(s, ...(can.get(ev.target.closest('td, th')) || [])));
   }
 
   // Lines: one, or one per value of a series, over dates, numbers or names.
@@ -1094,6 +1146,11 @@
         .style('font-size', 'var(--cds-font-size-caption)').style('fill', 'var(--color-fg)')
         .text((m) => (s.says ? flatLabel(s, m.r) : cell(m.r[s.text], s.textCol)));
     }
+    if (s.picks) {
+      const on = choice(s), spots = svg.selectAll('path, circle').filter((m) => m && m.r);
+      spots.style('cursor', 'pointer').style('opacity', (m) => (!on || on(m.r) ? null : FAINT));
+      svg.on('click', (ev) => { const m = d3.select(ev.target).datum(); pick(s, m && m.r); });
+    }
     box.prepend(svg.node());
 
     if (legend) {
@@ -1262,6 +1319,8 @@
         });
         if (wrong) { lacking += 1; return; }
         mine = [...by.values()];
+        // Such a mark stands for these fields alone.
+        L.stands = new Set([...s.down, ...s.across, ...[ay, ax].filter(Boolean).map((a) => a.col)].map((c) => c.name).concat(L.split));
       }
       if (L.named) mine = mine.map((r) => ({ ...r, [N]: L.named }));
       mine.forEach((r) => {
@@ -1570,6 +1629,12 @@
     const write = (x, y, t, anchor, ink) => bg.append('text').attr('x', x).attr('y', y).attr('dy', '0.32em').attr('text-anchor', anchor).text(t).call(styleText, ink);
 
     // --- names, lines and axes ---
+    // A name can be clicked: it stands for itself and the names it is under.
+    const heads = (node, levels, path) => {
+      const mine = path.map((p, i) => [levels[i].name, p.v]).filter(([n]) => n !== N);
+      if (s.picks && mine.some(([n]) => s.picks.fields[n])) node.datum({ head: [Object.fromEntries(mine), new Set(mine.map(([n]) => n))] }).style('cursor', 'pointer');
+      return node;
+    };
     const pieAxis = kinds.has('Pie') && s.layers.every((L) => L.mark === 'Pie' || L.mark === 'Circle');
     const headY = -labelTop - (long ? axisH : 0) - (twinX ? 40 : 0);
     let lx = -left;
@@ -1579,11 +1644,11 @@
       const band = !s.ys.length && i === s.down.length - 1;
       let last = null;
       Y.tracks.forEach((t) => {
-        if (band) { t.bands.forEach((b, j) => write(s.down.length > 1 || cells ? lx : lx + lv[i].w - 8, t.at + stepY * (j + 0.5), fit(el, b.text, lv[i].most), s.down.length > 1 || cells ? 'start' : 'end', cells ? 'var(--color-fg)' : undefined)); return; }
+        if (band) { t.bands.forEach((b, j) => heads(write(s.down.length > 1 || cells ? lx : lx + lv[i].w - 8, t.at + stepY * (j + 0.5), fit(el, b.text, lv[i].most), s.down.length > 1 || cells ? 'start' : 'end', cells ? 'var(--color-fg)' : undefined), s.down, [...t.path, b])); return; }
         const k = t.path.slice(0, i + 1).map((p) => p.id).join(SEP);
         if (k === last) return;
         last = k;
-        write(lx, s.ys.length ? t.at + 8 : t.at + stepY / 2, fit(el, t.path[i].text, lv[i].most), 'start', 'var(--color-fg)');
+        heads(write(lx, s.ys.length ? t.at + 8 : t.at + stepY / 2, fit(el, t.path[i].text, lv[i].most), 'start', 'var(--color-fg)'), s.down, t.path.slice(0, i + 1));
       });
       lx += lv[i].w;
     });
@@ -1598,18 +1663,18 @@
           : X.tracks.map((t) => ({ path: t.path, at: t.at, len: t.len }));
         cellsX.forEach((t) => {
           const k = t.path.slice(0, i + 1).map((p) => p.id).join(SEP), z = runs[runs.length - 1];
-          if (z && z.k === k) z.to = t.at + t.len; else runs.push({ k, from: t.at, to: t.at + t.len, text: t.path[i].text });
+          if (z && z.k === k) z.to = t.at + t.len; else runs.push({ k, from: t.at, to: t.at + t.len, text: t.path[i].text, path: t.path.slice(0, i + 1) });
         });
         const y = headY - topNames + (overNames ? 18 : 0) + 18 * i + 8;
-        runs.forEach((k) => write((k.from + k.to) / 2, y, fit(el, k.text, Math.max(14, k.to - k.from - 4)), 'middle', 'var(--color-fg)'));
+        runs.forEach((k) => heads(write((k.from + k.to) / 2, y, fit(el, k.text, Math.max(14, k.to - k.from - 4)), 'middle', 'var(--color-fg)'), s.across, k.path));
       }
     }
     foot.forEach((t, i) => {
       let j = i; const tr = X.tracks.find((q) => { if (j < q.bands.length) return true; j -= q.bands.length; return false; });
       if (j % every) return;
       const x = tr.at + stepX * (j + 0.5);
-      if (tall > 1) { t.forEach((q, n) => write(x, H + 13 + 13 * n, q, 'middle')); return; }
-      const e = write(turned ? 0 : x, turned ? 0 : H + 13, t, turned ? 'end' : 'middle');
+      if (tall > 1) { t.forEach((q, n) => heads(write(x, H + 13 + 13 * n, q, 'middle'), s.across, [...tr.path, tr.bands[j]])); return; }
+      const e = heads(write(turned ? 0 : x, turned ? 0 : H + 13, t, turned ? 'end' : 'middle'), s.across, [...tr.path, tr.bands[j]]);
       if (turned) e.attr('transform', `translate(${x},${H + 8}) rotate(-90)`);
     });
     Y.tracks.forEach((t) => {
@@ -2039,14 +2104,22 @@
     };
     const leave = (ev) => { f.tip.hide(ev); if (!ev || ev.pointerType !== 'touch') ring.style('display', 'none'); };
     const awake = all.filter((m) => m.tipAt);
+    const find = (px, py) => {
+      for (let i = awake.length - 1; i >= 0; i -= 1) if (awake[i].hit && awake[i].hit(px, py)) return awake[i];
+      // The nearest point of a line, or of an area under the pointer.
+      return d3.least(awake.filter((q) => q.near && Math.abs(q.tipAt.x - px) < 40 && Math.abs(q.tipAt.y - py) < 40), (q) => Math.hypot(q.tipAt.x - px, q.tipAt.y - py));
+    };
+    const choose = (m) => pick(s, m && m.r, m && m.L.stands);
+    if (s.picks) {
+      f.svg.on('click', (ev) => {
+        const at = d3.select(ev.target).datum();
+        if (at && at.head) pick(s, ...at.head); else choose(find(...d3.pointer(ev, g.node())));
+      });
+    }
     f.svg.on('pointermove pointerdown', (ev) => {
       const [px, py] = d3.pointer(ev, g.node());
-      let m = null;
-      for (let i = awake.length - 1; i >= 0 && !m; i -= 1) if (awake[i].hit && awake[i].hit(px, py)) m = awake[i];
-      if (!m) {
-        // The nearest point of a line, or of an area under the pointer.
-        m = d3.least(awake.filter((q) => q.near && Math.abs(q.tipAt.x - px) < 40 && Math.abs(q.tipAt.y - py) < 40), (q) => Math.hypot(q.tipAt.x - px, q.tipAt.y - py));
-      }
+      let m = find(px, py);
+      if (s.picks) f.svg.style('cursor', m ? 'pointer' : null);
       const rule = !m && ruled.find((q) => q.hit(px, py));
       if (rule) { ring.style('display', 'none'); f.tip.show(ev, tipLines(...rule.show)); return; }
       if (!m) {
@@ -2065,18 +2138,33 @@
       const at = seen(left + awake[i].tipAt.x, top + awake[i].tipAt.y);
       spotOn(awake[i]);
       if (what) f.tip.show(at, what);
-    }, leave);
+    }, leave, s.picks && ((i) => choose(awake[i])));
 
     // --- legends ---
-    const legends = [];
+    const legends = [], on = choice(s);
+    // A line is one drawing for all its points: seen if one of them is.
+    let named_ = () => true;
+    const light = () => {
+      const seen = new Map();
+      const see = (node, yes) => { if (node) seen.set(node.node(), seen.get(node.node()) || yes); };
+      const is = (m) => named_(m) && (!on || on(m.r, m.L.stands));
+      layerNodes.forEach((m) => { see(m.node, is(m)); see(m.dot, is(m)); });
+      wrote.forEach(([node, m]) => see(node, is(m)));
+      seen.forEach((yes, node) => { node.style.opacity = yes ? 1 : 0.15; });
+    };
+    if (on) {
+      light();
+      // The points chosen on a line, or under an area.
+      awake.filter((m) => m.near && on(m.r, m.L.stands)).forEach((m) => front.append('circle').attr('class', 'tek-chosen')
+        .attr('cx', m.tipAt.x).attr('cy', m.tipAt.y).attr('r', 4).style('fill', m.color).style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5));
+    }
     inkSets.forEach((k, field) => {
       if (k.sh) { legends.push({ box: rampKey(k.c, k.sh) }); return; }
       if (k.pal.list.length < 2) return;
       // Names already on the drawing, each in its colour, need no legend.
       const paint = (ids) => {
-        const on = (m) => !ids || !m.L.color || m.L.color.name !== field || ids.has(idOf(m.r[field]));
-        layerNodes.forEach((m) => { if (m.node) m.node.style('opacity', on(m) ? 1 : 0.15); if (m.dot) m.dot.style('opacity', on(m) ? 1 : 0.15); });
-        wrote.forEach(([node, m]) => node.style('opacity', on(m) ? 1 : 0.15));
+        named_ = (m) => !ids || !m.L.color || m.L.color.name !== field || ids.has(idOf(m.r[field]));
+        light();
       };
       legends.push(keys(k.pal, s.layers.every((L) => !L.color || L.color.name !== field || L.mark === 'Line'), paint));
     });
