@@ -865,6 +865,34 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.39 (the same shapes)
+
+Every sheet with marks on it is drawn, not listed. The guide is Tableau
+itself: public workbooks carry small pictures of their sheets, and each
+rule here was read from them.
+
+- **A grid of panes** (`viz.py`, kind `viz`): names on Rows and Columns make
+  panes, measures make axes in them, two measures share one when the workbook
+  folds them (a dual axis). Each pane of the Marks card is a layer with its
+  own mark, colour, size, shape and order. Ranges, log and reversed axes are
+  the workbook's. Measure Values is one value column the page makes.
+- **Marks:** bar, line, area, Gantt bar, polygon, text, pie, circle, square,
+  shape. Automatic is what Tableau picks. Marks with a size and no axis are a
+  tree map or bubbles.
+- **As in the pictures:** the first name of the legend is furthest from the
+  axis; bars fill three quarters of their place unless sized; lines have dots
+  only when switched on; bins touch; a pie's slices follow the legend and its
+  labels stand outside; Stack Marks off puts bars over each other. A field's
+  name stands over its values unless the workbook hides it.
+- **Never a wrong number:** a layer with fewer fields than the query is added
+  up only where sums, counts, least and most allow it. Any other value must
+  be the same on each of its rows, or the layer is left out and the card
+  says so.
+- A measure on an axis beside Measure Values was missing from the query. It
+  is there now.
+- **Not drawn:** reference and trend lines, boxes of a box plot, pictures as
+  shapes, density.
+
 ### v0.38 (copied, not redrawn)
 
 The aim: a reader who knows the Tableau dashboard finds the same one. What

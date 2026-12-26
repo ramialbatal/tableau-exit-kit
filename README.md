@@ -86,9 +86,12 @@ says why; the other sheets still migrate.
 
 **These look different.** The numbers are the same.
 
-- Heat maps with squares of several sizes, tree maps, box plots, stacked areas, Gantt charts and grids of
-  small charts become tables. So do charts split by three or more fields.
-- An area chart of one measure becomes a line chart.
+- Charts are drawn in Tableau's own shapes: bars, stacks, lines, areas, dual
+  axes, grids of small charts, histograms, scatter plots, dots, Gantt bars,
+  polygons, pies and donuts, tree maps, bubbles and maps. A few layouts, such
+  as a heat map by density, are still a table with the same numbers.
+- Box plots are their dots without the box, as reference lines are not drawn.
+- An author's own picture shapes are plain circles.
 - Colours, titles, axis titles, texts, the order of sheets and filters, and
   where each sheet stands on a dashboard are copied from the workbook, and so
   are hand-written tooltips and labels, and which marks have a label. Fonts,
@@ -98,7 +101,6 @@ says why; the other sheets still migrate.
   plain list, one row per value.
 - Past forty values, a chart's smallest share one grey, unless the workbook
   gives them colours. Each is still drawn on its own.
-- Measures on two axes become one chart per measure, or a table.
 - Sort order, number formats (such as $ or %) and renamed values are carried
   over, with exceptions: a sort by a field that is not on the sheet becomes
   name order, and the card says so. Date formats, and currency formats that

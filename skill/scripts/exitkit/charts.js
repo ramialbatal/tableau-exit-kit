@@ -717,6 +717,18 @@
   const share = (size) => (size ? Math.max(0.03, Math.min(1, size / 2)) : 0.75);
 
   // Bars: one per category, stacked by a series, or side by side in groups.
+  // The names of the fields whose values stand along the chart, where
+  // Tableau writes them: over the names on the left, or centred on top.
+  const HEAD = 18;
+  function fieldNames(g, el, s, iw, m, innerW) {
+    const at = innerW === undefined || !innerW
+      ? [{ x: iw / 2, anchor: 'middle', t: fit(el, s.cats.map((c) => c.label).join(' / '), iw) }]
+      : s.cats.map((c, i) => (i === s.cats.length - 1 ? { x: -8 - innerW, anchor: 'start', t: fit(el, c.label, innerW + 1) }
+        : { x: -m.l, anchor: 'start', t: fit(el, c.label, m.l - innerW - 20) }));
+    g.append('g').selectAll('text').data(at).join('text').attr('x', (d) => d.x).attr('y', 11 - m.t).attr('text-anchor', (d) => d.anchor)
+      .text((d) => d.t).call(styleText);
+  }
+
   function bars(el, s, rows, name) {
     if (!rows.length) { nothing(el); return; }
     const flat = s.kind === 'hbar';
@@ -763,25 +775,28 @@
     const endTexts = ends ? at.map((p, i) => (flat ? fit(el, endText(p, i), W * 0.3) : endText(p, i))) : [];
     const endW = ends ? (d3.max(measure(el, endTexts)) || 0) + 8 : 0;
 
-    let w = W, h, m, pos, step, names, outer, foot, ticks, say;
+    const over = s.unlabelled ? 0 : HEAD;
+    let w = W, h, m, pos, step, innerW = 0, names, outer, foot, ticks, say;
     if (flat) {
       names = at.map((p) => fit(el, p.name, W * (groups.length ? 0.26 : 0.38)));
       outer = groups.map((k) => fit(el, k.name, W * 0.26));
-      const outerW = groups.length ? (d3.max(measure(el, outer)) || 0) + 12 : 0;
+      const titles = over ? s.cats.map((c, i) => fit(el, c.label, W * (groups.length ? 0.2 : 0.3))) : [];
+      const outerW = groups.length ? (d3.max(measure(el, [...outer, ...titles.slice(0, -1)])) || 0) + 12 : 0;
+      innerW = d3.max(measure(el, [...names, ...titles.slice(-1)])) || 0;
       ticks = lin.nice(5).ticks(5);
       say = axisNumber(ticks, s.val);
       const lastTick = measure(el, [say(ticks[ticks.length - 1])])[0];
-      m = { t: 4, r: Math.max(12, lastTick / 2 + 4, endW + 4), b: 28, l: outerW + (d3.max(measure(el, names)) || 0) + 12 };
-      const room = 260 - m.t - m.b - gap * Math.max(0, groups.length - 1);
+      m = { t: 4 + over, r: Math.max(12, lastTick / 2 + 4, endW + 4), b: 28, l: outerW + innerW + 12 };
+      const room = 260 + over - m.t - m.b - gap * Math.max(0, groups.length - 1);
       step = Math.min(44, Math.max(24, room / at.length));
       h = m.t + m.b + step * at.length + gap * Math.max(0, groups.length - 1);
       // A list long enough to scroll has its axis at the top, in sight.
-      if (h > 420) { m.t = 24; m.b = 8; }
+      if (h > 420 + over) { m.t = 24 + over; m.b = 8; }
     } else {
-      h = 280;
+      h = 280 + over;
       ticks = lin.nice(5).ticks(5);
       say = axisNumber(ticks, s.val);
-      m = { t: ends ? 20 : 10, r: 12, b: 0, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
+      m = { t: (ends ? 20 : 10) + over, r: 12, b: 0, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
       const fitStep = () => Math.max(8, (W - m.l - m.r - gap * Math.max(0, groups.length - 1)) / at.length);
       step = fitStep();
       foot = footLabels(el, s, at, step);
@@ -822,7 +837,7 @@
       if (touch()) shown = each <= iw ? [ticks[0], ticks[ticks.length - 1]] : ticks.slice(-1);
       g.append('g').selectAll('line').data(shown).join('line').attr('y2', ih).attr('x1', lin).attr('x2', lin)
         .style('stroke', 'var(--cds-chart-grid)').attr('shape-rendering', 'crispEdges');
-      g.append('g').selectAll('text').data(shown).join('text').attr('x', lin).attr('y', m.t > 4 ? -10 : ih + 17).attr('text-anchor', 'middle')
+      g.append('g').selectAll('text').data(shown).join('text').attr('x', lin).attr('y', m.b < 28 ? -10 : ih + 17).attr('text-anchor', 'middle')
         .text(say).call(styleText).style('font-variant-numeric', 'tabular-nums');
       g.append('g').selectAll('text').data(names).join('text').attr('x', -8).attr('y', (d, i) => pos[i]).attr('dy', '0.32em')
         .attr('text-anchor', 'end').text((d) => d).call(styleText);
@@ -838,6 +853,8 @@
       drawFoot(g, el, foot, pos, ih, -m.l, iw + m.r);
       if (groups.length) groupNames(g, el, groups, pos, step, ih, ih + foot.h + 12);
     }
+
+    if (over) fieldNames(g, el, s, iw, m, flat ? innerW : 0);
 
     // A piece: square where it stands on another or on zero, rounded at the
     // bar's end, and two pixels of the card between two pieces.
@@ -1074,11 +1091,12 @@
     const groups = s.cats.length === 2 ? groupsOf(at) : [];
     const gap = groups.length ? 16 : 0;
     const W = Math.max(el.clientWidth || 600, 240);
-    const h = 280;
+    const over = s.continuous || s.unlabelled ? 0 : HEAD;
+    const h = 280 + over;
     const y = d3.scaleLinear().domain([Math.min(0, d3.min(real, (r) => r[val])), Math.max(0, d3.max(real, (r) => r[val])) || (d3.min(real, (r) => r[val]) < 0 ? 0 : 1)]).nice(5);
     const ticks = y.ticks(5);
     const say = axisNumber(ticks, s.val);
-    const m = { t: s.labels ? 22 : 10, r: 16, b: 28, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
+    const m = { t: (s.labels ? 22 : 10) + over, r: 16, b: 28, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
 
     // Each series' points, by place.
     const series = pal.list.map((x) => ({ ...x, pts: [] }));
@@ -1126,6 +1144,7 @@
     y.range([ih, 0]);
     const f = frame(s, w, h);
     const g = f.svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+    if (over) fieldNames(g, el, s, iw, m);
     valueAxis(g, y, iw, ticks, say);
     g.append('line').attr('x2', iw).attr('y1', y(0)).attr('y2', y(0))
       .style('stroke', 'var(--cds-chart-axis)').attr('shape-rendering', 'crispEdges');
