@@ -579,7 +579,7 @@
     }
   ],
   "provided_datasources": [],
-  "schema_version": 1,
+  "schema_version": 2,
   "source": {
     "file": "demo_sales.twb",
     "packaged": false,
@@ -607,7 +607,7 @@
     "Customers",
     "Loose Sheet"
   ],
-  "tool_version": "0.3.4",
+  "tool_version": "0.4.0",
   "workbook": {
     "features": [
       "ObjectModelEncapsulateLegacy",
