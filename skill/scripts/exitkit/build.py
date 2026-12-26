@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, inks, looks, params as params_mod
+from . import TOOL_VERSION, inks, looks, params as params_mod, viz
 from .errors import CATALOGUE
 
 CONNECTOR = "Google Cloud BigQuery"
@@ -235,10 +235,18 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         if s["kind"] in ("bar", "hbar", "line", "scatter", "map"):
             m = by_alias.get((s.get("val") or {}).get("name") or s.get("y")) or (meas[0] if meas else None)
             s["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
-    spec = _told(spec, ws_inv, cols)
+    if spec["kind"] == "table":
+        # What the kinds above do not cover, drawn as a grid of panes.
+        whole = viz.spec_of(ws_inv, cols, datasources, _axis_col, lambda ws: _words(ws, cols),
+                             bool(q.get("rows_only")))
+        if whole:
+            spec = {k: v for k, v in spec.items() if k != "notes"} | whole
+            spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
+    if spec["kind"] != "viz":
+        spec = _told(spec, ws_inv, cols)
     lost = sorted({x for c in cols if c.get("ramp")
                    and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
-    if lost and spec["kind"] in ("bar", "hbar", "scatter", "map"):
+    if lost and spec["kind"] in ("bar", "hbar", "scatter", "map", "viz"):
         spec["notes"] = spec.get("notes", []) + [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
     if spec["kind"] in ("kpi", "kpis", "map", "scatter"):
         return spec                     # places and points have no order
@@ -272,6 +280,17 @@ def _plain_title(ws_inv: dict) -> str:
     where the title holds values that change."""
     title = (ws_inv["title"] or "").replace("\u00c6", "").strip()
     return title if title and not looks._TOKEN.search(title) else ws_inv["name"]
+
+
+def _words(ws: dict, cols: list) -> dict:
+    """A layer's tooltip and labels (looks.told_of), from its one pane."""
+    x = looks.told_of(ws, None, {c["field"]: {k: v for k, v in _axis_col(c).items() if k not in ("inks", "ramp")}
+                                 for c in cols})
+    if x.pop("inside", None):
+        x["inside"] = True
+    if [{k: v for k, v in p.items() if k != "size"} for p in x.get("says") or []] == [{"v": True}]:
+        x.pop("says")
+    return x
 
 
 def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
@@ -320,7 +339,7 @@ def _live(spec: dict, filters: dict, params: dict, names: dict, own: dict) -> No
     """The parameters in marks' words: followed where the page has a control
     for them, else written as saved. own: a sheet's filtered field -> its
     control's blank, for the page shown."""
-    for s in spec.get("panels") or [spec]:
+    for s in spec.get("layers") or spec.get("panels") or [spec]:
         for key in ("tip", "says"):
             if not s.get(key):
                 continue
@@ -568,7 +587,10 @@ def _body(spec: dict, draw: str) -> str:
         body = (f'<div class="tek-cross dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}"></div>')
     else:
-        body = (f'<div class="tek-chart dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
+        # Panes side by side take the page's width.
+        wide = " tek-wide" if spec["kind"] == "viz" and (
+            spec["xs"] and spec["across"] or len(spec["across"]) > 1 or len(spec["xs"]) > 2) else ""
+        body = (f'<div class="tek-chart{wide} dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}"></div>')
     return body
 

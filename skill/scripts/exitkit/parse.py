@@ -265,6 +265,37 @@ def _colours(rule) -> list:
     return out
 
 
+def _number(x) -> float | None:
+    try:
+        n = float(x)
+    except (TypeError, ValueError):
+        return None
+    return n if abs(n) < 1e300 else None        # "nan" and "inf" are no numbers either
+
+
+def _axis_of(e) -> dict | None:
+    """How a style rule sets an axis: its range, its scale, whether it runs
+    backwards, and whether it is drawn over the axis before it ("fold", a
+    dual axis). "index": which one, for a field that is on a shelf twice."""
+    a = attrs(e)
+    ref = field_ref(a.get("field"))
+    if a.get("attr") != "space" or not ref or a.get("projection"):
+        return None
+    out = {"field": ref["name"], "index": int(a["class"]) if (a.get("class") or "").isdigit() else 0}
+    out |= {k: True for k, name in (("fold", "fold"), ("sync", "synchronized"), ("reverse", "reverse")) if a.get(name) == "true"}
+    if a.get("scale") == "log":
+        out["log"] = True
+    if a.get("domain-expand") == "false":
+        out["no_zero"] = True
+    kind = a.get("range-type") or ""
+    if kind == "independent":
+        out["alone"] = True
+    for k, kinds in (("min", ("fixed", "fixedmin")), ("max", ("fixed", "fixedmax"))):
+        if kind in kinds and _number(a.get(k)) is not None:
+            out[k] = _number(a[k])
+    return out
+
+
 _SIZE = re.compile(r"[1-9]\d{0,2}(?:\.\d+)?")
 
 
@@ -1528,7 +1559,7 @@ class Parser:
         self.take(el, {"name", "lock-updates", "lock-quick-filters", "tab-color"}, scope, p)
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
               "cols": shelf(""), "panes": [], "pages": [], "formats": [], "colours": [],
-              "axis_titles": [], "control_titles": [], "title_runs": []}
+              "axis_titles": [], "control_titles": [], "title_runs": [], "axes": [], "shapes": []}
 
         def style(st):
             # The sheet's own number formats: of the marks ("cell") and of
@@ -1537,6 +1568,13 @@ class Parser:
             for t, rule in kids(st):
                 element = attrs(rule).get("element")
                 ws["colours"] += _colours(rule)
+                for t2, e in kids(rule):
+                    if t2 == "encoding" and element == "axis" and (axis := _axis_of(e)):
+                        ws["axes"].append(axis)
+                    elif t2 == "encoding" and attrs(e).get("attr") == "shape" and field_ref(attrs(e).get("field")):
+                        ws["shapes"].append({"field": field_ref(attrs(e)["field"])["name"], "map": [
+                            [b.text or "", m.get("to")] for m in e.iter() if tag(m) == "map" and m.get("to")
+                            for b in m.iter() if tag(b) == "bucket"]})
                 if element in ("axis", "quick-filter", "parameter-ctrl"):
                     for _t, f in kids(rule):
                         fa = attrs(f)
@@ -1618,6 +1656,9 @@ class Parser:
         axis = field_ref(a.get("y-axis-name")) or field_ref(a.get("x-axis-name"))
         if axis:
             out["axis"] = axis["name"]          # the measure whose axis this pane is on
+            index = a.get("y-index" if a.get("y-axis-name") else "x-index") or ""
+            if index.isdigit() and int(index):
+                out["index"] = int(index)       # ... the second time it is on the shelf
 
         def style(st):
             for t, rule in kids(st):
@@ -1629,6 +1670,13 @@ class Parser:
                     fa = attrs(f)
                     if attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-color" and fa.get("value"):
                         out["colour"] = fa["value"]
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "size" and _number(fa.get("value")):
+                        out["size"] = _number(fa["value"])
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "mark-transparency" \
+                            and (fa.get("value") or "").isdigit():
+                        out["alpha"] = min(255, int(fa["value"]))
+                    elif attrs(rule).get("element") == "mark" and fa.get("attr") == "shape" and fa.get("value"):
+                        out["shape"] = fa["value"]
                     elif str(fa.get("attr")).startswith("mark-labels-") and fa.get("value"):
                         out.setdefault("labels", {})[fa["attr"][len("mark-labels-"):]] = fa["value"]
 
@@ -2041,7 +2089,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "filters": view["filters"], "shared_filters": shared_filters,
             "slices": view["slices"], "aggregated": view["aggregated"],
             "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
-            "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"],
+            "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"], "axes": ws["axes"], "shapes": ws["shapes"],
             "control_titles": ws["control_titles"], "cards": st["cards"].get(ws["name"], []),
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],

@@ -85,13 +85,36 @@ def test_labels_and_tooltips_are_carried():
     assert s["labels"] and names(s["tips"]) == ["profit"]
 
 
+def layers(s, *keys):
+    return [tuple(x.get(k) for k in keys) for x in s["layers"]]
+
+
+@pytest.mark.parametrize("rows, cols, p, mark, split", [
+    ("region sales", "month", pane("Automatic"), "Line", []),                   # a chart per region
+    ("region sales", "segment", pane("Automatic", color="year"), "Bar", ["year"]),
+    ("region", "segment sales", pane("Bar"), "Bar", []),
+    ("sales", "region", pane("Automatic", lod="segment"), "Bar", ["segment"]),  # split, but not by colour
+    ("sales", "region", pane("Bar", color="segment", size="profit"), "Bar", ["segment"]),
+    ("region", "sales", pane("Line", color="segment"), "Line", ["segment"]),
+])
+def test_other_sheets_are_a_grid_of_panes(rows, cols, p, mark, split):
+    s = spec(rows, cols, p)
+    assert s["kind"] == "viz" and layers(s, "mark", "split") == [(mark, split)]
+    heads = [n for n in rows.split() + cols.split() if n not in ("sales", "month")]
+    assert names(s["down"] + s["across"]) == heads
+    assert [a["col"]["name"] for b in s["ys"] + s["xs"] for a in b] \
+        == [n for n in rows.split() + cols.split() if n in ("sales", "month")]
+
+
+def test_measures_side_by_side_are_axes_of_their_own():
+    s = spec("sales profit", "region", pane("Bar", color="segment"))
+    assert layers(s, "mark", "y", "x") == [("Bar", [0, 0], None), ("Bar", [1, 0], None)]
+
+
 @pytest.mark.parametrize("rows, cols, p", [
-    ("sales region", "month", pane("Automatic")),                       # a chart per region
-    ("sales", "region", pane("Automatic", lod="segment")),              # split, but not by colour
-    ("sales", "region", pane("Bar", color="segment", size="profit")),   # width is a measure
-    ("sales profit", "region", pane("Bar", color="segment")),           # two axes
-    ("sales", "region", pane("Area", color="segment")),
-    ("region", "sales", pane("Line", color="segment")),
+    ("sales region", "month", pane("Automatic")),                       # a name inside an axis
+    ("region sales", "month", pane("Bar", color="segment year")),       # two fields' colours
+    ("region sales", "month", pane("Multipolygon")),
 ])
 def test_what_would_be_drawn_wrong_stays_a_table(rows, cols, p):
     assert spec(rows, cols, p)["kind"] == "table"

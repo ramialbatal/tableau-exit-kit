@@ -1682,6 +1682,678 @@
     el.replaceChildren(box);
   }
 
+  // --- a sheet as Tableau builds it (viz.py) ------------------------------------
+  // A grid of panes, an axis or a band of names each way, and layers of marks.
+
+  const V = 'tek:value', N = 'tek:name', M = 'tek:measure';
+  const SYMBOLS = ['circle-open', 'square-open', 'plus', 'times', 'asterisk', 'diamond-open', 'triangle-open', 'triangle-down-open', 'star-open'];
+  const down = { draw(c, size) { const k = -Math.sqrt(size / (Math.sqrt(3) * 3)); c.moveTo(0, -k * -2); c.lineTo(-Math.sqrt(3) * k, k); c.lineTo(Math.sqrt(3) * k, k); c.closePath(); } };
+  function symbol(kind, r) {
+    const base = kind.replace('-open', '');
+    const types = { circle: d3.symbolCircle, square: d3.symbolSquare, diamond: d3.symbolDiamond2, plus: d3.symbolPlus, times: d3.symbolTimes,
+      asterisk: d3.symbolAsterisk, triangle: d3.symbolTriangle, 'triangle-down': down, star: d3.symbolStar };
+    const line = kind.endsWith('-open') || ['plus', 'times', 'asterisk'].includes(base);
+    return { d: d3.symbol(types[base] || d3.symbolCircle, Math.PI * r * r * (base === 'square' ? 4 / Math.PI : 1))(), line };
+  }
+
+  function viz(el, s, given, name) {
+    const NIL = '\u0000', SEP = '\u0001';
+    let rows = given;
+    if (s.melt) rows = rows.flatMap((r) => s.melt.map((c) => ({ ...r, [V]: r[c.name], [N]: c.name, [M]: c })));
+    if (!rows.length) { nothing(el); return; }
+    const place_ = new Map((s.melt || []).map((c, i) => [c.name, i]));
+    const say = (r, c) => (c.name === V && r[M] ? cell(r[V], r[M]) : cell(r[c.name], c));
+    const num = (v, c) => { const x = c.type === 'date' ? (v === null || v === undefined ? NaN : +parseDate(v)) : typeof v === 'number' ? v : NaN; return x; };
+
+    // --- the grid: the names on each side, in the sheet's order ---
+    const names = (levels) => {
+      const real = levels.filter((c) => c.name !== N).map((c) => c.name);
+      const sorted = (s.sorted && real.every((n) => s.order.some((o) => o.name === n)) ? s.sorted(real) : given.slice().sort((a, b) => {
+        for (const n of real) { const d = ordered(a[n], b[n]); if (d) return d; }
+        return 0;
+      }));
+      let out = [{ key: '', path: [], rows: sorted }];
+      levels.forEach((c) => {
+        out = out.flatMap((t) => {
+          if (c.name === N) return s.melt.map((m) => ({ ...t, key: t.key + SEP + m.name, path: [...t.path, { id: m.name, v: m.name, text: m.label }] }));
+          const seen = new Map();
+          t.rows.forEach((r) => { const id = idOf(r[c.name]); if (!seen.has(id)) seen.set(id, []); seen.get(id).push(r); });
+          return [...seen].map(([id, own]) => ({ key: t.key + SEP + id, rows: own, path: [...t.path, { id, v: own[0][c.name], text: word(own[0][c.name], c), brief: brief(own[0][c.name], c) }] }));
+        });
+      });
+      return out;
+    };
+    const keyFor = (levels) => (r) => levels.map((c) => SEP + idOf(r[c.name])).join('');
+    // One side's tracks: a pane's stretch of it, with an axis or names on it.
+    const side = (levels, blocks) => {
+      const all = names(levels), at = new Map(), tracks = [];
+      if (blocks.length) {
+        all.forEach((t, i) => blocks.forEach((b, bi) => {
+          at.set(t.key + SEP + SEP + bi, { t: tracks.length, i: 0 });
+          tracks.push({ path: t.path, block: b, bi, pane: i });
+        }));
+      } else {
+        all.forEach((t) => {
+          const outer = t.path.slice(0, -1), k = outer.map((p) => SEP + p.id).join('');
+          let last = tracks[tracks.length - 1];
+          if (!last || last.k !== k) { last = { k, path: outer, bands: [], pane: tracks.length }; tracks.push(last); }
+          at.set(t.key + SEP + SEP + 0, { t: tracks.length - 1, i: last.bands.length });
+          last.bands.push(t.path.length ? t.path[t.path.length - 1] : { id: '', text: '' });
+        });
+      }
+      const key = keyFor(levels);
+      return { levels, blocks, tracks, find: (r, b) => at.get(key(r) + SEP + SEP + (blocks.length ? b : 0)) };
+    };
+    const Y = side(s.down, s.ys), X = side(s.across, s.xs);
+
+    // --- colours, one set for each field on Color ---
+    const inkSets = new Map();
+    s.layers.forEach((L) => {
+      const c = L.color;
+      if (!c || inkSets.has(c.name)) return;
+      if (!c.dim) { inkSets.set(c.name, { c, sh: shades(c.ramp || { stops: ['#b9ddf1', '#2a5783'] }, rows.map((r) => r[c.name])) }); return; }
+      const id = `${name}/${c.name}`;
+      const set = palette(id, c, rows, '', c.name === N ? place_ : s.rank[c.name]);
+      inkSets.set(c.name, { c, pal: set, by: new Map(set.list.map((x) => [x.id, x])) });
+    });
+    const inkFor = (L, r) => {
+      const k = L.color && inkSets.get(L.color.name);
+      return !k ? L.paint : k.sh ? k.sh.of(r[L.color.name]) : k.by.get(idOf(r[L.color.name])).color;
+    };
+    const rankOf = (L, r) => { const k = L.color && inkSets.get(L.color.name); return k && k.pal ? k.pal.list.findIndex((x) => x.id === idOf(r[L.color.name])) : 0; };
+
+    // --- the marks, first as values ---
+    const marks = [];
+    s.layers.forEach((L, li) => {
+      const yb = L.y ? L.y[0] : 0, xb = L.x ? L.x[0] : 0;
+      const ay = L.y && s.ys[L.y[0]][L.y[1]], ax = L.x && s.xs[L.x[0]][L.x[1]];
+      let mine = rows;
+      if (L.merge || (s.melt && ![...s.down, ...s.across].some((c) => c.name === N) && !L.split.includes(N))) {
+        // The same mark once: totals over what only other layers show, and
+        // once for all measures where this layer shows none of them.
+        const by = new Map(), key = keyFor([...s.down, ...s.across, ...[ay, ax].filter((a) => a && a.col.dim).map((a) => a.col), ...L.split.map((n) => ({ name: n }))]);
+        rows.forEach((r) => {
+          const k = key(r), was = by.get(k);
+          if (!was) { by.set(k, { ...r }); return; }
+          (L.merge || []).forEach(([n, how]) => {
+            const v = r[n];
+            if (typeof v !== 'number') return;
+            was[n] = typeof was[n] !== 'number' ? v : how === 'min' ? Math.min(was[n], v) : how === 'max' ? Math.max(was[n], v) : was[n] + v;
+          });
+        });
+        mine = [...by.values()];
+      }
+      mine.forEach((r) => {
+        const y = Y.find(r, yb), x = X.find(r, xb);
+        if (!y || !x) return;
+        const m = { L, li, r, y, x, vy: ay ? num(r[ay.col.name], ay.col) : null, vx: ax ? num(r[ax.col.name], ax.col) : null };
+        if (Number.isNaN(m.vy) || Number.isNaN(m.vx)) return;
+        marks.push(m);
+      });
+    });
+    if (!marks.length) { nothing(el); return; }
+    // Which way a layer's bars and lines run, and where they stand on it.
+    const stands = (L) => {
+      const y = L.y && !s.ys[L.y[0]][L.y[1]].col.dim, x = L.x && !s.xs[L.x[0]][L.x[1]].col.dim;
+      return y || !x;
+    };
+    const spot = (m) => (stands(m.L) ? (m.L.x ? m.vx : `b${m.x.i}`) : (m.L.y ? m.vy : `b${m.y.i}`));
+    const paneOf = (m) => `${m.li}|${m.y.t}|${m.x.t}`;
+    d3.groups(marks.filter((m) => m.L.mark === 'Bar' || m.L.mark === 'Area' || m.L.mark === 'GanttBar'), paneOf).forEach(([, list]) => {
+      const L = list[0].L, up = stands(L), val = (m) => (up ? m.vy : m.vx);
+      if (L.mark === 'GanttBar') {
+        // From where it stands, as long as its size says: a date's in days.
+        const c = (up ? s.ys[L.y[0]][L.y[1]] : s.xs[L.x[0]][L.x[1]]).col;
+        list.forEach((m) => {
+          const n = L.size && typeof m.r[L.size.name] === 'number' ? m.r[L.size.name] : 0;
+          m.from = val(m); m.to = m.from + n * (c.type === 'date' ? 86400000 : 1);
+        });
+        return;
+      }
+      const sum = (at, m, v) => { const k = v < 0 ? 'neg' : 'pos'; m.from = at[k]; m.to = at[k] + v; at[k] = m.to; };
+      const order = list.slice().sort((a, b) => rankOf(L, a.r) - rankOf(L, b.r));
+      if (L.mark === 'Bar') {
+        d3.groups(order, spot).forEach(([, stack]) => { const at = { pos: 0, neg: 0 }; stack.forEach((m) => sum(at, m, val(m))); const last = stack[stack.length - 1]; stack.forEach((m) => { m.stacked = stack.length > 1; }); if (last) last.end = true; });
+        return;
+      }
+      // Areas: each on the one before it, nothing where a series has no value.
+      const spots = [...new Set(order.map(spot))];
+      const atSpot = new Map(spots.map((p) => [p, { pos: 0, neg: 0 }]));
+      d3.groups(order, (m) => L.split.map((n) => idOf(m.r[n])).join(SEP)).forEach(([k, line]) => {
+        const has = new Map(line.map((m) => [spot(m), m]));
+        spots.forEach((p) => {
+          const m = has.get(p), at = atSpot.get(p);
+          if (m) { sum(at, m, val(m)); return; }
+          const like = order.find((o) => spot(o) === p);
+          const gap = { ...like, r: line[0].r, gap: true, series: k };
+          gap.from = at.pos; gap.to = at.pos;
+          marks.push(gap);
+        });
+      });
+    });
+
+    // --- axes: how far each reaches ---
+    const scaleFor = (axis, li, own, up) => {
+      const vals = own.flatMap((m) => (m.from !== undefined && (up ? stands(m.L) : !stands(m.L)) ? [m.from, m.to] : [up ? m.vy : m.vx]));
+      const c = axis.col, zero = !c.dim && !axis.no_zero && !axis.log;
+      const bars = own.some((m) => (m.L.mark === 'Bar' || m.L.mark === 'Area') && stands(m.L) === up);
+      let [lo, hi] = d3.extent(vals);
+      if (lo === undefined) { lo = 0; hi = 1; }
+      if ((zero || bars) && !axis.log) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+      if (lo === hi) { if (lo === 0) hi = 1; else if (c.dim) { lo -= c.type === 'date' ? 864e5 : 1; hi += c.type === 'date' ? 864e5 : 1; } else if (lo > 0) lo = Math.min(0, lo - 1); else hi = 0; }
+      const fixed = axis.min !== undefined || axis.max !== undefined;
+      const log = axis.log && (axis.min ?? lo) > 0;
+      let scale;
+      if (log) scale = d3.scaleLog().domain([axis.min ?? lo, axis.max ?? hi]);
+      else if (c.type === 'date') scale = d3.scaleUtc().domain([lo, hi]);
+      else {
+        // A little room beside the outermost marks that are not bars.
+        const pad = bars || fixed ? 0 : (hi - lo) * 0.04;
+        scale = d3.scaleLinear().domain([axis.min ?? (lo < 0 || c.dim ? lo - pad : lo), axis.max ?? (hi > 0 || c.dim ? hi + pad : hi)]);
+        if (!fixed && !c.dim) scale.nice(5);
+      }
+      if (scale.domain()[0] === scale.domain()[1]) scale.domain([scale.domain()[0], scale.domain()[0] + 1]);
+      return scale;
+    };
+    const fitAxes = (S, up) => {
+      S.blocks.forEach((block, bi) => {
+        const where = (m) => (up ? m.L.y : m.L.x);
+        const ofAxis = (m, i) => where(m) && where(m)[0] === bi && where(m)[1] === i;
+        const one = block.map((axis, i) => scaleFor(axis, i, marks.filter((m) => ofAxis(m, i)), up));
+        if (block.length > 1 && block[1].sync) {
+          const d = d3.extent(one.flatMap((q) => q.domain()));
+          one.forEach((q) => q.domain(d));
+        }
+        S.tracks.forEach((t, ti) => {
+          if (t.bi !== bi) return;
+          t.scales = block.map((axis, i) => {
+            const at = (m) => (up ? m.y.t : m.x.t) === ti;
+            const q = axis.alone ? marks.filter((m) => ofAxis(m, i) && at(m)) : [];
+            return q.length ? scaleFor(axis, i, q, up) : one[i].copy();
+          });
+        });
+      });
+    };
+    fitAxes(Y, true); fitAxes(X, false);
+
+    // --- how large ---
+    const W = Math.max(el.clientWidth || 600, 240);
+    const cells = !s.ys.length && !s.xs.length;
+    const kinds = new Set(s.layers.map((L) => L.mark));
+    const lone = cells && Y.tracks.length === 1 && Y.tracks[0].bands.length === 1 && X.tracks.length === 1 && X.tracks[0].bands.length === 1;
+    const nb = (S) => d3.sum(S.tracks, (t) => t.bands.length);
+    const gapY = Y.tracks.length > 1 ? (s.ys.length ? 16 : 8) : 0, gapX = X.tracks.length > 1 ? (s.xs.length ? 20 : 10) : 0;
+    let stepY = 0, trackY = 0;
+    if (!s.ys.length) {
+      const big_ = kinds.has('Pie') ? 110 : s.layers.some((L) => L.layout) ? 130 : cells && s.layers.some((L) => L.size) ? 40 : 24;
+      stepY = lone ? 280 : Math.min(kinds.has('Pie') ? 200 : 44, Math.max(big_, 240 / nb(Y)));
+    } else trackY = Y.tracks.length === 1 ? 240 : Math.max(92, Math.min(170, 460 / Y.tracks.length));
+
+    // The names on the left: a column for each level but a band's own.
+    const lv = s.down.map((c, i) => {
+      const text = [...new Set((s.ys.length || i < s.down.length - 1 ? Y.tracks.map((t) => t.path[i]) : Y.tracks.flatMap((t) => t.bands)).map((p) => p.text))];
+      return { w: (d3.max(measure(el, c.name === N ? text : [c.label, ...text])) || 0) + 1 };
+    });
+    // Together no more than their part of the page: the longest give way.
+    for (let spare = d3.sum(lv, (x) => x.w) - W * (lv.length > 1 ? 0.45 : 0.32); spare > 0;) {
+      const wmax = d3.max(lv, (x) => x.w), next = d3.max(lv.filter((x) => x.w < wmax), (x) => x.w) ?? 0;
+      const top = lv.filter((x) => x.w === wmax), cut = Math.min(spare / top.length, wmax - next);
+      top.forEach((x) => { x.w = wmax - cut; });
+      spare -= cut * top.length;
+      if (cut < 0.5) break;
+    }
+    lv.forEach((x) => { x.most = x.w + 1; x.w += 12; });
+    const leftNames = d3.sum(lv, (x) => x.w);
+    const tickOf = (axis, scale, len, up) => {
+      const c = axis.col;
+      if (c.type === 'date') {
+        const t = scale.ticks(Math.max(2, Math.floor(len / 90)));
+        const f = scale.tickFormat();
+        const units = { year: utc.year, 'quarter-year': (d) => brief(d.toISOString(), c), 'month-year': (d) => brief(d.toISOString(), c) };
+        const wrote = t.map((d) => (c.bare ? '' : units[c.unit] ? units[c.unit](d) : f(d)));
+        return t.map((d, i) => [d, wrote[i]]).filter(([, x], i) => !i || x !== wrote[i - 1]);
+      }
+      let t = axis.log && scale.base ? scale.ticks(4).filter((v) => Math.abs(Math.log10(v) % 1) < 1e-9 || scale.ticks().length < 4) : scale.ticks(Math.max(2, Math.min(6, Math.floor(len / (up ? 34 : 64)))));
+      if (c.dim && t.every((v) => Number.isInteger(v)) === false && marks.every((m) => Number.isInteger(up ? m.vy : m.vx))) t = t.filter(Number.isInteger);
+      const f = axis.log && scale.base ? (v) => (c.bare ? '' : value(v, c)) : c.dim ? (v) => (c.bare ? '' : c.names || c.unit ? word(v, c) : fmtYear(v)) : axisNumber(t, c);
+      return t.map((v) => [v, f(v)]);
+    };
+    const fmtYear = (v) => (Number.isInteger(v) && v >= 1000 && v < 3000 ? String(v) : fmt(v, 'number'));
+    const named = (c) => (c.bare ? '' : c.title ?? (c.name === V ? 'Value' : c.label));
+    const wideTicks = (i) => d3.max(Y.tracks.flatMap((t) => (t.block[i] ? measure(el, tickOf(t.block[i], t.scales[i], trackY, true).map((x) => x[1])) : [0]))) || 0;
+    // An axis's title, on two lines where one is too short for it.
+    const lines2 = (t, len) => {
+      if (measure(el, [t])[0] <= len) return [t];
+      const parts = t.split(' ');
+      let a = parts.shift();
+      while (parts.length && measure(el, [`${a} ${parts[0]}`])[0] <= len) a += ` ${parts.shift()}`;
+      return parts.length ? [fit(el, a, len), fit(el, parts.join(' '), len)] : [fit(el, a, len)];
+    };
+    const titled = d3.max(s.ys, (b) => (named(b[0].col) ? lines2(named(b[0].col), trackY + 6).length : 0)) || 0;
+    const leftAxis = s.ys.length ? wideTicks(0) + 12 + (titled ? 4 + 14 * titled : 0) : 6;
+    const twin = s.ys.some((b) => b.length > 1 && !b[1].sync), twinX = s.xs.some((b) => b.length > 1 && !b[1].sync);
+    const right = twin ? wideTicks(1) + 12 + 18 : 14;
+    const left = leftNames + leftAxis;
+
+    // Labels beside flat bars need room on the right of the longest.
+    const flatText = marks.filter((m) => m.L.labels && m.L.mark === 'Bar' && !stands(m.L) && !m.stacked);
+    const beside = flatText.length ? Math.min(W * 0.2, (d3.max(measure(el, flatText.slice(0, 400).map((m) => text(m)))) || 0) + 10) : 0;
+    const room = Math.max(60, W - left - right - gapX * (X.tracks.length - 1) - beside * (s.xs.length ? X.tracks.length : 0));
+    let stepX = 0, trackX = 0;
+    if (s.xs.length) trackX = Math.max(X.tracks.length > 1 ? 90 : 60, room / X.tracks.length);
+    else {
+      const least = kinds.has('Pie') ? 110 : cells ? 56 : kinds.has('Bar') ? 9 : 6;
+      stepX = Math.max(least, room / nb(X));
+      if (cells && !lone) stepX = Math.min(stepX, kinds.has('Pie') ? 240 : 120);
+    }
+    // Room above each pane for its name.
+    if (X.tracks.length > 1) {
+      const need = Math.min(110, (d3.max(measure(el, X.tracks.map((t) => (t.path.length ? t.path[t.path.length - 1].text : '')))) || 0) + 6);
+      if (s.xs.length) trackX = Math.max(trackX, need / Math.max(1, s.xs.length)); else stepX = Math.max(stepX, need / d3.max(X.tracks, (t) => t.bands.length));
+    }
+    let p0 = 0;
+    Y.tracks.forEach((t) => { t.at = p0; t.len = s.ys.length ? trackY : stepY * t.bands.length; p0 += t.len + gapY; });
+    const H = p0 - gapY;
+    p0 = 0;
+    X.tracks.forEach((t) => { t.at = p0; t.len = s.xs.length ? trackX : stepX * t.bands.length; p0 += t.len + gapX + (s.xs.length ? beside : 0); });
+    const wide = p0 - gapX;
+    Y.tracks.forEach((t) => t.scales && t.scales.forEach((q, i) => q.range(t.block[i].reverse ? [0, t.len] : [t.len, 0])));
+    X.tracks.forEach((t) => t.scales && t.scales.forEach((q, i) => q.range(t.block[i].reverse ? [t.len, 0] : [0, t.len])));
+
+    // The names above: every level but the one written under the bands.
+    const under = !s.xs.length && !cells ? s.across.length - 1 : s.across.length;
+    const over = Math.max(0, under), overNames = s.across.slice(0, over).filter((c) => c.name !== N).map((c) => c.label).join(' / ');
+    const topNames = over ? over * 18 + (overNames ? 18 : 0) : 0;
+    const lowText = !s.xs.length && !cells && s.across.length ? X.tracks.flatMap((t) => t.bands.map((b) => b.brief ?? b.text)) : [];
+    const lastC = s.across[s.across.length - 1];
+    let foot = lowText;
+    if (foot.length && (d3.max(measure(el, foot)) || 0) + 6 > stepX && lastC && (lastC.unit === 'month' || lastC.unit === 'weekday')) foot = foot.map((t) => (t === 'Null' ? t : t.slice(0, 3)));
+    let turned = foot.length > 0 && (d3.max(measure(el, foot)) || 0) + 6 > stepX;
+    let every = 1;
+    if (turned && lastC && (lastC.type !== 'text' || lastC.unit)) { turned = false; every = stride(((d3.max(measure(el, foot)) || 0) + 10) / stepX, lastC.unit); }
+    if (turned) { foot = foot.map((t) => fit(el, t, 110)); every = Math.ceil(13 / stepX); }
+    const footH = turned ? (d3.max(measure(el, foot)) || 0) + 14 : foot.length ? 22 : 0;
+    const xTitles = d3.max(X.tracks, (t) => (t.block && named(t.block[0].col) ? lines2(named(t.block[0].col), t.len + gapX * 0.6).length : 0)) || 0;
+    const axisH = s.xs.length ? 22 + (xTitles ? 4 + 14 * xTitles : 0) : 0;
+    const long = H + axisH + footH > 400 && s.xs.length;       // a list that scrolls has its axis on top too
+    const labelTop = marks.some((m) => m.L.labels) && s.ys.length ? 14 : 4;
+    const top = topNames + (twinX ? 22 + 18 : 0) + (long ? axisH : 0) + labelTop + (s.down.length && !topNames ? 16 : 0);
+    const w = Math.max(left + wide + right, 60), h = top + H + axisH + footH + 6;
+
+    const f = frame(s, w, h);
+    const g = f.svg.append('g').attr('transform', `translate(${left},${top})`);
+    const bg = g.append('g'), body = g.append('g'), front = g.append('g').style('pointer-events', 'none');
+    const line = (x1, y1, x2, y2, ink) => bg.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2).style('stroke', ink || 'var(--cds-chart-grid)').attr('shape-rendering', 'crispEdges');
+    const write = (x, y, t, anchor, ink) => bg.append('text').attr('x', x).attr('y', y).attr('dy', '0.32em').attr('text-anchor', anchor).text(t).call(styleText, ink);
+
+    // --- names, lines and axes ---
+    const headY = -labelTop - (long ? axisH : 0) - (twinX ? 40 : 0);
+    let lx = -left;
+    s.down.forEach((c, i) => {
+      if (c.name !== N) write(lx, topNames ? headY - 9 : headY - 6, fit(el, c.label, lv[i].w - 6), 'start');
+      const band = !s.ys.length && i === s.down.length - 1;
+      let last = null;
+      Y.tracks.forEach((t) => {
+        if (band) { t.bands.forEach((b, j) => write(s.down.length > 1 || cells ? lx : lx + lv[i].w - 8, t.at + stepY * (j + 0.5), fit(el, b.text, lv[i].most), s.down.length > 1 || cells ? 'start' : 'end', cells ? 'var(--color-fg)' : undefined)); return; }
+        const k = t.path.slice(0, i + 1).map((p) => p.id).join(SEP);
+        if (k === last) return;
+        last = k;
+        write(lx, s.ys.length ? t.at + 8 : t.at + stepY / 2, fit(el, t.path[i].text, lv[i].most), 'start', 'var(--color-fg)');
+      });
+      lx += lv[i].w;
+    });
+    Y.tracks.forEach((t, i) => { if (i) line(-left, t.at - gapY / 2, wide, t.at - gapY / 2, 'var(--color-border-line)'); });
+    X.tracks.forEach((t, i) => { if (i) line(t.at - gapX / 2 - (s.xs.length ? beside : 0) * 0, -labelTop - (over ? 14 : 0), t.at - gapX / 2, H, 'var(--color-border-line)'); });
+    if (over) {
+      if (overNames) write(wide / 2, headY - topNames + 8, fit(el, overNames, wide), 'middle');
+      for (let i = 0; i < over; i += 1) {
+        const runs = [];
+        const cellsX = under === s.across.length && !s.xs.length
+          ? X.tracks.flatMap((t) => t.bands.map((b, j) => ({ path: [...t.path, b], at: t.at + stepX * j, len: stepX })))
+          : X.tracks.map((t) => ({ path: t.path, at: t.at, len: t.len }));
+        cellsX.forEach((t) => {
+          const k = t.path.slice(0, i + 1).map((p) => p.id).join(SEP), z = runs[runs.length - 1];
+          if (z && z.k === k) z.to = t.at + t.len; else runs.push({ k, from: t.at, to: t.at + t.len, text: t.path[i].text });
+        });
+        const y = headY - topNames + (overNames ? 18 : 0) + 18 * i + 8;
+        runs.forEach((k) => write((k.from + k.to) / 2, y, fit(el, k.text, Math.max(14, k.to - k.from - 4)), 'middle', 'var(--color-fg)'));
+      }
+    }
+    foot.forEach((t, i) => {
+      let j = i; const tr = X.tracks.find((q) => { if (j < q.bands.length) return true; j -= q.bands.length; return false; });
+      if (j % every) return;
+      const x = tr.at + stepX * (j + 0.5);
+      const e = write(turned ? 0 : x, turned ? 0 : H + 13, t, turned ? 'end' : 'middle');
+      if (turned) e.attr('transform', `translate(${x},${H + 8}) rotate(-90)`);
+    });
+    Y.tracks.forEach((t) => {
+      if (!t.scales) return;
+      t.block.forEach((axis, i) => {
+        if (i && axis.sync) return;
+        const ticks = tickOf(axis, t.scales[i], t.len, true);
+        ticks.forEach(([v, x]) => {
+          const y = t.at + t.scales[i](v);
+          if (!i && !axis.col.bare) X.tracks.forEach((q) => line(q.at, y, q.at + q.len, y));
+          write(i ? wide + 8 : -8, y, x, i ? 'start' : 'end');
+        });
+        if (!i && !axis.col.dim && !t.scales[i].base) { const [a, b] = t.scales[i].domain(); if (a < 0 && b > 0) X.tracks.forEach((q) => line(q.at, t.at + t.scales[i](0), q.at + q.len, t.at + t.scales[i](0), 'var(--cds-chart-axis)')); }
+        const title = named(axis.col);
+        if (title) (i ? [fit(el, title, t.len + 6)] : lines2(title, t.len + 6)).forEach((q, n) => bg.append('text').attr('text-anchor', 'middle').attr('transform', `translate(${i ? wide + right - 6 : -leftAxis + 8 + 14 * n},${t.at + t.len / 2}) rotate(-90)`).text(q).call(styleText));
+      });
+    });
+    X.tracks.forEach((t) => {
+      if (!t.scales) return;
+      t.block.forEach((axis, i) => {
+        if (i && axis.sync) return;
+        const ticks = tickOf(axis, t.scales[i], t.len, false);
+        if (!i && !axis.col.bare) ticks.forEach(([v]) => { const x = t.at + t.scales[i](v); Y.tracks.forEach((q) => line(x, q.at, x, q.at + q.len)); });
+        if (!i && !axis.col.dim && !t.scales[i].base) { const [a, b] = t.scales[i].domain(); if (a <= 0 && b >= 0) Y.tracks.forEach((q) => line(t.at + t.scales[i](0), q.at, t.at + t.scales[i](0), q.at + q.len, 'var(--cds-chart-axis)')); }
+        const put = (y, ty) => {
+          upright(el, ticks.map(([v, x]) => [t.at + t.scales[i](v), x]), t.at - (i || X.tracks.length > 1 ? gapX / 2 : 8), t.at + t.len + (X.tracks.length > 1 ? gapX / 2 + beside : right + beside)).forEach((d) => write(d[0], y, d[1], 'middle'));
+          const title = named(axis.col);
+          if (title) (i ? [fit(el, title, t.len + gapX)] : lines2(title, t.len + gapX * 0.6)).forEach((q, n) => write(t.at + t.len / 2, ty + 14 * n, q, 'middle'));
+        };
+        if (i) put(-labelTop - 8, -labelTop - 26);
+        else { put(H + 13, H + 31); if (long) put(-labelTop - 8 - (twinX ? 40 : 0), -labelTop - 12 - 14 * xTitles - (twinX ? 40 : 0)); }
+      });
+    });
+
+    // --- the marks, now as shapes ---
+    const clipId = `tek-clip-${name}`;
+    const limited = s.ys.concat(s.xs).some((b) => b.some((a) => a.min !== undefined || a.max !== undefined || a.log));
+    if (limited) {
+      const cp = f.svg.append('defs').append('clipPath').attr('id', clipId);
+      Y.tracks.forEach((t) => X.tracks.forEach((q) => cp.append('rect').attr('x', q.at - 1).attr('y', t.at - 1).attr('width', q.len + 2).attr('height', t.len + 2)));
+      body.attr('clip-path', `url(#${clipId})`);
+    }
+    const mid = (S, m, up) => {
+      const w_ = up ? m.y : m.x, t = S.tracks[w_.t], L = up ? m.L.y : m.L.x;
+      return t.scales ? t.at + t.scales[L[1]](up ? m.vy : m.vx) : t.at + (up ? stepY : stepX) * (w_.i + 0.5);
+    };
+    const along = (m, v) => {
+      const up = stands(m.L), t = up ? Y.tracks[m.y.t] : X.tracks[m.x.t], q = t.scales[(up ? m.L.y : m.L.x)[1]];
+      return t.at + q(q.base && v <= 0 ? q.domain()[0] : v);
+    };
+    const cellR = Math.min(stepY || Infinity, stepX || Infinity, 64) / 2 - 2;
+    const all = [];       // what the pointer can be on
+    const layerNodes = [];
+    s.layers.forEach((L, li) => {
+      const gg = body.append('g').attr('fill-opacity', L.alpha ?? null).attr('stroke-opacity', L.alpha ?? null);
+      const mine = marks.filter((m) => m.li === li);
+      const real = mine.filter((m) => !m.gap);
+      const up = stands(L), scale = L.scale || 1;
+      real.forEach((m) => { m.color = inkFor(L, m.r); m.cx = mid(X, m, false); m.cy = mid(Y, m, true); });
+      const sizes = L.size ? real.map((m) => Math.abs(m.r[L.size.name]) || 0) : [];
+      const most = d3.max(sizes) || 1;
+      const add = (m, node, hit) => { m.node = node; m.hit = hit; all.push(m); layerNodes.push(m); };
+      if (L.layout) { packed(L, real, gg, add); return; }
+      if (L.mark === 'Bar' || L.mark === 'GanttBar') {
+        // Across a band, or a stretch of a continuous axis.
+        const bandLen = up ? stepX : stepY;
+        const onAxis = up ? L.x : L.y;
+        let thick = bandLen * 0.72;
+        if (onAxis) {
+          const at = [...new Set(real.map((m) => Math.round(up ? m.cx : m.cy)))].sort((a, b) => a - b);
+          thick = Math.max(1, Math.min(24, (d3.min(d3.pairs(at), ([a, b]) => b - a) || 24) * 0.8));
+        }
+        thick = Math.max(1, Math.min(onAxis ? 24 : Math.min(40, bandLen * 0.95), thick * Math.max(0.12, Math.min(1.35, scale))));
+        real.forEach((m) => {
+          const a = along(m, m.from), b = along(m, m.to), c = up ? m.cx : m.cy;
+          const t = L.mark === 'Bar' && L.size ? Math.max(1, thick * Math.sqrt((Math.abs(m.r[L.size.name]) || 0) / most)) : thick;
+          let lo = Math.min(a, b), len = Math.abs(b - a);
+          if (L.mark === 'GanttBar' && len < 2) { lo -= 1; len = 2; }
+          if (m.stacked && !m.end && len > 3) { len -= 1; if (up) lo += 1; }
+          const box = up ? { x: c - t / 2, y: lo, w: t, h: len } : { x: lo, y: c - t / 2, w: len, h: t };
+          const node = gg.append('rect').attr('x', box.x).attr('y', box.y).attr('width', Math.max(0, box.w)).attr('height', Math.max(0, box.h)).style('fill', m.color);
+          m.box = box; m.tipAt = up ? { x: c, y: b } : { x: b, y: c };
+          add(m, node, (px, py) => px >= box.x - 1 && px <= box.x + box.w + 1 && py >= box.y - 1 && py <= box.y + box.h + 1);
+        });
+        return;
+      }
+      if (L.mark === 'Line' || L.mark === 'Area' || L.mark === 'Polygon') {
+        const splits = L.split.filter((n) => !(L.path && n === L.path.name));
+        d3.groups(mine, (m) => `${m.y.t}|${m.x.t}|${L.path && !L.y ? m.y.i : ''}|${L.path && !L.x ? m.x.i : ''}|${m.gap ? m.series : L.mark === 'Area' ? L.split.map((n) => idOf(m.r[n])).join(SEP) : splits.map((n) => idOf(m.r[n])).join(SEP)}`).forEach(([, pts]) => {
+          pts.forEach((m) => { m.cx = mid(X, m, false); m.cy = mid(Y, m, true); });
+          if (L.path) pts.sort((a, b) => ordered(a.r[L.path.name], b.r[L.path.name]));
+          else pts.sort((a, b) => (up ? a.cx - b.cx : a.cy - b.cy));
+          const lead = pts.find((m) => !m.gap) || pts[0], color = inkFor(L, lead.r);
+          let node;
+          if (L.mark === 'Area') {
+            const shape = up ? d3.area().x((m) => m.cx).y0((m) => along(m, m.from)).y1((m) => along(m, m.to))
+              : d3.area().y((m) => m.cy).x0((m) => along(m, m.from)).x1((m) => along(m, m.to));
+            node = gg.append('path').attr('d', shape(pts)).style('fill', color).attr('fill-opacity', L.alpha ?? (L.split.length ? 0.85 : 0.7));
+            if (pts.length === 1) node.attr('d', up ? `M${lead.cx - 2},${along(lead, lead.from)}V${along(lead, lead.to)}h4V${along(lead, lead.from)}Z` : `M${along(lead, lead.from)},${lead.cy - 2}H${along(lead, lead.to)}v4H${along(lead, lead.from)}Z`);
+            pts.forEach((m) => { if (up) m.cy = along(m, m.to); else m.cx = along(m, m.to); });
+          } else {
+            const shape = d3.line().x((m) => m.cx).y((m) => m.cy);
+            const poly = L.mark === 'Polygon';
+            node = gg.append('path').attr('d', shape(pts) + (poly ? 'Z' : '')).style('fill', poly ? color : 'none').style('stroke', poly ? 'var(--color-panel)' : color)
+              .attr('stroke-width', poly ? 0.5 : Math.max(1, Math.min(8, 2 * scale))).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round');
+            // Coloured by a number, or a value of each point's own: piece by piece.
+            const own = L.color && (!L.color.dim || pts.some((m) => idOf(m.r[L.color.name]) !== idOf(lead.r[L.color.name])));
+            if (!poly && own) {
+              node.remove();
+              node = gg.append('g');
+              d3.pairs(pts, (a, b) => node.append('path').attr('d', shape([a, b])).style('fill', 'none').style('stroke', inkFor(L, b.r)).attr('stroke-width', Math.max(1, Math.min(8, 2 * scale))).attr('stroke-linecap', 'round'));
+            }
+            if (!poly && (pts.length === 1 || ((up ? stepX || wide / Math.max(1, pts.length) : stepY) >= 18 && scale < 3))) {
+              gg.append('g').selectAll('circle').data(pts).join('circle').attr('r', pts.length === 1 ? 3 : 2.5).attr('cx', (m) => m.cx).attr('cy', (m) => m.cy).style('fill', (m) => inkFor(L, m.r)).each(function dot(m) { m.dot = d3.select(this); });
+            }
+          }
+          pts.filter((m) => !m.gap).forEach((m) => { m.tipAt = { x: m.cx, y: m.cy }; m.near = true; m.up = up; add(m, node, null); });
+        });
+        return;
+      }
+      if (L.mark === 'Pie') {
+        const R = Math.min(stepX || 64, stepY || 64, 220) / 2 - 8;
+        const wholes = d3.groups(real, (m) => `${m.y.t}|${m.x.t}|${m.y.i}|${m.x.i}|${m.vy ?? ''}|${m.vx ?? ''}`);
+        const size = new Map(wholes.map(([k, p]) => [k, L.size && L.size.name !== L.angle.name ? d3.sum(p, (m) => Math.abs(m.r[L.size.name]) || 0) : 1]));
+        const big = d3.max(size.values()) || 1;
+        wholes.forEach(([k, p]) => {
+          const r = Math.max(4, (s.ys.length || s.xs.length ? Math.min(40, 14 * scale) : R) * Math.sqrt(size.get(k) / big));
+          const parts = p.filter((m) => m.r[L.angle.name] > 0).sort((a, b) => rankOf(L, a.r) - rankOf(L, b.r));
+          const arc = d3.arc().innerRadius(0).outerRadius(r);
+          d3.pie().sort(null).value((m) => m.r[L.angle.name])(parts).forEach((a) => {
+            const m = a.data, node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', arc(a)).style('fill', m.color).style('stroke', 'var(--color-panel)').attr('stroke-width', parts.length > 1 ? 1 : 0);
+            const [ox, oy] = arc.centroid(a), full = a.endAngle - a.startAngle;
+            m.tipAt = { x: m.cx + ox, y: m.cy + oy };
+            m.inside = Math.min(r, 2 * Math.hypot(ox, oy) * Math.sin(Math.min(Math.PI, full) / 2));
+            add(m, node, (px, py) => {
+              const dx = px - m.cx, dy = py - m.cy;
+              if (dx * dx + dy * dy > r * r) return false;
+              const t = (Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI);
+              return t >= a.startAngle && t <= a.endAngle;
+            });
+          });
+        });
+        return;
+      }
+      if (L.mark === 'Text') { real.forEach((m) => { m.tipAt = { x: m.cx, y: m.cy }; add(m, null, null); m.near = true; }); return; }
+      // Circles, squares and shapes; squares in a grid fill their cell.
+      const shapeAt = L.shape && new Map([...new Set(real.map((m) => idOf(m.r[L.shape.name])))].sort((a, b) => ordered(a, b)).map((id, i) => [id, SYMBOLS[i % SYMBOLS.length]]));
+      const drawnAs = (m) => {
+        if (!L.shape) return L.symbol;
+        const k = keyOf(m.r[L.shape.name], L.shape), given_ = (L.shape.shapes || []).find((x) => x[0] === k);
+        return given_ ? given_[1] : shapeAt.get(idOf(m.r[L.shape.name]));
+      };
+      L.drawnAs = drawnAs;
+      const top_ = cells ? Math.max(6, cellR) : Math.max(8, Math.min(26, 13 * Math.max(0.6, scale)));
+      const lots = real.length > 400 ? 0.8 : 1;
+      const mates = new Map();
+      if (cells) {
+        d3.groups(real, (m) => `${m.y.t}|${m.x.t}|${m.y.i}|${m.x.i}`).forEach(([, list]) => {
+          const step = Math.min(cellR * 2 + 2, (stepX - 6) / list.length);
+          list.forEach((m, i) => { mates.set(m, list.length); if (list.length > 1) m.cx += (i - (list.length - 1) / 2) * step; m.most = Math.max(1.5, step / 2 - 0.5); });
+        });
+      }
+      real.slice().sort((a, b) => (L.size ? Math.abs(b.r[L.size.name] || 0) - Math.abs(a.r[L.size.name] || 0) : 0)).forEach((m) => {
+        if (cells && L.mark === 'Square' && !L.size && mates.get(m) === 1) {
+          const box = { x: m.cx - stepX / 2 + 1, y: m.cy - stepY / 2 + 1, w: stepX - 2, h: stepY - 2 };
+          const node = gg.append('rect').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).style('fill', m.color);
+          m.box = box; m.filled = true; m.tipAt = { x: m.cx, y: m.cy };
+          add(m, node, (px, py) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h);
+          return;
+        }
+        let r = L.size ? Math.max(1.5, top_ * Math.sqrt((Math.abs(m.r[L.size.name]) || 0) / most)) : Math.max(1.5, Math.min(cells ? cellR : 24, (cells ? 7 : 4) * scale * lots));
+        if (m.most < r) r = m.most;
+        const sym = symbol(drawnAs(m), r);
+        const node = gg.append('path').attr('transform', `translate(${m.cx},${m.cy})`).attr('d', sym.d).style('fill', sym.line ? 'none' : m.color).style('stroke', sym.line ? m.color : 'var(--color-panel)').attr('stroke-width', sym.line ? 1.5 : 0.5).attr('fill-opacity', sym.line ? null : L.alpha ?? 0.8);
+        m.r0 = r; m.tipAt = { x: m.cx, y: m.cy };
+        add(m, node, (px, py) => Math.hypot(px - m.cx, py - m.cy) <= r + 2);
+      });
+    });
+
+    // Marks the colour of the page, where there are no others: an outline.
+    const pale = (c) => { const q = d3.lab(c), p = d3.lab(getComputedStyle(el).getPropertyValue('--color-panel').trim() || '#fff'); return Math.abs(q.l - p.l) < 6; };
+    if (all.every((m) => pale(m.color || m.L.paint))) all.forEach((m) => { if (m.node && m.L.mark !== 'Line') m.node.style('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 1).attr('stroke-opacity', 1); });
+
+    // --- labels, as many as stand clear of each other ---
+    function text(m) {
+      return (m.L.says ? words(m.L.says, s, m.r, m.r[M] || valueOf(m)) : (() => { const c = valueOf(m); return c ? say(m.r, c) : ''; })()).trim();
+    }
+    function valueOf(m) {
+      const c = m.L.angle || (m.L.y && stands(m.L) ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.x ? s.xs[m.L.x[0]][m.L.x[1]].col : m.L.y ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.size || (m.L.color && !m.L.color.dim ? m.L.color : null));
+      return c && c.name === V ? m.r[M] || c : c;
+    }
+    const put = clear(), wrote = [];
+    s.layers.forEach((L, li) => {
+      if (!L.labels && L.mark !== 'Text') return;
+      const mine = all.filter((m) => m.li === li);
+      d3.groups(mine, (m) => `${m.y.t}|${m.x.t}|${L.split.filter((n) => L.color && n === L.color.name).map((n) => idOf(m.r[n]))}`).forEach(([, list]) => {
+        const some = labelled(L, list.map((m) => ({ v: stands(L) ? m.vy : m.vx })));
+        const lines_ = list.map((m) => text(m).split('\n').map((t) => t.trim()).filter(Boolean));
+        const wides = lines_.map((t) => (t.length ? d3.max(measure(el, t)) : 0));
+        list.forEach((m, i) => {
+          let t = lines_[i], ww = wides[i];
+          if (!t.length || !some({ v: stands(L) ? m.vy : m.vx }, i)) return;
+          const up = stands(L), hh = 13;
+          let x = m.tipAt.x, y = m.tipAt.y, anchor = 'middle', ink = 'var(--color-fg)';
+          if (L.layout || m.filled || L.mark === 'Pie' || (L.mark === 'Bar' && m.stacked) || (m.r0 && ww <= m.r0 * 2 - 2)) {
+            // Inside its mark, where it fits.
+            const bw = m.box ? m.box.w : L.mark === 'Pie' ? m.inside * 1.3 : m.r0 * 2, bh = m.box ? m.box.h : L.mark === 'Pie' ? m.inside * 1.3 : m.r0 * 1.8;
+            if (L.layout) { t = t.map((q) => (measure(el, [q])[0] > bw - 6 && bw > 30 ? fit(el, q, bw - 6) : q)); while (t.length && t.length * hh > bh - 2) t = t.slice(0, -1); ww = t.length ? d3.max(measure(el, t)) : 0; }
+            if (!t.length || ww > bw - 2 || t.length * hh > bh + (m.filled ? 6 : 0)) return;
+            if (m.box) { x = m.box.x + m.box.w / 2; y = m.box.y + m.box.h / 2; }
+            ink = L.alpha !== undefined && L.alpha < 0.4 ? ink : inkOf(m.color);
+          } else {
+            t = [t.join(' ')];
+            ww = measure(el, t)[0];
+            if (L.mark === 'Bar' || L.mark === 'GanttBar') {
+              const neg = m.to < m.from;
+              if (up) y += neg ? 9 : -8; else { t = [fit(el, t[0], Math.max(40, W * 0.2))]; ww = measure(el, t)[0]; anchor = neg ? 'end' : 'start'; x += neg ? -5 : 5; if (neg && x - ww < X.tracks[m.x.t].at) return; }
+              if (up && L.x === null && ww > Math.max(stepX * 1.4, 26)) return;
+            } else if (m.r0) y -= m.r0 + 8;
+            else if (L.mark !== 'Text') y -= 9;
+          }
+          const x0 = anchor === 'middle' ? x - ww / 2 : anchor === 'end' ? x - ww : x;
+          if (anchor === 'middle' && (x0 < -leftAxis || x0 + ww > wide + right + beside)) x = Math.max(-leftAxis + ww / 2 + 1, Math.min(wide + right - ww / 2 - 2, x));
+          const ok = t.every((q, n) => { const yy = y + (n - (t.length - 1) / 2) * hh; return t.length > 1 ? true : put(anchor === 'middle' ? x - ww / 2 : x0, yy, ww); });
+          if (!ok) return;
+          const node = front.append('text').attr('x', x).attr('text-anchor', anchor).call(styleText, ink);
+          node.selectAll('tspan').data(t).join('tspan').attr('x', x).attr('y', (q, n) => y + (n - (t.length - 1) / 2) * hh).attr('dy', '0.32em').text((q) => q);
+          if (ink === 'var(--color-fg)') node.style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').attr('stroke-width', 3).attr('stroke-linejoin', 'round');
+          wrote.push([node, m]);
+        });
+      });
+    });
+
+    // --- pointing at a mark ---
+    const tell = (m) => {
+      if (m.L.tip === false) return null;
+      if (m.L.tip) return told({ ...m.L, val: valueOf(m) }, m.r, m.r[M] || valueOf(m));
+      const head = m.L.tips.filter((c) => c.dim).map((c) => say(m.r, c)).join(' · ');
+      const seen = new Set();
+      return tipLines(head || (m.r[M] ? m.r[M].label : ''), m.L.tips.filter((c) => !c.dim && !seen.has(c.name) && seen.add(c.name))
+        .map((c) => ({ id: '', name: c.name === V && m.r[M] ? m.r[M].label : c.label, v: null, text: say(m.r, c), color: m.color })));
+    };
+    const ring = front.append('rect').style('fill', 'none').style('stroke', 'var(--color-fg)').attr('stroke-width', 1).style('display', 'none');
+    const spotOn = (m) => {
+      const b = m.box || (m.r0 ? { x: m.cx - m.r0 - 2, y: m.cy - m.r0 - 2, w: 2 * m.r0 + 4, h: 2 * m.r0 + 4 } : { x: m.tipAt.x - 4, y: m.tipAt.y - 4, w: 8, h: 8 });
+      ring.style('display', null).attr('x', b.x).attr('y', b.y).attr('width', Math.max(0, b.w)).attr('height', Math.max(0, b.h)).attr('rx', m.box ? 0 : (b.w + 4) / 2);
+    };
+    const leave = (ev) => { f.tip.hide(ev); if (!ev || ev.pointerType !== 'touch') ring.style('display', 'none'); };
+    const awake = all.filter((m) => m.tipAt);
+    f.svg.on('pointermove pointerdown', (ev) => {
+      const [px, py] = d3.pointer(ev, g.node());
+      let m = null;
+      for (let i = awake.length - 1; i >= 0 && !m; i -= 1) if (awake[i].hit && awake[i].hit(px, py)) m = awake[i];
+      if (!m) {
+        // The nearest point of a line, or of an area under the pointer.
+        m = d3.least(awake.filter((q) => q.near && Math.abs(q.tipAt.x - px) < 40 && Math.abs(q.tipAt.y - py) < 40), (q) => Math.hypot(q.tipAt.x - px, q.tipAt.y - py));
+      }
+      const what = m && tell(m);
+      if (!what) { leave(ev); return; }
+      spotOn(m);
+      f.tip.show(ev, what);
+    }).on('pointerleave', leave);
+    walk(f, awake.length, (i, seen) => {
+      const what = tell(awake[i]);
+      const at = seen(left + awake[i].tipAt.x, top + awake[i].tipAt.y);
+      spotOn(awake[i]);
+      if (what) f.tip.show(at, what);
+    }, leave);
+
+    // --- legends ---
+    const legends = [];
+    inkSets.forEach((k, field) => {
+      if (k.sh) { legends.push({ box: rampKey(k.c, k.sh) }); return; }
+      if (k.pal.list.length < 2) return;
+      // Names already on the drawing, each in its colour, need no legend.
+      const paint = (ids) => {
+        const on = (m) => !ids || !m.L.color || m.L.color.name !== field || ids.has(idOf(m.r[field]));
+        layerNodes.forEach((m) => { if (m.node) m.node.style('opacity', on(m) ? 1 : 0.15); if (m.dot) m.dot.style('opacity', on(m) ? 1 : 0.15); });
+        wrote.forEach(([node, m]) => node.style('opacity', on(m) ? 1 : 0.15));
+      };
+      legends.push(keys(k.pal, s.layers.every((L) => !L.color || L.color.name !== field || L.mark === 'Line'), paint));
+    });
+    const drawn = new Set();
+    s.layers.forEach((L) => {
+      if (!L.shape || drawn.has(L.shape.name)) return;
+      drawn.add(L.shape.name);
+      const box = div('tek-legend');
+      const each = new Map(marks.filter((m) => m.L === L).map((m) => [idOf(m.r[L.shape.name]), m]));
+      [...each.values()].sort((a, b) => ordered(a.r[L.shape.name], b.r[L.shape.name])).slice(0, 12).forEach((m) => {
+        const item = document.createElement('span'), sym = symbol(L.drawnAs(m), 5);
+        const svg = d3.create('svg').attr('width', 14).attr('height', 14);
+        svg.append('path').attr('transform', 'translate(7,7)').attr('d', sym.d).style('fill', sym.line ? 'none' : 'var(--cds-text-secondary)').style('stroke', 'var(--cds-text-secondary)').attr('stroke-width', sym.line ? 1.5 : 0);
+        item.append(svg.node(), say(m.r, L.shape));
+        box.append(item);
+      });
+      legends.push({ box });
+    });
+    place(el, ...legends.map((x) => x.box), f.box);
+    legends.forEach((x) => { if (x.show) x.show(); });
+
+    // Many marks with no axis: a tree map, or a heap of bubbles.
+    function packed(L, real, gg, add) {
+      d3.groups(real, (m) => `${m.y.t}|${m.x.t}|${m.y.i}|${m.x.i}`).forEach(([, list]) => {
+        const bw = stepX - 4, bh = stepY - 4, x0 = list[0].cx - bw / 2, y0 = list[0].cy - bh / 2;
+        const v = (m) => (typeof m.r[L.size.name] === 'number' && m.r[L.size.name] > 0 ? m.r[L.size.name] : 0);
+        // The largest first, a colour's own together, as Tableau lays them.
+        const some = list.filter(v).sort((a, b) => v(b) - v(a));
+        const groups = L.color && L.color.dim && L.split.length > 1 ? d3.groups(some, (m) => idOf(m.r[L.color.name])).map(([, c]) => ({ children: c })) : some;
+        const root = d3.hierarchy({ children: groups }, (q) => q.children).sum((q) => (q.r ? v(q) : 0)).sort((a, b) => b.value - a.value);
+        if (L.layout === 'tree') {
+          d3.treemap().size([bw, bh]).paddingInner(1)(root);
+          root.leaves().forEach((q) => {
+            const m = q.data, box = { x: x0 + q.x0, y: y0 + q.y0, w: q.x1 - q.x0, h: q.y1 - q.y0 };
+            const node = gg.append('rect').attr('x', box.x).attr('y', box.y).attr('width', box.w).attr('height', box.h).style('fill', m.color);
+            m.box = box; m.tipAt = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+            add(m, node, (px, py) => px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h);
+          });
+        } else {
+          d3.pack().size([bw, bh]).padding(1)(d3.hierarchy({ children: some }, (q) => q.children).sum((q) => (q.r ? v(q) : 0))).leaves().forEach((q) => {
+            const m = q.data;
+            m.cx = x0 + q.x; m.cy = y0 + q.y; m.r0 = q.r; m.tipAt = { x: m.cx, y: m.cy };
+            const node = gg.append('circle').attr('cx', m.cx).attr('cy', m.cy).attr('r', q.r).style('fill', m.color);
+            m.box = { x: m.cx - q.r * 0.9, y: m.cy - q.r * 0.75, w: q.r * 1.8, h: q.r * 1.5 };
+            add(m, node, (px, py) => Math.hypot(px - m.cx, py - m.cy) <= q.r);
+          });
+        }
+      });
+    }
+  }
+
   // A filter's value in a title or a text, as it changes.
   document.querySelectorAll('[data-word]').forEach((at) => {
     const said = JSON.parse(at.dataset.said);
@@ -1704,6 +2376,7 @@
       } else if (s.kind === 'kpi') kpi(el, s, rows);
       else if (s.kind === 'table') table(el, s, rows);
       else if (s.kind === 'cross') cross(el, s, rows);
+      else if (s.kind === 'viz') viz(el, s, rows, name);
       else if (s.kind === 'map') map(el, s, rows);
       else if (s.kind === 'scatter') scatter(el, s, rows);
       else if (s.kind === 'pie') pie(el, s, rows, name);
