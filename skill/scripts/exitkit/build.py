@@ -36,6 +36,15 @@ CHARTS_JS = Path(__file__).with_name("charts.js")
 # The map files a page loads, by the kind of place: name in the dashboard -> source.
 GEO_FILES = {"country": "geo-world.js", "us_state": "geo-us.js", "city": "geo-cities.js"}
 OTHER_SHEETS = "Other sheets"
+# How a date field's values read on a chart, by the prefix Tableau gives the
+# field: "tmn:Order Date:qk" is a whole month, "mn:Order Date:ok" its number.
+DATE_UNITS = {"tyr": "year", "tqr": "quarter-year", "tmn": "month-year", "my": "month-year",
+              "twk": "week", "tdy": "day", "md": "day", "qr": "quarter", "mn": "month", "wd": "weekday"}
+DATE_PARTS = frozenset(DATE_UNITS) | {"yr", "dy", "wk", "hr"}
+# Totals whose parts add up, so a stack's or a pie's whole means something.
+ADDITIVE = ("sum", "cnt")
+# Marks card channels that name a value without changing the drawing.
+READ_ONLY_CHANNELS = frozenset({"text", "tooltip", "lod"})
 
 
 def dataset_id(name: str, taken: set) -> str:
@@ -51,7 +60,124 @@ def _kind(t: str) -> str:
     return "number" if t in NUMBER_TYPES else "date" if t in DATE_TYPES else "text"
 
 
-def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
+def _prefix(c: dict) -> str:
+    """Tableau's own word for how a field is cut or totalled: "sum", "tmn"."""
+    return c["field"].split(":", 1)[0] if ":" in c["field"] else ""
+
+
+def _is_date(c: dict) -> bool:
+    return _kind(c["type"]) == "date" or _prefix(c) in DATE_PARTS
+
+
+def _axis_col(c: dict) -> dict:
+    return {"name": c["alias"], "label": c["label"], "type": _kind(c["type"]),
+            "unit": DATE_UNITS.get(_prefix(c))}
+
+
+def _channels(ws_inv: dict) -> dict:
+    """field name -> the Marks card channels it is on."""
+    out = {}
+    for pane in ws_inv["panes"]:
+        for e in pane["encodings"]:
+            if e["field"]:
+                out.setdefault(e["field"]["name"], set()).add(e["channel"])
+    return out
+
+
+def _marks_spec(kind: str, cats: list, m: dict, channels: dict, series: dict | None = None,
+                tips: list = ()) -> dict:
+    """Bars or lines. cats: one category field, or two, the outer first.
+    series: the field whose values split them by colour."""
+    x, y = cats[-1], m
+    if kind == "hbar":
+        x, y = y, x
+    return {"kind": kind, "x": x["alias"], "y": y["alias"],
+            "cats": [_axis_col(c) for c in cats],
+            "continuous": len(cats) == 1 and cats[0]["field"].rsplit(":", 1)[-1] in CONTINUOUS
+            and _kind(cats[0]["type"]) in ("date", "number"),
+            "val": _axis_col(m), "series": _axis_col(series) if series else None,
+            "additive": _prefix(m) in ADDITIVE, "labels": "text" in channels.get(m["field"], ()),
+            "tips": [_axis_col(c) for c in tips]}
+
+
+def _split_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict | None:
+    """Two dimensions and one measure on an axis: stacked bars or a line per
+    value (the second on Color), or bars side by side (both on one shelf).
+    None when the sheet is anything else."""
+    order = {"rows": [f["name"] for f in ws_inv["rows"]["fields"] if f],
+             "cols": [f["name"] for f in ws_inv["cols"]["fields"] if f]}
+    channels = _channels(ws_inv)
+    axis = [m for m in meas if m["field"] in order["rows"] + order["cols"]]
+    if len(dims) != 2 or len(axis) != 1 or mark not in ("Bar", "Line", "Automatic"):
+        return None
+    m = axis[0]
+    tips = [c for c in meas if c is not m]
+    # A measure that sizes or colours the marks says something the drawing
+    # would drop, so that sheet stays a table.
+    if any(not channels.get(c["field"]) or not channels[c["field"]] <= READ_ONLY_CHANNELS for c in tips) \
+            or channels.get(m["field"], set()) - READ_ONLY_CHANNELS:
+        return None
+    upright = m["field"] in order["rows"]
+    across = order["cols" if upright else "rows"]
+    cats = sorted((d for d in dims if d["field"] in across), key=lambda d: across.index(d["field"]))
+    rest = [d for d in dims if d not in cats]
+    if not cats or (rest and ("color" not in channels.get(rest[0]["field"], ())
+                              or rest[0]["field"] in order["rows"] + order["cols"])):
+        return None
+    if not rest and any("color" in channels.get(d["field"], ()) for d in cats[:1]):
+        return None             # coloured by the outer field: not drawn
+    series = rest[0] if rest else cats[1] if "color" in channels.get(cats[1]["field"], ()) else None
+    inner = cats[-1]
+    lines = mark == "Line" or (mark == "Automatic" and (
+        _is_date(inner) or inner["field"].rsplit(":", 1)[-1] in CONTINUOUS))
+    if lines and (not upright or (series and not rest)):
+        return None             # a line running down the page
+    return _marks_spec("line" if lines else "bar" if upright else "hbar", cats, m, channels, series, tips)
+
+
+def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dict | None:
+    """One pie: a dimension on Color, a measure on Angle. Tableau's donut is
+    several pies on axes of a constant; its slices are the pane with an
+    angle. None when the axes hold data: a pie per place on an axis."""
+    axes = {f["name"] for shelf in ("rows", "cols") for f in ws_inv[shelf]["fields"] if f}
+    if not axes <= constants or len(dims) != 1:
+        return None
+    sliced = [p for p in ws_inv["panes"] if any(e["channel"] == "wedge-size" for e in p["encodings"])]
+    if len(sliced) != 1 or sliced[0]["mark"] != "Pie":
+        return None
+    on = {}
+    for e in sliced[0]["encodings"]:
+        if e["field"]:
+            on.setdefault(e["channel"], set()).add(e["field"]["name"])
+    angle = [m for m in meas if m["field"] in on["wedge-size"]]
+    if len(angle) != 1 or on.get("color") != {dims[0]["field"]}:
+        return None
+    m = angle[0]
+    # Tableau's own percent of the same total is the slice's share, which
+    # the pie prints itself.
+    tips = [c for c in meas if c is not m and c["field"] not in constants
+            and not (_prefix(m) in ADDITIVE and c["field"] == f"pcto:{m['field']}")]
+    return {"kind": "pie", "series": _axis_col(dims[0]), "val": _axis_col(m),
+            "additive": _prefix(m) in ADDITIVE, "donut": bool(axes) and len(ws_inv["panes"]) > 1,
+            "tips": [_axis_col(c) for c in tips]}
+
+
+def constant_fields(inv: dict) -> frozenset:
+    """Calculated fields that are one number, such as MIN(0): the empty axes
+    Tableau authors build donuts on."""
+    names = {c["name"] for ds in inv["datasources"] for c in ds["columns"]
+             if re.fullmatch(r"\s*(?:(?:SUM|AVG|MIN|MAX)\s*\(\s*)?-?\d+(?:\.\d+)?\s*\)?\s*",
+                             str(c.get("formula") or ""), re.I)}
+    out = set()
+    for w in inv["worksheets"]:
+        for shelf in ("rows", "cols"):
+            for f in w[shelf]["fields"]:
+                if f and f["name"].count(":") >= 2 and f["name"].split(":", 1)[1].rsplit(":", 1)[0] in names:
+                    out.add(f["name"])
+    return frozenset(out)
+
+
+def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozenset()) -> dict:
     """Which chart: Tableau's own choice for the shelves, for the kinds this
     version draws (DESIGN.md section 12). Anything else is a table."""
     cols = q["columns"]
@@ -82,6 +208,10 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
     if q.get("rows_only"):
         # One mark per row, not a scatter plot: its rows, as a table.
         return spec | {"kind": "table"}
+    if "Pie" in {p["mark"] for p in ws_inv["panes"]}:
+        return spec | (_pie_spec(ws_inv, dims, meas, constants) or {"kind": "table"})
+    if len(dims) == 2:
+        return spec | (_split_spec(ws_inv, dims, meas, mark) or {"kind": "table"})
     if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
         return spec | {"kind": "kpi", "y": meas[0]["alias"], "yType": "number"}
     if not dims and len(meas) > 1 and mark in ("Automatic", "Text", None):
@@ -103,16 +233,15 @@ def chart_spec(ws_inv: dict, q: dict, source: str) -> dict:
         d, m = dims[0], meas[0]
         continuous = d["field"].rsplit(":", 1)[-1] in CONTINUOUS
         dkind = _kind(d["type"])
-        if mark in ("Line", "Area") or (mark == "Automatic" and continuous and dkind in ("date", "number")):
-            if dkind in ("date", "number"):
-                return spec | {"kind": "line", "x": d["alias"], "y": m["alias"],
-                               "xType": dkind, "yType": "number"}
+        channels = _channels(ws_inv)
+        # Tableau's Automatic draws a line for a date, whole or one part of
+        # it (the year, the month), and bars for any other category.
+        if mark in ("Line", "Area") or (mark == "Automatic" and (
+                (continuous and dkind in ("date", "number")) or (_is_date(d) and d["field"] in on_cols))):
+            if dkind in ("date", "number") or d["field"] in on_cols:
+                return spec | _marks_spec("line", [d], m, channels)
         if mark in ("Bar", "Automatic"):
-            if d["field"] in on_rows:
-                return spec | {"kind": "hbar", "x": m["alias"], "y": d["alias"],
-                               "xType": "number", "yType": "text"}
-            return spec | {"kind": "bar", "x": d["alias"], "y": m["alias"],
-                           "xType": "text", "yType": "number"}
+            return spec | _marks_spec("hbar" if d["field"] in on_rows else "bar", [d], m, channels)
     return spec | {"kind": "table"}
 
 
@@ -265,7 +394,30 @@ CSS = """
 .tek-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .tek-table th, .tek-table td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
 .tek-table .tek-num { text-align: right; }
-.tek-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+.tek-scroll { overflow: auto; max-height: 420px; }
+.tek-scroll svg { display: block; }
+.tek-plot:focus { outline: none; }
+.tek-plot:focus-visible { outline: 2px solid var(--color-fg-muted); outline-offset: 2px; border-radius: var(--cds-radius); }
+.tek-keys { display: flex; flex-wrap: wrap; gap: 2px var(--cds-gap-sm); margin: 0 0 var(--cds-gap-xs); }
+.tek-key { font: inherit; font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); background: none; border: 0; border-radius: var(--cds-radius); padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; cursor: pointer; text-align: left; }
+.tek-key:hover { color: var(--color-fg); }
+.tek-key:focus-visible { outline: 2px solid var(--color-fg-muted); }
+.tek-key[aria-pressed="true"] { color: var(--color-fg); text-decoration: underline; text-underline-offset: 3px; }
+.tek-key i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+.tek-key i.tek-line { height: 2px; width: 14px; border-radius: 1px; }
+.tek-key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tek-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--cds-gap-md) var(--cds-gap-lg); min-height: 260px; }
+.tek-pie .tek-keys { flex: 1 1 180px; max-width: 340px; flex-direction: column; flex-wrap: nowrap; margin: 0; min-width: 0; }
+.tek-pie .tek-key { width: 100%; }
+.tek-pie .tek-key b { margin-left: auto; padding-left: var(--cds-gap-sm); flex: none; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.tek-pie .tek-key em { flex: none; font-style: normal; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.tek-tip-row { display: flex; align-items: center; gap: 6px; color: var(--cds-text-secondary); }
+.tek-tip-row i { flex: none; width: 10px; height: 2px; }
+.tek-tip-row span { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.tek-tip-row b { margin-left: auto; padding-left: 12px; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.tek-tip-on, .tek-tip-head { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.tek-tip-sum { border-top: 1px solid var(--color-border-line); margin-top: 2px; padding-top: 2px; }
+.tek-tip { z-index: 4; max-width: 100%; box-sizing: border-box; position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: pre; }
 .tek-missing p { color: var(--color-fg-muted); margin: 0; }
 .tek-code { font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs) !important; }
 .tek-msg { color: var(--color-bad); margin: 0; }
@@ -500,6 +652,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     cards, kept_cards = card_filters(queries, checks)
     filters, kept = filters | cards, kept | kept_cards
     plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
+    constants = constant_fields(inv)
     ws_inv = {w["name"]: w for w in inv["worksheets"]}
     q_by = {w["name"]: w for w in queries["worksheets"]}
     c_by = {w["name"]: dict(w, billing_project=w.get("billing_project") or project)
@@ -560,7 +713,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                     used[n] = (ds_id, q)
                 ds_id, q = used[n]
                 draw_n += 1
-                spec = chart_spec(ws_inv[n], q, ds_id)
+                spec = chart_spec(ws_inv[n], q, ds_id, constants)
                 if spec["kind"] == "map":
                     # Points and cities are drawn on the world's outlines.
                     levels.add("country" if spec["level"] in ("xy", "city") else spec["level"])

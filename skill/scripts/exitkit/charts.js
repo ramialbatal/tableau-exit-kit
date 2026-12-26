@@ -1,6 +1,6 @@
 // Tableau Exit Kit: one drawing for every migrated chart.
 // Each chart is an element with data-draw and a data-chart spec written by
-// the builder: {source, kind, x, y, xType, yType, label}. What the data
+// the builder (build.py, chart_spec): {source, kind, label, ...}. What the data
 // decides is drawn here; every word known at build time is in the HTML.
 (function () {
   const SPECS = new Map();
@@ -9,14 +9,22 @@
   });
 
   const num = d3.format(',.2~f');
-  const big = d3.format('.3~s');
+  const short = d3.format('.3~s');
+  const big = (v) => short(v).replace('G', 'B').replace('k', 'K');
+  const tiny = d3.format('.2~r');
   const fmt = (v, type) => {
     if (v === null || v === undefined || v === '') return 'Null';
-    if (type === 'number') return Math.abs(v) >= 1e6 ? big(v) : num(v);
+    if (type === 'number') return Math.abs(v) >= 1e6 ? big(v) : v && Math.abs(v) < 0.01 ? tiny(v) : num(v);
     if (type === 'date' && v instanceof Date) return d3.utcFormat('%Y-%m-%d')(v);
     return String(v);
   };
-  const parseDate = (v) => (typeof v === 'string' ? (d3.isoParse(v.length === 10 ? v + 'T00:00:00Z' : v)) : v);
+  // A date and time with no zone is read as it is written, never as the
+  // reader's own zone: the axis writes it back in UTC.
+  const parseDate = (v) => {
+    if (typeof v !== 'string') return v;
+    if (v.length === 10) return d3.isoParse(v + 'T00:00:00Z');
+    return d3.isoParse(v.replace(' ', 'T') + (/(Z|[+-]\d\d:?\d\d)$/.test(v) ? '' : 'Z'));
+  };
 
   // The width of each label as it will be drawn, measured in the page.
   // Falls back to an estimate where the page cannot measure (a hidden tab).
@@ -82,13 +90,18 @@
     let shownBy = null;
     box.addEventListener('pointerdown', (ev) => { if (ev !== shownBy) t.hidden = true; });
     return {
-      show(ev, text) {
+      // what: a text, or elements. ev: a pointer event, or a place in the box.
+      show(ev, what) {
         const r = box.getBoundingClientRect();
         shownBy = ev;
-        t.textContent = text;
+        t.replaceChildren(...(Array.isArray(what) ? what : [what]));
         t.hidden = false;
-        t.style.left = Math.max(0, Math.min(ev.clientX - r.left + 12, r.width - 160)) + 'px';
-        t.style.top = (ev.clientY - r.top + 12) + 'px';
+        const x = 'clientX' in ev ? ev.clientX - r.left : ev.x;
+        const y = 'clientY' in ev ? ev.clientY - r.top : ev.y;
+        // Beside the pointer, on the side that has room.
+        const w = t.offsetWidth, h = t.offsetHeight;
+        t.style.left = Math.max(0, x + 14 + w <= r.width ? x + 14 : Math.min(x - 14 - w, r.width - w)) + 'px';
+        t.style.top = (y + 14 + h <= r.height ? y + 14 : Math.max(0, y - 14 - h)) + 'px';
       },
       hide(ev) { if (!ev || ev.pointerType !== 'touch') t.hidden = true; },
     };
@@ -111,104 +124,809 @@
     }));
   }
 
-  function chart(el, s, rows) {
-    const w = Math.max(el.clientWidth || 600, 240);
-    const h = 260;
-    const horizontal = s.kind === 'hbar';
-    const cat = horizontal ? s.y : s.x;
-    const val = horizontal ? s.x : s.y;
-    const valType = horizontal ? s.xType : s.yType;
-    const full = rows.map((r) => fmt(r[cat], s.kind === 'line' ? s.xType : 'text'));
-    const vals = rows.map((r) => r[val]).filter((v) => typeof v === 'number');
-    const lo = Math.min(0, d3.min(vals) ?? 0);
-    const hi = Math.max(0, d3.max(vals) ?? 0) || 1;
-    const valTicks = d3.scaleLinear().domain([lo, hi]).nice().ticks(5).map((v) => fmt(v, valType));
-    const tickW = d3.max(measure(el, valTicks)) || 20;
-    const lastTick = measure(el, [valTicks[valTicks.length - 1] || ''])[0];
-    let labels = full;
-    let rotate = false;
-    let m;
-    if (horizontal) {
-      // Category names on the left: as wide as the longest, up to 40% of the chart.
-      const room = w * 0.4;
-      labels = full.map((t) => fit(el, t, room));
-      m = { t: 8, r: 12 + lastTick / 2, b: 28, l: 12 + (d3.max(measure(el, labels)) || 20) };
-    } else {
-      m = { t: 8, r: 16, b: 28, l: 12 + tickW };
-      if (s.kind !== 'line') {
-        // Category names under the bars: turned when they do not fit side by side.
-        const each = (w - m.l - m.r) / Math.max(1, full.length);
-        const widest = d3.max(measure(el, full)) || 0;
-        if (widest > each * 0.9) {
-          rotate = true;
-          labels = full.map((t) => fit(el, t, 120));
-          m.b = 16 + Math.min(120, d3.max(measure(el, labels)) || 0) * 0.7;
-        }
-      } else {
-        m.r = 16 + 30;            // half the last date or year on the axis
-      }
-    }
-    const iw = Math.max(40, w - m.l - m.r);
-    const ih = h - m.t - m.b;
+  // --- bars, lines and pies ---------------------------------------------------
 
-    const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
-      .attr('aria-label', s.label);
-    const g = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+    'October', 'November', 'December'];
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const SVG_TEXT = { size: 'var(--cds-font-size-caption)', ink: 'var(--cds-text-secondary)' };
+  const utc = { year: d3.utcFormat('%Y'), month: d3.utcFormat('%b %Y'), day: d3.utcFormat('%b %-d, %Y') };
+
+  // A category's or a date's value in words: a month's number as its name, a
+  // month's first day as "Mar 2025". A year stays 2025, never 2,025.
+  function word(v, c) {
+    if (v === null || v === undefined || v === '') return 'Null';
+    if (c.unit === 'month' && MONTHS[v - 1]) return MONTHS[v - 1];
+    if (c.unit === 'weekday' && DAYS[v - 1]) return DAYS[v - 1];
+    if (c.unit === 'quarter') return `Q${v}`;
+    if (c.type === 'date') {
+      const d = parseDate(v);
+      if (!(d instanceof Date) || Number.isNaN(+d)) return String(v);
+      if (c.unit === 'year') return utc.year(d);
+      if (c.unit === 'quarter-year') return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${utc.year(d)}`;
+      if (c.unit === 'month-year') return utc.month(d);
+      const clock = +d % 86400000 ? d3.utcFormat(' %H:%M')(d) : '';
+      return utc.day(d) + clock;
+    }
+    if (c.type === 'number' && !Number.isInteger(v)) return fmt(v, 'number');
+    return String(v);
+  }
+  const idOf = (v) => (v === null || v === undefined ? '\u0000' : String(v));
+  const ordered = (a, b) => (a === b ? 0 : a === null || a === undefined ? -1 : b === null || b === undefined ? 1
+    : typeof a === 'number' && typeof b === 'number' ? a - b : a < b ? -1 : 1);
+
+  // One way of writing an axis's numbers: 0, 500K, 1M rather than 0, 500,000, 1M.
+  function axisNumber(ticks) {
+    const top = d3.max(ticks, Math.abs) || 0;
+    return (v) => (v && top >= 10000 ? big(v) : fmt(v, 'number'));
+  }
+
+  // The series of a chart and their colours. A series keeps its colour when a
+  // filter takes others away. Past the palette, the smallest share one grey:
+  // each is still drawn and named on its own, and no colour is used twice.
+  const KEPT = new Map();
+  function palette(name, c, rows, val) {
+    if (!KEPT.has(name)) KEPT.set(name, { slot: new Map(), picked: new Set() });
+    const kept = KEPT.get(name);
+    if (!c) return { list: [{ id: '', name: '', color: dash.colors[0] }], of: () => '', kept };
+    const seen = new Map();
+    rows.forEach((r) => {
+      const id = idOf(r[c.name]);
+      const s = seen.get(id) || { id, v: r[c.name], name: word(r[c.name], c), size: 0 };
+      s.size += Math.abs(r[val] || 0);
+      seen.set(id, s);
+    });
+    const all = [...seen.values()].sort((a, b) => ordered(a.v, b.v));
+    const max = Math.min(8, dash.colors.length);
+    const named = new Set((all.length <= max ? all
+      : all.slice().sort((a, b) => b.size - a.size).slice(0, max - 1)).map((s) => s.id));
+    const free = () => {
+      const used = new Set(kept.slot.values());
+      for (let i = 0; i < max; i += 1) if (!used.has(i)) return i;
+      const gone = [...kept.slot.keys()].find((id) => !named.has(id));
+      const i = kept.slot.get(gone);
+      kept.slot.delete(gone);
+      return i;
+    };
+    all.forEach((s) => {
+      s.other = !named.has(s.id);
+      if (!s.other && !kept.slot.has(s.id)) kept.slot.set(s.id, free());
+      s.color = s.other ? 'var(--cds-chart-muted)' : dash.colors[kept.slot.get(s.id)];
+    });
+    return { list: [...all.filter((s) => !s.other), ...all.filter((s) => s.other)], of: (r) => idOf(r[c.name]), kept };
+  }
+
+  // The names of the series, each a button: pointing at one, or tabbing to
+  // it, fades the others; a press keeps it picked. extra adds a pie's numbers.
+  function keys(pal, line, paint, extra) {
+    const box = document.createElement('div');
+    box.className = 'tek-keys';
+    const others = pal.list.filter((s) => s.other);
+    const items = pal.list.filter((s) => !s.other).map((s) => ({ ...s, ids: [s.id] }));
+    if (others.length) {
+      items.push({ id: '\u0001other', name: `Other (${others.length})`, color: others[0].color, ids: others.map((s) => s.id) });
+    }
+    const picked = pal.kept.picked;
+    [...picked].forEach((id) => { if (!items.some((s) => s.id === id)) picked.delete(id); });
+    let over = null;
+    const show = () => {
+      const on = items.filter((s) => picked.has(s.id) || s.id === over);
+      paint(on.length ? new Set(on.flatMap((s) => s.ids)) : null);
+    };
+    items.forEach((s) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tek-key';
+      b.dataset.key = s.id;
+      b.setAttribute('aria-pressed', String(picked.has(s.id)));
+      const sw = document.createElement('i');
+      if (line) sw.className = 'tek-line';
+      sw.style.background = s.color;
+      const t = document.createElement('span');
+      t.textContent = s.name;
+      b.append(sw, t, ...(extra ? extra(s) : []));
+      b.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') { over = s.id; show(); } });
+      b.addEventListener('pointerleave', () => { over = null; show(); });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) { over = s.id; show(); } });
+      b.addEventListener('blur', () => { over = null; show(); });
+      b.addEventListener('click', () => {
+        if (picked.has(s.id)) picked.delete(s.id); else picked.add(s.id);
+        b.setAttribute('aria-pressed', String(picked.has(s.id)));
+        over = null;
+        show();
+      });
+      box.appendChild(b);
+    });
+    return { box, show };
+  }
+
+  const div = (cls, text) => {
+    const d = document.createElement('div');
+    d.className = cls;
+    if (text !== undefined) d.textContent = text;
+    return d;
+  };
+
+  // A tooltip's lines: a heading, then a value per series, the one pointed at
+  // in bold; past ten, the largest, and how many more there are.
+  function tipLines(head, items, on, foot) {
+    const out = [div('tek-tip-head', head)];
+    let list = items;
+    if (items.length > 10) {
+      const top = new Set(items.slice().sort((a, b) => Math.abs(b.v || 0) - Math.abs(a.v || 0)).slice(0, 9));
+      list = items.filter((x) => top.has(x) || x.id === on);
+    }
+    list.forEach((x) => {
+      const row = div('tek-tip-row' + (x.id === on ? ' tek-tip-on' : ''));
+      if (x.color) {
+        const sw = document.createElement('i');
+        sw.style.background = x.color;
+        row.appendChild(sw);
+      }
+      const n = document.createElement('span');
+      n.textContent = x.name;
+      const v = document.createElement('b');
+      v.textContent = x.text === undefined ? fmt(x.v, 'number') : x.text;
+      row.append(n, v);
+      out.push(row);
+    });
+    if (list.length < items.length) out.push(div('tek-tip-row', `and ${items.length - list.length} more`));
+    (foot || []).forEach(([n, v]) => {
+      const row = div('tek-tip-row tek-tip-sum');
+      const a = document.createElement('span');
+      a.textContent = n;
+      const b = document.createElement('b');
+      b.textContent = v;
+      row.append(a, b);
+      out.push(row);
+    });
+    return out;
+  }
+  const extras = (s, r) => (s.tips || []).map((c) => [c.label, c.type === 'number' ? fmt(r[c.name], 'number') : word(r[c.name], c)]);
+
+  // White or near-black, whichever reads better on a fill, once it is drawn.
+  function inkOn(node) {
+    const m = /^rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)/.exec(getComputedStyle(node).fill || '');
+    if (!m) return '#fff';
+    const [r, g, b] = m.slice(1, 4).map((x) => { const c = x / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0533 ? '#fff' : '#191919';
+  }
+
+  // A drawing with its tooltip. The drawing scrolls when it has more
+  // categories than fit; the tooltip is outside the part that scrolls.
+  function frame(s, w, h) {
     const box = document.createElement('div');
     box.className = 'tek-chart-box';
+    const scroll = div('tek-scroll');
+    const svg = d3.create('svg').attr('class', 'tek-plot').attr('width', w).attr('height', h)
+      .attr('role', 'img').attr('aria-label', s.label);
+    scroll.appendChild(svg.node());
+    box.appendChild(scroll);
     const tip = tooltip(box);
-    const color = dash.colors[0];
+    box.lastChild.setAttribute('role', 'status');
+    return { box, scroll, svg, tip };
+  }
 
-    if (s.kind === 'line') {
-      const pts = rows.filter((r) => r[s.x] !== null && r[s.x] !== undefined && typeof r[s.y] === 'number')
-        .map((r) => ({ x: s.xType === 'date' ? parseDate(r[s.x]) : +r[s.x], y: r[s.y] }))
-        .sort((a, b) => a.x - b.x);
-      const x = (s.xType === 'date' ? d3.scaleUtc() : d3.scaleLinear())
-        .domain(d3.extent(pts, (p) => p.x)).range([0, iw]);
-      const y = d3.scaleLinear().domain([lo, hi]).nice().range([ih, 0]);
-      const xAxis = s.xType === 'date' ? d3.axisBottom(x).ticks(Math.max(2, Math.floor(iw / 90)))
-        : d3.axisBottom(x).ticks(Math.max(2, Math.floor(iw / 70))).tickFormat(d3.format('d'));
-      g.append('g').attr('transform', `translate(0,${ih})`).call(xAxis).call(styleAxis);
-      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat((v) => fmt(v, 'number'))).call(styleAxis);
-      g.append('path').datum(pts).attr('fill', 'none').style('stroke', color).attr('stroke-width', 2)
-        .attr('d', d3.line().x((p) => x(p.x)).y((p) => y(p.y)));
-      g.selectAll('circle').data(pts).join('circle').attr('r', 3).attr('cx', (p) => x(p.x))
-        .attr('cy', (p) => y(p.y)).style('fill', color)
-        .on('pointermove pointerdown', (ev, p) => tip.show(ev, `${fmt(p.x, s.xType)}: ${fmt(p.y, 'number')}`))
-        .on('pointerleave', (ev) => tip.hide(ev));
-    } else {
-      const band = d3.scaleBand().domain(d3.range(rows.length)).padding(0.2);
-      const named = (axis) => axis.tickFormat((i) => labels[i]);
-      const lin = d3.scaleLinear().domain([lo, hi]).nice();
-      if (horizontal) {
-        band.range([0, ih]);
-        lin.range([0, iw]);
-        g.append('g').call(named(d3.axisLeft(band))).call(styleAxis);
-        g.append('g').attr('transform', `translate(0,${ih})`)
-          .call(d3.axisBottom(lin).ticks(Math.max(2, Math.floor(iw / 80))).tickFormat((v) => fmt(v, 'number')))
-          .call(styleAxis);
-      } else {
-        band.range([0, iw]);
-        lin.range([ih, 0]);
-        const xa = g.append('g').attr('transform', `translate(0,${ih})`).call(named(d3.axisBottom(band))).call(styleAxis);
-        if (rotate) {
-          xa.selectAll('text').attr('text-anchor', 'end').attr('dx', '-0.5em').attr('dy', '0.3em')
-            .attr('transform', 'rotate(-40)');
-        }
-        g.append('g').call(d3.axisLeft(lin).ticks(5).tickFormat((v) => fmt(v, 'number'))).call(styleAxis);
+  // The arrow keys walk the chart's places, as the mouse does. at(i) shows
+  // place i and gives where its tooltip goes, in the drawing.
+  function walk(f, n, at, leave) {
+    let i = -1;
+    f.svg.attr('tabindex', 0).on('keydown', (ev) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+      if (ev.key === 'Escape') { leave(); return; }
+      if (!step || !n) return;
+      ev.preventDefault();
+      i = i < 0 ? (step > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, i + step));
+      at(i, (x, y) => {
+        const sc = f.scroll;
+        if (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = x - sc.clientWidth / 2;
+        if (y < sc.scrollTop || y > sc.scrollTop + sc.clientHeight) sc.scrollTop = y - sc.clientHeight / 2;
+        return { x: x - sc.scrollLeft, y: y - sc.scrollTop };
+      });
+    }).on('blur', () => { i = -1; leave(); });
+  }
+
+  // Puts a finished drawing in the page. A legend's button keeps the focus
+  // through a redraw.
+  function place(el, ...nodes) {
+    const a = document.activeElement;
+    const key = a && el.contains(a) && a.dataset ? a.dataset.key : undefined;
+    el.replaceChildren(...nodes);
+    if (key !== undefined) [...el.querySelectorAll('.tek-key')].filter((b) => b.dataset.key === key).forEach((b) => b.focus());
+  }
+
+  function nothing(el) {
+    const p = document.createElement('p');
+    p.className = 'tek-note';
+    p.textContent = 'No data for these choices.';
+    el.replaceChildren(p);
+  }
+
+  const styleText = (t, ink) => t.style('fill', ink || SVG_TEXT.ink).style('font-size', SVG_TEXT.size)
+    .style('font-family', 'var(--font-anthropic-sans)');
+
+  // The places along the category axis, in the query's order. Two fields
+  // make groups: the outer's values, each with its own inner ones.
+  function places(s, rows, fill) {
+    const [outer, inner] = s.cats.length === 2 ? s.cats : [null, s.cats[0]];
+    const by = new Map();
+    const add = (g, v) => {
+      const id = (outer ? idOf(g) + '\u0001' : '') + idOf(v);
+      if (!by.has(id)) by.set(id, { id, v, g: outer ? idOf(g) : '', gname: outer ? word(g, outer) : '', name: word(v, inner), rows: [] });
+      return by.get(id);
+    };
+    rows.forEach((r) => add(outer ? r[outer.name] : null, r[inner.name]).rows.push(r));
+    let out = [...by.values()];
+    // On a date axis, a month with no rows keeps its empty place.
+    const every = { year: d3.utcYear, 'quarter-year': d3.utcMonth.every(3), 'month-year': d3.utcMonth, day: d3.utcDay }[inner.unit];
+    if (fill && s.continuous && inner.type === 'date' && every) {
+      const nulls = out.filter((p) => p.v === null || p.v === undefined);
+      const have = new Map(out.filter((p) => !nulls.includes(p)).map((p) => [+parseDate(p.v), p]));
+      const [a, b] = d3.extent([...have.keys()]);
+      const all = a === undefined ? [] : every.range(new Date(a), new Date(b + 1));
+      if (all.length <= 400 && [...have.keys()].every((t) => all.some((d) => +d === t))) {
+        out = [...nulls, ...all.map((d) => have.get(+d) || { id: String(+d), v: d.toISOString(), g: '', gname: '', name: word(d.toISOString(), inner), rows: [] })];
       }
-      g.selectAll('rect').data(rows).join('rect')
-        .style('fill', color)
-        .attr(horizontal ? 'y' : 'x', (r, i) => band(i))
-        .attr(horizontal ? 'height' : 'width', band.bandwidth())
-        .attr(horizontal ? 'x' : 'y', (r) => (horizontal ? lin(Math.min(0, r[val] ?? 0)) : lin(Math.max(0, r[val] ?? 0))))
-        .attr(horizontal ? 'width' : 'height', (r) => Math.abs(lin(r[val] ?? 0) - lin(0)))
-        .on('pointermove pointerdown', (ev, r) => tip.show(ev, `${fmt(r[cat], 'text')}: ${fmt(r[val], 'number')}`))
-        .attr('aria-label', (r) => `${fmt(r[cat], 'text')}: ${fmt(r[val], 'number')}`)
-        .on('pointerleave', (ev) => tip.hide(ev));
     }
-    box.prepend(svg.node());
-    el.replaceChildren(box);
+    return out;
+  }
+
+  // Names under an upright chart: side by side where they fit, every second
+  // or third for dates, turned for the rest. Gives the room they need.
+  function footLabels(el, s, at, step) {
+    const inner = s.cats[s.cats.length - 1];
+    // Bars side by side in colours are named by the legend.
+    if (s.series && s.series.name === inner.name) return { turn: false, text: at.map(() => ''), show: () => false, h: 4 };
+    let text = at.map((p) => p.name);
+    let widest = d3.max(measure(el, text)) || 0;
+    if (widest + 8 > step && (inner.unit === 'month' || inner.unit === 'weekday')) {
+      text = text.map((t) => (t === 'Null' ? t : t.slice(0, 3)));
+      widest = d3.max(measure(el, text)) || 0;
+    }
+    if (widest + 8 <= step) return { turn: false, text, show: () => true, h: 24 };
+    // Counted from the start of each group, so every group shows the same.
+    let n = -1;
+    const local = at.map((p, i) => { n = i && p.g === at[i - 1].g ? n + 1 : 0; return n; });
+    if (inner.type === 'date' || inner.type === 'number' || inner.unit) {
+      const every = stride((widest + 12) / step, inner.unit);
+      return { turn: false, text, show: (i) => local[i] % every === 0, h: 24 };
+    }
+    text = text.map((t) => fit(el, t, 110));
+    const w = measure(el, text);
+    const every = Math.ceil(15 / step);
+    return { turn: true, text, show: (i) => local[i] % every === 0, h: 24 + (d3.max(w) || 0) * 0.65, w };
+  }
+  // Every how many places to name: for months, a number that keeps to the year.
+  const stride = (least, unit) => ((unit || '').startsWith('month') && [1, 2, 3, 6, 12, 24, 60].find((k) => k >= least)) || Math.ceil(least);
+
+  // Names centred under their places: the end ones moved in where they would
+  // leave the drawing, one that would touch the last left out.
+  function upright(el, items, from, to) {
+    const wide = measure(el, items.map((d) => d[1]));
+    let last = -Infinity;
+    return items.map(([x, t], i) => {
+      const half = wide[i] / 2;
+      return [Math.max(from + half, Math.min(to - half, x)), t, half];
+    }).filter(([x, , half]) => { const ok = x - half >= last + 6; if (ok) last = x + half; return ok; });
+  }
+
+  function drawFoot(g, el, foot, pos, ih, from, to) {
+    const items = foot.text.map((x, i) => [pos[i], x]).filter((d, i) => foot.show(i));
+    if (foot.turn) {
+      g.append('g').selectAll('text').data(items).join('text').text((d) => d[1]).call(styleText).attr('text-anchor', 'end')
+        .attr('transform', ([x]) => `translate(${x + 4},${ih + 14}) rotate(-40)`);
+    } else {
+      g.append('g').selectAll('text').data(upright(el, items, from, to)).join('text').text((d) => d[1]).call(styleText)
+        .attr('text-anchor', 'middle').attr('x', (d) => d[0]).attr('y', ih + 17);
+    }
+  }
+
+  // The runs of places that share an outer value.
+  function groupsOf(at) {
+    const out = [];
+    at.forEach((p, i) => {
+      const last = out[out.length - 1];
+      if (last && last.g === p.g) last.to = i; else out.push({ g: p.g, name: p.gname, from: i, to: i });
+    });
+    return out;
+  }
+
+  // The grid, the numbers beside it and the line at zero.
+  function valueAxis(g, y, iw, ticks, say) {
+    g.append('g').selectAll('line').data(ticks).join('line').attr('x2', iw).attr('y1', y).attr('y2', y)
+      .style('stroke', 'var(--cds-chart-grid)').attr('shape-rendering', 'crispEdges');
+    g.append('g').selectAll('text').data(ticks).join('text').attr('x', -8).attr('y', y).attr('dy', '0.32em')
+      .attr('text-anchor', 'end').text(say).call(styleText).style('font-variant-numeric', 'tabular-nums');
+  }
+
+  function groupNames(g, el, groups, pos, step, ih, y) {
+    g.append('g').selectAll('text').data(groups).join('text').attr('text-anchor', 'middle')
+      .attr('x', (k) => (pos[k.from] + pos[k.to]) / 2).attr('y', y)
+      .text((k) => fit(el, k.name, Math.max(12, pos[k.to] - pos[k.from] + step - 6))).call(styleText, 'var(--color-fg)');
+    g.append('g').selectAll('line').data(groups.slice(1)).join('line')
+      .attr('x1', (k) => (pos[k.from] + pos[k.from - 1]) / 2).attr('x2', (k) => (pos[k.from] + pos[k.from - 1]) / 2)
+      .attr('y1', 0).attr('y2', y + 4).style('stroke', 'var(--cds-chart-grid)');
+  }
+
+  // Bars: one per category, stacked by a series, or side by side in groups.
+  function bars(el, s, rows, name) {
+    if (!rows.length) { nothing(el); return; }
+    const flat = s.kind === 'hbar';
+    const val = s.val.name;
+    const at = places(s, rows, !flat);
+    const pal = palette(name, s.series, rows, val);
+    const where = new Map(pal.list.map((x, i) => [x.id, i]));
+    const stacked = s.series && !s.cats.some((c) => c.name === s.series.name);
+
+    // Each place's pieces, up from zero and down from it, as Tableau stacks.
+    at.forEach((p) => {
+      let up = 0, down = 0;
+      p.parts = p.rows.map((r) => ({ r, id: pal.of(r), v: r[val], x: pal.list[where.get(pal.of(r))] }))
+        .sort((a, b) => where.get(a.id) - where.get(b.id));
+      p.parts.forEach((k) => {
+        const v = typeof k.v === 'number' ? k.v : 0;
+        k.from = v < 0 ? down : up;
+        k.to = k.from + v;
+        if (v < 0) down = k.to; else up = k.to;
+      });
+      const last = (sign) => p.parts.filter((k) => Math.sign(k.v) === sign).pop();
+      [last(1), last(-1)].forEach((k) => { if (k) k.end = true; });
+      p.up = up;
+      p.down = down;
+      p.sum = p.parts.some((k) => typeof k.v === 'number') ? up + down : null;
+    });
+    const lin = d3.scaleLinear().domain([Math.min(0, d3.min(at, (p) => p.down)), Math.max(0, d3.max(at, (p) => p.up)) || (d3.min(at, (p) => p.down) < 0 ? 0 : 1)]);
+    const groups = s.cats.length === 2 ? groupsOf(at) : [];
+    const gap = groups.length ? 12 : 0;
+    const W = Math.max(el.clientWidth || 600, 240);
+    // The number at a bar's end (on the free side of zero for a loss, clear
+    // of the names on the left), where the Tableau sheet shows labels: a
+    // stack's is its total, which only a sum has.
+    const ends = s.labels && (!stacked || s.additive);
+    // Nothing where there is no number: a missing value is not a zero.
+    const endText = (p) => (p.sum === null ? '' : fmt(p.sum, 'number'));
+    const endW = ends ? (d3.max(measure(el, at.map(endText))) || 0) + 8 : 0;
+
+    let w = W, h, m, pos, step, names, outer, foot, ticks, say;
+    if (flat) {
+      names = at.map((p) => fit(el, p.name, W * (groups.length ? 0.26 : 0.38)));
+      outer = groups.map((k) => fit(el, k.name, W * 0.26));
+      const outerW = groups.length ? (d3.max(measure(el, outer)) || 0) + 12 : 0;
+      ticks = lin.nice(5).ticks(5);
+      say = axisNumber(ticks);
+      const lastTick = measure(el, [say(ticks[ticks.length - 1])])[0];
+      m = { t: 4, r: Math.max(12, lastTick / 2 + 4, endW + 4), b: 28, l: outerW + (d3.max(measure(el, names)) || 0) + 12 };
+      const room = 260 - m.t - m.b - gap * Math.max(0, groups.length - 1);
+      step = Math.min(44, Math.max(24, room / at.length));
+      h = m.t + m.b + step * at.length + gap * Math.max(0, groups.length - 1);
+      // A list long enough to scroll has its axis at the top, in sight.
+      if (h > 420) { m.t = 24; m.b = 8; }
+    } else {
+      h = 280;
+      ticks = lin.nice(5).ticks(5);
+      say = axisNumber(ticks);
+      m = { t: ends ? 20 : 10, r: 12, b: 0, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
+      const fitStep = () => Math.max(8, (W - m.l - m.r - gap * Math.max(0, groups.length - 1)) / at.length);
+      step = fitStep();
+      foot = footLabels(el, s, at, step);
+      if (foot.turn) {
+        // A turned name runs to the left of its bar: leave it the room.
+        m.l = Math.max(m.l, d3.max(foot.w, (x, i) => (!foot.show(i) ? 0 : x * 0.77 - step * (i + 0.5) + 8)));
+        step = fitStep();
+      }
+      m.b = foot.h + (groups.length ? 20 : 4);
+      w = m.l + m.r + step * at.length + gap * Math.max(0, groups.length - 1);
+    }
+    let shift = 0;
+    pos = at.map((p, i) => {
+      if (groups.length && i && p.g !== at[i - 1].g) shift += gap;
+      return step * (i + 0.5) + shift;
+    });
+    const iw = w - m.l - m.r, ih = h - m.t - m.b;
+    const [lo, hi] = lin.domain();
+    // Room for the numbers under the columns below zero.
+    if (ends && lo < 0 && !flat) {
+      const part = 20 / ih;
+      lin.domain([Math.min(lo, (d3.min(at, (p) => p.down) - part * hi) / (1 - part)), hi]);
+    }
+    lin.range(flat ? [0, iw] : [ih, 0]);
+    const f = frame(s, w, h);
+    const g = f.svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+    // Wider where the numbers go inside the columns.
+    const thick = Math.min(!flat && stacked && s.labels ? 64 : 24, step * 0.72);
+
+    const lit = g.append('rect').style('fill', 'var(--cds-chart-grid)').style('opacity', 0.35).style('display', 'none')
+      .attr(flat ? 'height' : 'width', step).attr(flat ? 'width' : 'height', flat ? iw : ih);
+    if (flat) {
+      // Fewer numbers when they would touch.
+      const each = d3.max(measure(el, ticks.map(say))) + 12;
+      let shown = ticks;
+      for (let n = 4; n > 0 && (shown.length - 1) * each > iw; n -= 1) shown = lin.ticks(n);
+      g.append('g').selectAll('line').data(shown).join('line').attr('y2', ih).attr('x1', lin).attr('x2', lin)
+        .style('stroke', 'var(--cds-chart-grid)').attr('shape-rendering', 'crispEdges');
+      g.append('g').selectAll('text').data(shown).join('text').attr('x', lin).attr('y', m.t > 4 ? -10 : ih + 17).attr('text-anchor', 'middle')
+        .text(say).call(styleText).style('font-variant-numeric', 'tabular-nums');
+      g.append('g').selectAll('text').data(names).join('text').attr('x', -8).attr('y', (d, i) => pos[i]).attr('dy', '0.32em')
+        .attr('text-anchor', 'end').text((d) => d).call(styleText);
+      if (groups.length) {
+        g.append('g').selectAll('text').data(groups).join('text').attr('x', -m.l).attr('y', (k) => pos[k.from]).attr('dy', '0.32em')
+          .text((k, i) => outer[i]).call(styleText, 'var(--color-fg)');
+        g.append('g').selectAll('line').data(groups.slice(1)).join('line').attr('x1', -m.l).attr('x2', iw)
+          .attr('y1', (k) => (pos[k.from] + pos[k.from - 1]) / 2).attr('y2', (k) => (pos[k.from] + pos[k.from - 1]) / 2)
+          .style('stroke', 'var(--cds-chart-grid)');
+      }
+    } else {
+      valueAxis(g, lin, iw, ticks, say);
+      drawFoot(g, el, foot, pos, ih, -m.l, iw + m.r);
+      if (groups.length) groupNames(g, el, groups, pos, step, ih, ih + foot.h + 12);
+    }
+
+    // A piece: square where it stands on another or on zero, rounded at the
+    // bar's end, and two pixels of the card between two pieces.
+    const shape = (k, i) => {
+      let a = lin(k.from), b = lin(k.to);
+      const dir = Math.sign(b - a);
+      const len = Math.abs(b - a);
+      if (!len) return null;
+      if (k.from !== 0) a += dir * Math.min(2, len * 0.5);
+      const c = pos[i] - thick / 2, d = c + thick;
+      const q = k.end ? Math.min(4, thick / 2, Math.abs(b - a)) : 0;
+      const e = b - dir * q;
+      return flat
+        ? `M${a},${c}H${e}Q${b},${c} ${b},${c + q}V${d - q}Q${b},${d} ${e},${d}H${a}Z`
+        : `M${c},${a}V${e}Q${c},${b} ${c + q},${b}H${d - q}Q${d},${b} ${d},${e}V${a}Z`;
+    };
+    const parts = at.flatMap((p, i) => p.parts.map((k) => ({ k, p, i, d: shape(k, i) }))).filter((x) => x.d);
+    const marks = g.append('g').selectAll('path').data(parts).join('path').attr('d', (x) => x.d)
+      .style('fill', (x) => x.k.x.color);
+    g.append('line').attr(flat ? 'x1' : 'y1', lin(0)).attr(flat ? 'x2' : 'y2', lin(0)).attr(flat ? 'y2' : 'x2', flat ? ih : iw)
+      .style('stroke', 'var(--cds-chart-axis)').attr('shape-rendering', 'crispEdges');
+
+    if (ends) {
+      g.append('g').selectAll('text').data(at.map((p, i) => ({ p, i })).filter((x) => x.p.rows.length
+        && (flat || step >= endW - 4))).join('text').text((x) => endText(x.p))
+        .attr('x', (x) => (flat ? lin(x.p.up) + 6 : pos[x.i]))
+        .attr('y', (x) => (flat ? pos[x.i] : x.p.up > 0 || !x.p.down ? lin(x.p.up) - 6 : lin(x.p.down) + 14))
+        .attr('dy', flat ? '0.32em' : null)
+        .attr('text-anchor', flat ? 'start' : 'middle')
+        .call(styleText, 'var(--color-fg)');
+    }
+
+    const tell = (i, on) => {
+      const p = at[i];
+      const head = (p.gname ? p.gname + ' · ' : '') + p.name;
+      if (!stacked) {
+        const r = p.rows[0];
+        return tipLines(head, p.rows.length ? [{ id: '', name: s.val.label, v: r[val], color: p.parts[0].x.color }] : [],
+          null, r ? extras(s, r) : [['No data', '']]);
+      }
+      if (!p.parts.length) return tipLines(head, [], null, [['No data', '']]);
+      const one = p.parts.find((k) => k.id === on);
+      return tipLines(head, p.parts.map((k) => ({ id: k.id, name: k.x.name, v: k.v, color: k.x.color })), on,
+        [...(s.additive && p.parts.length > 1 ? [['Total', fmt(p.sum, 'number')]] : []), ...(one ? extras(s, one.r) : [])]);
+    };
+    const light = (i) => lit.style('display', null).attr(flat ? 'y' : 'x', pos[i] - step / 2);
+    const leave = (ev) => { f.tip.hide(ev); if (!ev || ev.pointerType !== 'touch') lit.style('display', 'none'); };
+    // The whole row or column answers the pointer, not only the painted bar.
+    g.append('rect').attr('width', iw).attr('height', ih).style('fill', 'transparent')
+      .on('pointermove pointerdown', (ev) => {
+        const [px, py] = d3.pointer(ev);
+        const along = flat ? py : px;
+        const i = d3.minIndex(pos, (c) => Math.abs(c - along));
+        const v = lin.invert(flat ? px : py);
+        const hit = at[i].parts.find((k) => (v >= Math.min(k.from, k.to) && v <= Math.max(k.from, k.to)));
+        light(i);
+        f.tip.show(ev, tell(i, hit && hit.id));
+      }).on('pointerleave', leave);
+    walk(f, at.length, (i, seen) => {
+      light(i);
+      const end = lin(at[i].up || at[i].down);
+      f.tip.show(seen(m.l + (flat ? end : pos[i]), m.t + (flat ? pos[i] : end)), tell(i));
+    }, leave);
+
+    const values = [];
+    const paint = (on) => {
+      marks.style('opacity', (x) => (!on || on.has(x.k.id) ? 1 : 0.2));
+      values.forEach(([node, id]) => { node.style.opacity = !on || on.has(id) ? 1 : 0.2; });
+    };
+    const legend = s.series ? keys(pal, false, paint) : null;
+    place(el, ...(legend ? [legend.box] : []), f.box);
+
+    // A piece's own number, where it fits inside with room to spare.
+    if (s.labels && stacked) {
+      const text = parts.map((x) => fmt(x.k.v, 'number'));
+      const wide = measure(el, text);
+      const layer = g.append('g').style('pointer-events', 'none');
+      const nodes = marks.nodes();
+      parts.forEach((x, n) => {
+        const len = Math.abs(lin(x.k.to) - lin(x.k.from));
+        if ((flat ? len < wide[n] + 12 || thick < 14 : len < 18 || thick < wide[n] + 4)) return;
+        const mid = (lin(x.k.to) + lin(x.k.from)) / 2;
+        const t = layer.append('text').attr('x', flat ? mid : pos[x.i]).attr('y', flat ? pos[x.i] : mid).attr('dy', '0.32em')
+          .attr('text-anchor', 'middle').text(text[n]).call(styleText, inkOn(nodes[n]));
+        values.push([t.node(), x.k.id]);
+      });
+    }
+    if (legend) legend.show();
+  }
+
+  // Lines: one, or one per value of a series, over dates, numbers or names.
+  // A line starts again at each value of an outer field, as Tableau's panes do.
+  function lines(el, s, rows, name) {
+    const val = s.val.name;
+    const inner = s.cats[s.cats.length - 1];
+    const real = rows.filter((r) => typeof r[val] === 'number' && !(s.continuous && idOf(r[inner.name]) === '\u0000'));
+    if (!real.length) { nothing(el); return; }
+    const pal = palette(name, s.series, real, val);
+    const at = places(s, real, false);
+    const num_ = (v) => (inner.type === 'date' ? parseDate(v) : +v);
+    if (s.continuous) at.sort((a, b) => num_(a.v) - num_(b.v));
+    else if (s.series && s.cats.length === 1) at.sort((a, b) => ordered(a.v, b.v));
+    const groups = s.cats.length === 2 ? groupsOf(at) : [];
+    const gap = groups.length ? 16 : 0;
+    const W = Math.max(el.clientWidth || 600, 240);
+    const h = 280;
+    const y = d3.scaleLinear().domain([Math.min(0, d3.min(real, (r) => r[val])), Math.max(0, d3.max(real, (r) => r[val])) || (d3.min(real, (r) => r[val]) < 0 ? 0 : 1)]).nice(5);
+    const ticks = y.ticks(5);
+    const say = axisNumber(ticks);
+    const m = { t: s.labels && !s.series ? 22 : 10, r: 16, b: 28, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
+
+    // Each series' points, by place.
+    const series = pal.list.map((x) => ({ ...x, pts: [] }));
+    const byId = new Map(series.map((x) => [x.id, x]));
+    at.forEach((p, i) => p.rows.forEach((r) => byId.get(pal.of(r)).pts.push({ i, g: p.g, v: r[val], r })));
+
+    // Up to four lines are named at their ends, when all end at the last
+    // place and the names keep apart. The legend then says nothing more.
+    let direct = false;
+    if (s.series && series.length > 1 && series.length <= 4 && W >= 420
+        && series.every((x) => x.pts.length && x.pts[x.pts.length - 1].i === at.length - 1)) {
+      y.range([h - m.t - 48, 0]);
+      const ys = series.map((x) => y(x.pts[x.pts.length - 1].v)).sort(d3.ascending);
+      direct = ys.every((v, i) => !i || v - ys[i - 1] >= 15);
+    }
+    const endNames = direct ? series.map((x) => fit(el, x.name, W * 0.22)) : [];
+    if (direct) m.r = (d3.max(measure(el, endNames)) || 0) + 18;
+
+    let w = W, pos, step = 0, foot = null, x = null;
+    const texts = at.map((p) => p.name);
+    if (s.continuous) {
+      const half = (d3.max(measure(el, [texts[0], texts[texts.length - 1]])) || 0) / 2;
+      m.r = Math.max(m.r, half + 4);
+      const iw0 = W - m.l - m.r;
+      x = (inner.type === 'date' ? d3.scaleUtc() : d3.scaleLinear()).domain(d3.extent(at, (p) => num_(p.v))).range([0, iw0]);
+      pos = at.map((p) => (at.length === 1 ? iw0 / 2 : x(num_(p.v))));
+      step = at.length > 1 ? iw0 / (at.length - 1) : iw0;
+    } else {
+      const fitStep = () => Math.max(8, (W - m.l - m.r - gap * Math.max(0, groups.length - 1)) / at.length);
+      step = fitStep();
+      foot = footLabels(el, s, at, step);
+      if (foot.turn) {
+        m.l = Math.max(m.l, d3.max(foot.w, (t, i) => (!foot.show(i) ? 0 : t * 0.77 - step * (i + 0.5) + 8)));
+        step = fitStep();
+      }
+      m.b = foot.h + (groups.length ? 20 : 4);
+      let shift = 0;
+      pos = at.map((p, i) => {
+        if (groups.length && i && p.g !== at[i - 1].g) shift += gap;
+        return step * (i + 0.5) + shift;
+      });
+      w = m.l + m.r + step * at.length + gap * Math.max(0, groups.length - 1);
+    }
+    const iw = w - m.l - m.r, ih = h - m.t - m.b;
+    y.range([ih, 0]);
+    const f = frame(s, w, h);
+    const g = f.svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+    valueAxis(g, y, iw, ticks, say);
+    g.append('line').attr('x2', iw).attr('y1', y(0)).attr('y2', y(0))
+      .style('stroke', 'var(--cds-chart-axis)').attr('shape-rendering', 'crispEdges');
+    if (s.continuous) {
+      // The data's own dates where few, else round ones, never so many that
+      // they touch.
+      const wide = (d3.max(measure(el, texts)) || 0) + 16;
+      const n = Math.max(1, Math.floor(iw / wide));
+      let marks = at.map((p, i) => [pos[i], texts[i]]);
+      if (marks.length > n && inner.unit) {
+        const every = stride(marks.length / n, inner.unit);
+        marks = marks.filter((d, i) => i % every === 0);
+      } else if (marks.length > n) {
+        let t = [];
+        for (let k = n; k > 0; k -= 1) {
+          t = x.ticks(k).filter((v) => inner.type === 'date' || !at.every((p) => Number.isInteger(p.v)) || Number.isInteger(v));
+          if (t.length <= n) break;
+        }
+        const said = inner.type === 'date' ? x.tickFormat(n) : (v) => word(v, inner);
+        marks = t.map((v) => [x(v), said(v)]);
+      }
+      g.append('g').selectAll('text').data(upright(el, marks, -m.l, iw + m.r)).join('text').attr('x', (d) => d[0]).attr('y', ih + 18)
+        .attr('text-anchor', 'middle').text((d) => d[1]).call(styleText);
+    } else {
+      drawFoot(g, el, foot, pos, ih, -m.l, iw + m.r);
+      if (groups.length) groupNames(g, el, groups, pos, step, ih, ih + foot.h + 12);
+    }
+
+    const cross = g.append('line').attr('y2', ih).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+    const path = d3.line().x((p) => pos[p.i]).y((p) => y(p.v));
+    // Greys first, so a named line is never under one.
+    const layers = g.append('g').selectAll('g').data(series.slice().reverse()).join('g');
+    layers.append('path').attr('fill', 'none').style('stroke', (k) => k.color)
+      .attr('stroke-width', (k) => (k.other ? 1.5 : 2)).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
+      .attr('d', (k) => d3.groups(k.pts, (p) => p.g).map(([, pts]) => path(pts)).join(''));
+    // Dots where there is room; always on a point with no line to show it.
+    layers.selectAll('circle').data((k) => {
+      const count = d3.rollup(k.pts, (v) => v.length, (p) => p.g);
+      return k.pts.filter((p) => (step >= 18 && !k.other) || count.get(p.g) === 1).map((p) => ({ ...p, color: k.color }));
+    }).join('circle').attr('r', 3).attr('cx', (p) => pos[p.i]).attr('cy', (p) => y(p.v)).style('fill', (p) => p.color);
+    if (direct) {
+      series.forEach((k, i) => {
+        const last = k.pts[k.pts.length - 1];
+        g.append('text').attr('x', pos[last.i] + 10).attr('y', y(last.v)).attr('dy', '0.32em').text(endNames[i])
+          .call(styleText, 'var(--color-fg)');
+      });
+    }
+    if (s.labels && !s.series) {
+      // The number at each point, where the sheet shows labels, as many as
+      // stand clear of each other.
+      let right = -Infinity;
+      const t = series[0].pts.map((p) => fmt(p.v, 'number'));
+      const wide = measure(el, t);
+      series[0].pts.forEach((p, i) => {
+        const a = Math.max(2, Math.min(iw + m.r - wide[i], pos[p.i] - wide[i] / 2));
+        // Under a low point, over any other, clear of the line.
+        const [b, c] = [series[0].pts[i - 1], series[0].pts[i + 1]].map((q) => (q && q.g === p.g ? q.v : null));
+        const low = (b === null || b > p.v) && (c === null || c > p.v) && y(p.v) < ih - 20;
+        if (a < right + 6) return;
+        right = a + wide[i];
+        g.append('text').attr('x', a).attr('y', y(p.v) + (low ? 18 : -9)).text(t[i]).call(styleText, 'var(--color-fg)')
+          .style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').attr('stroke-width', 3).attr('stroke-linejoin', 'round');
+      });
+    }
+
+    const dots = g.append('g').style('pointer-events', 'none');
+    let on = null;
+    const show = (i) => {
+      cross.style('display', null).attr('x1', pos[i]).attr('x2', pos[i]);
+      const here = series.flatMap((k) => k.pts.filter((p) => p.i === i).map((p) => ({ ...p, k })))
+        .sort((a, b) => b.v - a.v);
+      dots.selectAll('circle').data(here.filter((p) => !p.k.other && (!on || on.has(p.k.id)))).join('circle').attr('r', 4.5)
+        .attr('cx', pos[i]).attr('cy', (p) => y(p.v)).style('fill', (p) => p.k.color)
+        .style('stroke', 'var(--color-panel)').attr('stroke-width', 2);
+      const p = at[i];
+      return { here, head: (p.gname ? p.gname + ' · ' : '') + p.name };
+    };
+    const tell = ({ here, head }, near) => (s.series
+      ? tipLines(head, here.map((p) => ({ id: p.k.id, name: p.k.name, v: p.v, color: p.k.color })), near && near.k.id, near ? extras(s, near.r) : [])
+      : tipLines(head, here.map((p) => ({ id: '', name: s.val.label, v: p.v, color: p.k.color })), null, here[0] ? extras(s, here[0].r) : []));
+    const leave = (ev) => {
+      f.tip.hide(ev);
+      if (!ev || ev.pointerType !== 'touch') { cross.style('display', 'none'); dots.selectAll('circle').remove(); }
+    };
+    g.append('rect').attr('x', -8).attr('width', iw + 16).attr('height', ih).style('fill', 'transparent')
+      .on('pointermove pointerdown', (ev) => {
+        const [px, py] = d3.pointer(ev);
+        const got = show(d3.minIndex(pos, (c) => Math.abs(c - px)));
+        const near = d3.least(got.here, (p) => Math.abs(y(p.v) - py));
+        f.tip.show(ev, tell(got, near && Math.abs(y(near.v) - py) < 16 ? near : null));
+      }).on('pointerleave', leave);
+    walk(f, at.length, (i, seen) => {
+      const got = show(i);
+      f.tip.show(seen(m.l + pos[i], m.t + y(got.here[0].v)), tell(got));
+    }, leave);
+
+    const paint = (ids) => {
+      on = ids;
+      layers.style('opacity', (k) => (!ids || ids.has(k.id) ? 1 : 0.2));
+      layers.select('path').attr('stroke-width', (k) => (ids && ids.has(k.id) ? 3 : k.other ? 1.5 : 2));
+    };
+    const legend = s.series && !direct ? keys(pal, true, paint) : null;
+    place(el, ...(legend ? [legend.box] : []), f.box);
+    if (legend) legend.show();
+  }
+
+  // A pie, or a donut where Tableau's sheet is one: the largest slice first,
+  // clockwise from the top. The legend beside it holds every number, so none
+  // is only in the drawing. Values a pie cannot show are listed instead.
+  function pie(el, s, rows, name) {
+    const val = s.val.name;
+    if (!rows.length) { nothing(el); return; }
+    const some = rows.filter((r) => typeof r[val] === 'number');
+    const total = d3.sum(some, (r) => r[val]);
+    if (some.some((r) => r[val] < 0) || !(total > 0)) {
+      const t = document.createElement('table');
+      t.className = 'tek-table';
+      const head = document.createElement('tr');
+      s.columns.forEach((c) => { const th = document.createElement('th'); th.textContent = c.label; head.appendChild(th); });
+      const body = document.createElement('tbody');
+      table(body, s, rows);
+      t.append(head, body);
+      const p = document.createElement('p');
+      p.className = 'tek-note';
+      p.textContent = 'Shown as a table: a pie cannot show negative values, or a total of zero.';
+      const wrap = div('tek-table-wrap');
+      wrap.appendChild(t);
+      el.replaceChildren(wrap, p);
+      return;
+    }
+    const pal = palette(name, s.series, rows, val);
+    const byId = new Map(pal.list.map((x) => [x.id, x]));
+    const pc = (v) => {
+      const p = 100 * v / total;
+      return p && p < 0.1 ? '<0.1%' : d3.format('.1f')(p).replace(/\.0$/, '') + '%';
+    };
+    const data = some.map((r) => ({ r, v: r[val], x: byId.get(pal.of(r)) }))
+      .sort((a, b) => (a.x.other - b.x.other) || (b.v - a.v) || ordered(a.r[s.series.name], b.r[s.series.name]));
+    const W = Math.max(el.clientWidth || 600, 240);
+    const size = Math.min(228, W);
+    const R = size / 2 - 6;
+    const inner = s.donut ? R * 0.62 : 0;
+    const arcs = d3.pie().sort(null).value((k) => k.v)(data).filter((a) => a.data.v > 0);
+    const arc = d3.arc().innerRadius(inner).outerRadius(R);
+    const f = frame(s, size, size);
+    const g = f.svg.append('g').attr('transform', `translate(${size / 2},${size / 2})`);
+    // Two pixels of the card between slices, none around a slice too thin
+    // to keep any colour.
+    const slices = g.append('g').selectAll('path').data(arcs).join('path').attr('d', arc)
+      .style('fill', (a) => a.data.x.color).style('stroke', 'var(--color-panel)').attr('stroke-linejoin', 'round')
+      .attr('stroke-width', (a) => (arcs.length < 2 ? 0 : (a.endAngle - a.startAngle) * R < 5 ? 0.5 : 2));
+    if (s.donut && s.additive) {
+      g.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em').style('fill', 'var(--color-fg)')
+        .style('font-size', 'var(--cds-font-size-heading)').style('font-weight', 'var(--cds-font-weight-medium)')
+        .style('font-family', 'var(--font-anthropic-sans)').text(fmt(total, 'number'));
+    }
+    const tell = (a) => tipLines(a.data.x.name, [{ id: '', name: s.val.label, v: a.data.v, color: a.data.x.color }], null,
+      [...(s.additive ? [['Share', pc(a.data.v)]] : []), ...extras(s, a.data.r)]);
+    const paint = (on) => {
+      slices.style('opacity', (a) => (!on || on.has(a.data.x.id) ? 1 : 0.2));
+      texts.forEach(([node, id]) => { node.style.opacity = !on || on.has(id) ? 1 : 0.2; });
+    };
+    const texts = [];
+    const lift = (a) => slices.attr('transform', (b) => {
+      if (b !== a || arcs.length < 2) return null;
+      const [x, y] = arc.centroid(b);
+      const k = 4 / Math.hypot(x, y);
+      return `translate(${x * k},${y * k})`;
+    });
+    const leave = (ev) => { f.tip.hide(ev); if (!ev || ev.pointerType !== 'touch') lift(null); };
+    slices.on('pointermove pointerdown', (ev, a) => { lift(a); f.tip.show(ev, tell(a)); }).on('pointerleave', leave);
+    walk(f, arcs.length, (i, seen) => {
+      const [x, y] = arc.centroid(arcs[i]);
+      lift(arcs[i]);
+      f.tip.show(seen(size / 2 + x, size / 2 + y), tell(arcs[i]));
+    }, leave);
+
+    // The legend in the slices' order.
+    const rank = new Map(data.map((k, i) => [k.x.id, i]));
+    pal.list.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
+    const legend = keys(pal, false, paint, (x) => {
+      const mine = data.filter((k) => x.ids.includes(k.x.id));
+      const v = d3.sum(mine, (k) => k.v);
+      const b = document.createElement('b');
+      // Averages and distinct counts do not add up to one number.
+      b.textContent = !mine.length ? 'Null' : mine.length === 1 || s.additive ? fmt(v, 'number') : '';
+      const e = document.createElement('em');
+      e.textContent = mine.length && s.additive ? pc(v) : '';
+      return s.additive ? [b, e] : [b];
+    });
+    const box = div('tek-pie');
+    box.append(f.box, legend.box);
+    place(el, box);
+
+    if (s.additive) {
+      const said = arcs.map((a) => pc(a.data.v));
+      const wide = measure(el, said);
+      const mid = d3.arc().innerRadius(inner || R * 0.3).outerRadius(R);
+      const nodes = slices.nodes();
+      arcs.forEach((a, i) => {
+        const at = inner ? (inner + R) / 2 : R * 0.65;
+        const chord = 2 * at * Math.sin(Math.min(Math.PI, a.endAngle - a.startAngle) / 2);
+        if (chord < wide[i] + 8 || (inner && R - inner < wide[i] + 4)) return;
+        const t = g.append('text').attr('transform', `translate(${mid.centroid(a)})`).attr('text-anchor', 'middle').attr('dy', '0.35em')
+          .style('pointer-events', 'none').text(said[i]).call(styleText, inkOn(nodes[i]));
+        texts.push([t.node(), a.data.x.id]);
+      });
+    }
+    legend.show();
   }
 
   // --- maps ------------------------------------------------------------------
@@ -528,7 +1246,9 @@
       else if (s.kind === 'table') table(el, s, d.data);
       else if (s.kind === 'map') map(el, s, d.data);
       else if (s.kind === 'scatter') scatter(el, s, d.data);
-      else chart(el, s, d.data);
+      else if (s.kind === 'pie') pie(el, s, d.data, name);
+      else if (s.kind === 'line') lines(el, s, d.data, name);
+      else bars(el, s, d.data, name);
     });
   });
 })();

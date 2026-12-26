@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Built and released (skill 0.3.4); this design is kept up to date with the code |
-| Date | First written 13 December 2026; last updated 21 December 2026 |
+| Date | First written 13 December 2026; last updated 26 December 2026 |
 | Name | `tableau-exit-kit` |
 
 ## 1. Summary
@@ -595,8 +595,9 @@ unlabelled.
   filters, relative dates
 - Sets, groups and bins in the forms Tableau commonly writes
 - Table calculations (section 7.4)
-- Bar, line, area, text, table and KPI charts; Measure Names and Measure
-  Values
+- Bars (one, stacked, side by side), lines (one or one per value), pies and
+  donuts, scatter plots, tables and KPIs; Measure Names and Measure Values.
+  Any other form is drawn as a table of the same numbers
 - Maps of countries, US states and cities, and of latitude and longitude
 
 **Flagged, not migrated**
@@ -710,7 +711,7 @@ step that does the first two at all.
 | Fields that refer to other calculated fields | Resolved in dependency order. A field that depends on a flagged field is flagged. |
 | Initial SQL, `RAWSQL` functions, legacy SQL connections, custom SQL that is not one `SELECT` | Flagged. |
 | Parameters inside custom SQL | Become blanks of the kinds in section 7.3, written where Tableau writes the value: text quoted, a date as `DATE '...'`, a whole number kept whole. A parameter that cannot be a filter is written in at its saved value and reported. One of an unknown type is flagged. |
-| Number and date formats, sort orders, renamed values (aliases) | Carried over. They change what the viewer reads, even when the numbers are right. A custom format with no equivalent falls back to the default and is reported. |
+| Number and date formats, sort orders, renamed values (aliases) | To be carried over; read, but not applied yet (section 19, v0.36). They change what the viewer reads, even when the numbers are right. A custom format with no equivalent falls back to the default and is reported. |
 | Totals and subtotals | Left out and reported. Tableau computes them itself, and distinct counts do not add up. |
 | Reference lines, trend lines, forecasts, dual axes | Left out and reported. |
 | Text, images and web page objects on a dashboard | Text is kept. Images and web pages are left out and reported. |
@@ -863,6 +864,39 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.3.4). |
 
 ## 19. Changes since v0.1
+
+### v0.36 (stacked bars, lines per series, pies)
+
+- **Why.** Of the 1,010 public sheets in `evaluation/` that build a query,
+  490 were drawn as tables. Now 377 are. No query changed.
+- **Two dimensions, one measure on an axis.** The second on Color: stacked
+  bars, or a line per value for a Line mark or a date. Both on one shelf:
+  bars side by side, or a line that starts again in each outer value. A
+  second dimension on Detail, a measure on Size or Color, or one dimension
+  on each shelf stays a table: the drawing would drop something.
+- **Automatic on a date part is a line** (`YEAR`, `MONTH` as discrete
+  fields), as Tableau's help says; it was drawn as bars.
+- **Pies.** One dimension on Color, one measure on Angle. A donut is
+  Tableau's pies on an axis of a constant (`MIN(0)`), found from the
+  formula. Without an Angle, or on an axis of data, it stays a table.
+  Negative values or a zero total show as a table on the page.
+- **Totals and shares only where they add up**: sums and counts. A stack of
+  averages or distinct counts shows no total, a pie of them no percent.
+- **Colour.** At most eight, in the dashboard's own order, never repeated.
+  Past that the seven largest series keep a colour and the rest are grey,
+  still drawn one by one. A series keeps its colour when a filter takes
+  others away.
+- **Reading it.** Hover, tap or arrow keys give every value at a place; the
+  legend's names fade the other series. Numbers are printed where the
+  Tableau sheet has the measure on Label and they fit. A month's number is
+  its name, and its first day is "Mar 2025".
+- **Checked** in Chromium, light, dark and at phone width: 22 sheets made to
+  be awkward, and the 622 bar, line and pie drawings of the public
+  workbooks on random data, for text cut off or overlapping. In the former,
+  lengths and angles were compared with the numbers.
+- **Known gap.** Sort orders, number formats and renamed values are read but
+  not applied: bars come in the order of their names, and a percentage shows
+  as 0.25. Pies are drawn largest first.
 
 ### v0.35 (per-query billing)
 

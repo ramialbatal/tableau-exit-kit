@@ -51,7 +51,8 @@ save it as `.twb` in Tableau: the skill does not need the data inside.
 
 ## What you get
 
-- A **live dashboard**: bar, line and text charts, headline numbers, filters
+- A **live dashboard**: bars (stacked and side by side), lines, pies and
+  donuts, scatter plots, tables, headline numbers, filters
   and parameters, calculated fields (level of detail too), table
   calculations, sets, groups and bins, joins, relationships and blends, and
   maps of countries, US states and cities.
@@ -85,10 +86,14 @@ says why; the other sheets still migrate.
 
 **These look different.** The numbers are the same.
 
-- Charts split by a second field, such as stacked bars or one line per
-  region, become tables. So do pie charts and most other chart types.
-- Area charts become line charts.
+- Heat maps, tree maps, box plots, stacked areas, Gantt charts and grids of
+  small charts become tables. So do charts split by three or more fields.
+- An area chart of one measure becomes a line chart.
+- Past seven colours, a chart's smallest values share one grey. Each is still
+  drawn and named on its own.
 - Measures on two axes become one chart per measure, or a table.
+- Tableau's sort order, number formats (such as $ or %) and renamed values
+  are not carried over yet: bars come in name order, and 25% shows as 0.25.
 
 ## Access, sharing and cost
 
