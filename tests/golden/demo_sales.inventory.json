@@ -435,6 +435,7 @@
       "date_options": {
         "start_of_week": "monday"
       },
+      "default_sorts": [],
       "extract": null,
       "filters": [],
       "geo_defaults": {
@@ -628,6 +629,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": true,
       "instances": [
         {
@@ -711,6 +713,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -834,6 +837,7 @@
           "ui": {}
         }
       ],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -952,6 +956,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -1043,6 +1048,7 @@
         }
       ],
       "filters": [],
+      "formats": [],
       "hidden": false,
       "instances": [
         {
@@ -1156,6 +1162,7 @@
           "ui": {}
         }
       ],
+      "formats": [],
       "hidden": false,
       "instances": [
         {

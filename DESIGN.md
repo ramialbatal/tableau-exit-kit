@@ -711,7 +711,7 @@ step that does the first two at all.
 | Fields that refer to other calculated fields | Resolved in dependency order. A field that depends on a flagged field is flagged. |
 | Initial SQL, `RAWSQL` functions, legacy SQL connections, custom SQL that is not one `SELECT` | Flagged. |
 | Parameters inside custom SQL | Become blanks of the kinds in section 7.3, written where Tableau writes the value: text quoted, a date as `DATE '...'`, a whole number kept whole. A parameter that cannot be a filter is written in at its saved value and reported. One of an unknown type is flagged. |
-| Number and date formats, sort orders, renamed values (aliases) | To be carried over; read, but not applied yet (section 19, v0.36). They change what the viewer reads, even when the numbers are right. A custom format with no equivalent falls back to the default and is reported. |
+| Number and date formats, sort orders, renamed values (aliases) | Number formats, sort orders and renamed values are applied by the page, with no change to a query (section 19, v0.37). A sort the page cannot do from its own rows is told on the card. Date formats, and number formats that are not certain, keep the page's own style and are not reported. |
 | Totals and subtotals | Left out and reported. Tableau computes them itself, and distinct counts do not add up. |
 | Reference lines, trend lines, forecasts, dual axes | Left out and reported. |
 | Text, images and web page objects on a dashboard | Text is kept. Images and web pages are left out and reported. |
@@ -865,6 +865,40 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.37 (sort orders, number formats, renamed values)
+
+- **Why.** A chart sorted largest first in Tableau came out in name order,
+  and 25% showed as 0.25. Of the public sheets that build a query, 171 have
+  an order of their own, 260 a number format and 66 renamed values.
+- **On the page only** (`looks.py`, and `written` and `arrange` in
+  `charts.js`). The rows and queries stay as they were.
+- **Formats.** The sheet's own (its marks, and its axis), else the field's
+  default. Percent of total and percent difference are percentages, as
+  Tableau writes them. A count never takes its field's currency. An axis
+  shows the decimals its ticks need, so no tick is rounded to a number it
+  does not stand at. Read: `c`, `n`, `p`, `*` and US standard currency.
+  Not read: dates, other countries' standard currency, and forms such as
+  fractions or conditions. An empty section, which would hide a number, is
+  ignored.
+- **Order.** By hand, downwards, or by a measure of the sheet: its total for
+  each value, or within each outer value for a sort made on an axis. A
+  field's default order holds where the sheet has none. Legends, stacks and
+  pies follow it; a pie without one is drawn largest first.
+- **Not done, and told on the card:** a sort by a field the query does not
+  return, by one column of a crosstab, or by an average over several marks.
+- **Renamed values** show in charts, legends, tables and filter lists; the
+  filter still sends the value itself. The parity check (section 10) reads
+  Tableau's downloads under the new names too.
+- **Wrong numbers fixed.** A running total, index or other calculation along
+  a field was refused only when the sheet sorted it with a computed or
+  manual sort. A sort made on an axis, a descending one, and a field's
+  default order were missed, and the calculation ran in name order: in one
+  public sheet a "Top 5" marked the first five years, not the five highest.
+  These are now refused. Three of the 1,010 public sheets change: 1,007
+  build a query.
+- **Also:** a scatter plot's legend shows its colours, and its axis title no
+  longer lies over the points.
+
 ### v0.36 (stacked bars, lines per series, pies)
 
 - **Why.** Of the 1,010 public sheets in `evaluation/` that build a query,
@@ -894,9 +928,7 @@ Answered since v0.1:
   be awkward, and the 622 bar, line and pie drawings of the public
   workbooks on random data, for text cut off or overlapping. In the former,
   lengths and angles were compared with the numbers.
-- **Known gap.** Sort orders, number formats and renamed values are read but
-  not applied: bars come in the order of their names, and a percentage shows
-  as 0.25. Pies are drawn largest first.
+- Sort orders, number formats and renamed values came in v0.37.
 
 ### v0.35 (per-query billing)
 

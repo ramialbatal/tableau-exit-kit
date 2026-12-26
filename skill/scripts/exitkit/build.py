@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, params as params_mod
+from . import TOOL_VERSION, looks, params as params_mod
 from .errors import CATALOGUE
 
 CONNECTOR = "Google Cloud BigQuery"
@@ -70,8 +70,11 @@ def _is_date(c: dict) -> bool:
 
 
 def _axis_col(c: dict) -> dict:
+    """A column as the page writes it: its unit for a part of a date, its
+    number format, its axis's own, and the names given to its values."""
     return {"name": c["alias"], "label": c["label"], "type": _kind(c["type"]),
-            "unit": DATE_UNITS.get(_prefix(c))}
+            "unit": DATE_UNITS.get(_prefix(c)), "dim": c["role"] == "dimension",
+            **{k: c[k] for k in ("fmt", "axis", "names") if c.get(k)}}
 
 
 def _channels(ws_inv: dict) -> dict:
@@ -177,7 +180,22 @@ def constant_fields(inv: dict) -> frozenset:
     return frozenset(out)
 
 
-def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozenset()) -> dict:
+def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozenset(),
+               datasources: list = ()) -> dict:
+    """The chart a sheet becomes, with its values written and ordered as
+    Tableau's (looks.py). "notes": what the reader is told about its order."""
+    cols = looks.dress(ws_inv, q["columns"], datasources)
+    spec = _chart(ws_inv, q | {"columns": cols}, source, constants)
+    if spec["kind"] in ("kpi", "kpis", "map", "scatter"):
+        return spec                     # places and points have no order
+    order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
+    for s in spec.get("panels") or [spec]:
+        if order:
+            s["order"] = order
+    return spec | ({"notes": notes} if notes else {})
+
+
+def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset) -> dict:
     """Which chart: Tableau's own choice for the shelves, for the kinds this
     version draws (DESIGN.md section 12). Anything else is a table."""
     cols = q["columns"]
@@ -187,7 +205,7 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
     mark = marks.pop() if len(marks) == 1 else None
     on_rows = {f["name"] for f in ws_inv["rows"]["fields"] if f}
     spec = {"source": source, "label": ws_inv["title"] or ws_inv["name"],
-            "columns": [{"name": c["alias"], "label": c["label"], "type": _kind(c["type"])} for c in cols]}
+            "columns": [_axis_col(c) for c in cols]}
 
     if q.get("map"):
         return spec | map_spec(ws_inv, q)
@@ -201,10 +219,10 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         by_field = {c["field"]: c for c in cols}
         c = by_field.get(colour)
         return spec | {"kind": "scatter", "x": across[0]["alias"], "y": up[0]["alias"],
-                       "xLabel": across[0]["label"], "yLabel": up[0]["label"],
+                       "xCol": _axis_col(across[0]), "yCol": _axis_col(up[0]),
                        "color": c["alias"] if c and c["role"] == "dimension" else None,
-                       "tips": [{"name": x["alias"], "label": x["label"], "type": _kind(x["type"])}
-                                for x in cols]}
+                       "colorCol": _axis_col(c) if c else None,
+                       "tips": [_axis_col(x) for x in cols]}
     if q.get("rows_only"):
         # One mark per row, not a scatter plot: its rows, as a table.
         return spec | {"kind": "table"}
@@ -213,18 +231,18 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
     if len(dims) == 2:
         return spec | (_split_spec(ws_inv, dims, meas, mark) or {"kind": "table"})
     if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
-        return spec | {"kind": "kpi", "y": meas[0]["alias"], "yType": "number"}
+        return spec | {"kind": "kpi", "y": meas[0]["alias"], "val": _axis_col(meas[0])}
     if not dims and len(meas) > 1 and mark in ("Automatic", "Text", None):
         # Several headline numbers, each with its own label.
         return spec | {"kind": "kpis", "panels": [
-            {"kind": "kpi", "y": m["alias"], "yType": "number", "title": m["label"],
+            {"kind": "kpi", "y": m["alias"], "val": _axis_col(m), "title": m["label"],
              "source": source, "label": m["label"], "columns": spec["columns"]} for m in meas]}
     if len(dims) == 1 and len(meas) > 1 and mark != "Text":
         # Several measures against one dimension: one panel per measure, each
         # on its own axis, as Tableau draws separate panes.
         panels = []
         for m in meas:
-            sub = chart_spec(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source)
+            sub = _chart(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source, constants)
             if sub["kind"] == "table":
                 return spec | {"kind": "table"}
             panels.append(sub | {"title": m["label"], "label": f"{spec['label']}: {m['label']}"})
@@ -277,11 +295,10 @@ def map_spec(ws_inv: dict, q: dict) -> dict:
             "context": context, "defaults": m.get("defaults") or {},
             "geo": m["geo"][0]["alias"] if m["geo"] else None, "lat": m.get("lat"), "lon": m.get("lon"),
             "color": color["alias"] if color else None, "colorType": _kind(color["type"]) if color else None,
-            "colorLabel": color["label"] if color else None,
+            "colorCol": _axis_col(color) if color else None,
             "size": size["alias"] if size else None,
-            "text": text["alias"] if text else None, "textType": _kind(text["type"]) if text else None,
-            "tips": [{"name": c["alias"], "label": c["label"], "type": _kind(c["type"])}
-                     for c in q["columns"] if c["alias"] not in shown]}
+            "text": text["alias"] if text else None, "textCol": _axis_col(text) if text else None,
+            "tips": [_axis_col(c) for c in q["columns"] if c["alias"] not in shown]}
 
 
 def geo_file(level: str, countries=None) -> str:
@@ -324,12 +341,14 @@ def _loader(ds_id: str, cols: list) -> str:
             f"}});\n")
 
 
-def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill: str | None = None) -> str:
+def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill: str | None = None,
+          said: list = ()) -> str:
     """left_out: what the chart does not draw, each a line under it, such
     as a parameter on Tableau's Marks card (TEK-N016). bill: the line that
-    says which project its query bills to, and what a run scans."""
+    says which project its query bills to, and what a run scans. said: notes in full sentences."""
     t = html.escape(title)
     notes = "".join(f'<p class="tek-note">Not drawn: {html.escape(x)}.</p>' for x in left_out or [])
+    notes += "".join(f'<p class="tek-note">{html.escape(x)}</p>' for x in said)
     if bill:
         notes += f'<p class="tek-note tek-bill">{html.escape(bill)}</p>'
     if spec["kind"] in ("panels", "kpis"):
@@ -352,7 +371,9 @@ def _body(spec: dict, draw: str) -> str:
         body = (f'<div class="tek-kpi dash-skeleton" data-draw="{draw}" data-chart="{attr}" '
                 f'data-source="{src}" data-field="{html.escape(spec["y"])}" data-row="0">—</div>')
     elif spec["kind"] == "table":
-        ths = "".join(f'<th data-field="{html.escape(c["name"])}">{html.escape(c["label"])}</th>'
+        ths = "".join(f'<th data-field="{html.escape(c["name"])}"'
+                      + (' class="tek-num"' if c["type"] == "number" and not c.get("names") and not c.get("unit") else "")
+                      + f'>{html.escape(c["label"])}</th>'
                       for c in spec["columns"])
         body = (f'<div class="tek-table-wrap"><table class="tek-table" data-source="{src}">'
                 f'<thead><tr>{ths}</tr></thead>'
@@ -457,7 +478,8 @@ def _controls(filters: list) -> str:
         attrs = f'data-param="{f["blank"]}" data-type="{typ}" aria-label="{cap}"'
         if c["kind"] == "checks":
             boxes = "".join(f'<label class="tek-check"><input type="checkbox" value="{html.escape(v)}">'
-                            f'<span>{html.escape(v)}</span></label>' for v in c["values"])
+                            f'<span>{html.escape(lab)}</span></label>'
+                            for v, lab in zip(c["values"], c.get("labels") or c["values"], strict=True))
             out.append(f'<div class="tek-filter"><span>{cap}</span>'
                        f'<details class="tek-checks" {attrs}><summary class="tek-input">'
                        f'<span data-draw="pick-{f["blank"]}">—</span></summary>'
@@ -511,7 +533,9 @@ CONTROLS_JS = """
     if (el.dataset.type !== 'list') return;
     dash.draw('pick-' + el.dataset.param, (span) => {
       const p = picks(el);
-      span.textContent = p.length === 0 ? 'All' : p.length === 1 ? p[0] : p.length + ' selected';
+      const one = boxes(el).find((b) => b.value === p[0]);
+      span.textContent = p.length === 0 ? 'All' : p.length > 1 ? p.length + ' selected'
+        : one ? one.nextElementSibling.textContent : p[0];
     });
   });
   // Send a box's value. True when it was sent, or was already the value in
@@ -567,15 +591,19 @@ CONTROLS_JS = """
 """
 
 
-def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
+def card_filters(queries: dict, checks: dict, inv: dict | None = None) -> tuple[dict, dict]:
     """Tableau's filter cards as dashboard filters: blank -> filter, for each
     card whose values were read, and blank -> reason for each kept at its
     saved picks."""
     read = checks.get("controls") or {}
-    cards = {}
+    sheets = {w["name"]: w for w in (inv or {}).get("worksheets", [])}
+    cards, renamed = {}, {}
     for w in sorted(queries["worksheets"], key=lambda w: w["name"]):
         for c in w.get("controls") or []:
             cards.setdefault(c["blank"], c)
+            field = next((f["field"] for f in w.get("filters") or [] if f.get("blank") == c["blank"]), None)
+            if field and w["name"] in sheets and c["blank"] not in renamed:
+                renamed[c["blank"]] = dict(looks.filter_names(sheets[w["name"]], field, inv["datasources"]))
     ok, kept = {}, {}
     for b, c in sorted(cards.items()):
         if c.get("kind") == "range":
@@ -595,22 +623,23 @@ def card_filters(queries: dict, checks: dict) -> tuple[dict, dict]:
             kept[b] = f"{c['label']}: {reason['message']} {reason.get('detail') or ''}".strip()
             continue
         values = got["values"]
+        labels = [renamed.get(b, {}).get(v, v) for v in values]
         f = {"blank": b, "name": c["label"], "caption": c["label"], "type": "string"}
         if c["one"] and c.get("all") is False:
             # A page: one value, always.
             ok[b] = f | {"default": c["default"], "rule": {"enum": values},
-                         "control": {"kind": "list", "values": values, "labels": values}}
+                         "control": {"kind": "list", "values": values, "labels": labels}}
         elif c["one"]:
             # One pick, or "" for every value, as Tableau's "(All)".
             ok[b] = f | {"default": c["default"], "rule": {"enum": [""] + values},
                          "control": {"kind": "list", "values": [""] + values,
-                                     "labels": ["(All)"] + values}}
+                                     "labels": ["(All)"] + labels}}
         else:
             # Several picks; none means every value.
             ok[b] = f | {"type": "list", "default": c["default"],
                          "rule": {"type": "array", "items": {"enum": values},
                                   "minItems": 0, "maxItems": len(values)},
-                         "control": {"kind": "checks", "values": values}}
+                         "control": {"kind": "checks", "values": values, "labels": labels}}
     return ok, kept
 
 
@@ -649,7 +678,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     from .errors import BugError
     limits = checks.get("limits") or DEFAULT_LIMITS
     filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
-    cards, kept_cards = card_filters(queries, checks)
+    cards, kept_cards = card_filters(queries, checks, inv)
     filters, kept = filters | cards, kept | kept_cards
     plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
     constants = constant_fields(inv)
@@ -713,7 +742,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                     used[n] = (ds_id, q)
                 ds_id, q = used[n]
                 draw_n += 1
-                spec = chart_spec(ws_inv[n], q, ds_id, constants)
+                spec = chart_spec(ws_inv[n], q, ds_id, constants, inv["datasources"])
+                said = spec.pop("notes", [])
                 if spec["kind"] == "map":
                     # Points and cities are drawn on the world's outlines.
                     levels.add("country" if spec["level"] in ("xy", "city") else spec["level"])
@@ -725,7 +755,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                         if spec.get("defaults", {}).get("country"):
                             city_countries.add(spec["defaults"]["country"])
                 cards.append(_card(spec, f"c{draw_n}", ws_inv[n]["title"] or n, left_out(inv, n),
-                                   bill_line(c_by[n], limits)))
+                                   bill_line(c_by[n], limits), said))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
                 if reason is None and n in ws_inv and ws_inv[n]["blocking"]:
@@ -774,6 +804,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
             "datasets": {n: used[n][0] for n in sorted(used)},
             "billing": {n: c_by[n]["billing_project"] for n in sorted(used)},
             "cost_per_open": cost,
+            "renamed": {n: got for n, (_, q) in sorted(used.items())
+                        if (got := looks.renamed(ws_inv[n], q["columns"], inv["datasources"]))},
             "sections": [{"name": g, "worksheets": names} for g, names in groups],
             "filters": [{"caption": filters[b]["caption"], "blank": b, "rule": filters[b]["rule"]}
                         for b in sorted(used_filters)],

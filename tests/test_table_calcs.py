@@ -139,6 +139,30 @@ def test_a_running_total_along_a_sorted_field_is_refused(tmp_path):
     assert w["status"] == "not_compiled" and "sorted" in w["reason"]["detail"]
 
 
+SHELF = ("<shelf-sorts><shelf-sort-v2 dimension-to-sort='[ds].[none:a:nk]' direction='DESC' "
+         "measure-to-sort-by='[ds].[sum:n:qk]' shelf='rows'/></shelf-sorts>")
+
+
+@pytest.mark.parametrize("sort, status", [
+    ("<natural-sort column='[ds].[none:a:nk]' direction='ASC'/>", "compiled"),
+    ("<natural-sort column='[ds].[none:a:nk]' direction='DESC'/>", "not_compiled"),
+    ("<alphabetic-sort column='[ds].[none:a:nk]' direction='DESC'/>", "not_compiled"),
+    (SHELF, "not_compiled"),
+])
+def test_every_kind_of_sort_counts_for_a_running_total(tmp_path, sort, status):
+    w = compiled(tmp_path, deps=quick("CumTotal", prefix="cum"), cols="[ds].[cum:sum:n:qk]", view_extra=sort)
+    assert w["status"] == status
+
+
+def test_a_fields_default_order_counts_for_a_running_total_unless_the_sheet_sorts_it(tmp_path):
+    default = ("<default-sorts><manual-sort column='[none:a:nk]' direction='ASC'><dictionary>"
+               "<bucket>\"y\"</bucket><bucket>\"x\"</bucket></dictionary></manual-sort></default-sorts>")
+    kw = dict(deps=quick("CumTotal", prefix="cum"), cols="[ds].[cum:sum:n:qk]", ds_extra=default)
+    assert compiled(tmp_path, **kw)["status"] == "not_compiled"
+    own = "<natural-sort column='[ds].[none:a:nk]' direction='ASC'/>"
+    assert compiled(tmp_path, view_extra=own, **kw)["status"] == "compiled"
+
+
 def test_translations():
     from test_translate import tr, fails
     out, _ = tr("RANK(SUM([n]), 'asc')")

@@ -111,6 +111,9 @@ def judge(build_plan: dict, queries: dict, stored: dict,
     cols = {w["name"]: [{"name": c["alias"], "label": c["label"], "role": c["role"],
                          "type": c["type"]} for c in w["columns"]]
             for w in queries["worksheets"]}
+    for n, given in (build_plan.get("renamed") or {}).items():
+        for c in cols.get(n, []):
+            c["renamed"] = given.get(c["name"]) or {}
     docs = check_stored(build_plan, stored)
     worksheets = {}
     for n, outcome in sorted(build_plan["outcomes"].items()):

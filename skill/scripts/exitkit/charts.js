@@ -18,6 +18,85 @@
     if (type === 'date' && v instanceof Date) return d3.utcFormat('%Y-%m-%d')(v);
     return String(v);
   };
+  // --- how values are written and ordered (looks.py) -------------------------
+
+  // A number in Tableau's format: f is its sections, for numbers, below zero
+  // and zero. dec: the axis's own number of decimals. compact: 1.2M, not
+  // 1,200,000, keeping what the format writes around the number.
+  function written(f, v, dec, compact) {
+    if (typeof v !== 'number') return String(v);
+    let k = f[0], n = v, sign = '';
+    if (v === 0 && f[2]) k = f[2];
+    if (v < 0) { n = -v; if (f[1]) k = f[1]; else sign = '-'; }
+    if (k.int === undefined) return k.pre;
+    // Moved by powers of ten in decimal, so 0.285 is 28.5%, not 28.4999%.
+    const move = (x, by) => { const [a, e] = String(x).split('e'); return +`${a}e${(+e || 0) + by}`; };
+    const x = move(n, k.scale);
+    const hi = dec === undefined ? k.hi : dec, lo = dec === undefined ? k.lo : dec;
+    let t = compact ? big(x) : move(Math.round(move(x, hi)), -hi).toFixed(hi);
+    if (!compact && +t === 0 && v < 0) return written(f.slice(0, 1), 0, dec);      // never "-0"
+    if (!compact && !t.includes('e')) {
+      let [a, b = ''] = t.split('.');
+      while (b.length > lo && b.endsWith('0')) b = b.slice(0, -1);
+      a = a.padStart(k.int, '0');
+      if (k.group) a = a.replace(/\B(?=(\d{3})+$)/g, ',');
+      t = b ? `${a}.${b}` : a;
+    }
+    return sign + k.pre + t + k.post;
+  }
+  // The key a saved value is known by (looks.py, _key).
+  const keyOf = (v, c) => (v === null || v === undefined ? '\u0000'
+    : c.type === 'number' && v !== '' && Number.isFinite(+v) ? String(+v)
+      : c.type === 'date' ? String(v).replace('T', ' ').replace(/ 00:00:00(\.0+)?( UTC|Z)?$/, '') : String(v));
+  const renamed = (v, c) => { const x = (c.names || []).find((n) => n[0] === keyOf(v, c)); return x && x[1]; };
+  // A measure's value, and any column's.
+  const value = (v, c) => (v === null || v === undefined || v === '' ? 'Null'
+    : c.fmt && typeof v === 'number' ? written(c.fmt, v) : c.type === 'date' ? word(v, c) : fmt(v, c.type));
+  const cell = (v, c) => (c.dim ? word(v, c) : value(v, c));
+
+  // The rows in the sheet's order: by each field in turn, the outermost
+  // first. s.rank has the order of a field's values where it is the same
+  // everywhere, for legends.
+  function arrange(rows, s) {
+    s.rank = {};
+    if (!s.order) return rows;
+    const cols = new Map(s.columns.map((c) => [c.name, c]));
+    const steps = s.order.map((o) => {
+      const c = cols.get(o.name);
+      const own = (a, b) => ordered(a[o.name], b[o.name]);
+      if (o.list) {
+        const at = new Map(o.list.map((k, i) => [k, i]));
+        const of = (r) => at.get(keyOf(r[o.name], c)) ?? o.list.length;
+        return (a, b) => of(a) - of(b) || own(a, b);        // new values last
+      }
+      if (o.by) {
+        const key = (r) => [...o.within, o.name].map((n) => idOf(r[n])).join('\u0001');
+        const sums = new Map();
+        rows.forEach((r) => {
+          const v = r[o.by], k = key(r), was = sums.get(k);
+          if (typeof v !== 'number') return;
+          sums.set(k, was === undefined ? v : o.agg === 'max' ? Math.max(was, v) : o.agg === 'min' ? Math.min(was, v) : was + v);
+        });
+        return (a, b) => {
+          const x = sums.get(key(a)), y = sums.get(key(b));
+          if (x === undefined || y === undefined) return (x === undefined) - (y === undefined) || own(a, b);
+          return (o.desc ? y - x : x - y) || own(a, b);
+        };
+      }
+      const seen = o.shown ? (a, b) => (idOf(a[o.name]) === idOf(b[o.name]) ? 0
+        : a[o.name] === null ? -1 : b[o.name] === null ? 1 : word(a[o.name], c).localeCompare(word(b[o.name], c))) : own;
+      return o.desc ? (a, b) => -seen(a, b) : seen;
+    });
+    s.order.forEach((o, i) => {
+      if (!o.list && !o.by && !o.desc && !o.shown) return;
+      if (o.within && o.within.length) return;
+      const one = new Map(rows.map((r) => [idOf(r[o.name]), r]));
+      s.rank[o.name] = new Map([...one.entries()].sort((a, b) => steps[i](a[1], b[1])).map(([id], n) => [id, n]));
+    });
+    return rows.slice().sort((a, b) => { for (const f of steps) { const d = f(a, b); if (d) return d; } return 0; });
+  }
+  const byRank = (rank) => (a, b) => (rank ? rank.get(idOf(a)) - rank.get(idOf(b)) : ordered(a, b));
+
   // A date and time with no zone is read as it is written, never as the
   // reader's own zone: the axis writes it back in UTC.
   const parseDate = (v) => {
@@ -108,7 +187,7 @@
   }
 
   function kpi(el, s, rows) {
-    el.textContent = rows.length ? fmt(rows[0][s.y], s.yType) : '—';
+    el.textContent = rows.length ? value(rows[0][s.y], s.val) : '—';
   }
 
   function table(el, s, rows) {
@@ -116,8 +195,8 @@
       const tr = document.createElement('tr');
       s.columns.forEach((c) => {
         const td = document.createElement('td');
-        td.textContent = fmt(r[c.name], c.type);
-        if (c.type === 'number') td.className = 'tek-num';
+        td.textContent = cell(r[c.name], c);
+        if (c.type === 'number' && !c.names && !c.unit) td.className = 'tek-num';
         tr.appendChild(td);
       });
       return tr;
@@ -135,6 +214,8 @@
   // A category's or a date's value in words: a month's number as its name, a
   // month's first day as "Mar 2025". A year stays 2025, never 2,025.
   function word(v, c) {
+    const given = c.names && renamed(v, c);
+    if (given) return given;
     if (v === null || v === undefined || v === '') return 'Null';
     if (c.unit === 'month' && MONTHS[v - 1]) return MONTHS[v - 1];
     if (c.unit === 'weekday' && DAYS[v - 1]) return DAYS[v - 1];
@@ -148,6 +229,7 @@
       const clock = +d % 86400000 ? d3.utcFormat(' %H:%M')(d) : '';
       return utc.day(d) + clock;
     }
+    if (c.fmt && typeof v === 'number') return written(c.fmt, v);
     if (c.type === 'number' && !Number.isInteger(v)) return fmt(v, 'number');
     return String(v);
   }
@@ -156,8 +238,19 @@
     : typeof a === 'number' && typeof b === 'number' ? a - b : a < b ? -1 : 1);
 
   // One way of writing an axis's numbers: 0, 500K, 1M rather than 0, 500,000, 1M.
-  function axisNumber(ticks) {
+  // In the axis's own format, or the marks', with the decimals its numbers
+  // need: a tick is never rounded to a number it does not stand at.
+  function axisNumber(ticks, c) {
     const top = d3.max(ticks, Math.abs) || 0;
+    const f = c.axis || c.fmt;
+    if (f) {
+      const k = f[0], by = 10 ** k.scale;
+      if (!c.axis && top * by >= 10000 && k.scale >= 0) return (v) => (v ? written(f, v, 0, true) : written(f, 0, 0));
+      let dec = c.axis ? k.lo : 0;
+      const exact = (v, n) => Math.abs(v * by * 10 ** n - Math.round(v * by * 10 ** n)) < 1e-6 * Math.max(1, Math.abs(v * by * 10 ** n));
+      while (dec < 8 && !ticks.every((v) => exact(v, dec))) dec += 1;
+      return (v) => written(f, v, dec);
+    }
     return (v) => (v && top >= 10000 ? big(v) : fmt(v, 'number'));
   }
 
@@ -165,7 +258,7 @@
   // filter takes others away. Past the palette, the smallest share one grey:
   // each is still drawn and named on its own, and no colour is used twice.
   const KEPT = new Map();
-  function palette(name, c, rows, val) {
+  function palette(name, c, rows, val, rank) {
     if (!KEPT.has(name)) KEPT.set(name, { slot: new Map(), picked: new Set() });
     const kept = KEPT.get(name);
     if (!c) return { list: [{ id: '', name: '', color: dash.colors[0] }], of: () => '', kept };
@@ -176,7 +269,7 @@
       s.size += Math.abs(r[val] || 0);
       seen.set(id, s);
     });
-    const all = [...seen.values()].sort((a, b) => ordered(a.v, b.v));
+    const all = [...seen.values()].sort((a, b) => byRank(rank)(a.v, b.v));
     const max = Math.min(8, dash.colors.length);
     const named = new Set((all.length <= max ? all
       : all.slice().sort((a, b) => b.size - a.size).slice(0, max - 1)).map((s) => s.id));
@@ -282,7 +375,7 @@
     });
     return out;
   }
-  const extras = (s, r) => (s.tips || []).map((c) => [c.label, c.type === 'number' ? fmt(r[c.name], 'number') : word(r[c.name], c)]);
+  const extras = (s, r) => (s.tips || []).map((c) => [c.label, cell(r[c.name], c)]);
 
   // White or near-black, whichever reads better on a fill, once it is drawn.
   function inkOn(node) {
@@ -388,7 +481,10 @@
     // Counted from the start of each group, so every group shows the same.
     let n = -1;
     const local = at.map((p, i) => { n = i && p.g === at[i - 1].g ? n + 1 : 0; return n; });
-    if (inner.type === 'date' || inner.type === 'number' || inner.unit) {
+    // Dates out of their order cannot be told from their neighbours: each
+    // keeps its name.
+    const mixed = (s.order || []).some((o) => o.name === inner.name && (o.list || o.by));
+    if (!mixed && (inner.type === 'date' || inner.type === 'number' || inner.unit)) {
       const every = stride((widest + 12) / step, inner.unit);
       return { turn: false, text, show: (i) => local[i] % every === 0, h: 24 };
     }
@@ -455,7 +551,7 @@
     const flat = s.kind === 'hbar';
     const val = s.val.name;
     const at = places(s, rows, !flat);
-    const pal = palette(name, s.series, rows, val);
+    const pal = palette(name, s.series, rows, val, s.series && s.rank[s.series.name]);
     const where = new Map(pal.list.map((x, i) => [x.id, i]));
     const stacked = s.series && !s.cats.some((c) => c.name === s.series.name);
 
@@ -485,7 +581,7 @@
     // stack's is its total, which only a sum has.
     const ends = s.labels && (!stacked || s.additive);
     // Nothing where there is no number: a missing value is not a zero.
-    const endText = (p) => (p.sum === null ? '' : fmt(p.sum, 'number'));
+    const endText = (p) => (p.sum === null ? '' : value(p.sum, s.val));
     const endW = ends ? (d3.max(measure(el, at.map(endText))) || 0) + 8 : 0;
 
     let w = W, h, m, pos, step, names, outer, foot, ticks, say;
@@ -494,7 +590,7 @@
       outer = groups.map((k) => fit(el, k.name, W * 0.26));
       const outerW = groups.length ? (d3.max(measure(el, outer)) || 0) + 12 : 0;
       ticks = lin.nice(5).ticks(5);
-      say = axisNumber(ticks);
+      say = axisNumber(ticks, s.val);
       const lastTick = measure(el, [say(ticks[ticks.length - 1])])[0];
       m = { t: 4, r: Math.max(12, lastTick / 2 + 4, endW + 4), b: 28, l: outerW + (d3.max(measure(el, names)) || 0) + 12 };
       const room = 260 - m.t - m.b - gap * Math.max(0, groups.length - 1);
@@ -505,7 +601,7 @@
     } else {
       h = 280;
       ticks = lin.nice(5).ticks(5);
-      say = axisNumber(ticks);
+      say = axisNumber(ticks, s.val);
       m = { t: ends ? 20 : 10, r: 12, b: 0, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
       const fitStep = () => Math.max(8, (W - m.l - m.r - gap * Math.max(0, groups.length - 1)) / at.length);
       step = fitStep();
@@ -542,7 +638,10 @@
       // Fewer numbers when they would touch.
       const each = d3.max(measure(el, ticks.map(say))) + 12;
       let shown = ticks;
-      for (let n = 4; n > 0 && (shown.length - 1) * each > iw; n -= 1) shown = lin.ticks(n);
+      const touch = () => shown.length > 1 && lin(shown[1]) - lin(shown[0]) < each;
+      for (let n = 4; n > 0 && touch(); n -= 1) shown = lin.ticks(n);
+      // Tight still: the two ends, or the far one alone.
+      if (touch()) shown = each <= iw ? [ticks[0], ticks[ticks.length - 1]] : ticks.slice(-1);
       g.append('g').selectAll('line').data(shown).join('line').attr('y2', ih).attr('x1', lin).attr('x2', lin)
         .style('stroke', 'var(--cds-chart-grid)').attr('shape-rendering', 'crispEdges');
       g.append('g').selectAll('text').data(shown).join('text').attr('x', lin).attr('y', m.t > 4 ? -10 : ih + 17).attr('text-anchor', 'middle')
@@ -598,13 +697,13 @@
       const head = (p.gname ? p.gname + ' · ' : '') + p.name;
       if (!stacked) {
         const r = p.rows[0];
-        return tipLines(head, p.rows.length ? [{ id: '', name: s.val.label, v: r[val], color: p.parts[0].x.color }] : [],
+        return tipLines(head, p.rows.length ? [{ id: '', name: s.val.label, v: r[val], text: value(r[val], s.val), color: p.parts[0].x.color }] : [],
           null, r ? extras(s, r) : [['No data', '']]);
       }
       if (!p.parts.length) return tipLines(head, [], null, [['No data', '']]);
       const one = p.parts.find((k) => k.id === on);
-      return tipLines(head, p.parts.map((k) => ({ id: k.id, name: k.x.name, v: k.v, color: k.x.color })), on,
-        [...(s.additive && p.parts.length > 1 ? [['Total', fmt(p.sum, 'number')]] : []), ...(one ? extras(s, one.r) : [])]);
+      return tipLines(head, p.parts.map((k) => ({ id: k.id, name: k.x.name, v: k.v, text: value(k.v, s.val), color: k.x.color })), on,
+        [...(s.additive && p.parts.length > 1 ? [['Total', value(p.sum, s.val)]] : []), ...(one ? extras(s, one.r) : [])]);
     };
     const light = (i) => lit.style('display', null).attr(flat ? 'y' : 'x', pos[i] - step / 2);
     const leave = (ev) => { f.tip.hide(ev); if (!ev || ev.pointerType !== 'touch') lit.style('display', 'none'); };
@@ -635,7 +734,7 @@
 
     // A piece's own number, where it fits inside with room to spare.
     if (s.labels && stacked) {
-      const text = parts.map((x) => fmt(x.k.v, 'number'));
+      const text = parts.map((x) => value(x.k.v, s.val));
       const wide = measure(el, text);
       const layer = g.append('g').style('pointer-events', 'none');
       const nodes = marks.nodes();
@@ -658,18 +757,18 @@
     const inner = s.cats[s.cats.length - 1];
     const real = rows.filter((r) => typeof r[val] === 'number' && !(s.continuous && idOf(r[inner.name]) === '\u0000'));
     if (!real.length) { nothing(el); return; }
-    const pal = palette(name, s.series, real, val);
+    const pal = palette(name, s.series, real, val, s.series && s.rank[s.series.name]);
     const at = places(s, real, false);
     const num_ = (v) => (inner.type === 'date' ? parseDate(v) : +v);
     if (s.continuous) at.sort((a, b) => num_(a.v) - num_(b.v));
-    else if (s.series && s.cats.length === 1) at.sort((a, b) => ordered(a.v, b.v));
+    else if (s.series && s.cats.length === 1) at.sort((a, b) => byRank(s.rank[inner.name])(a.v, b.v));
     const groups = s.cats.length === 2 ? groupsOf(at) : [];
     const gap = groups.length ? 16 : 0;
     const W = Math.max(el.clientWidth || 600, 240);
     const h = 280;
     const y = d3.scaleLinear().domain([Math.min(0, d3.min(real, (r) => r[val])), Math.max(0, d3.max(real, (r) => r[val])) || (d3.min(real, (r) => r[val]) < 0 ? 0 : 1)]).nice(5);
     const ticks = y.ticks(5);
-    const say = axisNumber(ticks);
+    const say = axisNumber(ticks, s.val);
     const m = { t: s.labels && !s.series ? 22 : 10, r: 16, b: 28, l: (d3.max(measure(el, ticks.map(say))) || 20) + 14 };
 
     // Each series' points, by place.
@@ -769,7 +868,7 @@
       // The number at each point, where the sheet shows labels, as many as
       // stand clear of each other.
       let right = -Infinity;
-      const t = series[0].pts.map((p) => fmt(p.v, 'number'));
+      const t = series[0].pts.map((p) => value(p.v, s.val));
       const wide = measure(el, t);
       series[0].pts.forEach((p, i) => {
         const a = Math.max(2, Math.min(iw + m.r - wide[i], pos[p.i] - wide[i] / 2));
@@ -796,8 +895,8 @@
       return { here, head: (p.gname ? p.gname + ' · ' : '') + p.name };
     };
     const tell = ({ here, head }, near) => (s.series
-      ? tipLines(head, here.map((p) => ({ id: p.k.id, name: p.k.name, v: p.v, color: p.k.color })), near && near.k.id, near ? extras(s, near.r) : [])
-      : tipLines(head, here.map((p) => ({ id: '', name: s.val.label, v: p.v, color: p.k.color })), null, here[0] ? extras(s, here[0].r) : []));
+      ? tipLines(head, here.map((p) => ({ id: p.k.id, name: p.k.name, v: p.v, text: value(p.v, s.val), color: p.k.color })), near && near.k.id, near ? extras(s, near.r) : [])
+      : tipLines(head, here.map((p) => ({ id: '', name: s.val.label, v: p.v, text: value(p.v, s.val), color: p.k.color })), null, here[0] ? extras(s, here[0].r) : []));
     const leave = (ev) => {
       f.tip.hide(ev);
       if (!ev || ev.pointerType !== 'touch') { cross.style('display', 'none'); dots.selectAll('circle').remove(); }
@@ -824,8 +923,8 @@
     if (legend) legend.show();
   }
 
-  // A pie, or a donut where Tableau's sheet is one: the largest slice first,
-  // clockwise from the top. The legend beside it holds every number, so none
+  // A pie, or a donut where Tableau's sheet is one: in the sheet's order, or the
+  // largest slice first, clockwise from the top. The legend beside it holds every number, so none
   // is only in the drawing. Values a pie cannot show are listed instead.
   function pie(el, s, rows, name) {
     const val = s.val.name;
@@ -848,14 +947,15 @@
       el.replaceChildren(wrap, p);
       return;
     }
-    const pal = palette(name, s.series, rows, val);
+    const pal = palette(name, s.series, rows, val, s.series && s.rank[s.series.name]);
     const byId = new Map(pal.list.map((x) => [x.id, x]));
     const pc = (v) => {
       const p = 100 * v / total;
       return p && p < 0.1 ? '<0.1%' : d3.format('.1f')(p).replace(/\.0$/, '') + '%';
     };
     const data = some.map((r) => ({ r, v: r[val], x: byId.get(pal.of(r)) }))
-      .sort((a, b) => (a.x.other - b.x.other) || (b.v - a.v) || ordered(a.r[s.series.name], b.r[s.series.name]));
+      .sort((a, b) => (a.x.other - b.x.other)
+        || (s.rank[s.series.name] ? byRank(s.rank[s.series.name])(a.r[s.series.name], b.r[s.series.name]) : 0) || (b.v - a.v) || ordered(a.r[s.series.name], b.r[s.series.name]));
     const W = Math.max(el.clientWidth || 600, 240);
     const size = Math.min(228, W);
     const R = size / 2 - 6;
@@ -870,11 +970,14 @@
       .style('fill', (a) => a.data.x.color).style('stroke', 'var(--color-panel)').attr('stroke-linejoin', 'round')
       .attr('stroke-width', (a) => (arcs.length < 2 ? 0 : (a.endAngle - a.startAngle) * R < 5 ? 0.5 : 2));
     if (s.donut && s.additive) {
+      // The total, short where the format's own would not fit in the hole.
+      const whole = [value(total, s.val), s.val.fmt ? written(s.val.fmt, total, 0, true) : '', fmt(total, 'number')]
+        .filter(Boolean).find((t) => measure(el, [t])[0] * 1.5 < inner * 2 - 16) || '';
       g.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em').style('fill', 'var(--color-fg)')
         .style('font-size', 'var(--cds-font-size-heading)').style('font-weight', 'var(--cds-font-weight-medium)')
-        .style('font-family', 'var(--font-anthropic-sans)').text(fmt(total, 'number'));
+        .style('font-family', 'var(--font-anthropic-sans)').text(whole);
     }
-    const tell = (a) => tipLines(a.data.x.name, [{ id: '', name: s.val.label, v: a.data.v, color: a.data.x.color }], null,
+    const tell = (a) => tipLines(a.data.x.name, [{ id: '', name: s.val.label, v: a.data.v, text: value(a.data.v, s.val), color: a.data.x.color }], null,
       [...(s.additive ? [['Share', pc(a.data.v)]] : []), ...extras(s, a.data.r)]);
     const paint = (on) => {
       slices.style('opacity', (a) => (!on || on.has(a.data.x.id) ? 1 : 0.2));
@@ -903,7 +1006,7 @@
       const v = d3.sum(mine, (k) => k.v);
       const b = document.createElement('b');
       // Averages and distinct counts do not add up to one number.
-      b.textContent = !mine.length ? 'Null' : mine.length === 1 || s.additive ? fmt(v, 'number') : '';
+      b.textContent = !mine.length ? 'Null' : mine.length === 1 || s.additive ? value(v, s.val) : '';
       const e = document.createElement('em');
       e.textContent = mine.length && s.additive ? pc(v) : '';
       return s.additive ? [b, e] : [b];
@@ -1089,7 +1192,7 @@
     const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
       .attr('aria-label', s.label);
     const tip = tooltip(box);
-    const describe = (m) => [m.name, ...s.tips.map((c) => `${c.label}: ${fmt(m.r[c.name], c.type)}`)]
+    const describe = (m) => [m.name, ...s.tips.map((c) => `${c.label}: ${cell(m.r[c.name], c)}`)]
       .filter(Boolean).join(' · ');
 
     // Colour: shades of one colour for a number (a second for negatives),
@@ -1105,11 +1208,11 @@
       const neg = lo < 0;
       paint = (m) => ((m.r[s.color] ?? 0) < 0 ? dash.colors[1] : dash.colors[0]);
       shade = (m) => (typeof m.r[s.color] === 'number' ? 0.15 + 0.85 * Math.abs(m.r[s.color]) / (neg ? top : (hi || 1)) : 0.08);
-      legend = { kind: 'range', lo, hi, label: s.colorLabel };
+      legend = { kind: 'range', lo, hi, label: s.colorCol.label };
     } else if (s.color) {
-      const cats = [...new Set(colVals.map((v) => fmt(v, 'text')))];
+      const cats = [...new Set(colVals.map((v) => cell(v, s.colorCol)))];
       const pick = new Map(cats.map((c, i) => [c, dash.colors[i % dash.colors.length]]));
-      paint = (m) => pick.get(fmt(m.r[s.color], 'text'));
+      paint = (m) => pick.get(cell(m.r[s.color], s.colorCol));
       legend = { kind: 'cats', cats, pick };
     }
 
@@ -1146,7 +1249,7 @@
         .attr('y', (m) => pos(m)[1] - (filled ? 0 : 10))
         .attr('text-anchor', 'middle').attr('dy', '0.35em').style('pointer-events', 'none')
         .style('font-size', 'var(--cds-font-size-caption)').style('fill', 'var(--color-fg)')
-        .text((m) => fmt(m.r[s.text], s.textType));
+        .text((m) => cell(m.r[s.text], s.textCol));
     }
     box.prepend(svg.node());
 
@@ -1155,7 +1258,7 @@
       lg.className = 'tek-legend';
       if (legend.kind === 'range') {
         const span = document.createElement('span');
-        span.textContent = `${legend.label}: ${fmt(legend.lo, 'number')} to ${fmt(legend.hi, 'number')}, `
+        span.textContent = `${legend.label}: ${value(legend.lo, s.colorCol)} to ${value(legend.hi, s.colorCol)}, `
           + (legend.lo < 0 ? 'darker is further from 0, the second colour below 0' : 'darker is more');
         lg.appendChild(span);
       } else {
@@ -1198,12 +1301,14 @@
       const [a, b] = d3.extent(pts, (r) => r[k]);
       return a === undefined ? [0, 1] : a === b ? [a - 1, b + 1] : [Math.min(0, a), Math.max(0, b)];
     };
-    const yTicks = d3.scaleLinear().domain(ext(s.y)).nice().ticks(5).map((v) => fmt(v, 'number'));
-    const m = { t: 8, r: 16, b: 40, l: 16 + (d3.max(measure(el, yTicks)) || 20) };
+    const yt = d3.scaleLinear().domain(ext(s.y)).nice().ticks(5);
+    const yTicks = yt.map(axisNumber(yt, s.yCol));
+    const m = { t: 26, r: 16, b: 40, l: 16 + (d3.max(measure(el, yTicks)) || 20) };
     const iw = Math.max(40, w - m.l - m.r);
     const ih = h - m.t - m.b;
     const x = d3.scaleLinear().domain(ext(s.x)).nice().range([0, iw]);
     const y = d3.scaleLinear().domain(ext(s.y)).nice().range([ih, 0]);
+    const xt = x.ticks(Math.max(2, Math.floor(iw / 80)));
     const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
       .attr('aria-label', s.label);
     const g = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
@@ -1211,19 +1316,19 @@
     box.className = 'tek-chart-box';
     const tip = tooltip(box);
     g.append('g').attr('transform', `translate(0,${ih})`)
-      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(iw / 80))).tickFormat((v) => fmt(v, 'number')))
+      .call(d3.axisBottom(x).tickValues(xt).tickFormat(axisNumber(xt, s.xCol)))
       .call(styleAxis);
-    g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat((v) => fmt(v, 'number'))).call(styleAxis);
+    g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(axisNumber(yt, s.yCol))).call(styleAxis);
     g.append('text').attr('x', iw).attr('y', ih + 34).attr('text-anchor', 'end')
-      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.xLabel);
-    g.append('text').attr('x', 4).attr('y', 0).attr('dy', '0.8em')
-      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.yLabel);
-    const cats = s.color ? [...new Set(pts.map((r) => fmt(r[s.color], 'text')))] : [];
+      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.xCol.label);
+    g.append('text').attr('x', -m.l).attr('y', -14)
+      .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text(s.yCol.label);
+    const cats = s.color ? [...new Set(pts.map((r) => cell(r[s.color], s.colorCol)))] : [];
     const pick = new Map(cats.map((c, i) => [c, dash.colors[i % dash.colors.length]]));
-    const describe = (r) => [...(s.tips || []).map((c) => `${c.label}: ${fmt(r[c.name], c.type)}`)].join('\n');
+    const describe = (r) => [...(s.tips || []).map((c) => `${c.label}: ${cell(r[c.name], c)}`)].join('\n');
     g.selectAll('circle').data(pts).join('circle').attr('r', 3.5)
       .attr('cx', (r) => x(r[s.x])).attr('cy', (r) => y(r[s.y]))
-      .style('fill', (r) => (s.color ? pick.get(fmt(r[s.color], 'text')) : dash.colors[0]))
+      .style('fill', (r) => (s.color ? pick.get(cell(r[s.color], s.colorCol)) : dash.colors[0]))
       .style('fill-opacity', 0.75)
       .attr('aria-label', describe)
       .on('pointermove pointerdown', (ev, r) => tip.show(ev, describe(r)))
@@ -1232,7 +1337,14 @@
     if (cats.length > 1) {
       const legend = document.createElement('div');
       legend.className = 'tek-legend';
-      legend.textContent = cats.slice(0, 12).map((c) => `● ${c}`).join('   ') + (cats.length > 12 ? '   …' : '');
+      cats.slice(0, 12).forEach((c) => {
+        const item = document.createElement('span');
+        const sw = document.createElement('i');
+        sw.style.background = pick.get(c);
+        item.append(sw, c);
+        legend.appendChild(item);
+      });
+      if (cats.length > 12) legend.append(`and ${cats.length - 12} more`);
       box.appendChild(legend);
     }
     el.replaceChildren(box);
@@ -1242,13 +1354,14 @@
     dash.draw(name, (el) => {
       const d = dash.data(s.source);
       if (!state(el, d)) return;
-      if (s.kind === 'kpi') kpi(el, s, d.data);
-      else if (s.kind === 'table') table(el, s, d.data);
-      else if (s.kind === 'map') map(el, s, d.data);
-      else if (s.kind === 'scatter') scatter(el, s, d.data);
-      else if (s.kind === 'pie') pie(el, s, d.data, name);
-      else if (s.kind === 'line') lines(el, s, d.data, name);
-      else bars(el, s, d.data, name);
+      const rows = arrange(d.data, s);
+      if (s.kind === 'kpi') kpi(el, s, rows);
+      else if (s.kind === 'table') table(el, s, rows);
+      else if (s.kind === 'map') map(el, s, rows);
+      else if (s.kind === 'scatter') scatter(el, s, rows);
+      else if (s.kind === 'pie') pie(el, s, rows, name);
+      else if (s.kind === 'line') lines(el, s, rows, name);
+      else bars(el, s, rows, name);
     });
   });
 })();

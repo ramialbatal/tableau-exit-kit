@@ -126,7 +126,7 @@ def test_constant_fields(formula, constant):
 def test_a_series_keeps_its_colour_and_none_is_used_twice():
     js = build.CHARTS_JS.read_text(encoding="utf-8")
     palette = re.search(r"  const KEPT = new Map\(\);.*?\n  \}\n", js, re.S).group(0)
-    ordered = re.search(r"  const idOf = .*?\n(?=\n)", js, re.S).group(0)
+    ordered = re.search(r"  const idOf = .*?\n(?=\n)", js, re.S).group(0) + re.search(r"  const byRank = .*\n", js).group(0)
     script = ("const dash = {colors: [...'abcdefgh']}; const word = (v) => String(v);\n" + ordered + palette + """
       const c = {name: 's'}, rows = (...n) => n.map((s, i) => ({s, v: 100 - i}));
       const of = (id, r) => Object.fromEntries(palette(id, c, r, 'v').list.map((x) => [x.name, x.color]));

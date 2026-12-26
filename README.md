@@ -92,8 +92,10 @@ says why; the other sheets still migrate.
 - Past seven colours, a chart's smallest values share one grey. Each is still
   drawn and named on its own.
 - Measures on two axes become one chart per measure, or a table.
-- Tableau's sort order, number formats (such as $ or %) and renamed values
-  are not carried over yet: bars come in name order, and 25% shows as 0.25.
+- Sort order, number formats (such as $ or %) and renamed values are carried
+  over, with exceptions: a sort by a field that is not on the sheet becomes
+  name order, and the card says so. Date formats, and currency formats that
+  follow a country other than the US, use the dashboard's own style.
 
 ## Access, sharing and cost
 
