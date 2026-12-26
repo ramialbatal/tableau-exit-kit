@@ -553,7 +553,7 @@
   function visible(el) {
     const card = cardOf(el);
     const fades = (c) => c && c !== 'none' && d3.color(c) && d3.color(c).opacity > 0 && apart(c, card) < 1.15;
-    el.querySelectorAll('svg path, svg circle, svg rect:not(.tek-cell)').forEach((m) => {
+    el.querySelectorAll('svg path, svg circle, svg rect:not(.tek-cell):not(.tek-band)').forEach((m) => {
       if (m.closest('defs')) return;
       const st = getComputedStyle(m);
       if (st.fill === 'none') { if (fades(st.stroke)) m.style.stroke = 'var(--color-fg-muted)'; }
@@ -1269,6 +1269,30 @@
       });
     });
 
+    // --- reference lines, worked out from the marks that are shown ---
+    const refs = [], COMPUTE = { median: d3.median, min: d3.min, max: d3.max, sum: d3.sum };
+    s.layers.forEach((L, li) => (L.lines || []).forEach((q) => {
+      const up = q.side === 'y', [bi, ai] = up ? L.y : L.x, { col } = (up ? s.ys : s.xs)[bi][ai];
+      const own = marks.filter((m) => m.li === li && !m.gap && !(SUM in m.r));
+      const set = q.at && typeof q.at === 'object' ? (dash.params ? dash.params() : {})[q.at.w] ?? q.at.saved : q.at;
+      const at = set === undefined ? null : num(col.type === 'number' && set !== null ? +set : set, col);
+      const pane = (m) => `${m.y.t}|${m.x.t}`, cell_ = (m) => `${pane(m)}|${m.y.i}|${m.x.i}`;
+      d3.groups(own, { cell: cell_, pane, table: () => '' }[q.scope]).forEach(([, ms]) => {
+        const from = (at === null ? ms.map((m) => num(m.r[q.of], col)) : [at]).filter((v) => !Number.isNaN(v));
+        const v = from.length ? (COMPUTE[q.how] || d3.mean)(from) : NaN;
+        const spread = q.how === 'stdev' ? (q.population ? Math.sqrt(d3.mean(from, (x) => (x - v) ** 2)) : d3.deviation(from)) : 0;
+        const vals = q.tiles ? d3.range(1, q.tiles).map((i) => d3.quantile(from, i / q.tiles)) : !q.steps ? [v] : q.steps.map((p) => (q.how === 'stdev' ? v + p * spread : v * p / 100));
+        if (!vals.length || vals.some((x) => !Number.isFinite(x))) return;
+        const first = d3.min(ms, (m) => (up ? m.x.t : m.y.t));
+        new Map(ms.map((m) => [pane(m), m])).forEach((m) => {
+          const cell = q.scope === 'cell' ? (up ? m.x.i : m.y.i) : null, k = `${pane(m)}|${bi}|${q.side}|${q.scope === 'cell' ? cell_(m) : ''}`;
+          // A line of an axis that several layers share is one line.
+          if (!refs.some((o) => o.k === k && o.q.id === q.id)) refs.push({ q, k, up, bi, ai, col, vals, cell, y: m.y.t, x: m.x.t, named: q.scope !== 'table' || (up ? m.x.t : m.y.t) === first });
+        });
+      });
+    }));
+    const refsOn = (up, bi, ai, t) => refs.filter((o) => o.up === up && o.bi === bi && o.ai === ai && (t === undefined || (up ? o.y : o.x) === t)).flatMap((o) => o.vals);
+
     // --- axes: how far each reaches ---
     let unlogged = false;       // an axis Tableau has as logarithmic, drawn plain
     // Whether these marks can stand on a logarithmic axis: a bar's zero has no
@@ -1276,11 +1300,11 @@
     const reach = (m, up) => (m.from === undefined || stands(m.L) !== up ? [up ? m.vy : m.vx] : m.L.mark === 'GanttBar' ? [m.from, m.to] : [m.to]);
     const isBar = (m, up) => m.from !== undefined && stands(m.L) === up && m.L.mark !== 'GanttBar';
     const canLog = (own, up) => !own.length || (own.some((m) => reach(m, up)[0] > 0) && own.every((m) => reach(m, up).every((v) => v > 0 || (v === 0 && isBar(m, up)))));
-    const scaleFor = (axis, own, up, log) => {
+    const scaleFor = (axis, own, up, log, also) => {
       const c = axis.col, day = c.type === 'date', zero = !c.dim && !day && !axis.no_zero;
       const long_ = (m) => m.from !== undefined && stands(m.L) === up;
       if (log) {
-        const [least, most_] = own.length ? d3.extent(own.flatMap((m) => reach(m, up)).filter((v) => v > 0)) : [1, 10];
+        const [least, most_] = own.length ? d3.extent(own.flatMap((m) => reach(m, up)).concat(also).filter((v) => v > 0)) : [1, 10];
         if (least === undefined) return d3.scaleLog().domain([1, 10]);
         const tens = 10 ** Math.floor(Math.log10(least));
         let start = axis.min > 0 ? axis.min : own.some((m) => isBar(m, up)) ? (tens < least ? tens : least / 10) : least;
@@ -1291,7 +1315,7 @@
       // A bar of dates starts at the axis's edge, not at a day called zero.
       const vals = own.flatMap((m) => (long_(m) ? (day && m.L.mark !== 'GanttBar' ? [m.to] : [m.from, m.to]) : [up ? m.vy : m.vx]));
       const bars = !day && own.some((m) => (m.L.mark === 'Bar' || m.L.mark === 'Area') && stands(m.L) === up);
-      let [lo, hi] = d3.extent(vals);
+      let [lo, hi] = d3.extent(vals.concat(also));
       if (lo === undefined) { lo = 0; hi = 1; }
       if (zero || bars) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
       if (c.bin && own.some((m) => m.L.mark === 'Bar')) {
@@ -1341,14 +1365,14 @@
           const d = d3.extent(mine.flatMap((q) => q.domain()));
           scales.forEach((q) => q.domain(d));
         };
-        const one = block.map((axis, i) => { const q = scaleFor(axis, on[i], up, logs[i]); q.own = on[i].length > 0; return q; });
+        const one = block.map((axis, i) => { const q = scaleFor(axis, on[i], up, logs[i], refsOn(up, bi, i)); q.own = on[i].length > 0; return q; });
         joint(one);
         S.tracks.forEach((t, ti) => {
           if (t.bi !== bi) return;
           t.scales = block.map((axis, i) => {
             const at = (m) => (up ? m.y.t : m.x.t) === ti;
             const q = (sync ? block.some((a) => a.alone) : axis.alone) ? on[i].filter(at) : [];
-            const scale = q.length ? scaleFor(axis, q, up, logs[i]) : one[i].copy();
+            const scale = q.length ? scaleFor(axis, q, up, logs[i], refsOn(up, bi, i, ti)) : one[i].copy();
             scale.own = q.length > 0;
             return scale;
           });
@@ -1478,7 +1502,7 @@
 
     const f = frame(s, w, h);
     const g = f.svg.append('g').attr('transform', `translate(${left},${top})`);
-    const bg = g.append('g'), body = g.append('g'), front = g.append('g').style('pointer-events', 'none');
+    const bg = g.append('g'), shade = g.append('g'), body = g.append('g'), rules = g.append('g').style('pointer-events', 'none'), front = g.append('g').style('pointer-events', 'none');
     const line = (x1, y1, x2, y2, ink) => bg.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2).style('stroke', ink || 'var(--cds-chart-grid)').attr('shape-rendering', 'crispEdges');
     const write = (x, y, t, anchor, ink) => bg.append('text').attr('x', x).attr('y', y).attr('dy', '0.32em').attr('text-anchor', anchor).text(t).call(styleText, ink);
 
@@ -1824,6 +1848,53 @@
       });
     });
 
+    // --- reference lines: bands under the marks, lines and their words over them ---
+    const ruled = [], tones = {}, GREY = (a) => ['var(--color-fg)', a];
+    refs.forEach((o) => {
+      const { q, up, vals, col } = o, T = (up ? Y : X).tracks[up ? o.y : o.x], O = (up ? X : Y).tracks[up ? o.x : o.y], sc = T.scales[o.ai];
+      const [lo, hi] = d3.extent(sc.domain(), Number), step = up ? stepX : stepY, narrow = o.cell !== null && O.bands;
+      const from = narrow ? O.at + step * o.cell : O.at, to = narrow ? from + step : O.at + O.len;
+      const place_at = (v) => T.at + sc(Math.max(lo, Math.min(hi, v)));
+      const fill = (a, b, [ink, alpha]) => {
+        const p = place_at(a), r = place_at(b), at = Math.min(p, r), n = Math.abs(p - r);
+        if (!alpha || n < 0.5) return;
+        // One tone is one layer: it is no darker where two bands cross.
+        (tones[ink + alpha] ||= shade.append('g').attr('opacity', alpha)).append('rect').attr('class', 'tek-band').attr('x', up ? from : at).attr('y', up ? at : from).attr('width', up ? to - from : n).attr('height', up ? n : to - from).style('fill', ink);
+      };
+      const other = q.to && refs.find((x) => x.k === o.k && x.q.id === q.to);
+      if (other && refs.indexOf(other) > refs.indexOf(o)) fill(vals[0], other.vals[0], q.fill || other.q.fill || GREY(0.16));
+      if (q.steps || q.tiles) {
+        // Tableau's greys, from dark to light; from the middle out if symmetric.
+        const areas = d3.pairs([...(q.below ? [lo] : []), ...vals, ...(q.above ? [hi] : [])]), n = q.symmetric ? Math.ceil(areas.length / 2) : areas.length;
+        areas.forEach(([a, b], i) => {
+          const k = q.symmetric ? n - 1 - Math.min(i, areas.length - 1 - i) : i, part = n < 2 ? 0.4 : (q.reverse ? n - 1 - k : k) / (n - 1);
+          fill(a, b, q.fill || GREY(0.225 - 0.17 * part));
+        });
+      }
+      if (q.fill_below) fill(lo, vals[0], q.fill_below);
+      if (q.fill_above) fill(vals[0], hi, q.fill_above);
+      vals.forEach((v, i) => {
+        if (v < lo || v > hi) return;
+        const p = place_at(v), said = col.type === 'date' ? brief(new Date(v).toISOString(), col) : value(v, q.fmt ? { ...col, fmt: q.fmt } : col);
+        if (!q.bare) {
+          rules.append('line').attr('class', 'tek-ref').attr('x1', up ? from : p).attr('x2', up ? to : p).attr('y1', up ? p : from).attr('y2', up ? p : to)
+            .style('stroke', q.ink ? q.ink[0] : 'var(--cds-text-secondary)').attr('stroke-opacity', q.ink ? q.ink[1] : 0.8).attr('stroke-width', q.width || 1).attr('stroke-dasharray', q.dash || null);
+          ruled.push({ up, p, from, to, text: `${q.word}${q.word && ' '}${col.title || col.label}: ${said}` });
+        }
+        if (!q.says || !o.named) return;
+        const t = q.says.map((x) => (typeof x === 'string' ? x : x.v ? said : `${fmt(q.steps[i], 'number')}%`)).join('').trim(), ww = measure(el, [t])[0];
+        // Along its line: over its start, or beside its foot.
+        if (!t || ((up || q.turn) && ww > to - from)) return;
+        const side_ = q.align || 'left', left_ = !up && !q.turn && p + 4 + ww > wide + right;
+        if (left_ && p - 4 - ww < T.at) return;
+        const x = !up ? p + (left_ ? -4 : 4) : side_ === 'right' ? to - 3 : side_ === 'center' ? (from + to) / 2 : from + 3;
+        const half = q.turn ? ww / 2 + 3 : 7, y = !up ? (q.valign === 'top' ? from + half : q.valign === 'center' ? (from + to) / 2 : to - half) : p + (q.valign === 'bottom' || p - 12 < -top ? 8 + (q.width || 1) / 2 : -7 - (q.width || 1) / 2);
+        const beside = p + 16 > wide + right ? p - 9 : p + 9, turned = q.turn ? `rotate(${q.turn} ${beside} ${y})` : null;
+        rules.append('text').attr('x', turned ? beside : x).attr('y', y).attr('transform', turned).attr('dy', '0.32em').attr('text-anchor', turned ? 'middle' : up ? { left: 'start', center: 'middle', right: 'end' }[side_] : left_ ? 'end' : 'start').text(t)
+          .call(styleText, q.word_ink).style('paint-order', 'stroke').style('stroke', 'var(--color-panel)').attr('stroke-width', 3).attr('stroke-linejoin', 'round');
+      });
+    });
+
     // --- pointing at a mark ---
     const tell = (m) => {
       if (m.L.tip === false) return null;
@@ -1848,6 +1919,8 @@
         // The nearest point of a line, or of an area under the pointer.
         m = d3.least(awake.filter((q) => q.near && Math.abs(q.tipAt.x - px) < 40 && Math.abs(q.tipAt.y - py) < 40), (q) => Math.hypot(q.tipAt.x - px, q.tipAt.y - py));
       }
+      const rule = !m && ruled.find((q) => Math.abs((q.up ? py : px) - q.p) <= 3 && (q.up ? px : py) >= q.from && (q.up ? px : py) <= q.to);
+      if (rule) { ring.style('display', 'none'); f.tip.show(ev, tipLines(rule.text, [])); return; }
       if (!m) {
         // The row or column of a bar answers too, not only its paint.
         const inPane = (q) => { const y = Y.tracks[q.y.t], x = X.tracks[q.x.t]; return px >= x.at && px <= x.at + x.len && py >= y.at && py <= y.at + y.len; };

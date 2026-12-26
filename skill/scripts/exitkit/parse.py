@@ -298,11 +298,51 @@ def _axis_of(e) -> dict | None:
     if kind == "independent":
         out["alone"] = True
     for k, kinds in (("min", ("fixed", "fixedmin")), ("max", ("fixed", "fixedmax"))):
-        day = _DAY.fullmatch(a.get(k) or "")
-        end = " ".join(filter(None, day.groups())) if day else _number(a.get(k))
+        end = _day(a.get(k)) or _number(a.get(k))
         if kind in kinds and end is not None:
             out[k] = end
     return out
+
+
+def _day(x) -> str | None:
+    """A date as a workbook has it, #2014-09-30#, with its time if it has one."""
+    day = _DAY.fullmatch(x or "")
+    return " ".join(filter(None, day.groups())) if day else None
+
+
+# What a reference line may be worked out with, and over.
+_LINES = {"average", "median", "min", "max", "sum", "total", "constant", "stdev", "quantiles"}
+_OVER = {"per-cell": "cell", "per-pane": "pane", "per-table": "table"}
+
+
+def _line_of(e) -> dict | None:
+    """A reference line, a side of a band, or a distribution. None for one the
+    page does not draw: a box plot, or a confidence interval."""
+    a = attrs(e)
+    axis, value, how = field_ref(a.get("axis-column")), field_ref(a.get("value-column")), a.get("formula")
+    if "boxplot-whisker-type" in a or how not in _LINES or a.get("scope") not in _OVER or not axis or not value:
+        return None
+    out = {"id": a.get("id") or "", "axis": axis["name"], "value": value, "how": how, "scope": _OVER[a["scope"]],
+           "label": a.get("label-type") or "none"}
+    part = "percentage" if a.get("percentage-bands") == "true" else "factor"
+    steps = [_number(attrs(v).get(part)) for t, v in kids(e) if t == "reference-line-value"]
+    if how == "constant":
+        out["at"] = _day(a.get("value")) or _number(a.get("value"))
+    elif how == "quantiles":
+        out["tiles"] = _int(a.get("tile-count"))
+    elif steps or how == "stdev":
+        out["steps"] = sorted(steps) if None not in steps else None
+    if None in out.values() or not out.get("steps", True) or not 2 <= out.get("tiles", 2) <= 100 \
+            or (steps and (part == "factor") != (how == "stdev")):
+        return None
+    if out["label"] == "custom":
+        out["words"] = a.get("label") or ""
+    if a.get("paired-id"):
+        out["pair"] = a["paired-id"]
+    if a.get("type") == "population":
+        out["population"] = True
+    return out | {k: True for k, name in (("below", "fill-below"), ("above", "fill-above"), ("symmetric", "symmetric"))
+                  if a.get(name) == "true"}
 
 
 _SIZE = re.compile(r"[1-9]\d{0,2}(?:\.\d+)?")
@@ -1582,6 +1622,9 @@ class Parser:
                 ws["colours"] += _colours(rule)
                 for t2, e in kids(rule):
                     ea = attrs(e)
+                    if element in ("refline", "refband") and ea.get("attr") and ea.get("value"):
+                        ws.setdefault("line_styles", []).append({"of": element, "id": ea.get("id") or "", "scope": ea.get("scope"),
+                                                                 "attr": ea["attr"], "value": ea["value"]})
                     if element == "table" and ea.get("attr") == "background-color" and not ea.get("scope"):
                         ws["ground"] = ea.get("value")
                     if element == "worksheet" and ea.get("attr") == "display-field-labels" and ea.get("value") == "false" \
@@ -1739,8 +1782,14 @@ class Parser:
                 ca = self.take(c, {"column"}, scope, p + "/encodings")
                 out["encodings"].append({"channel": t, "field": field_ref(ca.get("column"))})
 
+        def line(r):
+            if one := _line_of(r):
+                out.setdefault("lines", []).append(one)
+            else:
+                self.flag("TEK-N004", scope, p)
+
         self.each(el, {
-            "view": view, "style": style, 
+            "view": view, "style": style,
             # The author's own words for a mark's tooltip and its label.
             "customized-tooltip": lambda c: out.update(tooltip_runs=_runs(c)),
             "customized-label": lambda c: out.update(label_runs=_runs(c, sizes=True)),
@@ -1748,7 +1797,7 @@ class Parser:
             # Mark size and which field labels a mark: how it looks, not a number.
             "mark-sizing": lambda z: out.update(as_sized=attrs(z).get("mark-sizing-setting") == "marks-scaling-off"),
             "label-data": IGNORE,
-            "reference-line": lambda _r: self.flag("TEK-N004", scope, p),
+            "reference-line": line,
             "trendline": lambda _t: self.flag("TEK-N012", scope, p),
             "dropline": IGNORE,         # lines from a mark to the axis on hover
         }, scope, p)
@@ -2138,6 +2187,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "page": page,
             "map": the_map,
             **{k: ws[k] for k in ("totals", "total_labels") if k in ws},
+            **({"line_styles": ws["line_styles"]} if "line_styles" in ws and any(p.get("lines") for p in ws["panes"]) else {}),
             "dashboards": sorted(shown_on.get(ws["name"], ())),
             "hidden": ws["name"] in st["hidden_sheets"],
         })
