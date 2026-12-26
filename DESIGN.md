@@ -865,6 +865,23 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.45 (trend lines)
+
+- Trend lines are fitted on the page, by least squares, to the marks shown:
+  linear, logarithmic, exponential, power and polynomial, through zero or not,
+  one for each pane and colour but for the factors its author left out, with
+  95% confidence bands. The fit, the bands, R-squared and the P-value were
+  checked against SciPy and 60-digit arithmetic: 42 fits, all within 1e-6.
+- As in Tableau's pictures: a line crosses its whole pane and is cut at the
+  edge; it never stretches the axis. Dashed over lines, whole over dots. In
+  its marks' colour, which wins over the author's, unless the colour only says
+  the row's or column's name again. One for all where every mark has a colour
+  of its own. Over names it goes from the first to the last.
+- R-squared and the P-value are told only where there is one line, as
+  Tableau's are of the whole model. The bands are of each line on its own;
+  no picture could tell whether Tableau pools them.
+- A logarithmic, power or through-zero fit over names is left out and said.
+
 ### v0.44 (box plots)
 
 - A box plot is a reference line of its own kind, worked out from the marks

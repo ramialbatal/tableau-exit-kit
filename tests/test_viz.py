@@ -183,3 +183,33 @@ def test_a_table_says_its_reference_lines_are_left_out():
 def test_a_box_has_its_author_s_fill(style, want):
     (x,), _ = lines([("refboxplot", "r", *s) for s in style], how="box", far=False, alone=False)
     assert {k: v for k, v in x.items() if k in ("fill", "seen")} == want
+
+
+def trend(xml, inside=""):
+    return parse._trend_of(ET.fromstring(f"<trendline {xml}>{inside}</trendline>"))
+
+
+@pytest.mark.parametrize("xml, inside, want", [
+    ('fit="linear" enable-confidence-bands="true" exclude-color="false"', "", {"fit": "linear", "likely": True}),
+    ('fit="polynomial" degree="3" exclude-intercept="true"', "", {"fit": "polynomial", "degree": 3, "zero": True}),
+    ('fit="log" exclude-color="true"', "<excluded-factors><column>[ds].[none:segment:nk]</column></excluded-factors>",
+     {"fit": "log", "one": True, "without": ["none:segment:nk"]}),
+    ('fit="polynomial" degree="99"', "", None), ('fit="polynomial"', "", None), ('fit="new"', "", None), ("", "", None),
+])
+def test_a_trend_line_is_read(xml, inside, want):
+    assert trend(xml, inside) == want
+
+
+def test_a_trend_line_looks_as_its_author_made_it():
+    p = pane("Line", color="segment") | {"trend": {"fit": "linear"}, "trend_style": {"stroke-color": "#a0cbe867", "stroke-size": "1"}}
+    s = spec("sales", "month", p)
+    assert s["layers"][0]["trend"] == {"fit": "linear", "ink": ["#a0cbe8", 0.404], "width": 1.0, "by": "segment"}
+
+
+@pytest.mark.parametrize("p, cols, said", [
+    (pane("Text", text="sales") | {"trend": {"fit": "linear"}}, "", "A table has none"),
+    (pane("Line") | {"trend": {"fit": "log"}}, "year", "numbers on both axes"),
+])
+def test_a_trend_line_that_cannot_be_drawn_is_said(p, cols, said):
+    s = spec("sales" if cols else "region", cols, p)
+    assert any(said in n for n in s["notes"]) and not any(x.get("trend") for x in s.get("layers", []))

@@ -83,7 +83,7 @@ The item is left out or changed. The worksheet still migrates.
 | TEK-N008 | Dashboard actions are not migrated. | Charts migrate without the click-to-filter behaviour. |
 | TEK-N009 | A story is not migrated. | Its sheets and dashboards are migrated on their own. |
 | TEK-N010 | A filter set by a dashboard action is left out. | The chart shows the unfiltered state. |
-| TEK-N012 | A trend line is left out. | The chart's own numbers are unchanged. Add the line by hand on the new dashboard if needed. |
+| TEK-N012 | A trend line of a kind this version does not know is left out. | The chart's own numbers are unchanged. Add the line by hand on the new dashboard if needed. |
 | TEK-N013 | A filter card stays at the choice saved in the workbook. | Its values could not be read as a list a viewer can pick from. The detail says why. |
 | TEK-N011 | A sheet's totals or subtotals are left out. | They could not be worked out exactly: the detail says why. The other numbers are unchanged. Add totals by hand on the new dashboard if needed. |
 | TEK-N015 | Weeks start on Sunday: the workbook does not say. | Neither the data source nor the workbook's locale sets a week start, so Tableau takes it from the computer that opens the workbook. The migration uses Sunday, as Tableau does in English (US). Set the week start in Tableau (Date Properties) before migrating if the dashboard's weeks start on Monday. |

@@ -80,7 +80,7 @@ says why; the other sheets still migrate.
 **These are left out; the sheet still migrates.** The report lists them.
 
 - Dashboard actions, such as click to filter.
-- Trend lines, and a reference line's confidence interval.
+- A reference line's confidence interval.
 - Totals of table calculations (running totals, percent of total), of most
   level of detail expressions, and on blended or related tables. The other
   totals and subtotals are drawn. Where one is left out, the chart says so.
@@ -97,6 +97,8 @@ says why; the other sheets still migrate.
   numbers on the chart, so they follow the filters. A line of a value the
   chart does not have is left out, and the card says so. A distribution or a
   box in a colour palette of Tableau's is in greys.
+- Trend lines are fitted on the page to the marks shown: straight,
+  logarithmic, exponential, power and polynomial, with their confidence bands.
 - An author's own picture shapes are plain circles.
 - Colours, a sheet's background, titles, axis titles, texts, the order of sheets and filters, and
   where each sheet stands on a dashboard are copied from the workbook, and so
