@@ -1,4 +1,4 @@
-"""Reference lines, bands and distributions, as the page is told of them.
+"""Reference lines, bands, distributions and box plots, as the page is told of them.
 parse.py reads them from the workbook; charts.js works them out from the
 marks on the page, so a line follows the filters as Tableau's does."""
 
@@ -8,7 +8,7 @@ from . import looks
 
 # Tableau's name of a computation -> the word its label has for it.
 COMPUTED = {"average": "Average", "median": "Median", "min": "Minimum", "max": "Maximum",
-            "sum": "Sum", "total": "Total", "constant": "Constant", "stdev": "", "quantiles": ""}
+            "sum": "Sum", "total": "Total", "constant": "Constant", "stdev": "", "quantiles": "", "box": ""}
 DASHES = {"dotted": "1 3", "dashed": "5 4"}
 VALUE, STEP = {"v": 1}, {"p": 1}        # a label's pieces that the page fills in
 LOST = "Tableau also draws a reference line here, of a value this chart cannot work out."
@@ -35,7 +35,7 @@ def add(ws: dict, layers: list, known: dict) -> set:
 
 def _line(line: dict, col: dict, known: dict, given: set) -> dict | None:
     """What it is worked out from; None where this chart does not have it."""
-    out = {k: line[k] for k in ("id", "how", "scope", "steps", "tiles", "population", "below", "above", "symmetric")
+    out = {k: line[k] for k in ("id", "how", "scope", "steps", "tiles", "population", "below", "above", "symmetric", "far", "alone")
            if k in line}
     ref, value = line["value"], {}
     if line["how"] == "constant":
@@ -88,6 +88,12 @@ def _look(ws: dict, line: dict, side: str, col: dict) -> dict:
     """Its colours, thickness and dashes: the sheet's for every line, then its
     own. Both sides of a band share one style, which either may hold. A band
     and a distribution have lines only where the author says so."""
+    if line["how"] == "box":
+        # The fill it was given counts where no palette of Tableau's is chosen.
+        style = _style(ws, "refboxplot", ("", line["id"]), side)
+        fill, seen = _tint(style.get("fill-color")), style.get("opacity", "")
+        return ({"fill": fill} if fill and "palette" not in style else {}) \
+            | ({"seen": round(int(seen) / 255, 3)} if re.fullmatch(r"\d{1,3}", seen) and int(seen) < 256 else {})
     alone = not ("pair" in line or "steps" in line or line["how"] == "quantiles")
     style = _style(ws, "refline", ("", line["id"]), side)
     words = {k: style.get(k, "") for k in ("color", "vertical-align", "text-align", "text-orientation", "text-format")}

@@ -316,17 +316,24 @@ _OVER = {"per-cell": "cell", "per-pane": "pane", "per-table": "table"}
 
 
 def _line_of(e) -> dict | None:
-    """A reference line, a side of a band, or a distribution. None for one the
-    page does not draw: a box plot, or a confidence interval."""
+    """A reference line, a side of a band, a distribution or a box plot. None
+    for one the page does not draw, as a confidence interval."""
     a = attrs(e)
     axis, value, how = field_ref(a.get("axis-column")), field_ref(a.get("value-column")), a.get("formula")
-    if "boxplot-whisker-type" in a or how not in _LINES or a.get("scope") not in _OVER or not axis or not value:
+    if whisker := a.get("boxplot-whisker-type"):
+        how = "box"                     # its formula says nothing
+    if how not in _LINES | {"box"} or a.get("scope") not in _OVER or not axis or not value:
         return None
     out = {"id": a.get("id") or "", "axis": axis["name"], "value": value, "how": how, "scope": _OVER[a["scope"]],
            "label": a.get("label-type") or "none"}
     part = "percentage" if a.get("percentage-bands") == "true" else "factor"
     steps = [_number(attrs(v).get(part)) for t, v in kids(e) if t == "reference-line-value"]
-    if how == "constant":
+    if how == "box":
+        # Whiskers go to the last mark within 1.5 times the box, or, the one
+        # other choice Tableau has, to the last mark.
+        out |= {"far": whisker != "standard", "alone": a.get("boxplot-mark-exclusion") == "true", "label": "none"}
+        steps = []
+    elif how == "constant":
         out["at"] = _day(a.get("value")) or _number(a.get("value"))
     elif how == "quantiles":
         out["tiles"] = _int(a.get("tile-count"))
@@ -1622,7 +1629,7 @@ class Parser:
                 ws["colours"] += _colours(rule)
                 for t2, e in kids(rule):
                     ea = attrs(e)
-                    if element in ("refline", "refband") and ea.get("attr") and ea.get("value"):
+                    if element in ("refline", "refband", "refboxplot") and ea.get("attr") and ea.get("value"):
                         ws.setdefault("line_styles", []).append({"of": element, "id": ea.get("id") or "", "scope": ea.get("scope"),
                                                                  "attr": ea["attr"], "value": ea["value"]})
                     if element == "table" and ea.get("attr") == "background-color" and not ea.get("scope"):

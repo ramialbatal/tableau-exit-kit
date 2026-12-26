@@ -37,10 +37,17 @@ const { chromium } = require('playwright'), fs = require('fs');
         places: [...c.querySelectorAll('svg.tek-plot text')].map((e) => [e.textContent, ...at(e)]),
         lines: [...c.querySelectorAll('.tek-ref')].map(at),
         bands: [...c.querySelectorAll('.tek-band')].map(at),
+        stems: c.querySelectorAll('.tek-stem').length,
         notes: [...c.querySelectorAll('.tek-note')].map((e) => e.textContent),
         head: [...c.querySelectorAll('thead tr')].map((r) => [...r.children].map((t) => [t.textContent, t.colSpan, t.rowSpan])),
       };
     });
+    if (!got.bars.length && got.bands.length) {
+      // On the edge of the first band, beside the dots.
+      const [x, y, w, h] = got.bands[0];
+      await p.mouse.move(x + 3, y + h / 2);
+      got.tip = await p.evaluate(() => { const t = document.querySelector('.tek-tip'); return t && !t.hidden ? t.textContent : ''; });
+    }
     if (got.bars.length) {
       // In the middle of the first bar, as far as it can be seen.
       const [x, y, w, h] = got.bars[0].at, box = await p.locator('svg.tek-plot').boundingBox();
@@ -86,6 +93,12 @@ def lined(rows_, cols, mark, *lines, more=None, **on):
     return spec(rows_, cols, pane(mark, **on) | {"lines": lines}, more=more)
 
 
+def boxed(values, cols="", **how):
+    """A box plot of the values, one dot each."""
+    return (lined("sales", cols, "Circle", {"how": "box", "scope": "cell", "far": False, "alone": False} | how, lod="segment"),
+            rows("region segment sales", *(("A", f"s{i}", v) for i, v in enumerate(values))))
+
+
 def by_parameter():
     s = lined("sales", "region", "Bar", {"value": {"datasource": "Parameters", "name": "P"}})
     build._live(s, {"p": {}}, {"P": {"blank": "p", "raw": "12", "text": "12"}}, {}, {})
@@ -103,6 +116,11 @@ def crosstab():
 
 
 CASES = {
+    "box": boxed([10, 20, 30, 40, 50, 60, 70, 200]),
+    "box, odd": boxed([10, 20, 30, 40, 50, 60, 70], "region"),
+    "box, all the way": boxed([10, 20, 30, 40, 50, 60, 70, 200], far=True),
+    "box, only what is past it": boxed([10, 20, 30, 40, 50, 60, 70, 200], alone=True),
+    "box of one": boxed([10]),
     "average line": (lined("sales", "region", "Bar", {"label": "custom", "words": "Avg: <Value>"}),
                      rows("region sales", ("A", 10), ("B", 30), ("C", 20))),
     "line over an empty value": (lined("sales", "region", "Bar", {}), rows("region sales", ("A", 10), ("B", None), ("C", 30), ("D", 20))),
@@ -371,3 +389,34 @@ def test_a_fixed_day_is_the_same_day_in_any_time_zone(drawn):
     (line,) = d["lines"]
     dot = d["marks"][1]["at"]
     assert line[3] > 100 and line[0] + line[2] / 2 == pytest.approx(dot[0] + dot[2] / 2, abs=1)
+
+
+def said(d):
+    return [d["tip"].split(name)[1].split("Upper")[0].split("Median")[0].split("Lower")[0]
+            for name in ("Lower Whisker", "Lower Hinge", "Median", "Upper Hinge", "Upper Whisker")]
+
+
+@pytest.mark.parametrize("name, five", [
+    ("box", ["10", "25", "45", "65", "70"]),                    # 200 is past the whisker
+    ("box, odd", ["10", "25", "40", "55", "70"]),               # the middle is in both halves
+    ("box, all the way", ["10", "25", "45", "65", "200"]),
+])
+def test_a_box_plot_has_tukey_s_five_numbers(drawn, name, five):
+    d = drawn[name]
+    assert said(d) == five and len(d["lines"]) == 4 and len(d["bands"]) == 2
+
+
+def test_a_box_stands_where_its_numbers_are(drawn):
+    d = drawn["box"]
+    y = [m["at"][1] + m["at"][3] / 2 for m in d["marks"]]
+    lower, upper = d["bands"]
+    assert upper[1] == pytest.approx((y[5] + y[6]) / 2, abs=1) and lower[1] + lower[3] == pytest.approx((y[1] + y[2]) / 2, abs=1)
+    assert lower[1] == pytest.approx((y[3] + y[4]) / 2, abs=1)
+
+
+def test_whiskers_have_stems_where_there_are_columns(drawn):
+    assert drawn["box"]["stems"] == 0 and drawn["box, odd"]["stems"] == 2
+
+
+def test_marks_under_a_box_can_be_hidden(drawn):
+    assert len(drawn["box, only what is past it"]["marks"]) == 1 and len(drawn["box"]["marks"]) == 8
