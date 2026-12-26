@@ -39,25 +39,25 @@ def test_each_value_keeps_the_colour_its_author_gave_it():
                  "<map to='#008400'><bucket>%null%</bucket></map></encoding>")
     ds = {"name": "d", "columns": [], "colours": given}
     s = drawn(sheet(pane("Bar", color="segment")), "sales", "region", "segment", sources=[ds])
-    assert s["series"]["inks"] == [["Late", "#aa0000"], ["\0", "#008400"]]
+    assert s["layers"][0]["color"]["inks"] == [["Late", "#aa0000"], ["\0", "#008400"]]
     # The sheet's own come first.
     own = rule("<encoding attr='color' field='[d].[none:segment:nk]' type='palette'>"
                "<map to='#111111'><bucket>&quot;Late&quot;</bucket></map></encoding>")
     s = drawn(sheet(pane("Bar", color="segment"), colours=own), "sales", "region", "segment", sources=[ds])
-    assert s["series"]["inks"] == [["Late", "#111111"]]
+    assert s["layers"][0]["color"]["inks"] == [["Late", "#111111"]]
 
 
 def test_only_a_colour_reaches_the_page():
     bad = rule("<encoding attr='color' field='[none:segment:nk]' type='palette'>"
                "<map to='red;background:url(//x)'><bucket>&quot;a&quot;</bucket></map></encoding>")
     s = drawn(sheet(pane("Bar", color="segment"), colours=bad), "sales", "region", "segment")
-    assert "inks" not in s["series"]
-    assert drawn(sheet(pane("Bar") | {"colour": "url(//x)"}), "sales", "region")["paint"] == inks.TABLEAU10[0]
+    assert "inks" not in s["layers"][0]["color"]
+    assert drawn(sheet(pane("Bar") | {"colour": "url(//x)"}), "sales", "region")["layers"][0]["paint"] == inks.TABLEAU10[0]
 
 
 def test_one_colour_for_the_marks():
-    assert drawn(sheet(pane("Bar") | {"colour": "#8CD17D"}), "sales", "region")["paint"] == "#8cd17d"
-    assert drawn(sheet(pane("Bar")), "sales", "region")["paint"] == "#4e79a7"
+    assert drawn(sheet(pane("Bar") | {"colour": "#8CD17D"}), "sales", "region")["layers"][0]["paint"] == "#8cd17d"
+    assert drawn(sheet(pane("Bar")), "sales", "region")["layers"][0]["paint"] == "#4e79a7"
 
 
 @pytest.mark.parametrize("given, want", [
@@ -73,22 +73,21 @@ def test_gradients(given, want):
 
 
 def test_bars_shaded_by_a_number_or_coloured_by_their_own_field():
-    s = spec("region", "sales", pane("Bar", color="profit"))
-    assert (s["kind"], s["val"]["name"], s["tint"]["name"]) == ("hbar", "sales", "profit")
-    assert [t["name"] for t in s["tips"]] == ["profit"]
-    assert spec("region", "sales", pane("Bar", color="region"))["by"]["name"] == "region"
-    s = spec("sales", "region segment", pane("Bar", color="region"))
-    assert (s["kind"], s["by"]["name"], s["series"]) == ("bar", "region", None)
+    x = spec("region", "sales", pane("Bar", color="profit"))["layers"][0]
+    assert (x["mark"], x["color"]["name"], x["split"]) == ("Bar", "profit", []) and x["color"]["ramp"]
+    for cols in ("region", "region segment"):
+        x = spec("sales", cols, pane("Bar", color="region"))["layers"][0]
+        assert (x["color"]["name"], x["split"]) == ("region", [])      # a colour each, and no stack
 
 
 def test_axis_titles_and_hidden_axes():
     f = ref("sales")
     s = drawn(sheet(pane("Bar"), axis_titles=[{"field": f, "value": "Money in"}]), "sales", "region")
-    assert "<h4>Money in</h4>" in build._card(s, "c1", "W")
+    assert s["ys"][0][0]["col"]["title"] == "Money in"
     for off in ({"field": f, "value": ""}, {"field": f, "hidden": True}):
         s = drawn(sheet(pane("Bar"), axis_titles=[off]), "sales", "region")
-        assert "<h4>" not in build._card(s, "c1", "W")
-    assert s["val"]["bare"]
+        assert not s["ys"][0][0]["col"].get("title")
+    assert s["ys"][0][0]["col"]["bare"]
 
 
 def test_a_title_keeps_its_words_and_follows_its_values():
@@ -231,7 +230,7 @@ def words_of(pieces):
 
 def test_a_tooltip_keeps_its_author_s_words():
     p = pane("Bar") | {"tooltip_runs": said("Where:\t") + said(REGION, bold=True) + said("\nSold " + SALES + " there\n\n")}
-    s = spec("sales", "region", p)
+    s = spec("sales", "region", p)["layers"][0]
     assert words_of(s["tip"]) == ["Where:\t", ("region",), "\nSold ", ("sales",), " there"]
     assert s["tip"][1]["b"]
 
@@ -243,7 +242,8 @@ def test_a_tooltip_keeps_its_author_s_words():
 ])
 def test_what_a_tooltip_cannot_show(text, tip):
     s = spec("sales", "region", pane("Bar") | {"tooltip_runs": said(text)})
-    assert (words_of(s["tip"]) if s["tip"] else s["tip"]) == tip
+    said_ = s["layers"][0]["tip"]
+    assert (words_of(said_) if said_ else said_) == tip
     assert ("Other" in str(s.get("notes"))) == ("Other" in text)
 
 
@@ -266,14 +266,14 @@ def test_a_value_the_query_lacks_keeps_the_page_s_own_tooltip():
     (pane("Bar") | {"labels": {"show": "true", "mode": "line-ends"}}, True, {"first": True, "last": True}),
 ])
 def test_marks_are_labelled_where_tableau_labels_them(p, labels, only):
-    s = spec("sales", "region", p)
+    s = spec("sales", "region", p)["layers"][0]
     assert (s["labels"], s.get("only")) == (labels, only)
 
 
 def test_a_label_keeps_its_author_s_words():
     p = pane("Bar", text="sales") | {"label_runs": said(REGION + "\n(" + SALES + ")")}
-    assert words_of(spec("sales", "region", p)["says"]) == [("region",), "\n(", ("sales",), ")"]
-    assert "says" not in spec("sales", "region", pane("Bar", text="sales") | {"label_runs": said(SALES, size=9.0)})
+    assert words_of(spec("sales", "region", p)["layers"][0]["says"]) == [("region",), "\n(", ("sales",), ")"]
+    assert "says" not in spec("sales", "region", pane("Bar", text="sales") | {"label_runs": said(SALES, size=9.0)})["layers"][0]
 
 
 def test_a_headline_keeps_the_sizes_of_its_words():
@@ -297,7 +297,7 @@ def test_the_page_shown_in_a_tooltip():
     filters = {"y": {"control": {"values": [2024], "labels": ["2024"]}}}
     s = drawn(ws, "region", "sales")
     build._live(s, filters, {}, {}, {ref("year")["name"]: "y"})
-    assert [x.get("w") or x["t"] for x in s["tip"]] == ["Year: ", "y", ", ", "y"]
+    assert [x.get("w") or x["t"] for x in s["layers"][0]["tip"]] == ["Year: ", "y", ", ", "y"]
     s = drawn(ws, "region", "sales")
     build._live(s, filters, {}, {}, {})
-    assert "tip" not in s
+    assert "tip" not in s["layers"][0]

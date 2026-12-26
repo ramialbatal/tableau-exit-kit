@@ -212,8 +212,8 @@ def test_build(demo):
     for m in __import__("re").finditer(r'data-chart="([^"]+)"', page):
         spec = json.loads(__import__("html").unescape(m.group(1)))
         kinds[spec["label"]] = spec["kind"]
-    assert kinds == {"Sales by region": "hbar", "Monthly Sales": "line", "Customers": "kpi",
-                     "Profit Ratio by Size": "hbar", "Loose Sheet": "hbar"}
+    assert kinds == {"Sales by region": "viz", "Monthly Sales": "viz", "Customers": "kpi",
+                     "Profit Ratio by Size": "viz", "Loose Sheet": "viz"}
 
 
 def test_build_is_deterministic(demo):

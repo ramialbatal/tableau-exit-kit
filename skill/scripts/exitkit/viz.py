@@ -79,7 +79,7 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
             index = seen[f] = seen.get(f, -1) + 1
             how = next((a for a in ws.get("axes") or [] if a["field"] == f and a["index"] == index), {})
             axis = {"field": f, "index": index, "col": known[f],
-                    **{k: how[k] for k in ("reverse", "log", "min", "max", "no_zero", "alone", "sync") if k in how}}
+                    **{k: how[k] for k in ("reverse", "log", "min", "max", "no_zero", "alone", "sync", "quiet") if k in how}}
             if how.get("fold") and blocks and len(blocks[-1]) == 1:
                 blocks[-1].append(axis)     # a dual axis: drawn over the one before
             else:
@@ -108,6 +108,8 @@ def spec_of(ws: dict, cols: list, datasources: list, axis_col, told, raw: bool =
     for side, name in (("rows", "ys"), ("cols", "xs")):
         out[name] = [[{k: v for k, v in a.items() if k not in ("field", "index")} for a in b] for b in axes[side]]
     out["layers"] = layers
+    if ground := looks._hex(ws.get("ground")):
+        out["ground"] = ground          # a mark in the sheet's own colour is a hole in it
     if ws.get("unlabelled"):
         out["unlabelled"] = ws["unlabelled"]
     if hidden := [known[f]["name"] for f in ws.get("unheaded") or [] if f in known]:

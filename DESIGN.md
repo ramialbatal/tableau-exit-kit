@@ -595,8 +595,8 @@ unlabelled.
   filters, relative dates
 - Sets, groups and bins in the forms Tableau commonly writes
 - Table calculations (section 7.4)
-- Bars (one, stacked, side by side), lines (one or one per value), pies and
-  donuts, scatter plots, tables and KPIs; Measure Names and Measure Values.
+- Drawings of every common mark on panes, axes and layers as Tableau builds
+  them, crosstabs, tables and KPIs; Measure Names and Measure Values.
   Any other form is drawn as a table of the same numbers
 - Maps of countries, US states and cities, and of latitude and longitude
 
@@ -864,6 +864,18 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.40 (one engine)
+
+- `viz.py` and `viz()` draw every chart. The separate code for bars, lines,
+  pies and scatter plots is gone, with its kinds (`bar`, `hbar`, `line`,
+  `pie`, `scatter`, `panels`). `build.py` only tells a map, a crosstab, a
+  headline number and a list from a drawing.
+- So what a chart shows is read once: field names over headers, axes with no
+  ticks (`quiet`), the sheet's own colour (`ground`, in which a donut's hole
+  is painted), labels, tooltips.
+- A stack's tooltip tells the piece pointed at, as Tableau's does, not the
+  whole stack. Names run A to Z where the sheet has no sort.
 
 ### v0.39 (the same shapes)
 

@@ -42,9 +42,7 @@ DATE_UNITS = {"tyr": "year", "tqr": "quarter-year", "tmn": "month-year", "my": "
               "twk": "week", "tdy": "day", "md": "day", "qr": "quarter", "mn": "month", "wd": "weekday"}
 DATE_PARTS = frozenset(DATE_UNITS) | {"yr", "dy", "wk", "hr"}
 # Totals whose parts add up, so a stack's or a pie's whole means something.
-ADDITIVE = ("sum", "cnt")
 # Marks card channels that name a value without changing the drawing.
-READ_ONLY_CHANNELS = frozenset({"text", "tooltip", "lod"})
 
 
 def charts_js() -> str:
@@ -94,57 +92,6 @@ def _channels(ws_inv: dict) -> dict:
     return out
 
 
-def _marks_spec(kind: str, cats: list, m: dict, channels: dict, series: dict | None = None,
-                tips: list = ()) -> dict:
-    """Bars or lines. cats: one category field, or two, the outer first.
-    series: the field whose values split them by colour."""
-    x, y = cats[-1], m
-    if kind == "hbar":
-        x, y = y, x
-    return {"kind": kind, "x": x["alias"], "y": y["alias"],
-            "cats": [_axis_col(c) for c in cats],
-            "continuous": len(cats) == 1 and cats[0]["field"].rsplit(":", 1)[-1] in CONTINUOUS
-            and _kind(cats[0]["type"]) in ("date", "number"),
-            "val": _axis_col(m), "series": _axis_col(series) if series else None,
-            "additive": _prefix(m) in ADDITIVE, "labels": "text" in channels.get(m["field"], ()),
-            "tips": [_axis_col(c) for c in tips]}
-
-
-def _split_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict | None:
-    """Two dimensions and one measure on an axis: stacked bars or a line per
-    value (the second on Color), or bars side by side (both on one shelf).
-    None when the sheet is anything else."""
-    order = {"rows": [f["name"] for f in ws_inv["rows"]["fields"] if f],
-             "cols": [f["name"] for f in ws_inv["cols"]["fields"] if f]}
-    channels = _channels(ws_inv)
-    axis = [m for m in meas if m["field"] in order["rows"] + order["cols"]]
-    if len(dims) != 2 or len(axis) != 1 or mark not in ("Bar", "Line", "Automatic"):
-        return None
-    m = axis[0]
-    tips = [c for c in meas if c is not m]
-    # A measure that sizes or colours the marks says something the drawing
-    # would drop, so that sheet stays a table.
-    if any(not channels.get(c["field"]) or not channels[c["field"]] <= READ_ONLY_CHANNELS for c in tips) \
-            or channels.get(m["field"], set()) - READ_ONLY_CHANNELS:
-        return None
-    upright = m["field"] in order["rows"]
-    across = order["cols" if upright else "rows"]
-    cats = sorted((d for d in dims if d["field"] in across), key=lambda d: across.index(d["field"]))
-    rest = [d for d in dims if d not in cats]
-    if not cats or (rest and ("color" not in channels.get(rest[0]["field"], ())
-                              or rest[0]["field"] in order["rows"] + order["cols"])):
-        return None
-    by = cats[0] if not rest and "color" in channels.get(cats[0]["field"], ()) else None
-    series = rest[0] if rest else cats[1] if "color" in channels.get(cats[1]["field"], ()) else None
-    inner = cats[-1]
-    lines = mark == "Line" or (mark == "Automatic" and (
-        _is_date(inner) or inner["field"].rsplit(":", 1)[-1] in CONTINUOUS))
-    if lines and (not upright or by or (series and not rest)):
-        return None             # a line running down the page
-    return _marks_spec("line" if lines else "bar" if upright else "hbar", cats, m, channels, series, tips) \
-        | ({"by": _axis_col(by)} if by else {})
-
-
 def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict | None:
     """A crosstab: fields' names down the left and across the top, and in each
     cell its numbers, its words or a colour. Measure Names is one of those
@@ -181,47 +128,6 @@ def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
             "tips": [_axis_col(m) for m in meas if m not in cells]}
 
 
-def _sliced(ws_inv: dict) -> tuple[str, list]:
-    """The channel a pie's angle is on, and the panes that have one."""
-    for ch in ("wedge-size", "size"):
-        panes = [p for p in ws_inv["panes"] if any(e["channel"] == ch for e in p["encodings"])]
-        if panes:
-            break
-    return ch, panes
-
-
-def _pie_spec(ws_inv: dict, dims: list, meas: list, constants: frozenset) -> dict | None:
-    """One pie: a dimension on Color, a measure on Angle. Tableau's donut is
-    several pies on axes of a constant; its slices are the pane with an
-    angle. None when the axes hold data: a pie per place on an axis."""
-    axes = {f["name"] for shelf in ("rows", "cols") for f in ws_inv[shelf]["fields"] if f}
-    if not axes <= constants or len(dims) != 1:
-        return None
-    # Its angle, which older workbooks keep on Size alone.
-    angled, sliced = _sliced(ws_inv)
-    if len(sliced) != 1 or sliced[0]["mark"] != "Pie":
-        return None
-    on = {}
-    for e in sliced[0]["encodings"]:
-        if e["field"]:
-            on.setdefault(e["channel"], set()).add(e["field"]["name"])
-    angle = [m for m in meas if m["field"] in on[angled]]
-    if len(angle) != 1 or on.get("color") != {dims[0]["field"]}:
-        return None
-    m = angle[0]
-    # Tableau's own percent of the same total is the slice's share, which
-    # the pie prints itself.
-    tips = [c for c in meas if c is not m and c["field"] not in constants
-            and not (_prefix(m) in ADDITIVE and c["field"] == f"pcto:{m['field']}")]
-    # What the author wrote in the hole: a total this can add up, or nothing.
-    inside = [e["field"]["name"] for p in ws_inv["panes"] if p not in sliced for e in p["encodings"]
-              if e["channel"] == "text" and e["field"]]
-    hole = next((_axis_col(c) for c in meas if c["field"] in inside and _prefix(c) in ADDITIVE), None) if axes else None
-    return {"kind": "pie", "series": _axis_col(dims[0]), "val": _axis_col(m),
-            "additive": _prefix(m) in ADDITIVE, "donut": bool(axes) and len(ws_inv["panes"]) > 1, "hole": hole,
-            "tips": [_axis_col(c) for c in tips]}
-
-
 def constant_fields(inv: dict) -> frozenset:
     """Calculated fields that are one number, such as MIN(0): the empty axes
     Tableau authors build donuts on."""
@@ -243,43 +149,33 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
     Tableau's (looks.py). "notes": what the reader is told about its order."""
     cols = looks.dress(ws_inv, q["columns"], datasources)
     spec = _chart(ws_inv, q | {"columns": cols}, source, constants)
-    meas = [c for c in cols if c["role"] == "measure"]
-    by_alias = {c["alias"]: c for c in cols}
-    for s in spec.get("panels") or [spec]:
-        if s["kind"] in ("bar", "hbar", "line", "scatter", "map"):
-            m = by_alias.get((s.get("val") or {}).get("name") or s.get("y")) or (meas[0] if meas else None)
-            s["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
-    loose = spec["kind"] in ("bar", "hbar") and spec["series"] and any(
-        p.get("stack") == "off" or any(e["channel"] == "size" for e in p["encodings"]) for p in ws_inv["panes"])
-    if spec["kind"] in ("bar", "hbar", "line") and any(
-            by_alias[c["name"]]["field"] in (ws_inv.get("unheaded") or []) for c in spec["cats"]):
-        loose = True                # its values are not written on the sheet
-    if spec["kind"] in ("table", "panels", "scatter") or loose:
-        # What the kinds above do not cover, drawn as a grid of panes: small
-        # charts, one chart over another, dots along an axis.
-        whole = viz.spec_of(ws_inv, cols, datasources, _axis_col, lambda ws: _words(ws, cols),
-                             bool(q.get("rows_only")), constants)
-        if whole:
-            spec = {k: v for k, v in spec.items() if k not in ("notes", "panels")} | whole
-            spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
-    if spec["kind"] != "viz":
+    if spec["kind"] == "map":
+        meas = [c for c in cols if c["role"] == "measure"]
+        m = next((c for c in cols if c["alias"] == ((spec.get("val") or {}).get("name") or spec.get("y"))), meas[0] if meas else None)
+        spec["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
+    drawn = viz.spec_of(ws_inv, cols, datasources, _axis_col, lambda ws: _words(ws, cols),
+                        bool(q.get("rows_only")), constants) if spec["kind"] == "table" else None
+    if drawn:
+        spec |= drawn
+        inside = {n for x in spec["layers"] for n in x.pop("inside", [])}
+        if inside:
+            spec["notes"] = spec.get("notes", []) + _inside(inside)
+        for x in spec["layers"]:
+            # A label of the mark's own number alone is what every label is.
+            axis = [spec[s][x[a][0]][x[a][1]]["col"] for s, a in (("ys", "y"), ("xs", "x")) if x[a]]
+            own = [c["name"] for c in ([x["angle"]] if "angle" in x else axis) if not c["dim"]]
+            says = [p for p in x.get("says") or [] if str(p.get("t", "x")).strip()]
+            if len(own) == 1 and len(says) == 1 and (says[0].get("c") or {}).get("name") == own[0]:
+                x.pop("says")
+        spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
+    else:
         spec = _told(spec, ws_inv, cols)
-    for s in spec.get("panels") or [spec]:
-        if s["kind"] in ("bar", "hbar", "line"):
-            m = by_alias.get(s["val"]["name"])
-            pane = next((p for p in ws_inv["panes"] if m and p.get("axis") == m["field"]), ws_inv["panes"][0])
-            if pane.get("size"):
-                s["size"] = pane["size"]
-            if pane.get("markers") == "all":
-                s["markers"] = True
-            if ("rows" if s["kind"] == "hbar" else "cols") in (ws_inv.get("unlabelled") or []):
-                s["unlabelled"] = True
     lost = sorted({x for c in cols if c.get("ramp")
                    and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
-    if lost and spec["kind"] in ("bar", "hbar", "scatter", "map", "viz"):
+    if lost and spec["kind"] in ("map", "viz"):
         spec["notes"] = spec.get("notes", []) + [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
-    if spec["kind"] in ("kpi", "kpis", "map", "scatter"):
-        return spec                     # places and points have no order
+    if spec["kind"] in ("kpi", "kpis", "map"):
+        return spec                     # places have no order
     order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
     if spec["kind"] == "table":
         # Names on Rows are written once for the rows they head.
@@ -298,9 +194,8 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
             spec["tint"] = _axis_col(hit[0]) | {"fill": square}
         elif (p := next((x for p in ws_inv["panes"] if (x := looks._hex(p.get("colour")))), None)):
             spec["paint"] = p
-    for s in spec.get("panels") or [spec]:
-        if order:
-            s["order"] = order
+    if order:
+        spec["order"] = order
     notes = notes + spec.pop("notes", [])
     return spec | ({"notes": notes} if notes else {})
 
@@ -316,11 +211,15 @@ def _words(ws: dict, cols: list) -> dict:
     """A layer's tooltip and labels (looks.told_of), from its one pane."""
     x = looks.told_of(ws, None, {c["field"]: {k: v for k, v in _axis_col(c).items() if k not in ("inks", "ramp")}
                                  for c in cols})
-    if x.pop("inside", None):
-        x["inside"] = True
-    if [{k: v for k, v in p.items() if k != "size"} for p in x.get("says") or []] == [{"v": True}]:
+    if [{k: v for k, v in p.items() if k in "tcvn"} for p in x.get("says") or []] == [{"v": True}]:
         x.pop("says")
     return x
+
+
+def _inside(names: set) -> list:
+    """A sheet drawn in Tableau's tooltip, which is told and not drawn."""
+    return ["Tableau's tooltip also draws " + ", ".join(f"“{n}”" for n in sorted(names)) + ". This one does not."] \
+        if names else []
 
 
 def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
@@ -339,11 +238,7 @@ def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
     for s in spec.get("panels") or [spec]:
         if s["kind"] == "table":
             continue
-        # A donut's slices are one of its panes; the others are its hole.
-        ws = ws_inv if s["kind"] != "pie" else ws_inv | {
-            "panes": _sliced(ws_inv)[1]}
-        x = looks.told_of(ws, None if s["kind"] == "pie" else field.get((s.get("val") or {}).get("name") or s.get("y")),
-                          by_field)
+        x = looks.told_of(ws_inv, field.get((s.get("val") or {}).get("name") or s.get("y")), by_field)
         inside |= set(x.pop("inside", []))
         says = x.get("says")
         said = [{k: v for k, v in p.items() if k in "tcvn"} for p in says or [] if str(p.get("t", "x")).strip()]
@@ -352,7 +247,7 @@ def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
         if s["kind"] == "map":
             if not x["labels"]:
                 s["text"] = None
-        if s["kind"] in ("map", "scatter", "kpi", "cross"):
+        if s["kind"] in ("map", "kpi", "cross"):
             x.pop("labels")
             x.pop("only", None)
         if s["kind"] == "cross" and (len(x.get("says") or []) < 2 or any(
@@ -360,8 +255,7 @@ def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
             x.pop("says", None)
         s.update(x)
     if inside:
-        spec["notes"] = spec.get("notes", []) + [
-            "Tableau's tooltip also draws " + ", ".join(f"“{n}”" for n in sorted(inside)) + ". This one does not."]
+        spec["notes"] = spec.get("notes", []) + _inside(inside)
     return spec
 
 
@@ -397,94 +291,32 @@ def _live(spec: dict, filters: dict, params: dict, names: dict, own: dict) -> No
                 del s[key]              # a label is drawn with its data, not with each choice
 
 
-def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset, part: bool = False) -> dict:
-    """Which chart: Tableau's own choice for the shelves, for the kinds this
-    version draws (DESIGN.md section 12). Anything else is a table."""
+def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset) -> dict:
+    """What a sheet is: a map, words in a grid, a number or several. Anything
+    else is a "table", which viz.py draws when there is something to draw."""
     cols = q["columns"]
     dims = [c for c in cols if c["role"] == "dimension"]
     meas = [c for c in cols if c["role"] == "measure"]
     marks = {p["mark"] for p in ws_inv["panes"]}
     mark = marks.pop() if len(marks) == 1 else None
-    on_rows = {f["name"] for f in ws_inv["rows"]["fields"] if f}
     spec = {"source": source, "label": _plain_title(ws_inv),
             "columns": [_axis_col(c) for c in cols]}
 
     if q.get("map"):
         return spec | map_spec(ws_inv, q)
-    if any(c.get("bin") for c in dims) and not part:
-        return spec | {"kind": "table"}         # a histogram, along its axis (viz.py)
-    on_cols = {f["name"] for f in ws_inv["cols"]["fields"] if f}
-    across = [m for m in meas if m["field"] in on_cols]
-    up = [m for m in meas if m["field"] in on_rows]
-    if len(across) == 1 and len(up) == 1 and mark in ("Automatic", "Circle", "Shape", "Square", None):
-        # A measure on Columns against one on Rows: Tableau's scatter plot.
-        colour = next((e["field"]["name"] for p in ws_inv["panes"] for e in p["encodings"]
-                       if e["channel"] == "color" and e["field"]), None)
-        by_field = {c["field"]: c for c in cols}
-        c = by_field.get(colour)
-        return spec | {"kind": "scatter", "x": across[0]["alias"], "y": up[0]["alias"],
-                       "xCol": _axis_col(across[0]), "yCol": _axis_col(up[0]),
-                       "color": c["alias"] if c else None,
-                       "colorCol": _axis_col(c) if c else None,
-                       "tips": [_axis_col(x) for x in cols]}
-    if q.get("rows_only"):
-        # One mark per row, not a scatter plot: its rows, as a table.
-        return spec | {"kind": "table"}
-    if "Pie" in {p["mark"] for p in ws_inv["panes"]}:
-        return spec | (_pie_spec(ws_inv, dims, meas, constants) or {"kind": "table"})
-    if not part and (cross := _cross_spec(ws_inv, dims, meas, mark)):
-        return spec | cross
-    if len(dims) == 2:
-        return spec | (_split_spec(ws_inv, dims, meas, mark) or {"kind": "table"})
-    if not dims and len(meas) == 1 and mark in ("Automatic", "Text", None):
-        return spec | {"kind": "kpi", "y": meas[0]["alias"], "val": _axis_col(meas[0])}
-    if not dims and len(meas) > 1 and mark in ("Automatic", "Text", None):
-        # Several headline numbers, each with its own label.
-        return spec | {"kind": "kpis", "panels": [
-            {"kind": "kpi", "y": m["alias"], "val": _axis_col(m), "title": m["label"],
-             "source": source, "label": m["label"], "columns": spec["columns"]} for m in meas]}
-    # Numbers on no axis are written out, as Tableau does: a table of
-    # Measure Values, or of one total per name. part: one panel of a chart.
-    axes = on_rows | on_cols
-    if not part and "Multiple Values" not in axes and not any(m["field"] in axes for m in meas):
-        return spec | {"kind": "table"}
-    channels = _channels(ws_inv)
-    axis = [m for m in meas if m["field"] in axes]
-    others = [m for m in meas if m not in axis]
-    tint = [m for m in meas if "color" in channels.get(m["field"], ()) and m.get("ramp")]
-    if not part and len(dims) == 1 and len(axis) == 1 and tint and mark in ("Bar", "Automatic") \
-            and all(channels.get(m["field"], {"-"}) <= {"color", "tooltip", "lod"} for m in others):
-        # Bars of one measure, shaded by itself or another.
-        sub = _chart(ws_inv, q | {"columns": [dims[0], axis[0]]}, source, constants, part=True)
-        if sub["kind"] in ("bar", "hbar"):
-            return spec | {k: v for k, v in sub.items() if k != "columns"} | {
-                "tint": _axis_col(tint[0]), "tips": [_axis_col(m) for m in others]}
-    if len(dims) == 1 and len(meas) > 1 and mark != "Text":
-        # Several measures against one dimension: one panel per measure, each
-        # on its own axis, as Tableau draws separate panes.
-        panels = []
-        for m in meas:
-            sub = _chart(ws_inv, q | {"columns": [c for c in cols if c is dims[0] or c is m]}, source, constants,
-                         part=True)
-            if sub["kind"] == "table":
-                return spec | {"kind": "table"}
-            panels.append(sub | {"title": "" if m.get("bare") else m.get("title", m["label"]), "label": f"{spec['label']}: {m['label']}"})
-        return spec | {"kind": "panels", "panels": panels}
-    if len(dims) == 1 and len(meas) == 1 and mark != "Text":
-        d, m = dims[0], meas[0]
-        continuous = d["field"].rsplit(":", 1)[-1] in CONTINUOUS
-        dkind = _kind(d["type"])
-        # Tableau's Automatic draws a line for a date, whole or one part of
-        # it (the year, the month), and bars for any other category.
-        if mark == "Area":
-            return spec | {"kind": "table"}         # drawn by viz.py
-        if mark == "Line" or (mark == "Automatic" and (
-                (continuous and dkind in ("date", "number")) or (_is_date(d) and d["field"] in on_cols))):
-            if dkind in ("date", "number") or d["field"] in on_cols:
-                return spec | _marks_spec("line", [d], m, channels)
-        if mark in ("Bar", "Automatic"):
-            return spec | _marks_spec("hbar" if d["field"] in on_rows else "bar", [d], m, channels) \
-                | ({"by": _axis_col(d)} if "color" in channels.get(d["field"], ()) else {})
+    if not any(c.get("bin") for c in dims) and not q.get("rows_only") and mark != "Pie":
+        if cross := _cross_spec(ws_inv, dims, meas, mark):
+            return spec | cross
+        on = {s: {f["name"] for f in ws_inv[s]["fields"] if f} for s in ("rows", "cols")}
+        crossed = all(any(m["field"] in on[s] for m in meas) for s in on)       # a measure against another
+        if not dims and meas and mark in ("Automatic", "Text", None) and not crossed \
+                and "Pie" not in {p["mark"] for p in ws_inv["panes"]}:
+            if len(meas) == 1:
+                return spec | {"kind": "kpi", "y": meas[0]["alias"], "val": _axis_col(meas[0])}
+            # Several headline numbers, each with its own label.
+            return spec | {"kind": "kpis", "panels": [
+                {"kind": "kpi", "y": m["alias"], "val": _axis_col(m), "title": m["label"],
+                 "source": source, "label": m["label"], "columns": spec["columns"]} for m in meas]}
     return spec | {"kind": "table"}
 
 
@@ -585,17 +417,8 @@ def _card(spec: dict, draw: str, title: str, left_out: list | None = None, bill:
                         for i, p in enumerate(spec["panels"], 1))
         return (f'<article class="tek-card" id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
                 f'<h3>{t}</h3><div class="{cls}">{inner}</div>{notes}</article>')
-    # What the axis counts, as Tableau writes beside it.
-    def named(c):
-        return "" if c.get("bare") else c.get("title", c["label"])
-    measure = foot = ""
-    if spec["kind"] in ("bar", "hbar", "line"):
-        if named(spec["val"]):
-            measure = f'<h4>{html.escape(named(spec["val"]))}</h4>'
-        if spec["continuous"] and named(spec["cats"][0]):
-            foot = f'<p class="tek-axis">{html.escape(named(spec["cats"][0]))}</p>'
     return (f'<article class="tek-card" id="{draw}-card" aria-label="{html.escape(title)}" data-embeddable>'
-            f'<h3>{t}</h3>{measure}{_body(spec, draw)}{foot}{notes}</article>')
+            f'<h3>{t}</h3>{_body(spec, draw)}{notes}</article>')
 
 
 def _body(spec: dict, draw: str) -> str:
@@ -657,7 +480,6 @@ CSS = """
 .tek-text { overflow-wrap: anywhere; white-space: pre-line; align-self: stretch; }
 .tek-mid { text-align: center; }
 .tek-end { text-align: right; }
-.tek-axis { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: center; margin: 0; }
 .tek-card h3 { white-space: pre-line; }
 .tek-card h3:empty { display: none; }
 .tek-about { margin-top: var(--cds-gap-lg); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
@@ -703,11 +525,6 @@ CSS = """
 .tek-key i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .tek-key i.tek-line { height: 2px; width: 14px; border-radius: 1px; }
 .tek-key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.tek-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--cds-gap-md) var(--cds-gap-lg); min-height: 260px; }
-.tek-pie .tek-keys { flex: 1 1 180px; max-width: 340px; flex-direction: column; flex-wrap: nowrap; margin: 0; min-width: 0; }
-.tek-pie .tek-key { width: 100%; }
-.tek-pie .tek-key b { margin-left: auto; padding-left: var(--cds-gap-sm); flex: none; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
-.tek-pie .tek-key em { flex: none; font-style: normal; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 .tek-tip-row { display: flex; align-items: center; gap: 6px; color: var(--cds-text-secondary); }
 .tek-tip-row i { flex: none; width: 10px; height: 2px; }
 .tek-tip-row span { overflow: hidden; text-overflow: ellipsis; max-width: 200px; }

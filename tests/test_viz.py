@@ -22,6 +22,7 @@ def axis(xml):
     ('class="0" fold="true" synchronized="true"', {"fold": True, "sync": True}),
     ('class="1" reverse="true" scale="log"', {"index": 1, "reverse": True, "log": True}),
     ('range-type="fixed" min="0" max="5"', {"min": 0.0, "max": 5.0}),
+    ('major-show="false"', {"quiet": True}),
     ('range-type="fixedmin" min="2" max="5"', {"min": 2.0}),
     ('range-type="fixed" min="nan" max="1e999"', {}),            # no numbers
     ('range-type="fixed" min="&lt;script&gt;" max="5"', {"max": 5.0}),
@@ -75,6 +76,11 @@ def test_a_total_the_rows_cannot_give_is_checked_on_the_page():
 def test_field_names_over_headers_go_where_the_workbook_hides_them(rows, cols, side):
     ws = {"name": "W", "title": None, "rows": {"fields": [ref(rows)]}, "cols": {"fields": [ref(cols)]}, "panes": [pane("Bar")]}
     q = {"columns": [{"field": COLS[n][0], "alias": n, "label": n.title(), "type": COLS[n][1], "role": COLS[n][2]} for n in (rows, cols)]}
-    other = {"rows": "cols", "cols": "rows"}[side]
-    assert "unlabelled" not in build.chart_spec(ws | {"unlabelled": [other]}, q, "src")
-    assert build.chart_spec(ws | {"unlabelled": [side]}, q, "src")["unlabelled"] is True
+    assert "unlabelled" not in build.chart_spec(ws, q, "src")
+    assert build.chart_spec(ws | {"unlabelled": [side]}, q, "src")["unlabelled"] == [side]
+
+
+@pytest.mark.parametrize("ground, want", [("#070536", "#070536"), ("url(//x)", None), (None, None)])
+def test_the_sheets_own_colour_is_known_so_a_hole_in_it_is_one(ground, want):
+    s = spec("sales", "region", pane("Bar"), more={"ground": ground})
+    assert s.get("ground") == want

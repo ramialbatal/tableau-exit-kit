@@ -152,10 +152,13 @@ def style(element, value, field="[ds].[sum:n:qk]"):
 
 
 def test_the_sheets_format_comes_before_the_fields(tmp_path):
+    def of(s):
+        return next(a["col"] for b in s["ys"] + s["xs"] for a in b if not a["col"]["dim"])
+
     s, _, _ = sheet(tmp_path, table_extra=style("cell", "n0;-0"))
-    assert s["val"]["fmt"] == looks.number_format("n0;-0")
+    assert of(s)["fmt"] == looks.number_format("n0;-0")
     s, _, _ = sheet(tmp_path, table_extra=style("label", "p0%"))
-    assert s["val"]["axis"] == looks.number_format("p0%") and "fmt" not in s["val"]
+    assert of(s)["axis"] == looks.number_format("p0%") and "fmt" not in of(s)
     ws = {"datasources": ["ds"], "instances": [{"name": "avg:r:qk", "column": "r"}, {"name": "cnt:r:qk", "column": "r"}],
           "rows": {"fields": []}, "cols": {"fields": []}, "panes": [], "formats": []}
     ds = [{"name": "ds", "columns": [{"name": "r", "default_format": "p0.0%", "aliases": []}]}]

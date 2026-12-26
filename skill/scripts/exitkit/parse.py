@@ -283,6 +283,8 @@ def _axis_of(e) -> dict | None:
         return None
     out = {"field": ref["name"], "index": int(a["class"]) if (a.get("class") or "").isdigit() else 0}
     out |= {k: True for k, name in (("fold", "fold"), ("sync", "synchronized"), ("reverse", "reverse")) if a.get(name) == "true"}
+    if a.get("major-show") == "false":
+        out["quiet"] = True             # no tick marks, and so no numbers
     if a.get("scale") == "log":
         out["log"] = True
     if a.get("domain-expand") == "false":
@@ -1560,7 +1562,7 @@ class Parser:
         ws = {"name": name, "title": None, "view": None, "rows": shelf(""),
               "cols": shelf(""), "panes": [], "pages": [], "formats": [], "colours": [],
               "axis_titles": [], "control_titles": [], "title_runs": [], "axes": [], "shapes": [],
-              "unlabelled": [], "unheaded": []}
+              "unlabelled": [], "unheaded": [], "ground": None}
 
         def style(st):
             # The sheet's own number formats: of the marks ("cell") and of
@@ -1571,6 +1573,8 @@ class Parser:
                 ws["colours"] += _colours(rule)
                 for t2, e in kids(rule):
                     ea = attrs(e)
+                    if element == "table" and ea.get("attr") == "background-color" and not ea.get("scope"):
+                        ws["ground"] = ea.get("value")
                     if element == "worksheet" and ea.get("attr") == "display-field-labels" and ea.get("value") == "false" \
                             and ea.get("scope") in ("rows", "cols"):
                         ws["unlabelled"].append(ea["scope"])    # no field names over its headers
@@ -2105,7 +2109,7 @@ def build_inventory(loaded, provided=()) -> dict:
             "slices": view["slices"], "aggregated": view["aggregated"],
             "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
             "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"], "axes": ws["axes"], "shapes": ws["shapes"],
-            "unlabelled": sorted(set(ws["unlabelled"])), "unheaded": sorted(set(ws["unheaded"])),
+            "ground": ws["ground"], "unlabelled": sorted(set(ws["unlabelled"])), "unheaded": sorted(set(ws["unheaded"])),
             "control_titles": ws["control_titles"], "cards": st["cards"].get(ws["name"], []),
             "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
                 fields, key=lambda x: (x[0] or "", x[1] or ""))],

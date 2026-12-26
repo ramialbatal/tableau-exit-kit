@@ -31,12 +31,12 @@ def pane(mark, **on):
                                         for c, names in on.items() for n in names.split()]}
 
 
-def spec(rows, cols, *panes, constants=()):
+def spec(rows, cols, *panes, constants=(), more=None):
     used = dict.fromkeys(rows.split() + cols.split())
     for p in panes:
         used |= dict.fromkeys(n for n in COLS for e in p["encodings"] if e["field"] == ref(n))
     inv = {"name": "W", "title": None, "rows": {"fields": [ref(n) for n in rows.split()]},
-           "cols": {"fields": [ref(n) for n in cols.split()]}, "panes": list(panes)}
+           "cols": {"fields": [ref(n) for n in cols.split()]}, "panes": list(panes)} | (more or {})
     columns = [{"field": COLS[n][0], "alias": n, "label": n.title(), "type": COLS[n][1], "role": COLS[n][2]}
                for n in used]
     return build.chart_spec(inv, {"columns": columns}, "src", frozenset(COLS[n][0] for n in constants))
@@ -46,47 +46,45 @@ def names(cats):
     return [c["name"] for c in cats]
 
 
-@pytest.mark.parametrize("rows, cols, mark, kind", [
-    ("region", "sales", "Automatic", "hbar"),
-    ("sales", "region", "Bar", "bar"),
-    ("sales", "month", "Bar", "bar"),
-    ("sales", "month", "Automatic", "line"),
-    ("sales", "month_no", "Automatic", "line"),         # one part of a date is a line too
-    ("sales", "region", "Line", "line"),
+def layers(s, *keys):
+    return [tuple(x.get(k) for k in keys) for x in s["layers"]]
+
+
+@pytest.mark.parametrize("rows, cols, mark, drawn", [
+    ("region", "sales", "Automatic", "Bar"),
+    ("sales", "region", "Bar", "Bar"),
+    ("sales", "month", "Bar", "Bar"),
+    ("sales", "month", "Automatic", "Line"),
+    ("sales", "month_no", "Automatic", "Line"),         # one part of a date is a line too
+    ("sales", "region", "Line", "Line"),
 ])
-def test_a_dimension_on_colour_stacks_bars_or_splits_lines(rows, cols, mark, kind):
+def test_a_dimension_on_colour_stacks_bars_or_splits_lines(rows, cols, mark, drawn):
     s = spec(rows, cols, pane(mark, color="segment"))
-    assert (s["kind"], s["series"]["name"], s["val"]["name"]) == (kind, "segment", "sales")
-    assert len(s["cats"]) == 1 and s["additive"]
+    assert s["kind"] == "viz" and layers(s, "mark", "split") == [(drawn, ["segment"])]
+    assert s["layers"][0]["color"]["name"] == "segment"
+    # The measure's axis runs the way of its shelf.
+    assert [a["col"]["name"] for b in s["ys" if rows == "sales" else "xs"] for a in b] == ["sales"]
 
 
 @pytest.mark.parametrize("measures", ["sales", "sales profit"])
 def test_numbers_on_no_axis_are_a_table(measures):
     """Tableau's Automatic writes them out: a table of Measure Values."""
     assert spec("region", "", pane("Automatic", text=measures))["kind"] == "table"
-    assert spec("region", measures, pane("Automatic", text=measures))["kind"] in ("hbar", "viz")
+    assert spec("region", measures, pane("Automatic", text=measures))["kind"] == "viz"
 
 
 def test_two_fields_on_a_shelf_are_groups_the_outer_first():
     s = spec("sales", "region segment", pane("Automatic"))
-    assert (s["kind"], names(s["cats"]), s["series"]) == ("bar", ["region", "segment"], None)
+    assert (names(s["across"]), layers(s, "mark", "color")) == (["region", "segment"], [("Bar", None)])
     s = spec("sales", "region segment", pane("Automatic", color="segment"))
-    assert s["series"]["name"] == "segment"
+    assert s["layers"][0]["color"]["name"] == "segment" and s["layers"][0]["split"] == []
     s = spec("sales", "year month_no", pane("Automatic"))
-    assert (s["kind"], names(s["cats"])) == ("line", ["year", "month_no"])
-
-
-def test_an_average_has_no_total():
-    assert not spec("price", "region", pane("Bar", color="segment"))["additive"]
+    assert (names(s["across"]), layers(s, "mark")) == (["year", "month_no"], [("Line",)])
 
 
 def test_labels_and_tooltips_are_carried():
     s = spec("sales", "region", pane("Bar", color="segment", text="sales", tooltip="profit"))
-    assert s["labels"] and names(s["tips"]) == ["profit"]
-
-
-def layers(s, *keys):
-    return [tuple(x.get(k) for k in keys) for x in s["layers"]]
+    assert s["layers"][0]["labels"] and names(s["layers"][0]["tips"]) == ["region", "segment", "sales", "profit"]
 
 
 @pytest.mark.parametrize("rows, cols, p, mark, split", [
@@ -120,24 +118,24 @@ def test_what_would_be_drawn_wrong_stays_a_table(rows, cols, p):
     assert spec(rows, cols, p)["kind"] == "table"
 
 
-def test_a_pie():
-    s = spec("", "", pane("Pie", color="region", wedge_size="sales", text="share profit"))
-    assert (s["kind"], s["series"]["name"], s["val"]["name"], s["donut"]) == ("pie", "region", "sales", False)
-    assert names(s["tips"]) == ["profit"]       # the share is what the pie prints itself
-
-
-def test_a_pie_with_its_measure_on_size_alone():
-    """Tableau's own pictures of such sheets show each slice's share."""
-    s = spec("", "", pane("Pie", color="region", size="sales"))
-    assert (s["kind"], s["series"]["name"], s["val"]["name"]) == ("pie", "region", "sales")
+@pytest.mark.parametrize("on", [{"wedge_size": "sales", "text": "share"},
+                                {"size": "sales"}])      # as older workbooks keep it
+def test_a_pie(on):
+    s = spec("", "", pane("Pie", color="region", **on))
+    x = s["layers"][0]
+    assert (x["mark"], x["color"]["name"], x["angle"]["name"], x.get("size")) == ("Pie", "region", "sales", None)
 
 
 def test_a_donut_is_pies_on_a_constant_axis():
-    panes = (pane("Pie"), pane("Pie", color="region", wedge_size="sales"), pane("Pie"))
-    s = spec("zero", "", *panes, constants=["zero"])
-    assert s["kind"] == "pie" and s["donut"]
-    # The same on an axis of data is a pie at each place on it.
-    assert spec("profit", "", *panes)["kind"] == "viz"
+    panes = (pane("Pie"), pane("Pie", color="region", wedge_size="sales") | {"axis": COLS["zero"][0], "index": 0},
+             pane("Pie", text="profit") | {"axis": COLS["zero"][0], "index": 1})
+    ws = {"axes": [{"field": COLS["zero"][0], "index": 1, "fold": True}]}
+    s = spec("zero zero", "", *panes, constants=["zero"], more=ws)
+    # Its hole is a circle, with the author's number in it added up.
+    assert layers(s, "mark", "whole", "merge") == [("Pie", None, None), ("Circle", None, [["profit", "sum"]])]
+    # On an axis of data, a pie stands at its slices' total.
+    s = spec("profit", "", pane("Pie", color="region", wedge_size="sales"))
+    assert layers(s, "mark", "whole") == [("Pie", ["y"])]
 
 
 @pytest.mark.parametrize("p, split", [
