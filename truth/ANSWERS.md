@@ -12,7 +12,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **Loose Sheet**
 
-| Category | Avg of Customer Sales |
+| Category | Avg. Customer Sales |
 |---|---|
 | Furniture | 4702.4875 |
 | Office Supplies | 4702.4875 |
@@ -20,7 +20,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **Monthly Sales**
 
-| Sum of Sales | Month of Order Date |
+| Sales | Month of Order Date |
 |---|---|
 | 11524.75 | 2025-01-01 00:00:00 |
 | 12410.25 | 2025-02-01 00:00:00 |
@@ -44,7 +44,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **Sales by Region**
 
-| Region | Sum of Sales |
+| Region | Sales |
 |---|---|
 | East | 24004.5 |
 | LATAM | 24782.0 |
@@ -54,41 +54,41 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T1 FIXED with a dimension filter**
 
-| Category | Avg of Customer Sales |
+| Category | Avg. Customer Sales |
 |---|---|
 | A | 46.333333333333336 |
 | B | 90.0 |
 
 **T10 Filter value with backslash**
 
-| Name | Sum of Value |
+| Name | Value |
 |---|---|
 | x\y | 2.0 |
 
 **T2 FIXED with a context filter**
 
-| Category | Avg of Customer Sales |
+| Category | Avg. Customer Sales |
 |---|---|
 | A | 11.333333333333334 |
 | B | 40.0 |
 
 **T3 Exclude keeps NULL**
 
-| Category | Sum of Sales |
+| Category | Sales |
 |---|---|
 | A | 107.0 |
 | B | 55.0 |
 
 **T4 Include with NULL**
 
-| Category | Sum of Sales |
+| Category | Sales |
 |---|---|
 | A | 14.0 |
 | B | 70.0 |
 
 **T5 Measure filter**
 
-| Region | Sum of Sales |
+| Region | Sales |
 |---|---|
 | Null | 57.0 |
 | East | 27.0 |
@@ -96,14 +96,14 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T6 Inner join**
 
-| Segment | Sum of Sales |
+| Segment | Sales |
 |---|---|
 | Corporate | 12.0 |
 | Retail | 130.0 |
 
 **T7 Left join**
 
-| Segment | Sum of Sales |
+| Segment | Sales |
 |---|---|
 | Null | 47.0 |
 | Corporate | 12.0 |
@@ -111,13 +111,13 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T8 Top 1 with a tie**
 
-| Name | Sum of Value |
+| Name | Value |
 |---|---|
 | a | 10.0 |
 
 **T9 Filter value with #**
 
-| Name | Sum of Value |
+| Name | Value |
 |---|---|
 | P#1 | 3.0 |
 
@@ -125,21 +125,21 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **C1 Percent of total, down**
 
-| Category | Sum of Sales | % of Total Sales |
+| Category | Sales | % of Total Sales |
 |---|---|---|
 | A | 114.0 | 0.6031746031746031 |
 | B | 75.0 | 0.3968253968253968 |
 
 **C2 Percent of total, across**
 
-| Category | Sum of Sales | % of Total Sales |
+| Category | Sales | % of Total Sales |
 |---|---|---|
 | A | 114.0 | 1.0 |
 | B | 75.0 | 1.0 |
 
 **C3 Running total**
 
-| Region | Sum of Sales | Running Sum of Sales |
+| Region | Sales | Running Sum of Sales |
 |---|---|---|
 | Null | 57.0 | 57.0 |
 | East | 27.0 | 84.0 |
@@ -148,7 +148,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **C4 Rank**
 
-| Region | Sum of Sales | Sales rank |
+| Region | Sales | Sales rank |
 |---|---|---|
 | Null | 57.0 | 2 |
 | East | 27.0 | 3 |
@@ -157,7 +157,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **R1 Sales by segment (relationship)**
 
-| Segment | Sum of Sales |
+| Segment | Sales |
 |---|---|
 | Null | 47.0 |
 | Corporate | 12.0 |
@@ -172,7 +172,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **R3 Sales and customers by segment**
 
-| Segment | Sum of Sales | Count of customers |
+| Segment | Sales | Count of customers |
 |---|---|---|
 | Null | 47.0 | 0 |
 | Corporate | 12.0 | 1 |
@@ -182,13 +182,13 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **F1 Top 1 of East and West**
 
-| Region | Sum of Sales |
+| Region | Sales |
 |---|---|
 | West | 105.0 |
 
 **F2 Exclude combinations**
 
-| Category | Region | Sum of Sales |
+| Category | Region | Sales |
 |---|---|---|
 | A | Null | 7.0 |
 | A | O'Neil, "x" | 0.0 |
@@ -198,7 +198,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **F3 Last year by month**
 
-| Sum of Sales | Month of Order Date |
+| Sales | Month of Order Date |
 |---|---|
 | 15214.0 | 2025-01-01 00:00:00 |
 | 13809.25 | 2025-02-01 00:00:00 |
@@ -215,21 +215,21 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **M1 Measure Names filter**
 
-| Sum of Sales | Category |
+| Sales | Category |
 |---|---|
 | 114.0 | A |
 | 75.0 | B |
 
 **P1 Pages**
 
-| Category | Sum of Sales |
+| Category | Sales |
 |---|---|
 | A | 100.0 |
 | B | 5.0 |
 
 **S1 Listed set**
 
-| Region | Coast set | Sum of Sales |
+| Region | In / Out of Coast set | Sales |
 |---|---|---|
 | Null | false | 57.0 |
 | East | true | 27.0 |
@@ -238,7 +238,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **S2 Top N set**
 
-| Region | Top 2 regions | Sum of Sales |
+| Region | In / Out of Top 2 regions | Sales |
 |---|---|---|
 | Null | true | 57.0 |
 | East | false | 27.0 |
@@ -247,7 +247,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **S3 Condition set**
 
-| Region | Low regions | Sum of Sales |
+| Region | In / Out of Low regions | Sales |
 |---|---|---|
 | Null | false | 57.0 |
 | East | false | 27.0 |
@@ -256,7 +256,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **S4 Set of sets**
 
-| Region | Top or low | Sum of Sales |
+| Region | In / Out of Top or low | Sales |
 |---|---|---|
 | Null | true | 57.0 |
 | East | false | 27.0 |
@@ -267,7 +267,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **L1 SUM of a coarser FIXED**
 
-| Region | Category | Sum of Region Sales |
+| Region | Category | Region Sales |
 |---|---|---|
 | Null | A | 57.0 |
 | Null | B | 57.0 |
@@ -279,14 +279,14 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **L2 AVG of a finer FIXED**
 
-| Category | Avg of Customer Sales |
+| Category | Avg. Customer Sales |
 |---|---|
 | A | 46.333333333333336 |
 | B | 64.0 |
 
 **L3 AVG of INCLUDE**
 
-| Region | Avg of Per Customer |
+| Region | Avg. Per Customer |
 |---|---|
 | Null | 28.5 |
 | East | 13.5 |
@@ -295,7 +295,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **L4 AVG of INCLUDE, B left out**
 
-| Region | Avg of Per Customer |
+| Region | Avg. Per Customer |
 |---|---|
 | Null | 7.0 |
 | East | 3.5 |
@@ -304,7 +304,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **L5 SUM of EXCLUDE, B left out**
 
-| Region | Category | Sum of Without Category |
+| Region | Category | Without Category |
 |---|---|---|
 | Null | A | 7.0 |
 | East | A | 7.0 |
@@ -355,7 +355,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **Q1 A quote written twice**
 
-| Is O'Neil | Sum of Sales |
+| Is O'Neil | Sales |
 |---|---|
 | Null | 57.0 |
 | false | 132.0 |
@@ -363,7 +363,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **V1 Pivot**
 
-| Pivot Field Names | Pivot Field Values | Sum of Sales |
+| Pivot Field Names | Pivot Field Values | Sales |
 |---|---|---|
 | category | A | 114.0 |
 | category | B | 75.0 |
@@ -788,7 +788,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **A2 Scatter, totals by customer**
 
-| Sum of Profit | Sum of Sales | Customer Id |
+| Profit | Sales | Customer Id |
 |---|---|---|
 | 200.0 | 4807.5 | 1 |
 | 715.0 | 5497.0 | 2 |
@@ -833,7 +833,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **F1 Text functions**
 
-| Region | MID from 0 | MID computed | LEFT negative | SPLIT third | SPLIT last | FIND from 2 | FINDNTH second e | Sum of Sales |
+| Region | MID from 0 | MID computed | LEFT negative | SPLIT third | SPLIT last | FIND from 2 | FINDNTH second e | Sales |
 |---|---|---|---|---|---|---|---|---|
 | Null | Null | Null | Null | Null | Null | Null | Null | 57.0 |
 | East | Ea | a |  |  | East | 0 | 0 | 27.0 |
@@ -842,13 +842,13 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **F2 Functions with known answers**
 
-| DATEPARSE | Modulo | Modulo by 0 | SQRT of -1 | MAKEDATE 30 Feb | DATENAME month | DATENAME weekday | Sum of Sales |
+| DATEPARSE | Modulo | Modulo by 0 | SQRT of -1 | MAKEDATE 30 Feb | DATENAME month | DATENAME weekday | Sales |
 |---|---|---|---|---|---|---|---|
 | 2025-03-07 00:00:00 | -1 | Null | NULL | Null | March | Friday | 189.0 |
 
 **F3 Functions whose answer is not known**
 
-| STR 1.5 | STR 2.0 | STR TRUE | DATENAME quarter | STR of a date-time | Sum of Sales |
+| STR 1.5 | STR 2.0 | STR TRUE | DATENAME quarter | STR of a date-time | Sales |
 |---|---|---|---|---|---|
 | 1.5 | 2 | true | 2 | 2025-03-07 10:30:00 | 189.0 |
 
@@ -914,7 +914,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **MV1 Measure Values of All**
 
-| Region | Sum of Sales | Count of Order Id |
+| Region | Sales | Count of Order Id |
 |---|---|---|
 | Null | 57.0 | 2 |
 | East | 27.0 | 3 |
@@ -923,7 +923,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **P1 Percentage of column**
 
-| Category | Region | Sum of Sales |
+| Category | Region | Sales |
 |---|---|---|
 | A | Null | 0.12280701754385964 |
 | A | East | 0.25925925925925924 |
@@ -935,7 +935,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **P2 Percentage of row**
 
-| Category | Region | Sum of Sales |
+| Category | Region | Sales |
 |---|---|---|
 | A | Null | 0.06140350877192982 |
 | A | East | 0.06140350877192982 |
@@ -947,7 +947,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **RC1 A label with sales**
 
-| Label | Segment | Sum of Sales |
+| Label | Segment | Sales |
 |---|---|---|
 | Total | Null | 47.0 |
 | Total | Corporate | 12.0 |
@@ -969,14 +969,14 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **RT1 Top 1 segment by sales**
 
-| Region | Segment | Sum of Sales |
+| Region | Segment | Sales |
 |---|---|---|
 | East | Retail | 30.0 |
 | West | Retail | 100.0 |
 
 **T1 Rank dense**
 
-| Region | Sum of Sales | Rank dense |
+| Region | Sales | Rank dense |
 |---|---|---|
 | Null | 57.0 | 2 |
 | East | 27.0 | 3 |
@@ -985,7 +985,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T2 Rank modified**
 
-| Region | Sum of Sales | Rank modified |
+| Region | Sales | Rank modified |
 |---|---|---|
 | Null | 57.0 | 2 |
 | East | 27.0 | 3 |
@@ -994,7 +994,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T3 Moving average**
 
-| Region | Sum of Sales | Moving average |
+| Region | Sales | Moving average |
 |---|---|---|
 | Null | 57.0 | 57.0 |
 | East | 27.0 | 42.0 |
@@ -1003,7 +1003,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T4 TOTAL of AVG**
 
-| Region | Sum of Sales | TOTAL of AVG |
+| Region | Sales | TOTAL of AVG |
 |---|---|---|
 | Null | 57.0 | 23.625 |
 | East | 27.0 | 23.625 |
@@ -1012,7 +1012,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T5 Index**
 
-| Region | Sum of Sales | Index |
+| Region | Sales | Index |
 |---|---|---|
 | Null | 57.0 | 1 |
 | East | 27.0 | 2 |
@@ -1021,7 +1021,7 @@ Made by `python tools/truth.py answers`. Each is what the migrated query returns
 
 **T6 Previous**
 
-| Region | Sum of Sales | Previous |
+| Region | Sales | Previous |
 |---|---|---|
 | Null | 57.0 | Null |
 | East | 27.0 | 57.0 |

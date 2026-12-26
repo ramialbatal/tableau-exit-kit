@@ -22,6 +22,9 @@ from .parse import member
 # Text a viewer may type into a free-text parameter: letters, marks, digits,
 # spaces and a few safe signs. Never a quote, backslash or backtick.
 FREE_TEXT = r"^[\p{L}\p{M}\p{N} .,&/_()+:-]{0,100}$"
+# The same signs at any length, where the workbook's own text is longer: a
+# list of names to look for, say.
+LONG_TEXT = r"^[\p{L}\p{M}\p{N} .,&/_()+:-]*$"
 DATE = r"^[0-9]{4}-[01][0-9]-[0-3][0-9]$"
 UNSAFE = re.compile(r"['\"`\\]")
 MAX_STEPS_IN_A_LIST = 50
@@ -45,10 +48,10 @@ def safe_choice(value) -> bool:
 
 
 def free_text_ok(value) -> bool:
-    """What FREE_TEXT lets in, checked here: the page refuses anything else,
+    """What LONG_TEXT lets in, checked here: the page refuses anything else,
     so a saved value outside it could never be sent, not even first."""
     import unicodedata
-    return isinstance(value, str) and len(value) <= 100 and all(
+    return isinstance(value, str) and all(
         ch in " .,&/_()+:-" or unicodedata.category(ch)[0] in "LMN" for ch in value)
 
 
@@ -133,7 +136,10 @@ def filter_for(par: dict, saved: dict) -> dict:
                                       "step": 1 if kind == "integer" else None}}
         if kind == "string":
             if not free_text_ok(default):
-                raise NotAFilter("a saved text longer than 100 characters, or with signs a viewer cannot type")
+                raise NotAFilter("a saved text with signs a viewer cannot type")
+            if len(default) > 100:
+                return out | {"rule": {"pattern": LONG_TEXT, "description": "Any text of letters, digits and simple signs"},
+                              "control": {"kind": "text", "long": True}}
             return out | {"rule": {"pattern": FREE_TEXT, "description": "Any short text"},
                           "control": {"kind": "text"}}
         if kind == "date":

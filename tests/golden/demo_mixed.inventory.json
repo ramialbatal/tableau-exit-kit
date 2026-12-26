@@ -8,6 +8,7 @@
         "minheight": "800",
         "minwidth": "1200"
       },
+      "title_runs": [],
       "type": null,
       "zones": [
         {
@@ -62,6 +63,7 @@
     {
       "action_fields": [],
       "caption": "orders+customers",
+      "colours": [],
       "column_map": [],
       "columns": [
         {
@@ -216,6 +218,7 @@
     {
       "action_fields": [],
       "caption": "events",
+      "colours": [],
       "column_map": [],
       "columns": [
         {
@@ -420,6 +423,7 @@
     {
       "action_fields": [],
       "caption": "budget",
+      "colours": [],
       "column_map": [],
       "columns": [
         {
@@ -497,6 +501,7 @@
     {
       "action_fields": [],
       "caption": "Sales (published)",
+      "colours": [],
       "column_map": [],
       "columns": [
         {
@@ -723,6 +728,7 @@
       "total": 8
     }
   },
+  "tabs": [],
   "tool_version": "0.3.4",
   "workbook": {
     "features": [],
@@ -734,13 +740,17 @@
   "worksheets": [
     {
       "aggregated": null,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [],
         "operators": [],
         "text": ""
       },
+      "control_titles": [],
       "dashboards": [],
       "datasources": [],
       "fields_used": [],
@@ -768,10 +778,12 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": {
         "links": [],
         "overrides": {},
@@ -795,6 +807,8 @@
         "TEK-F010",
         "TEK-F011"
       ],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -805,6 +819,7 @@
         "operators": [],
         "text": "[federated.xls0001].[sum:budget:qk]"
       },
+      "control_titles": [],
       "dashboards": [],
       "datasources": [
         "federated.xls0001",
@@ -878,12 +893,16 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -894,6 +913,7 @@
         "operators": [],
         "text": "[federated.sql0001].[sum:amount:qk]"
       },
+      "control_titles": [],
       "dashboards": [
         "Mixed"
       ],
@@ -965,14 +985,18 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [
         "TEK-F026"
       ],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -983,6 +1007,7 @@
         "operators": [],
         "text": "[federated.sql0001].[sum:amount:qk]"
       },
+      "control_titles": [],
       "dashboards": [],
       "datasources": [
         "federated.sql0001"
@@ -1071,14 +1096,18 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [
         "TEK-F001"
       ],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -1089,6 +1118,7 @@
         "operators": [],
         "text": "[federated.sql0001].[sum:amount:qk]"
       },
+      "control_titles": [],
       "dashboards": [
         "Mixed"
       ],
@@ -1159,14 +1189,18 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [
         "TEK-F011"
       ],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -1177,6 +1211,7 @@
         "operators": [],
         "text": "[sqlproxy.pub0001].[sum:amount:qk]"
       },
+      "control_titles": [],
       "dashboards": [],
       "datasources": [
         "sqlproxy.pub0001"
@@ -1245,14 +1280,18 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [
         "TEK-F012"
       ],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -1263,6 +1302,7 @@
         "operators": [],
         "text": "[federated.rel0001].[sum:sales:qk]"
       },
+      "control_titles": [],
       "dashboards": [],
       "datasources": [
         "federated.rel0001"
@@ -1333,12 +1373,16 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -1349,6 +1393,7 @@
         "operators": [],
         "text": "[federated.sql0001].[pcto:sum:amount:qk]"
       },
+      "control_titles": [],
       "dashboards": [],
       "datasources": [
         "federated.sql0001"
@@ -1460,7 +1505,8 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     }
   ]
 }

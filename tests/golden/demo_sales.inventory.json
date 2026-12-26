@@ -8,6 +8,7 @@
         "minheight": "800",
         "minwidth": "1200"
       },
+      "title_runs": [],
       "type": null,
       "zones": [
         {
@@ -38,6 +39,11 @@
           "id": "3",
           "name": null,
           "parent": "1",
+          "runs": [
+            {
+              "text": "Demo sales overview"
+            }
+          ],
           "text": "Demo sales overview",
           "type": "text",
           "w": 60000,
@@ -149,6 +155,7 @@
     {
       "action_fields": [],
       "caption": "orders (demo-project.sales)",
+      "colours": [],
       "column_map": [],
       "columns": [
         {
@@ -595,6 +602,11 @@
       "total": 6
     }
   },
+  "tabs": [
+    "Overview",
+    "Customers",
+    "Loose Sheet"
+  ],
   "tool_version": "0.3.4",
   "workbook": {
     "features": [
@@ -609,13 +621,17 @@
   "worksheets": [
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [],
         "operators": [],
         "text": ""
       },
+      "control_titles": [],
       "dashboards": [
         "Overview"
       ],
@@ -674,12 +690,16 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -690,6 +710,7 @@
         "operators": [],
         "text": "[federated.demo0001].[avg:Calculation_1002:qk]"
       },
+      "control_titles": [],
       "dashboards": [],
       "datasources": [
         "federated.demo0001"
@@ -764,12 +785,16 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -780,6 +805,7 @@
         "operators": [],
         "text": "[federated.demo0001].[tmn:order_date:qk]"
       },
+      "control_titles": [],
       "dashboards": [
         "Overview"
       ],
@@ -915,12 +941,16 @@
         }
       ],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -931,6 +961,7 @@
         "operators": [],
         "text": "[federated.demo0001].[usr:Calculation_1001:qk]"
       },
+      "control_titles": [],
       "dashboards": [
         "Overview"
       ],
@@ -1009,14 +1040,18 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [
         "TEK-F020"
       ],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -1027,6 +1062,7 @@
         "operators": [],
         "text": "[federated.demo0001].[tmn:order_date:qk]"
       },
+      "control_titles": [],
       "dashboards": [
         "Overview"
       ],
@@ -1099,12 +1135,16 @@
       "shared_filters": [],
       "slices": [],
       "sorts": [],
-      "title": null
+      "title": null,
+      "title_runs": []
     },
     {
       "aggregated": true,
+      "axis_titles": [],
       "blend": null,
       "blocking": [],
+      "cards": [],
+      "colours": [],
       "cols": {
         "fields": [
           {
@@ -1115,6 +1155,7 @@
         "operators": [],
         "text": "[federated.demo0001].[sum:sales:qk]"
       },
+      "control_titles": [],
       "dashboards": [
         "Overview"
       ],
@@ -1227,7 +1268,12 @@
         }
       ],
       "sorts": [],
-      "title": "Sales by region"
+      "title": "Sales by region",
+      "title_runs": [
+        {
+          "text": "Sales by region"
+        }
+      ]
     }
   ]
 }

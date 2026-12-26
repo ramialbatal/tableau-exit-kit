@@ -441,7 +441,7 @@ def test_a_parameter_beside_a_field_on_the_marks_card(tmp_path):
     inv, w = marks_book(tmp_path, "<color column='[ds].[none:category:nk]'/>"
                                   "<tooltip column='[Parameters].[Parameter 3]'/>")
     assert w["status"] == "compiled", w["reason"]
-    assert [c["label"] for c in w["columns"]] == ["region", "Sum of sales", "category"]
+    assert [c["label"] for c in w["columns"]] == ["region", "sales", "category"]
     assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-N016"] == ["Highlight on Tooltip"]
     fill = w["sql"].replace("{{category}}", "A").replace("{{min_sales}}", "5")
     assert sorted(run(fill), key=lambda r: (r[0] is None, r[0] or "")) == \
@@ -466,7 +466,7 @@ def test_a_parameter_left_out_is_named_on_the_dashboard_and_in_the_report(tmp_pa
     out = build.build(inv, q, chk, "demo-billing", cat)
     assert out["outcomes"] == {"W": "migrated"}
     page = out["documents"]["files/index.html"]["text"]
-    assert '<p class="tek-note">Not drawn: Category on Detail.</p>' in page
+    assert "Category on Detail" not in page         # nor does Tableau show anything for it
     assert '<p class="tek-note">Not drawn: Highlight on Tooltip.</p>' in page
     text = report.render(inv, cat, q, chk, {k: v for k, v in out.items() if k != "documents"})
     assert "Not drawn (TEK-N016): Category on Detail, Highlight on Tooltip." in text
@@ -495,7 +495,7 @@ def test_custom_sql_calling_a_table_function(tmp_path):
     of the workbook's dataset. A free text too long for a viewer to type is
     written in at its saved value (and reported) instead of being a filter."""
     from exitkit import checks, params
-    long_text = ",".join(["label_one"] * 20)
+    long_text = ",".join(["label#one"] * 20)
     rel = ("<relation connection='bq' name='Custom SQL Query' type='text'>"
            "SELECT * FROM `p.s.metrics`(&lt;[Parameters].[from_date]&gt;, "
            "SPLIT(&lt;[Parameters].[labels]&gt;, ','))</relation>")
@@ -513,7 +513,7 @@ def test_custom_sql_calling_a_table_function(tmp_path):
     cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {"ds": {"tables": CUSTOM_SQL_TABLES}}})
     ok, kept = params.filters(inv, cat)
     assert ok["from_date"]["control"]["kind"] == "date" and ok["from_date"]["default"] == "2025-01-01"
-    assert "longer than 100 characters" in kept["labels"]
+    assert "signs a viewer cannot type" in kept["labels"]
     plan = checks.plan(inv, cat, query.build_queries(inv, cat), "billing")
     entry = plan["worksheets"][0]
     assert entry["status"] == "to_check", entry["reason"]

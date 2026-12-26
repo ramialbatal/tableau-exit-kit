@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from conftest import ROOT
-from exitkit import build
+from exitkit import build, inks
 
 NODE = shutil.which("node")
 COLS = {
@@ -60,6 +60,13 @@ def test_a_dimension_on_colour_stacks_bars_or_splits_lines(rows, cols, mark, kin
     assert len(s["cats"]) == 1 and s["additive"]
 
 
+@pytest.mark.parametrize("measures", ["sales", "sales profit"])
+def test_numbers_on_no_axis_are_a_table(measures):
+    """Tableau's Automatic writes them out: a table of Measure Values."""
+    assert spec("region", "", pane("Automatic", text=measures))["kind"] == "table"
+    assert spec("region", measures, pane("Automatic", text=measures))["kind"] in ("hbar", "panels")
+
+
 def test_two_fields_on_a_shelf_are_groups_the_outer_first():
     s = spec("sales", "region segment", pane("Automatic"))
     assert (s["kind"], names(s["cats"]), s["series"]) == ("bar", ["region", "segment"], None)
@@ -83,7 +90,6 @@ def test_labels_and_tooltips_are_carried():
     ("sales", "region", pane("Automatic", lod="segment")),              # split, but not by colour
     ("sales", "region", pane("Bar", color="segment", size="profit")),   # width is a measure
     ("sales profit", "region", pane("Bar", color="segment")),           # two axes
-    ("sales", "region segment", pane("Bar", color="region")),
     ("sales", "region", pane("Area", color="segment")),
     ("region", "sales", pane("Line", color="segment")),
 ])
@@ -124,10 +130,11 @@ def test_constant_fields(formula, constant):
 
 @pytest.mark.skipif(NODE is None, reason="Node is not installed")
 def test_a_series_keeps_its_colour_and_none_is_used_twice():
-    js = build.CHARTS_JS.read_text(encoding="utf-8")
-    palette = re.search(r"  const KEPT = new Map\(\);.*?\n  \}\n", js, re.S).group(0)
+    js = build.charts_js()
+    palette = re.search(r"  const TEN = .*?const inked = .*?\n", js, re.S).group(0) \
+        + re.search(r"  function palette\(.*?\n  \}\n", js, re.S).group(0)
     ordered = re.search(r"  const idOf = .*?\n(?=\n)", js, re.S).group(0) + re.search(r"  const byRank = .*\n", js).group(0)
-    script = ("const dash = {colors: [...'abcdefgh']}; const word = (v) => String(v);\n" + ordered + palette + """
+    script = ("const keyOf = (v) => String(v); const word = (v) => String(v);\n" + ordered + palette + """
       const c = {name: 's'}, rows = (...n) => n.map((s, i) => ({s, v: 100 - i}));
       const of = (id, r) => Object.fromEntries(palette(id, c, r, 'v').list.map((x) => [x.name, x.color]));
       const many = rows(...'ABCDEFGHIJ');
@@ -135,7 +142,7 @@ def test_a_series_keeps_its_colour_and_none_is_used_twice():
         of('x', rows('A', 'B', 'C')), of('y', many)]));""")
     out = subprocess.run([NODE, "-"], input=script, capture_output=True, text=True, timeout=60, check=True)
     first, fewer, new, back, many = json.loads(out.stdout)
-    assert first == {"A": "a", "B": "b", "C": "c"} == back
-    assert fewer == {"B": "b", "C": "c"} and new == {"B": "b", "C": "c", "D": "d"}
-    colours = [v for v in many.values() if "muted" not in v]
-    assert len(colours) == len(set(colours)) == 7 and len(many) == 10
+    a, b, c, d = inks.TABLEAU10[:4]
+    assert first == {"A": a, "B": b, "C": c} == back
+    assert fewer == {"B": b, "C": c} and new == {"B": b, "C": c, "D": d}
+    assert len(set(many.values())) == len(many) == 10       # Tableau's ten, then its twenty

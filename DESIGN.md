@@ -291,7 +291,7 @@ is mapped by kind:
 | A date or date range with a control | A blank with a date pattern as its rule. |
 | A numeric parameter | A blank with a number rule, with the parameter's own minimum and maximum. |
 | A text parameter with a fixed list | A blank with a rule that lists the values. |
-| A free-text parameter | A blank whose rule allows short text a viewer can type: letters, digits, spaces and a few signs, 100 characters at most. A saved value outside that rule (longer, or with other signs) cannot be sent, so the parameter is written in at its saved value instead, and the report lists it. |
+| A free-text parameter | A blank whose rule allows short text a viewer can type: letters, digits, spaces and a few signs, 100 characters at most, or any length where the saved value is longer. A saved value with other signs cannot be sent, so the parameter is written in at its saved value instead, and the report lists it. |
 | A wildcard filter, a relative date filter set by the viewer | Flagged in v1. |
 
 Known limits, each one reported per filter:
@@ -865,6 +865,47 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.38 (copied, not redrawn)
+
+The aim: a reader who knows the Tableau dashboard finds the same one. What
+the workbook says is copied; a rule fills in only what Tableau itself does
+not write in the file.
+
+- **Copied** (`parse.py`, `looks.py`, `inks.py`): each value's colour, the
+  one colour of a sheet's marks, gradients (stops, centre, ends, steps); axis
+  titles and hidden axes; sheet, dashboard and text words with their bold and
+  italic, and the values in them, which follow the filters; hidden titles;
+  filter titles; the order of tabs and of filters; where each sheet and text
+  stands, as rows and columns of the same shares (`build.arrange`).
+- **Filled in, as Tableau does:** titles it makes up ("Avg. Sales"), and its
+  own palette where nobody chose: ten colours in the order of the values,
+  nothing first, twenty past ten; blues for a number, orange to blue across
+  zero. The public workbooks' saved colours agree.
+- **Kept safe:** only `#rrggbb` reaches the page. A colour that would vanish
+  on the card gets an outline, and such a number the text's colour.
+- **Out of the way:** what a run scans and bills is under "About this page"
+  at the foot. The line that says the numbers are not checked stays on top.
+- A parameter on Detail is no longer named on the card: Tableau shows
+  nothing for it either. The report still lists it.
+- **Not copied:** fonts, text colours, backgrounds, borders, a sheet inside
+  a tooltip, a plain table's tooltip.
+- **Tooltips and labels** (`looks.told_of`, `told` and `label` in
+  `charts.js`): the author's words with the mark's values and parameters in
+  them; tooltips switched off or emptied stay so. Marks are labelled where
+  Tableau labels them: all, the ends of a line, or the least and most. So a
+  stack no longer has its total on top, nor a pie its shares, unless the
+  sheet does. Labels that would touch are left out. A field taken off the
+  sheet leaves its place empty; a value that is on the sheet and not in its
+  query, or named in a form not read here, brings back the page's own
+  tooltip, which names every number.
+- **Crosstabs** (`_cross_spec`, `cross` in `charts.js`): fields across the
+  top, measures as rows or columns, highlight tables and plain heat maps.
+  Each name is written once over what it heads. A cell shows what is on
+  Label; a square with nothing on Label shows its colour, and its number when
+  pointed at. A cell that would hold numbers its names do not tell apart
+  (a field on Detail or Color only) keeps the sheet a list, and past 300
+  columns the page says how many there are.
+
 ### v0.37 (sort orders, number formats, renamed values)
 
 - **Why.** A chart sorted largest first in Tableau came out in name order,
@@ -896,6 +937,21 @@ Answered since v0.1:
   public sheet a "Top 5" marked the first five years, not the five highest.
   These are now refused. Three of the 1,010 public sheets change: 1,007
   build a query.
+- **Numbers on no axis are a table.** A sheet of Measure Values, or of one
+  total per name, with the Automatic mark was drawn as bars, one chart per
+  measure: a real sheet of 67 measures became 67 charts. 68 public
+  sheets change. A table of more than six columns takes the page's width,
+  and the headers and the first column stay in sight.
+- **Tableau's words.** Tableau is the reference for what a page says, not
+  only for its numbers. A sum is headed by its field's name ("Sales", not
+  "Sum of Sales"), an average "Avg. Sales"; a set's members are In and Out;
+  a month is "March 2025", a quarter "2025 Q1"; a number is written out, not
+  shortened to 1.2M; a chart names its measure. Every title is tested
+  against Tableau's own exports (`test_titles_are_tableau_s`). The words for
+  Min., Max., standard deviation, variance, True and False follow Tableau's
+  usual ones: no export has them yet.
+- **Long text parameters** are filters too: a saved list of names over 100
+  characters gets a box of several lines, and may be emptied.
 - **Also:** a scatter plot's legend shows its colours, and its axis title no
   longer lies over the points.
 

@@ -259,6 +259,13 @@ def test_rules(saved, kind, expect):
     assert f["rule"] == expect
 
 
+def test_a_long_saved_text_is_a_filter_in_a_box_of_several_lines():
+    f = params.filter_for({"blank": "p", "name": "P", "type": "string"},
+                          {"domain": "any", "value": '"' + ",".join(["label_one"] * 20) + '"'})
+    assert f["rule"]["pattern"] == params.LONG_TEXT and f["control"]["long"]
+    assert "<textarea" in build._controls([f])
+
+
 def test_a_value_with_a_quote_is_never_a_filter():
     with pytest.raises(params.NotAFilter):
         params.filter_for({"blank": "p", "name": "P", "type": "string"},
@@ -268,10 +275,11 @@ def test_a_value_with_a_quote_is_never_a_filter():
 
 def test_free_text_rule_refuses_quotes():
     import re
-    rx = re.compile(params.FREE_TEXT.replace(r"\p{L}", "a-zA-Z").replace(r"\p{M}", "").replace(r"\p{N}", "0-9"))
-    assert rx.match("North East (2025)")
-    for bad in ("a'b", 'a"b', "a`b", "a\\b"):
-        assert not rx.match(bad)
+    for rule in (params.FREE_TEXT, params.LONG_TEXT):
+        rx = re.compile(rule.replace(r"\p{L}", "a-zA-Z").replace(r"\p{M}", "").replace(r"\p{N}", "0-9"))
+        assert rx.match("North East (2025)")
+        for bad in ("a'b", 'a"b', "a`b", "a\\b", "a\nb"):
+            assert not rx.match(bad)
 
 
 # --- several measures in one chart ----------------------------------------------------

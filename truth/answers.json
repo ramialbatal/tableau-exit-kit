@@ -85,7 +85,7 @@
      "type": "string"
     },
     {
-     "label": "Avg of Customer Sales",
+     "label": "Avg. Customer Sales",
      "name": "avg_of_customer_sales",
      "role": "measure",
      "type": "real"
@@ -231,7 +231,7 @@
    },
    "columns": [
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -371,7 +371,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -423,7 +423,7 @@
      "type": "string"
     },
     {
-     "label": "Avg of Customer Sales",
+     "label": "Avg. Customer Sales",
      "name": "avg_of_customer_sales",
      "role": "measure",
      "type": "real"
@@ -465,7 +465,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Value",
+     "label": "Value",
      "name": "sum_of_value",
      "role": "measure",
      "type": "real"
@@ -517,7 +517,7 @@
      "type": "string"
     },
     {
-     "label": "Avg of Customer Sales",
+     "label": "Avg. Customer Sales",
      "name": "avg_of_customer_sales",
      "role": "measure",
      "type": "real"
@@ -569,7 +569,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -621,7 +621,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -683,7 +683,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -735,7 +735,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -797,7 +797,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -839,7 +839,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Value",
+     "label": "Value",
      "name": "sum_of_value",
      "role": "measure",
      "type": "real"
@@ -881,7 +881,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Value",
+     "label": "Value",
      "name": "sum_of_value",
      "role": "measure",
      "type": "real"
@@ -944,7 +944,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1011,7 +1011,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1104,7 +1104,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1197,7 +1197,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1265,7 +1265,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1391,7 +1391,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1441,7 +1441,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1547,7 +1547,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1693,7 +1693,7 @@
    },
    "columns": [
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1745,7 +1745,7 @@
    },
    "columns": [
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1803,7 +1803,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1890,13 +1890,13 @@
      "type": "string"
     },
     {
-     "label": "Coast set",
+     "label": "In / Out of Coast set",
      "name": "coast_set",
      "role": "dimension",
      "type": "boolean"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -1983,13 +1983,13 @@
      "type": "string"
     },
     {
-     "label": "Top 2 regions",
+     "label": "In / Out of Top 2 regions",
      "name": "top_2_regions",
      "role": "dimension",
      "type": "boolean"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -2076,13 +2076,13 @@
      "type": "string"
     },
     {
-     "label": "Low regions",
+     "label": "In / Out of Low regions",
      "name": "low_regions",
      "role": "dimension",
      "type": "boolean"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -2169,13 +2169,13 @@
      "type": "string"
     },
     {
-     "label": "Top or low",
+     "label": "In / Out of Top or low",
      "name": "top_or_low",
      "role": "dimension",
      "type": "boolean"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -2309,7 +2309,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Region Sales",
+     "label": "Region Sales",
      "name": "sum_of_region_sales",
      "role": "measure",
      "type": "real"
@@ -2361,7 +2361,7 @@
      "type": "string"
     },
     {
-     "label": "Avg of Customer Sales",
+     "label": "Avg. Customer Sales",
      "name": "avg_of_customer_sales",
      "role": "measure",
      "type": "real"
@@ -2433,7 +2433,7 @@
      "type": "string"
     },
     {
-     "label": "Avg of Per Customer",
+     "label": "Avg. Per Customer",
      "name": "avg_of_per_customer",
      "role": "measure",
      "type": "real"
@@ -2505,7 +2505,7 @@
      "type": "string"
     },
     {
-     "label": "Avg of Per Customer",
+     "label": "Avg. Per Customer",
      "name": "avg_of_per_customer",
      "role": "measure",
      "type": "real"
@@ -2598,7 +2598,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Without Category",
+     "label": "Without Category",
      "name": "sum_of_without_category",
      "role": "measure",
      "type": "real"
@@ -3068,7 +3068,7 @@
      "type": "boolean"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -3187,7 +3187,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -9031,13 +9031,13 @@
    },
    "columns": [
     {
-     "label": "Sum of Profit",
+     "label": "Profit",
      "name": "sum_of_profit",
      "role": "measure",
      "type": "real"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -9262,7 +9262,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -9376,7 +9376,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -9466,7 +9466,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -9991,7 +9991,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10129,7 +10129,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10261,7 +10261,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10341,7 +10341,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10512,7 +10512,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10599,7 +10599,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10692,7 +10692,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10785,7 +10785,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10878,7 +10878,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -10971,7 +10971,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"
@@ -11064,7 +11064,7 @@
      "type": "string"
     },
     {
-     "label": "Sum of Sales",
+     "label": "Sales",
      "name": "sum_of_sales",
      "role": "measure",
      "type": "real"

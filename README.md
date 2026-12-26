@@ -86,11 +86,18 @@ says why; the other sheets still migrate.
 
 **These look different.** The numbers are the same.
 
-- Heat maps, tree maps, box plots, stacked areas, Gantt charts and grids of
+- Heat maps with squares of several sizes, tree maps, box plots, stacked areas, Gantt charts and grids of
   small charts become tables. So do charts split by three or more fields.
 - An area chart of one measure becomes a line chart.
-- Past seven colours, a chart's smallest values share one grey. Each is still
-  drawn and named on its own.
+- Colours, titles, axis titles, texts, the order of sheets and filters, and
+  where each sheet stands on a dashboard are copied from the workbook, and so
+  are hand-written tooltips and labels, and which marks have a label. Fonts,
+  text colours, backgrounds, borders and sizes to the pixel are not, nor are
+  a sheet drawn inside a tooltip, or a plain table's tooltip.
+- A crosstab with more fields on Detail or Color than its names show is a
+  plain list, one row per value.
+- Past forty values, a chart's smallest share one grey, unless the workbook
+  gives them colours. Each is still drawn on its own.
 - Measures on two axes become one chart per measure, or a table.
 - Sort order, number formats (such as $ or %) and renamed values are carried
   over, with exceptions: a sort by a field that is not on the sheet becomes
@@ -142,7 +149,8 @@ Map outlines: [Natural Earth](https://www.naturalearthdata.com/) and US
 Census (public domain) via [world-atlas](https://github.com/topojson/world-atlas)
 and [us-atlas](https://github.com/topojson/us-atlas) (ISC). Cities:
 [GeoNames](https://www.geonames.org/) (CC BY 4.0) via
-[geonamescache](https://github.com/yaph/geonamescache) (MIT).
+[geonamescache](https://github.com/yaph/geonamescache) (MIT). Tableau's named
+gradients: [chartjs-plugin-colorschemes](https://github.com/nagix/chartjs-plugin-colorschemes) (MIT).
 
 Tableau is a trademark of Salesforce; Claude is a trademark of Anthropic.
 This project is not affiliated with or endorsed by either. Licence: [MIT](LICENSE).
