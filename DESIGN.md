@@ -602,7 +602,8 @@ unlabelled.
 - Anything in the workbook the parser has no handler for
 
 `tools/coverage.py` and `tools/coverage_compiled.py` measure what this
-covers on public workbooks (`evaluation/README.md`).
+covers on public workbooks (`evaluation/README.md`), and
+`tools/sample_pages.py` draws their pages with invented rows.
 
 ## 13. Stop, ask or continue
 
@@ -848,6 +849,15 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.0). |
 
 ## 19. Changes since v0.1
+
+### v0.54 (every sample page is drawn on each change)
+
+`tools/sample_pages.py` writes the page of each sample workbook with
+invented rows, to open with no BigQuery. `tests/test_sample_pages.py` draws
+all of them in a browser and fails on a page error, on a chart that draws
+nothing, or on fewer charts than before (1,265 on 174 pages). The numbers
+mean nothing; that a change breaks no sample's drawing is what is checked.
+No change to the skill.
 
 ### v0.53 (a filter card that excludes is a control)
 
