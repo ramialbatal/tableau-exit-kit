@@ -1245,7 +1245,8 @@ class Worksheet:
         """A filter with a card on a dashboard: blanks the page fills with the
         viewer's choice. A filter this cannot do stays at its saved values.
 
-            list    picks among a text, whole-number or date field's values;
+            list    picks among a text, whole-number, date or true-or-false
+                    field's values;
                     empty means every value, as Tableau's "(All)". On a
                     card that excludes, the picks are the values left out
             range   a "from" and a "to" on a number or date; an empty box
@@ -1275,10 +1276,12 @@ class Worksheet:
             return None             # a card of one value has nothing to leave out
         # Text as it is; a whole number or a date as BigQuery writes it as
         # text, which is how the values are read and how the picks come back.
-        as_text = {"string": "string", "integer": "number", "date": "date"}.get(r["type"])
+        as_text = {"string": "string", "integer": "number", "date": "date", "boolean": "boolean"}.get(r["type"])
         if as_text is None:
             return None
         saved = [] if f["kind"] == "all" else f["members"]
+        if as_text == "boolean":
+            saved = [dict(m, value="true" if m["value"] else "false") if m["type"] == "boolean" else m for m in saved]
         # Rows with no value, left out: they stay out, whatever else is ticked.
         no_null = f["kind"] == "exclude" and any(m["type"] == "null" for m in saved)
         if no_null:

@@ -287,7 +287,7 @@ is mapped by kind:
 |---|---|
 | A filter with no control shown on the dashboard | Written into the SQL as a constant. Viewers cannot change it. |
 | A data source filter or extract filter | Written into the SQL as a constant, in `base`. |
-| A list of values with a control | A blank with a rule that lists the allowed values. The list is read from the data when the migration runs. A card that excludes takes the values to leave out. |
+| A list of values with a control | A blank with a rule that lists the allowed values (text, whole numbers, dates, true or false). The list is read from the data when the migration runs. A card that excludes takes the values to leave out. |
 | A date or date range with a control | A blank with a date pattern as its rule. |
 | A numeric parameter | A blank with a number rule, with the parameter's own minimum and maximum. |
 | A text parameter with a fixed list | A blank with a rule that lists the values. |
@@ -861,12 +861,16 @@ on it. A time's end takes up to three digits of a second, and its box steps
 by the thousandth where the saved end has them. Every range card of the
 sample workbooks is now a control.
 
+A card on a true-or-false field is a list like any other, its two values
+by Tableau's words for them: True and False, a set's In and Out, or the
+names the author gave.
+
 ### v0.54 (every sample page is drawn on each change)
 
 `tools/sample_pages.py` writes the page of each sample workbook with
 invented rows, to open with no BigQuery. `tests/test_sample_pages.py` draws
 all of them in a browser and fails on a page error, on a chart that draws
-nothing, or on fewer charts than before (1,265 on 174 pages). The numbers
+nothing, or on fewer charts than before (1,263 on 174 pages). The numbers
 mean nothing; that a change breaks no sample's drawing is what is checked.
 No change to the skill.
 

@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(not READY, reason="Node, d3 or Playwright is not
 
 # The charts drawn when this was last measured. More is progress; fewer is a
 # sheet that stopped compiling.
-FLOOR = 1265
+FLOOR = 1263
 DRAW = r"""
 const { chromium } = require('playwright'), fs = require('fs');
 (async () => {

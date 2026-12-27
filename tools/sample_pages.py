@@ -110,8 +110,11 @@ def rows_for(q: dict, cols: list, rng: random.Random) -> list:
 
 
 def _checks(q: dict) -> dict:
-    """Every compiled sheet as if BigQuery had run it."""
-    return {"controls": {}, "worksheets": [
+    """Every compiled sheet as if BigQuery had run it, and each filter card
+    as if its values had been read: the saved picks and two more."""
+    cards = {c["blank"]: {"values": sorted({*([c["default"]] if c["one"] else c["default"]), "A", "B"} - {""})}
+             for w in q["worksheets"] for c in w.get("controls") or [] if c["kind"] == "list"}
+    return {"controls": cards, "worksheets": [
         {"name": w["name"], "status": "passed" if w["status"] == "compiled" else "skipped", "billing_project": "p",
          "bytes": 10 ** 9, "run_sql": re.sub(r"\{\{\w+\}\}", "1", w["sql"] or ""), "columns": [], "tables": [],
          "reason": w.get("reason"), "map_zips": ["0", "1", "9"], "map_countries": ["USA", "FRA", "GBR"]}

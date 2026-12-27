@@ -979,6 +979,26 @@ def test_a_range_card_keeps_every_digit_of_a_real_end(tmp_path):
     assert at_saved != by_region(run(fill_each(live["sql"], {"from": "7", "to": "100"})))
 
 
+def test_a_card_on_a_true_or_false_field_is_a_list(tmp_path):
+    """Sales of 20 and more: 20 (East), 100 (West), 50 (no region)."""
+    calc = ("<column caption='big' name='[big]' datatype='boolean' role='dimension' type='nominal'>"
+            "<calculation class='tableau' formula='[sales] &gt;= 20'/></column>")
+    args = dict(rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", columns=COLUMNS + calc,
+                filters=categorical("none:big:nk", ["true"]),
+                instances=INSTANCES + "<column-instance column='[big]' derivation='None' "
+                                      "name='[none:big:nk]' pivot='key' type='nominal'/>")
+    _, fixed = compile_book(tmp_path, **args)
+    _, w = compile_book(tmp_path, **args, dashboards=card("none:big:nk"))
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert c["default"] == ["true"]
+    big = [("East", 20.0), ("West", 100.0), (None, 50.0)]
+    assert by_region(run(fill(w["sql"], "true"))) == by_region(run(fixed["sql"])) == by_region(big)
+    assert by_region(run(fill(w["sql"], "false"))) == by_region(
+        [("East", 7.0), ("O'Neil, \"x\"", 0.0), ("West", 5.0), (None, 7.0)])
+    assert sorted(v for (v,) in run(c["values_sql"])) == ["false", "true"]
+
+
 def test_a_card_on_whole_numbers_is_a_list(tmp_path):
     _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
                         filters=categorical("none:order_id:ok", ["1", "3"]),

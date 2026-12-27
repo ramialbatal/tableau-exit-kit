@@ -184,6 +184,11 @@ def test_renamed_values():
     assert looks.names_of(ws, {"field": "none:seg:nk", "type": "real"}, ds) == [["\0", "None yet"], ["3", "?"]]
     assert looks.names_of(ws, {"field": "cnt:seg:nk", "type": "integer"}, ds) is None
     assert looks.filter_names(ws, "none:seg:nk", ds)[0] == ["x", "Ex"]
+    # A true-or-false field's values, as the query reads them, by Tableau's words for them.
+    yes = [{"name": "ds", "columns": [{"name": "seg", "datatype": "boolean", "aliases": [{"key": "true", "value": "Yes"}]}]}]
+    assert looks.filter_names(ws, "none:seg:nk", yes) == [["true", "Yes"], ["false", "False"]]
+    yes[0]["columns"][0] |= {"set": True, "aliases": []}
+    assert looks.filter_names(ws, "none:seg:nk", yes) == [["true", "In"], ["false", "Out"]]
 
 
 def test_tableaus_own_numbers_match_under_the_names_it_shows():
