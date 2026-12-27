@@ -316,6 +316,8 @@ def test_a_bar_stays_in_its_own_pane(drawn):
     d = drawn["panes with a fixed axis"]
     (_, ya, _, ha), (_, yb, _, _) = (b["at"] for b in d["bars"])
     assert ya + ha <= yb and "80" in d["tip"] and "150" not in d["tip"]
+    # Tableau's own tooltip: each field of the mark by its name.
+    assert "Region:" in d["tip"] and "Sales:" in d["tip"]
 
 
 def test_a_part_cut_by_the_axis_has_its_label_where_it_is_seen(drawn):

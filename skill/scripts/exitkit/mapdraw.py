@@ -82,6 +82,7 @@ def layer_of(ws: dict, m: dict, cols: list, axis_col) -> dict:
            "context": {g["level"]: g["alias"] for g in m["geo"][1:] if g["level"] in ("country", "us_state")},
            "defaults": m.get("defaults") or {},
            "geo": m["geo"][0]["alias"] if m["geo"] else None, "lat": m.get("lat"), "lon": m.get("lon"),
+           "place": next((c["label"] for c in cols if m["geo"] and c["alias"] == m["geo"][0]["alias"]), None),
            "color": color["alias"] if color else None, "colorType": axis_col(color)["type"] if color else None,
            "colorCol": axis_col(color) if color else None,
            "size": size["alias"] if size and (size["role"] == "measure" or style != "line") else None,
