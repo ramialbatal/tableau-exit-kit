@@ -761,6 +761,9 @@ class Parser:
                 ds["date_options"]["start_of_week"] = start
             else:
                 ds["date_options"].pop("start_of_week", None)
+            fiscal = (ds["date_options"].get("fiscal_year_start") or "january").lower()
+            if fiscal != "january":
+                self.flag("TEK-N017", scope, p + "/date-options", fiscal)
 
         def default_sort(s):
             # A field's own order, on every sheet that does not sort it.

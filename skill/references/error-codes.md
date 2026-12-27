@@ -42,11 +42,10 @@ The worksheet that owns the item is not migrated.
 | TEK-F023 | The worksheet uses Measure Names or Measure Values in a way this version does not migrate. | Measure Names and Measure Values are migrated when the sheet lists its measures under Measure Values. The detail names the field. |
 | TEK-F024 | The worksheet is a map this version does not migrate. | The detail says why. Maps of countries, US states, counties, ZIP codes and cities, and of latitude and longitude, are migrated; maps of other places, of shapes from a spatial file, and with a number on rows or columns are not. |
 | TEK-F025 | The worksheet uses a set, a bin or a group in a form this version does not migrate. | The detail says what. Most sets, bins and groups are migrated; clusters are not. A calculated field with CASE can replace a group. |
-| TEK-F026 | The worksheet depends on who is viewing it (a user filter or user function). | The dashboard is Blocked until BigQuery row access policies replace this rule. |
+| TEK-F026 | The worksheet depends on who is viewing it (a user filter or user function). | The sheet is not migrated. Set the rule in BigQuery, with row access policies. |
 | TEK-F027 | A calculated field passes raw SQL to the database. | Not migrated. Rewrite the field with Tableau functions. |
-| TEK-F029 | The worksheet draws more than one measure axis. | Charts with several measures side by side, or on two axes, are not migrated in this version. |
 | TEK-F030 | The worksheet refers to a data source or field that is not in the workbook. | Open the workbook in Tableau, fix the broken reference and export again. |
-| TEK-F031 | The worksheet uses the Pages shelf. | Not migrated in this version. Use a filter in place of the page control. |
+| TEK-F031 | The worksheet uses the Pages shelf in a form that is not migrated. | A sheet with one field on Pages shows the page saved in the workbook. Pages of several fields, or with no saved page, are not migrated. Use a filter in place of the page control. |
 | TEK-F032 | The worksheet shows a forecast. | Not migrated. Tableau works out forecasts itself, so no query can return them. |
 | TEK-T001 | A formula uses a function or operator outside the tested rules. | The field is not translated. The detail names the function. |
 | TEK-T002 | A formula could not be read. | Open the field in Tableau and check that it is valid, then export again. |
@@ -54,7 +53,7 @@ The worksheet that owns the item is not migrated.
 | TEK-T004 | A field's column was not found in the warehouse. | The column may have been renamed or removed since the workbook was saved. |
 | TEK-T005 | A formula uses a construct this version does not migrate. | The detail names the construct. |
 | TEK-T006 | A column has a type this version does not migrate. | Arrays, records, bytes, time-of-day, geography and JSON columns are not migrated. |
-| TEK-T007 | A pivot turns columns of different types into one column. | BigQuery needs one type for the turned columns. Pivot only columns of one type, or cast them in a custom SQL query. |
+| TEK-T007 | A pivot or a union puts columns of different types into one column. | BigQuery needs one type for the column. Pivot or union only columns of one type, or cast them in a custom SQL query. |
 | TEK-T101 | The worksheet shows one mark per row (Aggregate Measures is off) with something this version does not migrate that way. | The detail says what: a count, a total calculation, a level of detail value, a Top N, a set or a table calculation. |
 | TEK-T102 | A field on the worksheet cannot be written as part of a query. | The detail names the field or how it is totalled. |
 | TEK-T103 | A filter on the worksheet cannot be written as SQL. | The detail names the filter kind or value. |
@@ -87,6 +86,7 @@ The item is left out or changed. The worksheet still migrates.
 | TEK-N013 | A filter card stays at the choice saved in the workbook. | Its values could not be read as a list a viewer can pick from. The detail says why. |
 | TEK-N011 | A sheet's totals or subtotals are left out. | They could not be worked out exactly: the detail says why. The other numbers are unchanged. Add totals by hand on the new dashboard if needed. |
 | TEK-N015 | Weeks start on Sunday: the workbook does not say. | Neither the data source nor the workbook's locale sets a week start, so Tableau takes it from the computer that opens the workbook. The migration uses Sunday, as Tableau does in English (US). Set the week start in Tableau (Date Properties) before migrating if the dashboard's weeks start on Monday. |
+| TEK-N017 | Fiscal years are shown as calendar years. | A data source's fiscal year starts in the month the detail names. The migration counts years and quarters from January, so a fiscal year or quarter on a sheet differs from Tableau's. |
 | TEK-N016 | A parameter on the Marks card is left out. | It is one value for every mark, so the chart's numbers are unchanged. The new chart does not draw or show it (as a color, label, size or tooltip line). The detail names the parameter and the shelf. |
 | TEK-N014 | A dashboard part that a value shows or hides is always shown. | Tableau shows or hides it by a parameter or a field (dynamic zone visibility); the new dashboard shows it. Its numbers are unchanged. |
 

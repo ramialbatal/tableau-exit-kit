@@ -116,8 +116,8 @@ says why; the other sheets still migrate.
 - Past forty values, a chart's smallest share one grey, unless the workbook
   gives them colours. Each is still drawn on its own.
 - Sort order, number formats (such as $ or %) and renamed values are carried
-  over, with exceptions: a sort by a field that is not on the sheet becomes
-  name order, and the card says so. Date formats, and currency formats that
+  over, with exceptions: a sort the page cannot work out from its own rows
+  becomes name order, and the card says so. Date formats, and currency formats that
   follow a country other than the US, use the dashboard's own style.
 
 ## Access, sharing and cost
@@ -143,11 +143,11 @@ says why; the other sheets still migrate.
   sheet with pages or run a function on BigQuery). A test compares them on
   every change: [`truth/`](truth/README.md). Four public workbooks on
   Tableau's Superstore sample data were also checked: 34 of 34 sheets match.
-- **On real workbooks.** On 569 public workbooks (Tableau 8.2 to 2026.3),
-  79% of the 3,817 sheets would migrate if their data were in BigQuery.
+- **On real workbooks.** On 214 public workbooks (Tableau 8.2 to 2026.3),
+  86% of the 1,332 sheets would migrate if their data were in BigQuery.
   This counts what the skill can turn into SQL, not whether the numbers
-  are right. The 214 whose licences allow it are in
-  [`evaluation/`](evaluation/README.md), so anyone can rerun it.
+  are right. The workbooks are in [`evaluation/`](evaluation/README.md),
+  so anyone can rerun it.
 
 ## For developers
 

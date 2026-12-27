@@ -1,5 +1,5 @@
-"""Stage 6: the documents of one Claude dashboard per Tableau dashboard
-(DESIGN.md section 5, stage 6).
+"""Stage 6: the documents of one Claude dashboard per workbook, a section
+per Tableau dashboard (DESIGN.md section 5, stage 6).
 
 A Claude dashboard (the Data artifact type) is a store of documents:
 

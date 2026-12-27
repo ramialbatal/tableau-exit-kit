@@ -164,3 +164,14 @@ def test_a_title_emptied_by_its_author_is_empty(tmp_path):
                                                    "</layout-options><table>", 1)
     (tmp_path / "w.twb").write_text(xml)
     assert parse.build_inventory(loader.load(tmp_path / "w.twb"))["worksheets"][0]["title"] == ""
+
+
+def test_a_fiscal_year_not_from_january_is_noted(tmp_path):
+    """Years are counted from January, so the report says the fiscal ones differ."""
+    cols = COLUMNS + "<column name='[d]' datatype='date' role='dimension' type='ordinal'/>"
+    inst = INSTANCES + "<column-instance column='[d]' derivation='Year' name='[yr:d:ok]' pivot='key' type='ordinal'/>"
+    for month, noted in (("april", ["april"]), ("january", [])):
+        inv, _ = compile_book(tmp_path, rows="[ds].[yr:d:ok]", cols="[ds].[sum:sales:qk]", columns=cols, instances=inst,
+                              ds_extra=f"<date-options fiscal-year-start='{month}' start-of-week='monday'/>",
+                              tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
+        assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-N017"] == noted
