@@ -48,6 +48,11 @@ def safe_choice(value) -> bool:
     return all(ch in CHOICE_SIGNS or unicodedata.category(ch)[0] in "LMN" for ch in value)
 
 
+# The pick that stands for rows with no value, Tableau's "Null". No text is
+# this pick: "~" is not a sign a pick may have, so the text "~" is "=7e".
+NO_VALUE = "~"
+
+
 def choice(value) -> str | None:
     """A text as a list of picks holds it: itself, or, where it has a comma,
     a quote or another sign a pick cannot have, "=" and its bytes in
@@ -59,7 +64,9 @@ def choice(value) -> str | None:
 
 
 def plain(pick: str) -> str:
-    """The text a pick stands for."""
+    """The text a pick stands for; "Null" for the rows with no value."""
+    if pick == NO_VALUE:
+        return "Null"
     return bytes.fromhex(pick[1:]).decode() if pick.startswith("=") else pick
 
 

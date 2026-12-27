@@ -349,7 +349,8 @@ def test_judge_reads_a_cards_values(demo, answer, ok):
     (c,) = plan["controls"]
     got = checks.judge(plan, {}, {c["blank"]: answer})["controls"][c["blank"]]
     if ok:
-        assert got == {"values": ["Furniture", "Office Supplies", "Technology"]}
+        # The rows with no value are a pick of their own, Tableau's "Null".
+        assert got == {"values": ["Furniture", "Office Supplies", "Technology", "~"]}
     else:
         assert got["reason"]["code"] == "TEK-N013"
 
@@ -363,6 +364,7 @@ def test_a_value_a_pick_cannot_hold_is_sent_in_hexadecimal(demo, odd):
     (c,) = plan["controls"]
     code = "=" + odd.encode().hex()
     assert params.choice(odd) == code and params.plain(code) == odd and params.safe_choice(code) is False
+    assert params.choice("~") == "=7e" and params.plain("~") == "Null"         # the text "~" is not "Null"
     chk = checks.judge(plan, _passed(plan), {c["blank"]: values_answer(["Furniture", "Technology", odd])})
     assert chk["controls"][c["blank"]] == {"values": ["Furniture", "Technology", code]}
     out = build.build(inv, q, chk, "demo-billing", cat)
