@@ -35,7 +35,7 @@ The worksheet that owns the item is not migrated.
 | TEK-F013 | The worksheet blends data sources in a way this version does not migrate. | The detail says what. Blends are migrated when each secondary source links to the primary on a field of the sheet; filters or pages on a secondary source's fields are not. Combine the sources in one query. |
 | TEK-F014 | The connection runs initial SQL. | Not migrated. Move what the initial SQL does into the tables or a view. |
 | TEK-F015 | The connection uses BigQuery legacy SQL. | Switch the connection to standard SQL in Tableau and export again. |
-| TEK-F016 | The data source combines tables in a way this version does not migrate. | The detail says what. Joins and pivots are migrated; unions and all the files of a folder are not. Use a custom SQL query. |
+| TEK-F016 | The data source combines tables in a way this version does not migrate. | The detail says what. Joins, pivots and unions of tables are migrated; unions of joined tables and all the files of a folder are not. Use a custom SQL query. |
 | TEK-F020 | The worksheet uses a table calculation this version does not migrate. | The detail says what. Running totals, rank, percent of total, differences and most table functions are migrated. |
 | TEK-F021 | The worksheet uses a filter kind this version does not migrate. | The detail says what. Lists, ranges, Top N, conditions and relative dates are migrated; wildcard filters and rarer forms are not. |
 | TEK-F022 | A field is aggregated or split in a way this version does not migrate. | The detail names the aggregation. |

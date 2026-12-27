@@ -57,13 +57,24 @@ def check_schema(schema) -> None:
                      for k, v in table["columns"].items()), "column types")
 
 
+SINGLE = ("table", "text", "union")       # what a query reads as one table
+
+
 def _relations(rel) -> list:
-    """The tables and custom SQL queries of a data source, in document order."""
+    """The tables, custom SQL queries and unions of a data source, in
+    document order."""
     if not rel:
         return []
-    if rel.get("type") in ("table", "text"):
+    if rel.get("type") in SINGLE:
         return [rel]
     return [r for child in rel.get("relations", []) for r in _relations(child)]
+
+
+def stored(rel) -> list:
+    """(key, table or custom SQL query, the union it is in or None): what
+    there is to read in the warehouse. The key names it in schema.json."""
+    return [(f"{r['name']}/{x.get('name')}", x, r) if r["type"] == "union" else (r.get("name") or "", x, None)
+            for r in _relations(rel) for x in (r["relations"] if r["type"] == "union" else [r])]
 
 
 def pivot_of(ds: dict) -> dict | None:
@@ -98,13 +109,15 @@ def schema_needs(inv: dict) -> dict:
             continue
         conns = connections(ds)
         tables = {}
-        for rel in _relations(ds["connection"]["relation"]):
+        for key, rel, union in stored(ds["connection"]["relation"]):
             conn = conns.get(rel.get("connection")) or next(iter(conns.values()), {})
+            name = (union or rel).get("name")
             columns = sorted({m["remote_name"] for m in ds["metadata"]
-                              if m.get("parent_name") == rel.get("name") and m.get("remote_name")}
+                              if m.get("parent_name") == name and m.get("remote_name")
+                              and not (union and m["remote_name"] == TABLE_NAME)}
                              | {c["column"] for c in ((pivot_of(ds) or {}).get("pivoted") or [])
-                                if c["table"] == rel.get("name")})
-            tables[rel.get("name") or ""] = {
+                                if c["table"] == name})
+            tables[key] = {
                 "table": _table_path(rel, conn) if rel["type"] == "table" else None,
                 "custom_sql": rel["type"] == "text",
                 "billing_project": conn.get("billing_project"),
@@ -146,8 +159,9 @@ def _resolve_columns(ds: dict, schema_ds: dict | None) -> dict:
     """Field name -> rules.Column, or the Untranslatable that explains why not."""
     tables = (schema_ds or {}).get("tables", {})
     pivot = pivot_of(ds)
+    parts = {key for key, _rel, union in stored(ds["connection"]["relation"]) if union}
+    tables = {k: v for k, v in tables.items() if k not in parts} | _union_tables(ds, tables)
     if pivot is not None:
-        tables = dict(tables)
         tables.update(_pivot_table(pivot, tables))
     relation_names = [r.get("name") or "" for r in _relations(ds["connection"]["relation"])]
     several = len(relation_names) > 1
@@ -167,7 +181,25 @@ def _resolve_columns(ds: dict, schema_ds: dict | None) -> dict:
     return out
 
 
-MIXED = "pivoted columns of different types"
+MIXED = "columns of different types, turned or put together"
+TABLE_NAME = "Table Name"       # a union's own column: the table each row is from
+NUMBERS = {"INT64": 0, "INTEGER": 0, "NUMERIC": 1, "BIGNUMERIC": 2, "FLOAT64": 3, "FLOAT": 3}
+
+
+def _union_tables(ds: dict, tables: dict) -> dict:
+    """Each union as a table: the columns of all its tables, by name. A
+    column one of them lacks is Null for its rows."""
+    out = {}
+    for key, _rel, union in stored(ds["connection"]["relation"]):
+        if union is None or key not in tables:
+            continue
+        cols = out.setdefault(union["name"], {"columns": {TABLE_NAME: "STRING"}})["columns"]
+        for name, bq in tables[key]["columns"].items():
+            name = next((c for c in cols if c.lower() == name.lower()), name)
+            kinds = {bq.strip().upper(), cols.get(name, bq).strip().upper()}
+            # Different kinds of number together are the widest of them.
+            cols[name] = bq if len(kinds) == 1 else max(kinds, key=NUMBERS.get) if kinds <= set(NUMBERS) else MIXED
+    return out
 
 
 def _pivot_table(pivot: dict, tables: dict) -> dict:

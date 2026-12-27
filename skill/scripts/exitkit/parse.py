@@ -42,6 +42,7 @@ SUPPORTED_DERIVATIONS = frozenset({
     "None", "Sum", "Avg", "Min", "Max", "Count", "CountD", "User",
     "Year", "Quarter", "Month", "Day",
     "Year-Trunc", "Quarter-Trunc", "Month-Trunc", "Week-Trunc", "Day-Trunc",
+    "Hour-Trunc", "Minute-Trunc", "Second-Trunc",
     "Attribute",            # ATTR: the value where all rows share it
     "MY", "MDY",            # discrete month and year, discrete exact date
     "Weekday", "Hour", "Week",
@@ -871,9 +872,9 @@ class Parser:
 
     def _relation(self, el, scope, p: str) -> dict:
         a = self.take(el, RELATION_ATTRS, scope, p)
-        if a.get("all") == "true":
-            self.flag("TEK-F016", scope, p, "all the files in a folder")
         typ = a.get("type", "")
+        if a.get("path") or a.get("all") == "true" and typ != "union":
+            self.flag("TEK-F016", scope, p, "all the files in a folder")
         r = {"type": typ, "name": a.get("name")}
         if typ == "table":
             r.update(table=a.get("table"), table_parts=bracket_parts(a.get("table") or ""),
@@ -901,6 +902,13 @@ class Parser:
             r["relations"] = []
             self.each(el, {"relation": lambda c: r["relations"].append(
                 self._relation(c, scope, p + "/relation"))}, scope, p)
+        elif typ == "union":
+            # Rows of several tables, one after the other, by column name.
+            r["relations"] = []
+            self.each(el, {"columns": IGNORE, "relation": lambda c: r["relations"].append(
+                self._relation(c, scope, p + "/relation"))}, scope, p)
+            if not r["name"] or not r["relations"] or any(x["type"] not in ("table", "text") for x in r["relations"]):
+                self.flag("TEK-F016", scope, p, "a union of joined tables, or of no tables")
         elif typ == "pivot":
             r.update(self._pivot(el, scope, p))
         else:

@@ -1792,3 +1792,77 @@ def test_a_month_year_filter_saved_as_a_number(tmp_path):
                         filters=flt, tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
     assert w["status"] == "compiled", w.get("reason")
     assert "DATE_TRUNC(`d`, MONTH) IN (DATE '2021-07-01')" in w["sql"]
+
+
+# --- unions, FIXED of FIXED, sets by a row's condition, more functions ------------------------
+
+def calculation(formula, kind="real", name="calc"):
+    column = (f"<column name='[{name}]' datatype='{kind}' role='measure' type='quantitative'>"
+              f"<calculation class='tableau' formula='{formula}'/></column>")
+    instance = (f"<column-instance column='[{name}]' derivation='User' name='[usr:{name}:qk]' "
+                "pivot='key' type='quantitative'/>")
+    return COLUMNS + column, INSTANCES + instance
+
+
+def test_a_union_puts_tables_together_by_column_name(tmp_path):
+    union = ("<relation all='true' name='both' type='union'>"
+             "<relation connection='bq' name='orders' table='[s].[orders]' type='table'/>"
+             "<relation connection='bq' name='orders1' table='[s].[orders]' type='table'/></relation>")
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", relation=union,
+                          tables={"both/orders": {"columns": ORDERS_SCHEMA}, "both/orders1": {"columns": ORDERS_SCHEMA}})
+    assert w["status"] == "compiled", (inv["flags"], w["reason"])
+    assert "FULL OUTER UNION ALL BY NAME" in w["sql"]
+    got = dict(run(w["sql"].replace("FULL OUTER UNION", "UNION")))      # as DuckDB writes the same
+    assert got["West"] == 210.0 and got["East"] == 54.0
+
+
+def test_a_column_of_a_union_takes_the_widest_kind():
+    rel = {"type": "union", "name": "u", "relations": [{"type": "table", "name": "a"}, {"type": "table", "name": "b"}]}
+    ds = {"connection": {"relation": rel}}
+    got = catalogue._union_tables(ds, {"u/a": {"columns": {"x": "INT64", "y": "STRING", "z": "DATE"}},
+                                       "u/b": {"columns": {"X": "FLOAT64", "y": "INT64"}}})
+    assert got["u"]["columns"] == {"Table Name": "STRING", "x": "FLOAT64", "y": catalogue.MIXED, "z": "DATE"}
+
+
+@pytest.mark.parametrize("formula,want", [
+    # One value for each region and category, then their average: not one for each order.
+    ("AVG({FIXED [region]: MAX({FIXED [region], [category]: SUM([sales])})})", None),
+    ("MAX({FIXED : AVG({FIXED [region], [category]: SUM([sales])})})", "average"),
+])
+def test_a_fixed_total_of_another(tmp_path, formula, want):
+    columns, instances = calculation(formula)
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[usr:calc:qk]",
+                        columns=columns, instances=instances)
+    assert w["status"] == "compiled", w["reason"]
+    groups = {}
+    for _id, region, category, _customer, sales in ORDERS:
+        groups.setdefault((region, category), []).append(sales)
+    sums = {k: sum(x for x in v if x is not None) if any(x is not None for x in v) else None for k, v in groups.items()}
+    got = dict(run(w["sql"]))
+    if want == "average":
+        known = [v for v in sums.values() if v is not None]
+        assert got["West"] == pytest.approx(sum(known) / len(known))
+    else:
+        assert got["West"] == pytest.approx(max(v for (r, _), v in sums.items() if r == "West" and v is not None))
+
+
+@pytest.mark.parametrize("formula,sql", [
+    ("REGEXP_MATCH([region], '^W')", "REGEXP_CONTAINS(`region`, '^W')"),
+    ("REGEXP_EXTRACT([region], '(\\d+)')", "REGEXP_EXTRACT(`region`, '(\\\\d+)')"),
+    ("REGEXP_REPLACE([region], '(a)b', '$1c')", "REGEXP_REPLACE(`region`, '(a)b', '\\\\1c')"),
+    ("CHAR(10)", "CHR(10)"), ("PROPER([region])", "INITCAP(`region`)"), ("RANDOM()", "RAND()"),
+    ("MAKETIME(1, 2, 3)", "SAFE.DATETIME(1899, 1, 1, 1, 2, 3)"),
+    ("CORR([sales], [order_id])", "CORR(`sales`, `order_id`)"),
+    ("__CONDSET([region], [region] = 'West', 1)", "(`region` IS NOT NULL AND COALESCE(`region` = 'West', FALSE))"),
+])
+def test_more_functions(formula, sql):
+    kinds = {"region": "string", "sales": "real", "order_id": "integer"}
+    tr = rules.Translator({n: rules.Column(f"`{n}`", k, "X") for n, k in kinds.items()}, {"f": formula}, {})
+    assert tr.field("f", rules.Context()).text == sql
+
+
+def test_a_set_by_another_fields_condition_stays_refused():
+    tr = rules.Translator({n: rules.Column(f"`{n}`", "string", "STRING") for n in "ab"},
+                          {"f": "__CONDSET([a], [b] = 'x', 0)"}, {})
+    with pytest.raises(rules.Untranslatable, match="not on a total"):
+        tr.field("f", rules.Context())

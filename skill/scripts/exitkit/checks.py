@@ -21,7 +21,7 @@ import re
 
 from . import TOOL_VERSION, geo, rules
 from .params import MAX_CHOICES, safe_choice
-from .catalogue import _relations, _table_path, connections
+from .catalogue import _table_path, connections, stored
 from .errors import StopError, reason as _reason
 from .parse import _is_bigquery, member
 from .query import MAX_PLACES
@@ -75,7 +75,7 @@ def _data_projects(ds: dict) -> list:
     for c in conns.values():
         if c.get("class") == "bigquery" and c.get("project"):
             out.add(c["project"])
-    for rel in _relations(ds["connection"]["relation"]):
+    for _key, rel, _union in stored(ds["connection"]["relation"]):
         if rel.get("type") == "table":
             path = _table_path(rel, conns.get(rel.get("connection"), {}))
             if path and path.count(".") == 2:
@@ -147,7 +147,7 @@ def allowed_datasets(inv: dict) -> set:
         for c in conns.values():
             if c.get("class") == "bigquery" and c.get("project"):
                 out.add((c["project"], c.get("dataset") or None))
-        for rel in _relations(ds["connection"]["relation"]):
+        for _key, rel, _union in stored(ds["connection"]["relation"]):
             if rel.get("type") == "table":
                 path = _table_path(rel, conns.get(rel.get("connection"), {}))
                 if path and path.count(".") == 2:

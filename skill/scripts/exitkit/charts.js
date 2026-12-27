@@ -363,7 +363,7 @@
       if (c.unit === 'year') return utc.year(d);
       if (c.unit === 'quarter-year') return `${utc.year(d)} Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
       if (c.unit === 'month-year') return utc.month(d);
-      const clock = +d % 86400000 ? d3.utcFormat(' %H:%M')(d) : '';
+      const clock = +d % 86400000 ? d3.utcFormat(+d % 60000 ? ' %H:%M:%S' : ' %H:%M')(d) : '';
       return utc.day(d) + clock;
     }
     if (c.fmt && typeof v === 'number') return written(c.fmt, v);

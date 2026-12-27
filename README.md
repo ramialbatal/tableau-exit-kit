@@ -63,15 +63,14 @@ save it as `.twb` in Tableau: the skill does not need the data inside.
 **These stop a sheet from migrating.** It gets a card on the dashboard that
 says why; the other sheets still migrate.
 
-- **Data:** unions, all the files of a folder, initial SQL, BigQuery legacy
+- **Data:** all the files of a folder, initial SQL, BigQuery legacy
   SQL, and some rarer relationships and blends.
 - **Maps:** shapes from a spatial file, and places such as area codes or
   European regions. ZIP codes are dots at their centre, not filled areas.
 - **Analytics:** forecasts, clusters, and R or Python scripts (`SCRIPT_`
   functions).
 - **Filters:** wildcard filters and a few rarer forms.
-- **Functions:** regular expressions (`REGEXP_`), spatial functions and raw
-  SQL (`RAWSQL_`), among others.
+- **Functions:** spatial functions and raw SQL (`RAWSQL_`), among others.
 - **Table calculations:** `PREVIOUS_VALUE`, and a few rarer forms.
 - **Row-level security:** sheets that use user filters or functions such as
   `USERNAME()`. Set the rule in BigQuery instead.

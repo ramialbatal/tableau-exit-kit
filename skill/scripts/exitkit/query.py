@@ -37,7 +37,7 @@ from . import maps as maps_mod
 from . import params as params_mod
 from . import rules
 from . import windows
-from .catalogue import _relations, _table_path, connections
+from .catalogue import SINGLE, TABLE_NAME, _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
 from .parse import bracket_parts, field_ref, member, unbracket
@@ -50,7 +50,7 @@ PREFIX_DERIVATIONS = {
     "cnt": "Count", "ctd": "CountD", "usr": "User",
     "yr": "Year", "qr": "Quarter", "mn": "Month", "dy": "Day",
     "tyr": "Year-Trunc", "tqr": "Quarter-Trunc", "tmn": "Month-Trunc",
-    "twk": "Week-Trunc", "tdy": "Day-Trunc",
+    "twk": "Week-Trunc", "tdy": "Day-Trunc", "thr": "Hour-Trunc", "tmi": "Minute-Trunc", "tsc": "Second-Trunc",
     "attr": "Attribute", "my": "MY", "mdy": "MDY", "wd": "Weekday", "hr": "Hour",
     "io": "InOut", "wk": "Week", "med": "Median",
 }
@@ -60,7 +60,8 @@ TOTALS = {"Sum": "SUM({0})", "Avg": "AVG({0})", "Min": "MIN({0})", "Max": "MAX({
           "VarP": "VAR_POP({0})", "Median": rules.MEDIAN}
 DATE_PART_DERIVATIONS = {"Year": "YEAR", "Quarter": "QUARTER", "Month": "MONTH", "Day": "DAY"}
 TRUNC_DERIVATIONS = {"Year-Trunc": "YEAR", "Quarter-Trunc": "QUARTER", "Month-Trunc": "MONTH",
-                     "Week-Trunc": "WEEK", "Day-Trunc": "DAY"}
+                     "Week-Trunc": "WEEK", "Day-Trunc": "DAY",
+                     "Hour-Trunc": "HOUR", "Minute-Trunc": "MINUTE", "Second-Trunc": "SECOND"}
 JOIN_KINDS = {"inner": "INNER JOIN", "left": "LEFT JOIN", "right": "RIGHT JOIN", "full": "FULL JOIN"}
 JOIN_OPERATORS = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">="}
 CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", "tooltip")
@@ -69,6 +70,7 @@ CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", 
 _TC_PLACE = re.compile("\x00tc(part|order|then)(<[0-9a-f]+>)?")
 _PART_TOTAL = re.compile(f"{rules.TC_TOTAL}(<[0-9a-f]+>)?(.*?){rules.TC_END}", re.S)
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
+_STEP_VALUE = re.compile(r"`(__fx\d+)`\.`__fx\d+_v`")
 TOTAL_MARK = "\x00total{}\x00"       # a total of level of detail values, until built
 # With Aggregate Measures off, these aggregations of one row are its value.
 ROW_VALUE = frozenset({"Sum", "Avg", "Min", "Max", "Attribute"})
@@ -166,11 +168,22 @@ def _one_relation(rel: dict, conns: dict, several: bool) -> str:
             raise NotCompiled(*rel["sql_error"])
         sql = rel["sql"] if "sql" in rel else decode_custom_sql(rel.get("sql_raw") or "")
         out = f"(\n{sql}\n)"
+    elif rel["type"] == "union":
+        # By name, as Tableau puts them together; a column a table lacks is
+        # Null. Each row keeps the name of its table.
+        parts = [f"SELECT *, {rules.quote_string(_union_name(x))} AS `{TABLE_NAME}`\nFROM {_one_relation(x, conns, False)}"
+                 for x in rel["relations"]]
+        out = "(\n" + "\nFULL OUTER UNION ALL BY NAME\n".join(parts) + "\n)"
     else:
         raise NotCompiled("TEK-T104", f"relation {rel['type']}")
-    if several or rel["type"] == "text":
+    if several or rel["type"] != "table":
         out += f" AS {rules.quote_identifier(alias)}"
     return out
+
+
+def _union_name(rel: dict) -> str:
+    parts = [p for part in rel.get("table_parts", []) for p in part.split(".")]
+    return parts[-1] if parts else rel.get("name") or ""
 
 
 def _pivot_sql(rel: dict, conns: dict) -> str:
@@ -180,7 +193,7 @@ def _pivot_sql(rel: dict, conns: dict) -> str:
     values column. A Null value keeps its row (INCLUDE NULLS), as Tableau
     keeps it (DESIGN.md 19, v0.15)."""
     inner = rel.get("relations") or []
-    if len(inner) != 1 or inner[0]["type"] not in ("table", "text") or not rel.get("pivoted"):
+    if len(inner) != 1 or inner[0]["type"] not in SINGLE or not rel.get("pivoted"):
         raise NotCompiled("TEK-T104", "a pivot of joined tables")
     name = inner[0].get("name") or ""
     if any(c["table"] != name for c in rel["pivoted"]):
@@ -259,7 +272,7 @@ def source_sql(ds: dict) -> str:
     if not rel:
         raise NotCompiled("TEK-T104", "no tables")
     conns = connections(ds)
-    if rel["type"] in ("table", "text"):
+    if rel["type"] in SINGLE:
         return _one_relation(rel, conns, False)
     if rel["type"] == "pivot":
         return _pivot_sql(rel, conns)
@@ -270,7 +283,7 @@ def source_sql(ds: dict) -> str:
         raise NotCompiled("TEK-T104", "tables without distinct names")
 
     def walk(r: dict) -> str:
-        if r["type"] in ("table", "text"):
+        if r["type"] in SINGLE:
             return _one_relation(r, conns, True)
         if r["type"] != "join":
             raise NotCompiled("TEK-T104", f"relation {r['type']}")
@@ -518,16 +531,34 @@ class Worksheet:
                     self.set_steps.append(dict(f, name=step))
                 return f"COALESCE(`{step}`.`{step}_in`, FALSE)"
             grain.update(f["dimensions"])
-            key = (tuple(f["dimensions"]), f["expression"])
+            body = self._fixed_body(f, local)
+            key = (tuple(f["dimensions"]), str(body))
             step = self.fixed.get(key)
             if step is None:
                 step = f"__fx{len(self.fixed_steps) + 1}"
                 self.fixed[key] = step
-                self.fixed_steps.append({"name": step, "dimensions": list(f["dimensions"]),
-                                         "expression": f["expression"]})
+                self.fixed_steps.append({"name": step, "dimensions": list(f["dimensions"])} | body)
             return f"`{step}`.`{step}_v`"
 
         return _FIXED_TOKEN.sub(swap, text)
+
+    def _fixed_body(self, f: dict, local: dict) -> dict:
+        """What a FIXED step works out: {"expression"}, with the names of
+        the steps it reads ("needs"). A total of another FIXED alone is of
+        that one's values, one for each of its groups ("each": the value,
+        "grain": the groups), not one for each row."""
+        inside = [local[x] for x in _FIXED_TOKEN.findall(f["expression"]) if x in local]
+        if any(x.get("kind") or x.get("lod") not in (None, "total") for x in inside):
+            raise NotCompiled("TEK-T102", "a set inside a level of detail expression")
+        out, grain, value = {"expression": f["expression"]}, set(), None
+        if any(x.get("lod") == "total" for x in inside):
+            if len(inside) != 1 or _FIXED_TOKEN.fullmatch(f["expression"]) is None:
+                raise NotCompiled("TEK-T102", "a FIXED expression of a total of level of detail values, with other things")
+            value = self._swap(inside[0]["arg"], local, None, grain)
+            out = {"expression": inside[0]["template"], "each": value, "grain": sorted(grain)}
+        elif inside:
+            out["expression"] = value = self._swap(f["expression"], local, None, grain)
+        return out | {"needs": sorted(set(_STEP_VALUE.findall(value)))} if value else out
 
     def _lod_step(self, f: dict, view: list) -> str:
         """An INCLUDE or EXCLUDE step: its total over the rows the filters
@@ -737,7 +768,7 @@ class Worksheet:
         found = set().union(*(tables_of(x) for x in texts)) | {c["row_table"] for c in columns if c.get("row_table")}
         rels = {r.get("name"): r for r in _relations(self.ds["connection"]["relation"])}
         if len(found) != 1 or next(iter(found)) not in rels or \
-                rels[next(iter(found))]["type"] not in ("table", "text"):
+                rels[next(iter(found))]["type"] not in SINGLE:
             return None
         for c in columns:
             c.pop("row_table", None)
@@ -1071,6 +1102,8 @@ class Worksheet:
                 if not start:
                     raise NotCompiled("TEK-T102", "a week, with no week start set in the data source")
                 unit = f"WEEK({start.upper()})"
+            if unit in ("HOUR", "MINUTE", "SECOND") and kind == "date":
+                sql, kind = f"DATETIME({sql})", "datetime"
             prefix = rules.TYPE_PREFIX[kind]
             return {"sql": f"{prefix}_TRUNC({sql}, {unit})", "role": "dimension", "type": kind,
                     "label": f"{derivation.split('-')[0]} of {label}"}
@@ -1347,8 +1380,8 @@ class Worksheet:
         if any(c.get("table_calc") for c in columns):
             return self._related_windows(columns, filters, conds, controls)
         rels = {r.get("name"): r for r in _relations(self.ds["connection"]["relation"])}
-        if None in rels or any(r["type"] not in ("table", "text") for r in rels.values()):
-            no("a table made of a join, a union or a pivot")
+        if None in rels or any(r["type"] not in SINGLE for r in rels.values()):
+            no("a table made of a join or a pivot")
         conns = connections(self.ds)
         edges = _relationship_edges(self.ds)
 
@@ -1998,13 +2031,29 @@ class Worksheet:
             cond = f"{x} = (SELECT MAX({x}) FROM {src}{where_clause(base)})"
             (base if step == "base" else rows).append(cond)
 
+        def join_of(step: dict) -> str:
+            nm = step["name"]
+            on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1))
+            return f"\nLEFT JOIN `{nm}`\n  ON {on}" if on else f"\nCROSS JOIN `{nm}`"
+
         ctes = []
         for step in self.fixed_steps:
+            nm, dims_ = step["name"], step["dimensions"]
+            needs = "".join(join_of(x) for x in self.fixed_steps if x["name"] in step.get("needs", ()))
+            if "each" in step:
+                g = list(dict.fromkeys([*dims_, *step["grain"]]))
+                picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(g, 1)] + [f"ANY_VALUE({step['each']}) AS `{nm}_e`"]
+                by = [", ".join(str(i) for i in range(1, len(x) + 1)) for x in (g, dims_)]
+                ctes.append(f"`{nm}` AS (\nSELECT " + ", ".join(
+                    [f"`{nm}_d{i}`" for i in range(1, len(dims_) + 1)] + [step["expression"].format(f"`{nm}_e`") + f" AS `{nm}_v`"])
+                    + f"\nFROM (\nSELECT {', '.join(picks)}\nFROM {src}{needs}{where_clause(base)}"
+                    + (f"\nGROUP BY {by[0]}" if g else "") + "\n)" + (f"\nGROUP BY {by[1]}" if dims_ else "") + "\n)")
+                continue
             sel = [f"{d} AS `{step['name']}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{step['name']}_v`")
             group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
                 if step["dimensions"] else ""
-            ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}"
+            ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{needs}"
                         f"{where_clause(base)}{group}\n)")
 
         for step in self.set_steps:
@@ -2042,13 +2091,7 @@ class Worksheet:
         for step in self.set_steps:
             nm = step["name"]
             joins += f"\nLEFT JOIN `{nm}`\n  ON {step['key']} IS NOT DISTINCT FROM `{nm}`.`{nm}_k`"
-        for step in self.fixed_steps:
-            if step["dimensions"]:
-                on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{step['name']}`.`{step['name']}_d{i}`"
-                                  for i, d in enumerate(step["dimensions"], 1))
-                joins += f"\nLEFT JOIN `{step['name']}`\n  ON {on}"
-            else:
-                joins += f"\nCROSS JOIN `{step['name']}`"
+        joins += "".join(join_of(step) for step in self.fixed_steps)
 
         keep = base + rows
         for step in self.lod_steps:
@@ -2059,15 +2102,7 @@ class Worksheet:
             group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
                 if step["dimensions"] else ""
             ctes.append(f"`{nm}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
-        lod_joins = ""
-        for step in self.lod_steps:
-            nm = step["name"]
-            if step["dimensions"]:
-                on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`"
-                                  for i, d in enumerate(step["dimensions"], 1))
-                lod_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}"
-            else:
-                lod_joins += f"\nCROSS JOIN `{nm}`"
+        lod_joins = "".join(join_of(step) for step in self.lod_steps)
         total_joins = ""
         for (part, total), nm in self.part_steps.items():
             picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(part, 1)] + [f"{total} AS `{nm}_v`"]
@@ -2152,7 +2187,7 @@ class Worksheet:
             # Filters on table calculations: over the finished marks.
             shown = [c for c in columns if not c.get("hidden")]
             order = [str(shown.index(c) + 1) + " NULLS FIRST" for c in shown if c["role"] == "dimension"]
-            sql = (f"SELECT\n  " + ",\n  ".join(f"`{c['alias']}`" for c in shown) + f"\nFROM (\n{sql})\nWHERE "
+            sql = ("SELECT\n  " + ",\n  ".join(f"`{c['alias']}`" for c in shown) + f"\nFROM (\n{sql})\nWHERE "
                    + "\n  AND ".join(f"({c})" for c in self._late)
                    + (f"\nORDER BY {', '.join(order)}" if order else "") + "\n")
             columns[:] = shown
@@ -2440,7 +2475,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
             out_cols.append(col)
             select.append(f"{expr} AS `{col['alias']}`")
     dims = [i for i, c in enumerate(out_cols, 1) if c["role"] == "dimension"]
-    sql = (f"SELECT\n  " + ",\n  ".join(select) + f"\nFROM (\n{p['sql']}) AS `__p`\n" + "\n".join(joins)
+    sql = ("SELECT\n  " + ",\n  ".join(select) + f"\nFROM (\n{p['sql']}) AS `__p`\n" + "\n".join(joins)
            + (("\nORDER BY " + ", ".join(f"{i} NULLS FIRST" for i in dims)) if dims else "") + "\n")
     return {"sql": sql, "columns": out_cols, "filters": filters, "map": None,
             "parameters": sorted(parameters),

@@ -382,7 +382,7 @@ result. Refused with TEK-F012 and the reason: a dimension of a table related
 to the measure's table only through another; a field mixing columns of
 several tables; and, on a relationship model, level of detail expressions,
 sets by a total, Top N filters and filters on totals. A logical table that is itself a
-join, union or pivot is refused too.
+join or pivot is refused too.
 
 ### 7.6 Blends
 
@@ -613,7 +613,7 @@ unlabelled.
 
 - Sources that are not BigQuery
 - Published data sources whose file was not provided
-- Unions, and all the files of a folder
+- Unions of joined tables, and all the files of a folder
 - Maps of shapes from a spatial file, and of area codes or NUTS regions
 - Forecasts, clusters, wildcard filters
 - Dashboard actions other than click to filter and highlighting (left out and reported)
@@ -872,6 +872,25 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.50 (unions, FIXED of FIXED, more functions)
+
+- **Unions.** `all="true"` on a union is Tableau's ordinary union of the
+  tables listed in it, not "all the files of a folder" as was read before. It
+  is `FULL OUTER UNION ALL BY NAME`: columns by name, Null where a table lacks
+  one, and `Table Name` for the table of each row. A column's type is the
+  widest of its kinds of number; other mixtures are refused (TEK-T007).
+- **A FIXED that totals another FIXED** reads that one's step. A total of its
+  values alone is one value for each of its groups, not one for each row.
+- **A set by a condition on its own field** (the last week, say) needs no
+  step: each value answers for itself.
+- **Functions:** `REGEXP_MATCH`, `REGEXP_EXTRACT`, `REGEXP_REPLACE`, `CHAR`,
+  `ASCII`, `PROPER`, `RANDOM`, `CORR`, `COVAR`, `COVARP`, `MAKETIME`,
+  `MAKEDATETIME` and the ISO 8601 parts of a date; and dates cut to the hour,
+  minute or second. Regular expressions run as BigQuery reads them, as a live
+  Tableau connection's do.
+- **To confirm on BigQuery:** the union, and `MAKETIME`'s day (1 January 1899).
+- Sample sheets compiling: 1,097 before v0.49, 1,151 now.
 
 ### v0.49 (map layers, more places)
 

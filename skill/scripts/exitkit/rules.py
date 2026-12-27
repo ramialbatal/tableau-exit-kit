@@ -117,7 +117,7 @@ class Context:
     functions: set = field(default_factory=set)
     uses_clock: bool = False
     stack: list = field(default_factory=list)
-    in_lod: bool = False
+    in_lod: str = ""            # inside one: "FIXED", or another kind of place
     row_level: bool = False     # a column is used outside any LOD expression
     in_total: bool = False      # inside TOTAL(): totals become totals over the partition
 
@@ -211,6 +211,18 @@ def together(items: list, what: str) -> tuple[list, str]:
     return [_widen(x, kind) for x in items], kind
 
 
+def _fields_of(node) -> set:
+    """The fields a formula reads row by row: not its parameters, nor what
+    is inside a FIXED expression."""
+    if isinstance(node, calc.Field):
+        return set() if node.qualifier == "Parameters" else {node.name}
+    if isinstance(node, calc.Lod) and node.kind == "FIXED":
+        return set()
+    if isinstance(node, tuple):
+        return set().union(*map(_fields_of, node))
+    return set().union(*(_fields_of(v) for v in vars(node).values())) if hasattr(node, "__dict__") else set()
+
+
 def mixing(items: list) -> bool:
     """One result for the group: a total, or a row value. Never both."""
     aggs = [x for x in items if x.agg]
@@ -295,8 +307,7 @@ class Translator:
         if isinstance(col, Untranslatable):
             raise col           # why this column could not be resolved
         ctx.columns[name] = col
-        if not ctx.in_lod:
-            ctx.row_level = True
+        ctx.row_level = True
         return Sql(col.sql, col.kind)
 
     # -- the tree ---------------------------------------------------------------
@@ -465,15 +476,18 @@ class Translator:
     def _lod(self, node, ctx: Context) -> Sql:
         """A FIXED, INCLUDE or EXCLUDE expression becomes its own grouped
         step (DESIGN.md 7.1). Here it is only named: stage 4 builds the step,
-        as INCLUDE and EXCLUDE depend on the dimensions in the view."""
-        if ctx.in_lod:
+        as INCLUDE and EXCLUDE depend on the dimensions in the view. A FIXED
+        may total another FIXED: its step then reads that one's."""
+        if ctx.in_lod and (ctx.in_lod, node.kind) != ("FIXED", "FIXED"):
             raise Untranslatable("TEK-T005", f"{node.kind} inside another level of detail expression")
-        ctx.in_lod = True
+        around = ctx.in_lod, ctx.row_level
         try:
+            ctx.in_lod = "a dimension"
             dims = [self.expr(d, ctx) for d in node.dims]
+            ctx.in_lod = node.kind
             inner = self.expr(node.expr, ctx)
         finally:
-            ctx.in_lod = False
+            ctx.in_lod, ctx.row_level = around
         if any(d.agg for d in dims):
             raise Untranslatable("TEK-T005", f"a total used as a {node.kind} dimension")
         if not inner.agg:
@@ -516,9 +530,13 @@ class Translator:
         if len(node.args) != 3 or literal_int(node.args[2]) not in (0, 1):
             raise Untranslatable("TEK-T002", "a condition set in a form not read")
         key, cond = self.expr(node.args[0], ctx), self.expr(node.args[1], ctx)
+        self._need(cond, ("boolean",), "a set's condition")
+        if not key.agg and not key.const and not cond.agg and _fields_of(node.args[1]) <= _fields_of(node.args[0]):
+            # A condition on the set's own field: each value answers for itself.
+            known = f"{b(key)} IS NOT NULL AND " if literal_int(node.args[2]) == 1 else ""
+            return Sql(f"({known}COALESCE({cond.text}, FALSE))", "boolean")
         if key.agg or key.const or not cond.agg:
             raise Untranslatable("TEK-T005", "a condition set whose condition is not on a total")
-        self._need(cond, ("boolean",), "a set's condition")
         step = f"__fixed_{len(ctx.fixed) + 1}"
         ctx.fixed.append({"id": step, "kind": "condition", "key": key.text, "condition": cond.text,
                           "null_out": literal_int(node.args[2]) == 1, "type": "boolean"})
@@ -593,7 +611,7 @@ class Translator:
             inner = template.format(x.text)
             return Sql(TOTAL_OF[template].format(inner, p=TC_PART), kind, True, True, False)
         lods = [f for f in ctx.fixed[first_step:] if f.get("kind") is None]
-        if lods and not row_arg and not ctx.in_lod:
+        if lods and not row_arg and ctx.in_lod in ("", "FIXED"):
             # A total of level of detail values only, like AVG({FIXED ...}):
             # Tableau works it out at the expressions' grain, not row by row,
             # so it is named here and built by stage 4 (DESIGN.md 19, v0.15).
@@ -986,6 +1004,40 @@ class Translator:
         return Sql(f"SAFE.DATE({y.text}, {m.text}, {d.text})", "date", mixing([y, m, d]), True,
                    y.const and m.const and d.const)
 
+    def _fn_maketime(self, node, ctx):
+        """A time of day. Tableau has no time alone: its day is 1 January 1899."""
+        parts = self._args(node, ctx, 3)
+        for x in parts:
+            self._need(x, ("integer",), "MAKETIME")
+        return Sql(f"SAFE.DATETIME(1899, 1, 1, {', '.join(x.text for x in parts)})", "datetime", mixing(parts), True,
+                   all(x.const for x in parts))
+
+    def _fn_makedatetime(self, node, ctx):
+        day, time = self._args(node, ctx, 2)
+        for x in (day, time):
+            self._need(x, TEMPORAL, "MAKEDATETIME")
+        self._need(time, ("datetime", "timestamp"), "the time in MAKEDATETIME")
+        return Sql(f"DATETIME(DATE({day.text}), TIME({time.text}))", "datetime", mixing([day, time]), True,
+                   day.const and time.const)
+
+    def _iso(self, node, ctx, text: str) -> Sql:
+        (d,) = self._args(node, ctx, 1)
+        self._need(d, TEMPORAL, node.name)
+        return Sql(text.format(d.text), "integer", d.agg, True, d.const)
+
+    def _fn_isoyear(self, node, ctx):
+        return self._iso(node, ctx, "EXTRACT(ISOYEAR FROM {0})")
+
+    def _fn_isoweek(self, node, ctx):
+        return self._iso(node, ctx, "EXTRACT(ISOWEEK FROM {0})")
+
+    def _fn_isoquarter(self, node, ctx):
+        # Quarters of 13 weeks; a 53rd week is in the last one.
+        return self._iso(node, ctx, "LEAST(4, DIV(EXTRACT(ISOWEEK FROM {0}) - 1, 13) + 1)")
+
+    def _fn_isoweekday(self, node, ctx):
+        return self._iso(node, ctx, "(MOD(EXTRACT(DAYOFWEEK FROM {0}) + 5, 7) + 1)")      # Monday is 1
+
     def _fn_week(self, node, ctx):
         if not 1 <= len(node.args) <= 2:
             raise Untranslatable("TEK-T002", f"WEEK with {len(node.args)} arguments")
@@ -1230,7 +1282,66 @@ class Translator:
             return Sql(f"CAST({x.text} AS STRING)", "string", x.agg, True, x.const)
         raise Untranslatable("TEK-T003", f"STR of a {x.kind} value")
 
+    def _fn_char(self, node, ctx):
+        (n,) = self._args(node, ctx, 1)
+        self._need(n, ("integer",), "CHAR")
+        return Sql(f"CHR({n.text})", "string", n.agg, True, n.const)
+
+    def _fn_ascii(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"ASCII({s.text})", "integer", s.agg, True, s.const)
+
+    def _fn_proper(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"INITCAP({s.text})", "string", s.agg, True, s.const)
+
+    # Regular expressions. Tableau hands a live connection's to the database,
+    # so BigQuery's own (RE2) are what the workbook runs today.
+    def _fn_regexp_match(self, node, ctx):
+        s, pattern = self._strings(node, ctx, 2)
+        return Sql(f"REGEXP_CONTAINS({s.text}, {pattern.text})", "boolean", mixing([s, pattern]), True,
+                   s.const and pattern.const)
+
+    def _fn_regexp_extract(self, node, ctx):
+        s, pattern = self._strings(node, ctx, 2)
+        return Sql(f"REGEXP_EXTRACT({s.text}, {pattern.text})", "string", mixing([s, pattern]), True,
+                   s.const and pattern.const)
+
+    def _fn_regexp_replace(self, node, ctx):
+        s, pattern, new = self._strings(node, ctx, 3)
+        if isinstance(node.args[2], calc.Str):      # a group is $1 in Tableau, \1 in BigQuery
+            text = re.sub(r"\$(\d)", r"\\\1", node.args[2].value.replace("\\", "\\\\"))
+            new = Sql(quote_string(text), "string", const=True)
+        return Sql(f"REGEXP_REPLACE({s.text}, {pattern.text}, {new.text})", "string",
+                   mixing([s, pattern, new]), True, s.const and pattern.const and new.const)
+
     # numbers
+    def _fn_random(self, node, ctx):
+        self._args(node, ctx, 0)
+        ctx.row_level = True            # a number for each row
+        return Sql("RAND()", "real")
+
+    def _pair(self, node, ctx, fn: str) -> Sql:
+        """A total of two numbers of each row."""
+        before = ctx.row_level
+        x, y = self._args(node, ctx, 2)
+        ctx.row_level = before or ctx.row_level
+        for one in (x, y):
+            self._need(one, NUMERIC, node.name)
+            if one.agg:
+                raise Untranslatable("TEK-T005", "a total of a total")
+        text = f"{fn}({x.text}, {y.text})"
+        return Sql(TC_TOTAL + text + TC_END if ctx.in_total else text, "real", True)
+
+    def _fn_corr(self, node, ctx):
+        return self._pair(node, ctx, "CORR")
+
+    def _fn_covar(self, node, ctx):
+        return self._pair(node, ctx, "COVAR_SAMP")
+
+    def _fn_covarp(self, node, ctx):
+        return self._pair(node, ctx, "COVAR_POP")
+
     def _fn_abs(self, node, ctx):
         (x,) = self._args(node, ctx, 1)
         self._need(x, NUMERIC, "ABS")
