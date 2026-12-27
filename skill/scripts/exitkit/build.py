@@ -69,10 +69,6 @@ def _prefix(c: dict) -> str:
     return c["field"].split(":", 1)[0] if ":" in c["field"] else ""
 
 
-def _is_date(c: dict) -> bool:
-    return _kind(c["type"]) == "date" or _prefix(c) in DATE_PARTS
-
-
 def _axis_col(c: dict) -> dict:
     """A column as the page writes it: its unit for a part of a date, its
     number format, its axis's own, and the names given to its values."""

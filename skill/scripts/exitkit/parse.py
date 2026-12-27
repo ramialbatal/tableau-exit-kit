@@ -1075,11 +1075,8 @@ class Parser:
 
     def _group_column(self, ds: dict, name: str, a: dict, formula: str, p: str, datatype: str) -> None:
         """A set or a combined field, as the calculated field it stands for."""
-        col = {"name": name, "caption": a.get("caption"), "datatype": datatype,
-               "role": "dimension", "type": "nominal", "aggregation": None,
-               "default_format": None, "hidden": False, "semantic_role": None,
-               "auto_column": None, "formula": formula, "functions": [], "references": [],
-               "lod": [], "aliases": [], "set": datatype == "boolean", "table_calcs": []}
+        col = _new_column(name, caption=a.get("caption"), datatype=datatype, role="dimension",
+                          type="nominal", formula=formula, set=datatype == "boolean")
         self._scan_formula(col, {"kind": "column", "datasource": ds["name"], "name": name}, p + "/group")
         ds["columns"].append(col)
 
@@ -1234,15 +1231,11 @@ class Parser:
         scope = {"kind": "column", "datasource": ds_name, "name": name}
         pp = f"{p}/column[{name}]"
         a = self.take(el, COLUMN_ATTRS, scope, pp)
-        col = {
-            "name": name, "caption": a.get("caption"), "datatype": a.get("datatype"),
-            "role": a.get("role"), "type": a.get("type"),
-            "aggregation": a.get("aggregation"), "default_format": a.get("default-format"),
-            "hidden": a.get("hidden") == "true", "semantic_role": a.get("semantic-role"),
-            "auto_column": a.get("user:auto-column"),
-            "formula": None, "functions": [], "references": [], "lod": [], "table_calcs": [],
-            "aliases": [],
-        }
+        col = _new_column(
+            name, caption=a.get("caption"), datatype=a.get("datatype"), role=a.get("role"), type=a.get("type"),
+            aggregation=a.get("aggregation"), default_format=a.get("default-format"),
+            hidden=a.get("hidden") == "true", semantic_role=a.get("semantic-role"),
+            auto_column=a.get("user:auto-column"))
         if a.get("aggregate-role-from"):
             col["role_from"] = unbracket(a["aggregate-role-from"])      # a region made of these places
 
@@ -1965,6 +1958,307 @@ def _is_bigquery(ds: dict) -> bool:
     return bool(classes) and all(c == "bigquery" for c in classes)
 
 
+def _new_column(name, **given) -> dict:
+    """A field of a data source as the inventory holds it, with what is given."""
+    return {"name": name, "caption": None, "datatype": None, "role": None, "type": None,
+            "aggregation": None, "default_format": None, "hidden": False, "semantic_role": None,
+            "auto_column": None, "formula": None, "functions": [], "references": [], "lod": [],
+            "aliases": [], "table_calcs": []} | given
+
+
+def _connection_formulas(parser, ds):
+    """A calculation written on the connection gives a field its formula. In
+    real files the field itself often carries none (Number of Records = 1).
+    If both carry one and they disagree, this parser does not know which holds."""
+    for calc in ds["connection"]["calculations"]:
+        scope = {"kind": "column", "datasource": ds["name"], "name": calc["column"] or ""}
+        path = f"workbook/datasources/datasource[{ds['name']}]/connection/calculations"
+        col = next((c for c in ds["columns"] if c["name"] == calc["column"]), None)
+        if col is None:
+            col = _new_column(calc["column"] or "")
+            ds["columns"].append(col)
+        if col["formula"] is None:
+            col["formula"] = calc["formula"] or ""
+            parser._scan_formula(col, scope, path)
+        elif col["formula"].strip() != (calc["formula"] or "").strip():
+            parser.flag("TEK-F002", scope, path, "connection calculation")
+
+
+def _judge(ws, flags):
+    """Which flags reach a worksheet, and so its status."""
+    used = {(f["datasource"], f["column"]) for f in ws["fields_used"]}
+    blocking, notes = set(), set()
+    for f in flags:
+        s = f["scope"]
+        reaches = (
+            s["kind"] == "workbook"
+            or (s["kind"] == "worksheet" and s["name"] == ws["name"])
+            or (s["kind"] == "datasource" and s["name"] in ws["datasources"])
+            or (s["kind"] == "column" and (s["datasource"], s["name"]) in used)
+            or (s["kind"] == "column" and s["datasource"] == "Parameters"
+                and s["name"] in ws["parameters_used"])
+        )
+        if reaches:
+            (blocking if f["severity"] == "block" else notes).add(f["code"])
+    ws["blocking"] = sorted(blocking)
+    ws["notes"] = sorted(notes)
+    ws["row_level_rules"] = "TEK-F026" in blocking
+    ws["parse_status"] = ("empty" if not ws["datasources"] or not _draws(ws)
+                          else "flagged" if blocking else "ok")
+
+
+def _rank_columns(parser, datasources, filters, path):
+    """A Top N filter ranks by an expression, and a condition filter tests
+    one: each becomes a calculated field of the data source, so it is
+    translated like any other."""
+    for f in filters:
+        if f.get("kind") not in ("top", "condition") or not f["field"] or "by" in f:
+            continue
+        ds = datasources.get(f["field"]["datasource"])
+        if ds is None:
+            continue
+        top = f["kind"] == "top"
+        name = ("__top_" if top else "__cond_") + hashlib.sha256(f["expression"].encode()).hexdigest()[:12]
+        if not any(c["name"] == name for c in ds["columns"]):
+            col = _new_column(name, caption="Top N order" if top else "Filter condition",
+                              datatype="real" if top else "boolean", role="measure", type="quantitative",
+                              hidden=True, formula=f["expression"])
+            parser._scan_formula(col, {"kind": "column", "datasource": ds["name"], "name": name},
+                                 f"{path}/filter")
+            ds["columns"].append(col)
+        f["by"] = {"datasource": ds["name"], "name": name}
+
+
+def _without_marks_parameters(parser, parameters, ws, scope, path):
+    """A parameter on the Marks card is one value for every mark: it does not
+    split the marks or change a number, only what a mark draws or shows (one
+    color, one label, one line of the tooltip). It is left out of the query,
+    and the report says so (TEK-N016)."""
+    captions = {p["name"]: p["caption"] or p["name"] for p in parameters}
+    panes = []
+    for pane in ws["panes"]:
+        keep = []
+        for e in pane["encodings"]:
+            if (e["field"] or {}).get("datasource") == "Parameters":
+                name = e["field"]["name"]
+                parser.flag("TEK-N016", scope, path + "/encodings",
+                            f"{captions.get(name, name)} on {MARKS_SHELVES.get(e['channel'], e['channel'])}")
+            else:
+                keep.append(e)
+        panes.append(dict(pane, encodings=keep))
+    return dict(ws, panes=panes)
+
+
+def _measure_values(view, refs):
+    """Measure Values: the measures it shows are the ones the Measure Names
+    filter keeps, in the order of its manual sort if it has one. Gives them
+    (None: no list) and the Measure Names filters that still count."""
+    names_filter = [f for f in view["filters"] if (f["field"] or {}).get("name") == ":Measure Names"]
+    values_wanted = any(r and r["name"] == "Multiple Values" for r in refs)
+    # Measures hidden (right-click, Hide) or excluded: a filter of their
+    # own beside the one that lists what to show. Tableau shows the
+    # list without them, so the list loses them here too.
+    # A measure is named by its instance ([sum:x:qk]) or, for a
+    # parameter, by the parameter itself.
+    gone: set = set()
+    hidden = [f for f in names_filter if f["kind"] == "exclude"]
+    listing = [f for f in names_filter if f["kind"] != "exclude"]
+    if hidden and len(listing) == 1:
+        refs_gone = [field_ref(m["value"]) for f in hidden for m in f["members"] if m["type"] == "string"]
+        if all(refs_gone):
+            gone = {(r["datasource"], r["name"]) for r in refs_gone}
+            names_filter = listing
+
+    def shown(r):
+        return (r["datasource"], r["name"]) not in gone
+    if len(names_filter) == 1 and names_filter[0]["kind"] == "all":
+        # "All" keeps every measure: nothing hidden. With Measure Values,
+        # those are the measures the view depends on, as Tableau lists them.
+        names_filter = []
+        if values_wanted:
+            filtered = {(f["field"] or {}).get("name") for f in view["filters"]}
+            listed = [{"datasource": i["datasource"], "name": i["name"]} for i in view["instances"]
+                      if i.get("derivation") in AGGREGATE_DERIVATIONS and i["name"] not in filtered]
+            listed = [r for r in listed if shown(r)]
+            if listed:
+                return listed, names_filter
+    elif len(names_filter) == 1 and names_filter[0]["kind"] == "include":
+        listed = [field_ref(m["value"]) for m in names_filter[0]["members"] if m["type"] == "string"]
+        order = next((s["order"] for s in view["sorts"] if s["kind"] == "manual-sort"
+                      and field_ref(s["settings"].get("column")) == names_filter[0]["field"]), None)
+        if order:
+            rank = {field_ref(b.strip('"')).get("name") if field_ref(b.strip('"')) else b: i
+                    for i, b in enumerate(order)}
+            listed.sort(key=lambda r: rank.get(r["name"] if r else "", len(rank)))
+        if listed and all(listed):
+            listed = [r for r in listed if shown(r)]
+        if listed and all(listed):
+            return listed, names_filter
+    return None, names_filter
+
+
+def _follow(parser, datasources, fields, params, scope, path):
+    """Follows calculated fields to the fields and parameters they use, adding
+    them. A field that is neither defined in the data source nor a column of
+    its tables is something this parser did not understand."""
+    todo = list(fields)
+    checked = set()
+    while todo:
+        ds_name, col_name = todo.pop()
+        ds = datasources.get(ds_name)
+        col = next((c for c in ds["columns"] if c["name"] == col_name), None) if ds else None
+        if (ds_name, col_name) not in checked:
+            checked.add((ds_name, col_name))
+            known = col is not None or (ds is not None and (
+                col_name in ds["groups"] or any(
+                    m.get("local_name") == col_name for m in ds["metadata"])))
+            if not known:
+                parser.flag("TEK-F030", scope, path, "field")
+        for r in (col["references"] if col else []):
+            if r["qualifier"] == "Parameters":
+                params.add(r["name"])
+                continue
+            same = r["qualifier"] in (None, OBJECT_ID)
+            nxt = (ds_name if same else r["qualifier"], r["name"])
+            if nxt not in fields:
+                fields.add(nxt)
+                todo.append(nxt)
+
+
+def _sheet(parser, st, datasources, shown_on, ws):
+    """A worksheet as the inventory holds it, and the fields it depends on."""
+    view = ws["view"] or {"datasources": [], "instances": [], "filters": [],
+                          "slices": [], "aggregated": None, "sorts": []}
+    scope = {"kind": "worksheet", "name": ws["name"]}
+    path = f"workbook/worksheets/worksheet[{ws['name']}]"
+    in_order = [n for n in view["datasources"] if n and n != "Parameters"]
+    ds_names = sorted(in_order)
+    blend = None
+    if len(ds_names) > 1:
+        # A blend: Tableau lists the primary data source first.
+        blend = {"primary": in_order[0], "secondaries": in_order[1:],
+                 "links": [lk for lk in st["blend_links"]
+                           if lk["source"] in ds_names and lk["target"] in ds_names]}
+    for n in ds_names:
+        if n not in datasources:
+            parser.flag("TEK-F030", scope, path, "data source")
+
+    shared_filters = [f for sv in st["shared_views"] if sv["datasource"] in ds_names
+                      for f in sv["filters"]]
+    shared_instances = [i for sv in st["shared_views"] if sv["datasource"] in ds_names
+                        for i in sv["instances"]]
+    instances = {(i["datasource"], i["name"]): i
+                 for i in view["instances"] + shared_instances}
+
+    _rank_columns(parser, datasources, view["filters"] + shared_filters, path)
+
+    ws = _without_marks_parameters(parser, st["parameters"], ws, scope, path)
+
+    refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
+    refs += [e["field"] for pane in ws["panes"] for e in pane["encodings"] if e["field"]]
+    for f in view["filters"] + shared_filters:
+        if f.get("kind") in ("top", "condition"):
+            if f.get("by"):
+                refs.append(f["by"])
+            if f.get("count_parameter"):
+                refs.append({"datasource": "Parameters", "name": f["count_parameter"]})
+
+    measure_values, names_filter = _measure_values(view, refs)
+    refs += measure_values or []
+    for f in view["filters"] + shared_filters:
+        if f.get("kind") == "tuples" and f["field"]:
+            # The filter's own field ("Exclusions (A,B)") is made up by
+            # Tableau; the fields it combines are the real ones.
+            refs += [{"datasource": f["field"]["datasource"], "name": lvl} for lvl in f["levels"]]
+        elif f["field"]:
+            refs.append(f["field"])
+    refs += [s for s in view["slices"] if s]
+
+    # Pages: one page at a time. Migrated as a choice of one value,
+    # starting at the page the workbook was saved on.
+    page = None
+    if ws["pages"]:
+        current = st["current_pages"].get(ws["name"])
+        if len(ws["pages"]) == 1 and ws["pages"][0] and current is not None:
+            page = {"field": ws["pages"][0], "current": member(current)}
+            refs.append(ws["pages"][0])
+        else:
+            parser.flag("TEK-F031", scope, path, "pages with no saved page" if current is None
+                        else "pages of several fields")
+
+    # Measure Names needs a list only with Measure Values. Alone, it tells
+    # apart measures already on the shelves (by colour, say), and adds
+    # nothing to the query, unless a Measure Names filter hides some of
+    # them, which this version does not migrate.
+    values_used = any(r and r["name"] == "Multiple Values" for r in refs)
+    # Without Measure Values, a Measure Names filter that lists the
+    # measures to show hides the others on the shelves (stage 4 drops them).
+    names_ok = measure_values is not None if (values_used or names_filter) else True
+    fields, params = set(), set()
+    for ref in refs:
+        if ref["name"] in MEASURE_NAMES_FIELDS:
+            if not names_ok:
+                parser.flag("TEK-F023", scope, path, ref["name"])
+            continue
+        if ref["name"] in maps.GENERATED:
+            continue        # a map: read below
+        if ref["datasource"] == "Parameters":
+            params.add(ref["name"])
+            continue
+        owner = datasources.get(ref["datasource"])
+        if owner is not None and ref["name"] in owner["action_fields"]:
+            continue        # a dashboard action's link, left out (TEK-N010)
+        inst = instances.get((ref["datasource"], ref["name"]))
+        fields.add((ref["datasource"], inst["column"] if inst else ref["name"]))
+    the_map, why = maps.map_of(ws, instances, datasources)
+    for layer in maps.layers(the_map):
+        if "members" in layer:
+            fields.add((layer["members"]["datasource"], layer["members"]["name"]))
+    if why:
+        parser.flag("TEK-F024", scope, path, why)
+    if blend:
+        blend["overrides"] = {k: [r for r in v if r] for k, v in sorted((ws.get("link_overrides") or {}).items())}
+        blend["pairs"] = _blend_pairs(ws, blend, instances, datasources)
+        for pr in blend["pairs"]:
+            fields.add((pr["secondary"]["datasource"], pr["secondary"]["column"]))
+
+    if the_map and the_map["kind"] == "places":
+        # Tableau's "hide unknown places": a filter of its own generated
+        # coordinates. A place with none is never drawn here either.
+        view["filters"] = [f for f in view["filters"] if not (
+            (f.get("field") or {}).get("name") in maps.GENERATED
+            and f.get("included_values") == "non-null")]
+
+    _follow(parser, datasources, fields, params, scope, path)
+    # A parameter that a data source's custom SQL uses is used by every
+    # sheet of that data source: Tableau puts its value in the query.
+    for ds_name in ds_names:
+        for r in _all_relations((datasources.get(ds_name) or {}).get("connection", {}).get("relation")):
+            params.update(bracket_parts(x)[1] for x in r.get("parameters") or [])
+
+    return {
+        "name": ws["name"], "title": ws["title"], "datasources": ds_names, "blend": blend,
+        "rows": ws["rows"], "cols": ws["cols"], "panes": ws["panes"],
+        "instances": sorted(view["instances"], key=lambda i: (i["datasource"] or "", i["name"] or "")),
+        "filters": view["filters"], "shared_filters": shared_filters,
+        "slices": view["slices"], "aggregated": view["aggregated"],
+        "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
+        "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"], "axes": ws["axes"], "shapes": ws["shapes"],
+        "ground": ws["ground"], "unlabelled": sorted(set(ws["unlabelled"])), "unheaded": sorted(set(ws["unheaded"])),
+        "control_titles": ws["control_titles"], "cards": st["cards"].get(ws["name"], []),
+        "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
+            fields, key=lambda x: (x[0] or "", x[1] or ""))],
+        "parameters_used": sorted(params),
+        "measure_values": measure_values,
+        "page": page,
+        "map": the_map,
+        **{k: ws[k] for k in ("totals", "total_labels") if k in ws},
+        **({"line_styles": ws["line_styles"]} if "line_styles" in ws and any(p.get("lines") or p.get("trend") for p in ws["panes"]) else {}),
+        "dashboards": sorted(shown_on.get(ws["name"], ())),
+        "hidden": ws["name"] in st["hidden_sheets"],
+    }, fields
+
+
 def build_inventory(loaded, provided=()) -> dict:
     """The inventory for one workbook, plus any data source files given with it."""
     if loaded.kind != "workbook":
@@ -2015,26 +2309,8 @@ def build_inventory(loaded, provided=()) -> dict:
                         f"workbook/datasources/datasource[{ds['name']}]",
                         pub["name"] or "")
 
-    # A calculation written on the connection gives a field its formula. In
-    # real files the field itself often carries none (Number of Records = 1).
-    # If both carry one and they disagree, this parser does not know which holds.
     for ds in st["datasources"]:
-        for calc in ds["connection"]["calculations"]:
-            scope = {"kind": "column", "datasource": ds["name"], "name": calc["column"] or ""}
-            path = f"workbook/datasources/datasource[{ds['name']}]/connection/calculations"
-            col = next((c for c in ds["columns"] if c["name"] == calc["column"]), None)
-            if col is None:
-                col = {"name": calc["column"] or "", "caption": None, "datatype": None,
-                       "role": None, "type": None, "aggregation": None,
-                       "default_format": None, "hidden": False, "semantic_role": None,
-                       "auto_column": None, "formula": None, "functions": [],
-                       "references": [], "lod": [], "aliases": [], "table_calcs": []}
-                ds["columns"].append(col)
-            if col["formula"] is None:
-                col["formula"] = calc["formula"] or ""
-                parser._scan_formula(col, scope, path)
-            elif col["formula"].strip() != (calc["formula"] or "").strip():
-                parser.flag("TEK-F002", scope, path, "connection calculation")
+        _connection_formulas(parser, ds)
 
     for ds in st["datasources"]:
         ds["is_bigquery"] = _is_bigquery(ds) or bool(
@@ -2054,241 +2330,9 @@ def build_inventory(loaded, provided=()) -> dict:
     used_columns: set = set()
     worksheets = []
     for ws in st["worksheets"]:
-        view = ws["view"] or {"datasources": [], "instances": [], "filters": [],
-                              "slices": [], "aggregated": None, "sorts": []}
-        scope = {"kind": "worksheet", "name": ws["name"]}
-        path = f"workbook/worksheets/worksheet[{ws['name']}]"
-        in_order = [n for n in view["datasources"] if n and n != "Parameters"]
-        ds_names = sorted(in_order)
-        blend = None
-        if len(ds_names) > 1:
-            # A blend: Tableau lists the primary data source first.
-            blend = {"primary": in_order[0], "secondaries": in_order[1:],
-                     "links": [lk for lk in st["blend_links"]
-                               if lk["source"] in ds_names and lk["target"] in ds_names]}
-        for n in ds_names:
-            if n not in datasources:
-                parser.flag("TEK-F030", scope, path, "data source")
-
-        shared_filters = [f for sv in st["shared_views"] if sv["datasource"] in ds_names
-                          for f in sv["filters"]]
-        shared_instances = [i for sv in st["shared_views"] if sv["datasource"] in ds_names
-                            for i in sv["instances"]]
-        instances = {(i["datasource"], i["name"]): i
-                     for i in view["instances"] + shared_instances}
-
-        # A Top N filter ranks by an expression: it becomes a calculated
-        # field of the data source, so it is translated like any other.
-        for f in view["filters"] + shared_filters:
-            if f.get("kind") not in ("top", "condition") or not f["field"] or "by" in f:
-                continue
-            ds = datasources.get(f["field"]["datasource"])
-            if ds is None:
-                continue
-            top = f["kind"] == "top"
-            name = ("__top_" if top else "__cond_") + hashlib.sha256(f["expression"].encode()).hexdigest()[:12]
-            if not any(c["name"] == name for c in ds["columns"]):
-                col = {"name": name, "caption": "Top N order" if top else "Filter condition",
-                       "datatype": "real" if top else "boolean", "role": "measure",
-                       "type": "quantitative", "aggregation": None, "default_format": None,
-                       "hidden": True, "semantic_role": None, "auto_column": None,
-                       "formula": f["expression"], "functions": [], "references": [], "lod": [],
-                       "aliases": [], "table_calcs": []}
-                parser._scan_formula(col, {"kind": "column", "datasource": ds["name"], "name": name},
-                                     f"{path}/filter")
-                ds["columns"].append(col)
-            f["by"] = {"datasource": ds["name"], "name": name}
-
-        # A parameter on the Marks card is one value for every mark: it does
-        # not split the marks or change a number, only what a mark draws or
-        # shows (one color, one label, one line of the tooltip). It is left
-        # out of the query, and the report says so (TEK-N016).
-        captions = {p["name"]: p["caption"] or p["name"] for p in st["parameters"]}
-        panes = []
-        for pane in ws["panes"]:
-            keep = []
-            for e in pane["encodings"]:
-                if (e["field"] or {}).get("datasource") == "Parameters":
-                    name = e["field"]["name"]
-                    parser.flag("TEK-N016", scope, path + "/encodings",
-                                f"{captions.get(name, name)} on {MARKS_SHELVES.get(e['channel'], e['channel'])}")
-                else:
-                    keep.append(e)
-            panes.append(dict(pane, encodings=keep))
-        ws = dict(ws, panes=panes)
-
-        refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
-        refs += [e["field"] for pane in ws["panes"] for e in pane["encodings"] if e["field"]]
-        for f in view["filters"] + shared_filters:
-            if f.get("kind") in ("top", "condition"):
-                if f.get("by"):
-                    refs.append(f["by"])
-                if f.get("count_parameter"):
-                    refs.append({"datasource": "Parameters", "name": f["count_parameter"]})
-
-        # Measure Values: the measures it shows are the ones the Measure
-        # Names filter keeps, in the order of its manual sort if it has one.
-        measure_values = None
-        names_filter = [f for f in view["filters"] if (f["field"] or {}).get("name") == ":Measure Names"]
-        values_wanted = any(r and r["name"] == "Multiple Values" for r in refs)
-        # Measures hidden (right-click, Hide) or excluded: a filter of their
-        # own beside the one that lists what to show. Tableau shows the
-        # list without them, so the list loses them here too.
-        # A measure is named by its instance ([sum:x:qk]) or, for a
-        # parameter, by the parameter itself.
-        gone: set = set()
-        hidden = [f for f in names_filter if f["kind"] == "exclude"]
-        listing = [f for f in names_filter if f["kind"] != "exclude"]
-        if hidden and len(listing) == 1:
-            refs_gone = [field_ref(m["value"]) for f in hidden for m in f["members"] if m["type"] == "string"]
-            if all(refs_gone):
-                gone = {(r["datasource"], r["name"]) for r in refs_gone}
-                names_filter = listing
-
-        def shown(r):
-            return (r["datasource"], r["name"]) not in gone
-        if len(names_filter) == 1 and names_filter[0]["kind"] == "all":
-            # "All" keeps every measure: nothing hidden. With Measure Values,
-            # those are the measures the view depends on, as Tableau lists them.
-            names_filter = []
-            if values_wanted:
-                filtered = {(f["field"] or {}).get("name") for f in view["filters"]}
-                listed = [{"datasource": i["datasource"], "name": i["name"]} for i in view["instances"]
-                          if i.get("derivation") in AGGREGATE_DERIVATIONS and i["name"] not in filtered]
-                listed = [r for r in listed if shown(r)]
-                if listed:
-                    measure_values = listed
-                    refs += listed
-        elif len(names_filter) == 1 and names_filter[0]["kind"] == "include":
-            listed = [field_ref(m["value"]) for m in names_filter[0]["members"] if m["type"] == "string"]
-            order = next((s["order"] for s in view["sorts"] if s["kind"] == "manual-sort"
-                          and field_ref(s["settings"].get("column")) == names_filter[0]["field"]), None)
-            if order:
-                rank = {field_ref(b.strip('"')).get("name") if field_ref(b.strip('"')) else b: i
-                        for i, b in enumerate(order)}
-                listed.sort(key=lambda r: rank.get(r["name"] if r else "", len(rank)))
-            if listed and all(listed):
-                listed = [r for r in listed if shown(r)]
-            if listed and all(listed):
-                measure_values = listed
-                refs += listed
-        for f in view["filters"] + shared_filters:
-            if f.get("kind") == "tuples" and f["field"]:
-                # The filter's own field ("Exclusions (A,B)") is made up by
-                # Tableau; the fields it combines are the real ones.
-                refs += [{"datasource": f["field"]["datasource"], "name": lvl} for lvl in f["levels"]]
-            elif f["field"]:
-                refs.append(f["field"])
-        refs += [s for s in view["slices"] if s]
-
-        # Pages: one page at a time. Migrated as a choice of one value,
-        # starting at the page the workbook was saved on.
-        page = None
-        if ws["pages"]:
-            current = st["current_pages"].get(ws["name"])
-            if len(ws["pages"]) == 1 and ws["pages"][0] and current is not None:
-                page = {"field": ws["pages"][0], "current": member(current)}
-                refs.append(ws["pages"][0])
-            else:
-                parser.flag("TEK-F031", scope, path, "pages with no saved page" if current is None
-                            else "pages of several fields")
-
-        # Measure Names needs a list only with Measure Values. Alone, it tells
-        # apart measures already on the shelves (by colour, say), and adds
-        # nothing to the query, unless a Measure Names filter hides some of
-        # them, which this version does not migrate.
-        values_used = any(r and r["name"] == "Multiple Values" for r in refs)
-        # Without Measure Values, a Measure Names filter that lists the
-        # measures to show hides the others on the shelves (stage 4 drops them).
-        names_ok = measure_values is not None if (values_used or names_filter) else True
-        fields, params = set(), set()
-        for ref in refs:
-            if ref["name"] in MEASURE_NAMES_FIELDS:
-                if not names_ok:
-                    parser.flag("TEK-F023", scope, path, ref["name"])
-                continue
-            if ref["name"] in maps.GENERATED:
-                continue        # a map: read below
-            if ref["datasource"] == "Parameters":
-                params.add(ref["name"])
-                continue
-            owner = datasources.get(ref["datasource"])
-            if owner is not None and ref["name"] in owner["action_fields"]:
-                continue        # a dashboard action's link, left out (TEK-N010)
-            inst = instances.get((ref["datasource"], ref["name"]))
-            fields.add((ref["datasource"], inst["column"] if inst else ref["name"]))
-        the_map, why = maps.map_of(ws, instances, datasources)
-        for layer in maps.layers(the_map):
-            if "members" in layer:
-                fields.add((layer["members"]["datasource"], layer["members"]["name"]))
-        if why:
-            parser.flag("TEK-F024", scope, path, why)
-        if blend:
-            blend["overrides"] = {k: [r for r in v if r] for k, v in sorted((ws.get("link_overrides") or {}).items())}
-            blend["pairs"] = _blend_pairs(ws, blend, instances, datasources)
-            for pr in blend["pairs"]:
-                fields.add((pr["secondary"]["datasource"], pr["secondary"]["column"]))
-
-        if the_map and the_map["kind"] == "places":
-            # Tableau's "hide unknown places": a filter of its own generated
-            # coordinates. A place with none is never drawn here either.
-            view["filters"] = [f for f in view["filters"] if not (
-                (f.get("field") or {}).get("name") in maps.GENERATED
-                and f.get("included_values") == "non-null")]
-
-        # Follow calculated fields to the fields they use. A field that is
-        # neither defined in the data source nor a column of its tables is
-        # something this parser did not understand.
-        todo = list(fields)
-        checked = set()
-        while todo:
-            ds_name, col_name = todo.pop()
-            ds = datasources.get(ds_name)
-            col = next((c for c in ds["columns"] if c["name"] == col_name), None) if ds else None
-            if (ds_name, col_name) not in checked:
-                checked.add((ds_name, col_name))
-                known = col is not None or (ds is not None and (
-                    col_name in ds["groups"] or any(
-                        m.get("local_name") == col_name for m in ds["metadata"])))
-                if not known:
-                    parser.flag("TEK-F030", scope, path, "field")
-            for r in (col["references"] if col else []):
-                if r["qualifier"] == "Parameters":
-                    params.add(r["name"])
-                    continue
-                same = r["qualifier"] in (None, OBJECT_ID)
-                nxt = (ds_name if same else r["qualifier"], r["name"])
-                if nxt not in fields:
-                    fields.add(nxt)
-                    todo.append(nxt)
+        sheet, fields = _sheet(parser, st, datasources, shown_on, ws)
+        worksheets.append(sheet)
         used_columns |= fields
-        # A parameter that a data source's custom SQL uses is used by every
-        # sheet of that data source: Tableau puts its value in the query.
-        for ds_name in ds_names:
-            for r in _all_relations((datasources.get(ds_name) or {}).get("connection", {}).get("relation")):
-                params.update(bracket_parts(x)[1] for x in r.get("parameters") or [])
-
-        worksheets.append({
-            "name": ws["name"], "title": ws["title"], "datasources": ds_names, "blend": blend,
-            "rows": ws["rows"], "cols": ws["cols"], "panes": ws["panes"],
-            "instances": sorted(view["instances"], key=lambda i: (i["datasource"] or "", i["name"] or "")),
-            "filters": view["filters"], "shared_filters": shared_filters,
-            "slices": view["slices"], "aggregated": view["aggregated"],
-            "sorts": view["sorts"], "formats": ws["formats"], "percentages": ws.get("percentages"),
-            "title_runs": ws["title_runs"], "colours": ws["colours"], "axis_titles": ws["axis_titles"], "axes": ws["axes"], "shapes": ws["shapes"],
-            "ground": ws["ground"], "unlabelled": sorted(set(ws["unlabelled"])), "unheaded": sorted(set(ws["unheaded"])),
-            "control_titles": ws["control_titles"], "cards": st["cards"].get(ws["name"], []),
-            "fields_used": [{"datasource": d, "column": c} for d, c in sorted(
-                fields, key=lambda x: (x[0] or "", x[1] or ""))],
-            "parameters_used": sorted(params),
-            "measure_values": measure_values,
-            "page": page,
-            "map": the_map,
-            **{k: ws[k] for k in ("totals", "total_labels") if k in ws},
-            **({"line_styles": ws["line_styles"]} if "line_styles" in ws and any(p.get("lines") or p.get("trend") for p in ws["panes"]) else {}),
-            "dashboards": sorted(shown_on.get(ws["name"], ())),
-            "hidden": ws["name"] in st["hidden_sheets"],
-        })
 
     # Calculated fields nobody uses are not anyone's problem.
     for ds in st["datasources"]:
@@ -2305,40 +2349,16 @@ def build_inventory(loaded, provided=()) -> dict:
             seen.add(key)
             flags.append(f)
 
-    # Which flags reach which worksheet.
     for ws in worksheets:
-        used = {(f["datasource"], f["column"]) for f in ws["fields_used"]}
-        blocking, notes = set(), set()
-        for f in flags:
-            s = f["scope"]
-            reaches = (
-                s["kind"] == "workbook"
-                or (s["kind"] == "worksheet" and s["name"] == ws["name"])
-                or (s["kind"] == "datasource" and s["name"] in ws["datasources"])
-                or (s["kind"] == "column" and (s["datasource"], s["name"]) in used)
-                or (s["kind"] == "column" and s["datasource"] == "Parameters"
-                    and s["name"] in ws["parameters_used"])
-            )
-            if reaches:
-                (blocking if f["severity"] == "block" else notes).add(f["code"])
-        ws["blocking"] = sorted(blocking)
-        ws["notes"] = sorted(notes)
-        ws["row_level_rules"] = "TEK-F026" in blocking
-        ws["parse_status"] = ("empty" if not ws["datasources"] or not _draws(ws)
-                              else "flagged" if blocking else "ok")
+        _judge(ws, flags)
 
-    for ds in st["datasources"]:
+    for ds in st["datasources"] + provided_ds:
         ds["columns"].sort(key=lambda c: c["name"])
         ds["metadata"].sort(key=lambda m: (m.get("parent_name", ""), m.get("local_name", "")))
         ds["column_map"].sort(key=lambda m: m["column"] or "")
         ds["groups"].sort()
         ds["action_fields"].sort()
     for ds in provided_ds:
-        ds["columns"].sort(key=lambda c: c["name"])
-        ds["metadata"].sort(key=lambda m: (m.get("parent_name", ""), m.get("local_name", "")))
-        ds["column_map"].sort(key=lambda m: m["column"] or "")
-        ds["groups"].sort()
-        ds["action_fields"].sort()
         ds["is_bigquery"] = _is_bigquery(ds)
 
     worksheets.sort(key=lambda w: w["name"])
