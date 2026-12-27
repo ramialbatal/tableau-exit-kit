@@ -855,6 +855,18 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.58 (two faults found by review of the cards)
+
+- A text that itself looks like a pick ("~", or "=" and more, such as
+  "=7e") was read both as it is and as its code, so the pick of another
+  value could take its rows too. Such a text is now read by its code alone.
+- The report decoded the values of every list as picks, a workbook
+  parameter's too: a parameter with the value "=" or "==" stopped the
+  report. The build plan now gives a list's values the names the page
+  shows (`names`), and the report tells those.
+- The rows with no value no longer count toward the 200 values a list may
+  have.
+
 ### v0.57 (a list takes a value with a comma or a quote, and "Null")
 
 A card whose field had one value with a comma, a quote or an unusual sign
