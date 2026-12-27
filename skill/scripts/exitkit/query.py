@@ -471,6 +471,106 @@ def _grouped(sql: str) -> str:
     of it is the group's own value."""
     return sql if _COLUMN_REF.fullmatch(sql) else f"ANY_VALUE({sql})"
 
+def _not_related(why: str):
+    raise NotCompiled("TEK-F012", why + ", on tables related by relationships")
+
+
+def _columns_of(sql: str, table: str) -> set:
+    return {x for t, x in _COLUMN_OF.findall(sql) if t == table}
+
+
+def _where(conds: list) -> str:
+    return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in conds)) if conds else ""
+
+
+class _Related:
+    """The tables of a data source on Tableau's relationships, and the way
+    from one to another."""
+
+    def __init__(self, ds: dict):
+        self.rels = {r.get("name"): r for r in _relations(ds["connection"]["relation"])}
+        if None in self.rels or any(r["type"] not in SINGLE for r in self.rels.values()):
+            _not_related("a table made of a join or a pivot")
+        self.conns = connections(ds)
+        self.edges = _relationship_edges(ds)
+
+    def table_of(self, sql: str, given: str | None = None, constant_ok: bool = False) -> str | None:
+        found = {given} if given else tables_of(sql)
+        if not found:
+            # A constant (a label, a parameter, SUM(0)): no table's
+            # rows decide it. A row count needs its table.
+            if constant_ok and "COUNT(" not in sql.upper():
+                return None
+            _not_related("a field made of no table's columns")
+        if len(found) != 1 or next(iter(found)) not in self.rels:
+            _not_related("a field made of columns of several tables")
+        return next(iter(found))
+
+    def from_table(self, name: str) -> str:
+        return _one_relation(self.rels[name], self.conns, True)
+
+    def edge(self, a: str, b: str) -> str:
+        on = self.edges.get((a, b))
+        if on is None:
+            _not_related("fields of two tables that are not related directly")
+        return on
+
+    def path(self, a: str, b: str) -> list:
+        """The tables from a to b along the relationships, a left out:
+        Tableau relates two tables through the ones between them."""
+        prev, todo = {a: None}, [a]
+        while todo:
+            x = todo.pop(0)
+            for (p, q) in sorted(self.edges):
+                if p == x and q not in prev:
+                    prev[q] = x
+                    todo.append(q)
+        if b not in prev:
+            _not_related("fields of two tables that are not related")
+        out = []
+        while b != a:
+            out.append(b)
+            b = prev[b]
+        return out[::-1]
+
+    def tree(self, home: str, targets: list) -> list:
+        """(table, the table it hangs from) for every table between home
+        and the targets, each once, nearest first."""
+        out = {}
+        for t in targets:
+            parent = home
+            for x in self.path(home, t):
+                out.setdefault(x, parent)
+                parent = x
+        return list(out.items())
+
+    def joined(self, home: str, others: list, dim_cols: dict) -> str:
+        """The home table, with the columns of each related table that
+        the view uses (dim_cols), one row per distinct value; a table
+        further away through the ones between."""
+        out = self.from_table(home)
+        hops = self.tree(home, others)
+        for t, parent in hops:
+            on = self.edge(parent, t)
+            need = _columns_of(on, t) | dim_cols.get(t, set())
+            for u, up in hops:
+                if up == t:
+                    need |= _columns_of(self.edge(t, u), t)       # the key to the next table
+            picks = ", ".join(rules.quote_identifier(x) for x in sorted(need))
+            out += (f"\nLEFT JOIN (\nSELECT DISTINCT {picks}\nFROM {self.from_table(t)}\n) AS "
+                    f"{rules.quote_identifier(t)}\n  ON {on}")
+        return out
+
+    def related_rows(self, home: str, t: str) -> str:
+        """FROM and WHERE of the rows of t (and the tables between)
+        related to a row of home."""
+        hops = self.tree(home, [t])
+        src = " JOIN ".join(self.from_table(x) if i == 0 else f"{self.from_table(x)} ON {self.edge(up, x)}"
+                            for i, (x, up) in enumerate(hops))
+        return f"{src}\nWHERE {self.edge(hops[0][1], hops[0][0])}"
+
+
+
 class Worksheet:
     def __init__(self, ws: dict, ds: dict, fields: dict, controls: dict, blanks: dict | None = None,
                  shared: dict | None = None):
@@ -1401,8 +1501,7 @@ class Worksheet:
         are then put side by side for each mark. A mark one table has and
         another does not keeps the first's values, as in Tableau. Table
         calculations are windows over that result."""
-        def no(why: str):
-            raise NotCompiled("TEK-F012", why + ", on tables related by relationships")
+        no = _not_related
         for steps, what in ((self.fixed_steps, "a FIXED expression"), (self.lod_steps, "an INCLUDE or EXCLUDE"),
                             (self.totals, "a total of level of detail values"), (self.set_steps, "a set by a total")):
             if steps:
@@ -1417,35 +1516,15 @@ class Worksheet:
             no("a filter on a table calculation")
         if any(c.get("table_calc") for c in columns):
             return self._related_windows(columns, filters, conds, controls)
-        rels = {r.get("name"): r for r in _relations(self.ds["connection"]["relation"])}
-        if None in rels or any(r["type"] not in SINGLE for r in rels.values()):
-            no("a table made of a join or a pivot")
-        conns = connections(self.ds)
-        edges = _relationship_edges(self.ds)
-
-        def table_of(sql: str, given: str | None = None, constant_ok: bool = False) -> str | None:
-            found = {given} if given else tables_of(sql)
-            if not found:
-                # A constant (a label, a parameter, SUM(0)): no table's
-                # rows decide it. A row count needs its table.
-                if constant_ok and "COUNT(" not in sql.upper():
-                    return None
-                no("a field made of no table's columns")
-            if len(found) != 1 or next(iter(found)) not in rels:
-                no("a field made of columns of several tables")
-            return next(iter(found))
-
-        def columns_of(sql: str, table: str) -> set:
-            return {x for t, x in _COLUMN_OF.findall(sql) if t == table}
-
+        g = _Related(self.ds)
         dims = [c for c in columns if c["role"] == "dimension"]
         meas = [c for c in columns if c["role"] != "dimension"]
         for c in columns:
-            c["table"] = table_of(c["sql"], c.pop("row_table", None), constant_ok=True)
+            c["table"] = g.table_of(c["sql"], c.pop("row_table", None), constant_ok=True)
         # A Top N's condition is on the table of the field it keeps values of.
         # A condition of no table's columns (a parameter's test) holds or
         # not for every row alike: it goes on each table's rows.
-        cond_tables = [(x, table_of(self._top_keys.get(x, x), constant_ok=True)) for x in conds]
+        cond_tables = [(x, g.table_of(self._top_keys.get(x, x), constant_ok=True)) for x in conds]
         dim_tables = list(dict.fromkeys(c["table"] for c in dims if c["table"]))
         if meas and all(c["table"] is None for c in meas):
             if not dim_tables:
@@ -1456,125 +1535,20 @@ class Worksheet:
             first = next((c["table"] for c in meas if c["table"]), None)
             for c in meas:
                 c["table"] = c["table"] or first
-        dim_cols: dict = {}
-        for c in dims:
-            if c["table"] is not None:
-                dim_cols.setdefault(c["table"], set()).update(columns_of(c["sql"], c["table"]))
-
-        def from_table(name: str) -> str:
-            return _one_relation(rels[name], conns, True)
-
-        def edge(a: str, b: str) -> str:
-            on = edges.get((a, b))
-            if on is None:
-                no("fields of two tables that are not related directly")
-            return on
-
-        def path(a: str, b: str) -> list:
-            """The tables from a to b along the relationships, a left out:
-            Tableau relates two tables through the ones between them."""
-            prev, todo = {a: None}, [a]
-            while todo:
-                x = todo.pop(0)
-                for (p, q) in sorted(edges):
-                    if p == x and q not in prev:
-                        prev[q] = x
-                        todo.append(q)
-            if b not in prev:
-                no("fields of two tables that are not related")
-            out = []
-            while b != a:
-                out.append(b)
-                b = prev[b]
-            return out[::-1]
-
-        def tree(home: str, targets: list) -> list:
-            """(table, the table it hangs from) for every table between home
-            and the targets, each once, nearest first."""
-            out = {}
-            for t in targets:
-                parent = home
-                for x in path(home, t):
-                    out.setdefault(x, parent)
-                    parent = x
-            return list(out.items())
-
-        def joined(home: str, others: list) -> str:
-            """The home table, with the columns of each related table that
-            the view uses, one row per distinct value; a table further away
-            through the ones between."""
-            out = from_table(home)
-            hops = tree(home, others)
-            for t, parent in hops:
-                on = edge(parent, t)
-                need = columns_of(on, t) | dim_cols.get(t, set())
-                for u, up in hops:
-                    if up == t:
-                        need |= columns_of(edge(t, u), t)       # the key to the next table
-                picks = ", ".join(rules.quote_identifier(x) for x in sorted(need))
-                out += (f"\nLEFT JOIN (\nSELECT DISTINCT {picks}\nFROM {from_table(t)}\n) AS "
-                        f"{rules.quote_identifier(t)}\n  ON {on}")
-            return out
-
-        def related_rows(home: str, t: str) -> str:
-            """FROM and WHERE of the rows of t (and the tables between)
-            related to a row of home."""
-            hops = tree(home, [t])
-            src = " JOIN ".join(from_table(x) if i == 0 else f"{from_table(x)} ON {edge(up, x)}"
-                                for i, (x, up) in enumerate(hops))
-            return f"{src}\nWHERE {edge(hops[0][1], hops[0][0])}"
-
-        def where_clause(cs: list) -> str:
-            return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in cs)) if cs else ""
-
         # Each column where the view has it; the dimensions grouped on.
         dpos = ", ".join(str(i) for i, c in enumerate(columns, 1) if c["role"] == "dimension")
-        if not meas:
+        if meas:
+            sql = self._related_totals(g, columns, cond_tables, dim_tables, dpos)
+        else:
             # Only dimensions: the values that exist together.
             tables = list(dict.fromkeys(dim_tables + [t for _, t in cond_tables if t]))
             if not tables:
                 no("only constants")
-            home, rest = tables[0], tables[1:]
-            src = from_table(home)
-            for t, parent in tree(home, rest):
-                src += f"\nINNER JOIN {from_table(t)}\n  ON {edge(parent, t)}"
+            src = g.from_table(tables[0])
+            for t, parent in g.tree(tables[0], tables[1:]):
+                src += f"\nINNER JOIN {g.from_table(t)}\n  ON {g.edge(parent, t)}"
             sql = ("SELECT\n  " + ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in dims)
-                   + f"\nFROM {src}{where_clause(conds)}\nGROUP BY {dpos}\nORDER BY {dpos}\n")
-        else:
-            homes = list(dict.fromkeys(c["table"] for c in meas))
-            parts = []
-            for home in homes:
-                mine = [c for c in meas if c["table"] == home]
-                keep = []
-                for x, t in cond_tables:
-                    if t is None or t == home or columns_of(self._top_keys.get(x, x), t) <= dim_cols.get(t, set()):
-                        keep.append(x)      # on this table's rows, or on a related one's in the view
-                    else:
-                        # A filter on a related table's field not in the view:
-                        # the rows related to one that passes it.
-                        keep.append(f"EXISTS (\nSELECT 1 FROM {related_rows(home, t)} AND ({x})\n)")
-                others = [t for t in dim_tables if t != home]
-                sel = [f"{c['sql'] if c['role'] == 'dimension' or c in mine else 'NULL'} AS `{c['alias']}`"
-                       for c in columns]
-                parts.append("SELECT\n  " + ",\n  ".join(sel) + f"\nFROM {joined(home, others)}"
-                             + where_clause(keep) + (f"\nGROUP BY {dpos}" if dims else ""))
-            if len(parts) == 1:
-                sql = parts[0] + (f"\nORDER BY {dpos}" if dims else "") + "\n"
-            else:
-                outer = []
-                for c in columns:
-                    if c["role"] == "dimension":
-                        outer.append(f"`{c['alias']}`")
-                        continue
-                    # One row per table for each mark: its value is the one there.
-                    # A count over no rows is 0, as Tableau shows it.
-                    v = f"MAX(`{c['alias']}`)"
-                    outer.append(f"{'COALESCE(' + v + ', 0)' if c['sql'].startswith('COUNT(') else v} "
-                                 f"AS `{c['alias']}`")
-                sql = ("SELECT\n  " + ",\n  ".join(outer) + "\nFROM (\n"
-                       + "\nUNION ALL\n".join(parts) + "\n)"
-                       + (f"\nGROUP BY {dpos}\nORDER BY {dpos}" if dims else "") + "\n")
-
+                   + f"\nFROM {src}{_where(conds)}\nGROUP BY {dpos}\nORDER BY {dpos}\n")
         if totals:
             # Filters on totals: over the marks, each total by its column.
             late = []
@@ -1596,10 +1570,10 @@ class Worksheet:
             c.pop("sql")
             c.pop("where")
             if c["kind"] == "list" and x is not None:
-                t = table_of(x)
+                t = g.table_of(x)
                 same = [y for y, tt in cond_tables if tt == t and own not in y]
-                c["values_sql"] = (f"SELECT DISTINCT {x} AS `value`\nFROM {from_table(t)}"
-                                   f"{where_clause(same)}\nORDER BY 1\nLIMIT {params_mod.MAX_CHOICES + 1}\n")
+                c["values_sql"] = (f"SELECT DISTINCT {x} AS `value`\nFROM {g.from_table(t)}"
+                                   f"{_where(same)}\nORDER BY 1\nLIMIT {params_mod.MAX_CHOICES + 1}\n")
         the_map = self._map(columns, sql)
         for c in columns:
             del c["sql"], c["column"], c["table"]
@@ -1607,6 +1581,47 @@ class Worksheet:
         return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
                 "parameters": sorted(self.parameters),
                 "controls": sorted(controls, key=lambda c: c["blank"])}
+
+    def _related_totals(self, g: _Related, columns: list, cond_tables: list, dim_tables: list, dpos: str) -> str:
+        """The marks of a sheet with measures: each table's totals over its
+        own rows, then one row per mark."""
+        dims = [c for c in columns if c["role"] == "dimension"]
+        meas = [c for c in columns if c["role"] != "dimension"]
+        dim_cols: dict = {}
+        for c in dims:
+            if c["table"] is not None:
+                dim_cols.setdefault(c["table"], set()).update(_columns_of(c["sql"], c["table"]))
+        parts = []
+        for home in dict.fromkeys(c["table"] for c in meas):
+            mine = [c for c in meas if c["table"] == home]
+            keep = []
+            for x, t in cond_tables:
+                if t is None or t == home or _columns_of(self._top_keys.get(x, x), t) <= dim_cols.get(t, set()):
+                    keep.append(x)      # on this table's rows, or on a related one's in the view
+                else:
+                    # A filter on a related table's field not in the view:
+                    # the rows related to one that passes it.
+                    keep.append(f"EXISTS (\nSELECT 1 FROM {g.related_rows(home, t)} AND ({x})\n)")
+            others = [t for t in dim_tables if t != home]
+            sel = [f"{c['sql'] if c['role'] == 'dimension' or c in mine else 'NULL'} AS `{c['alias']}`"
+                   for c in columns]
+            parts.append("SELECT\n  " + ",\n  ".join(sel) + f"\nFROM {g.joined(home, others, dim_cols)}"
+                         + _where(keep) + (f"\nGROUP BY {dpos}" if dims else ""))
+        if len(parts) == 1:
+            return parts[0] + (f"\nORDER BY {dpos}" if dims else "") + "\n"
+        outer = []
+        for c in columns:
+            if c["role"] == "dimension":
+                outer.append(f"`{c['alias']}`")
+                continue
+            # One row per table for each mark: its value is the one there.
+            # A count over no rows is 0, as Tableau shows it.
+            v = f"MAX(`{c['alias']}`)"
+            outer.append(f"{'COALESCE(' + v + ', 0)' if c['sql'].startswith('COUNT(') else v} "
+                         f"AS `{c['alias']}`")
+        return ("SELECT\n  " + ",\n  ".join(outer) + "\nFROM (\n"
+                + "\nUNION ALL\n".join(parts) + "\n)"
+                + (f"\nGROUP BY {dpos}\nORDER BY {dpos}" if dims else "") + "\n")
 
     def _related_top(self, step: dict) -> str:
         """A Top N on relationships: the N values of its field with the
@@ -2065,9 +2080,6 @@ class Worksheet:
             # cannot decide which rows there are.
             raise NotCompiled("TEK-T103", "a filter or a set on a total of a level of detail expression")
 
-        def where_clause(conds: list) -> str:
-            return ("\nWHERE " + "\n  AND ".join(f"({c})" for c in conds)) if conds else ""
-
         for c in controls:
             del c["sql"], c["where"]
             if c["kind"] != "list":
@@ -2076,12 +2088,12 @@ class Worksheet:
             # after the filters before it, but not after its own.
             own = "{{" + c["blank"] + "}}"
             c["values_sql"] = (f"SELECT DISTINCT {c.pop('x')} AS `value`\nFROM {src}"
-                               f"{where_clause([b for b in base if own not in b])}\n"
+                               f"{_where([b for b in base if own not in b])}\n"
                                f"ORDER BY 1\nLIMIT {params_mod.MAX_CHOICES + 1}\n")
 
         for step, x in latest:
             # The newest value among the rows the earlier filters keep.
-            cond = f"{x} = (SELECT MAX({x}) FROM {src}{where_clause(base)})"
+            cond = f"{x} = (SELECT MAX({x}) FROM {src}{_where(base)})"
             (base if step == "base" else rows).append(cond)
 
         def join_of(step: dict) -> str:
@@ -2096,41 +2108,41 @@ class Worksheet:
                 picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(g, 1)] + [f"ANY_VALUE({step['each']}) AS `{nm}_e`"]
                 ctes.append(f"`{nm}` AS (\nSELECT " + ", ".join(
                     [f"`{nm}_d{i}`" for i in range(1, len(dims_) + 1)] + [step["expression"].format(f"`{nm}_e`") + f" AS `{nm}_v`"])
-                    + f"\nFROM (\nSELECT {', '.join(picks)}\nFROM {src}{needs}{where_clause(base)}"
+                    + f"\nFROM (\nSELECT {', '.join(picks)}\nFROM {src}{needs}{_where(base)}"
                     + _group_by(g) + "\n)" + _group_by(dims_) + "\n)")
                 continue
             sel = [f"{d} AS `{step['name']}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{step['name']}_v`")
             group = _group_by(step["dimensions"])
             ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{needs}"
-                        f"{where_clause(base)}{group}\n)")
+                        f"{_where(base)}{group}\n)")
 
         for step in self.set_steps:
             nm = step["name"]
             if step["kind"] == "condition":
                 keep = base + ([f"{step['key']} IS NOT NULL"] if step["null_out"] else [])
                 ctes.append(f"`{nm}` AS (\nSELECT {step['key']} AS `{nm}_k`, TRUE AS `{nm}_in`\nFROM {src}"
-                            f"{where_clause(keep)}\nGROUP BY 1\nHAVING COALESCE({step['condition']}, FALSE)\n)")
+                            f"{_where(keep)}\nGROUP BY 1\nHAVING COALESCE({step['condition']}, FALSE)\n)")
                 continue
             ctes.append(
                 f"`{nm}` AS (\nSELECT `{nm}_k`, TRUE AS `{nm}_in` FROM (\n"
                 f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {'DESC' if step['highest_first'] else 'ASC'} "
                 f"NULLS LAST, `{nm}_k`) AS `{nm}_r`\n"
                 f"FROM (\nSELECT {step['key']} AS `{nm}_k`, {step['by']} AS `{nm}_v`\nFROM {src}"
-                f"{where_clause(base)}\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")
+                f"{_where(base)}\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")
 
         for step in self.top_steps:
             nm = step["name"]
             if "having" in step:
                 ctes.append(f"`{nm}` AS (\nSELECT {step['key']} AS `{nm}_k`\nFROM {src}"
-                            f"{where_clause(base)}\nGROUP BY 1\nHAVING COALESCE({step['having']}, FALSE)\n)")
+                            f"{_where(base)}\nGROUP BY 1\nHAVING COALESCE({step['having']}, FALSE)\n)")
                 continue
             order = "DESC" if step["desc"] else "ASC"
             ctes.append(
                 f"`{nm}` AS (\nSELECT `{nm}_k` FROM (\n"
                 f"SELECT `{nm}_k`, ROW_NUMBER() OVER (ORDER BY `{nm}_v` {order} NULLS LAST, `{nm}_k`) AS `{nm}_r`\n"
                 f"FROM (\nSELECT {step['key']} AS `{nm}_k`, {step['by']} AS `{nm}_v`\nFROM {src}"
-                f"{where_clause(base + ([step['within']] if step.get('within') else []))}"
+                f"{_where(base + ([step['within']] if step.get('within') else []))}"
                 f"\nGROUP BY 1\n)\n)\nWHERE `{nm}_r` <= {step['n']}\n)")
 
         joins = ""
@@ -2149,13 +2161,13 @@ class Worksheet:
             sel = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{nm}_v`")
             group = _group_by(step["dimensions"])
-            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
+            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{joins}{_where(keep)}{group}\n)")
         lod_joins = "".join(join_of(step) for step in self.lod_steps)
         total_joins = ""
         for (part, total), nm in self.part_steps.items():
             picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(part, 1)] + [f"{total} AS `{nm}_v`"]
             group = _group_by(part)
-            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(picks)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
+            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(picks)}\nFROM {src}{joins}{_where(keep)}{group}\n)")
             total_joins += _join_step(nm, part)
         for t in built:
             # One value per grain row, then the total of those for each mark.
@@ -2163,7 +2175,7 @@ class Worksheet:
             picks = [f"{d} AS `{nm}_g{i}`" for i, d in enumerate(g, 1)]
             picks.append(f"ANY_VALUE({t['arg']}) AS `{nm}_v`")
             inner = (f"SELECT {', '.join(picks)}\n"
-                     f"FROM {src}{joins}{lod_joins}{where_clause(keep)}"
+                     f"FROM {src}{joins}{lod_joins}{_where(keep)}"
                      + _group_by(g))
             outer = [f"`{nm}_g{g.index(v) + 1}` AS `{nm}_d{i}`" for i, v in enumerate(view, 1)]
             outer.append(f"{t['total'].format(f'`{nm}_v`')} AS `{nm}_v`")
@@ -2199,14 +2211,14 @@ class Worksheet:
                 raise NotCompiled("TEK-T101", "a Top N, a set, a level of detail expression or a "
                                               "table calculation, with Aggregate Measures off")
             keep = keep + totals
-            sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{where_clause(keep)}\n"
+            sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{_where(keep)}\n"
             the_map = self._map(columns, sql)
             for c in columns:
                 del c["sql"], c["column"]
             return {"sql": sql, "columns": columns, "filters": filters, "map": the_map,
                     "parameters": sorted(self.parameters), "rows_only": True,
                     "controls": sorted(controls, key=lambda c: c["blank"])}
-        sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{where_clause(keep)}"
+        sql += f"SELECT\n  {select}\nFROM {src}{joins}{total_joins}{_where(keep)}"
         if summed:
             at = {c["alias"]: str(columns.index(c) + 1) for c in dims}
             sql += "\nGROUP BY GROUPING SETS (" + ", ".join(
