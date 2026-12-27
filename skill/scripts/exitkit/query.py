@@ -1108,40 +1108,10 @@ class Worksheet:
         lods = [f for f in e["fixed"] if f.get("kind") is None and f.get("lod") != "total"]
         if lods and not e["aggregate"] and not e["row_level"] \
                 and (derivation in TOTALS or derivation in ("CountD", "Attribute")):
-            # A total of a field made only of level of detail values: worked
-            # out at its grain, as AVG({FIXED ...}) written in a formula is.
-            kind = e["type"]
-            if derivation not in ("Min", "Max", "Count", "CountD", "Attribute") and kind not in rules.NUMERIC:
-                raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
-            out = _total_type(derivation, kind)
-            if derivation == "Attribute":
-                # ATTR, Tableau's default for EXCLUDE: the value when the
-                # mark has one, else nothing.
-                out, template, name = kind, "CASE WHEN MIN({0}) = MAX({0}) THEN MIN({0}) END", None
-            elif derivation == "CountD":
-                template, name = "COUNT(DISTINCT {})", "Distinct count"
-            else:
-                template, name = TOTALS[derivation], derivation
-            self.parameters |= set(e["parameters"])
-            return {"sql": self._add_total(template, e["sql"], {f["id"]: f for f in e["fixed"]}),
-                    "role": "measure", "type": out, "label": f"{name} of {label}" if name else label}
+            return self._total_of_lods(e, derivation, label)
 
         if e["type"] == "table":
-            if derivation not in ("Count", "Sum"):
-                raise NotCompiled("TEK-T102", f"{derivation} of a table")
-            # "Count of Orders", as Tableau 2026.3 heads it (the field is
-            # "Orders (Count)").
-            out = {"sql": "COUNT(*)", "role": "measure", "type": "integer", "label": f"Count of {label}"}
-            if _is_related(self.ds):
-                # A table of a relationship model: the rows of that table.
-                hit = [o for o in self.ds["object_graph"]["objects"] if o["id"] and o["id"] in column]
-                if len(hit) != 1 or not hit[0]["relation"]:
-                    raise NotCompiled("TEK-F012", "a row count of a table not found in the relationships")
-                return dict(out, table=hit[0]["relation"])
-            if len(_relations(self.ds["connection"]["relation"])) != 1:
-                raise NotCompiled("TEK-T102", "a row count over joined tables")
-            return out
-
+            return self._row_count(column, derivation, label)
         sql, kind = self._row_sql(e), e["type"]
         if e["aggregate"]:
             if derivation not in (None, "User", "None"):
@@ -1173,6 +1143,46 @@ class Worksheet:
             # draws "*" there; this query returns NULL.
             return {"sql": f"CASE WHEN MIN({sql}) = MAX({sql}) THEN MIN({sql}) END",
                     "role": "measure", "type": kind, "label": label}
+        return self._date_part(sql, kind, derivation, label)
+
+    def _total_of_lods(self, e: dict, derivation: str, label: str) -> dict:
+        """A total of a field made only of level of detail values: worked
+        out at its grain, as AVG({FIXED ...}) written in a formula is."""
+        kind = e["type"]
+        if derivation not in ("Min", "Max", "Count", "CountD", "Attribute") and kind not in rules.NUMERIC:
+            raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
+        out = _total_type(derivation, kind)
+        if derivation == "Attribute":
+            # ATTR, Tableau's default for EXCLUDE: the value when the
+            # mark has one, else nothing.
+            out, template, name = kind, "CASE WHEN MIN({0}) = MAX({0}) THEN MIN({0}) END", None
+        elif derivation == "CountD":
+            template, name = "COUNT(DISTINCT {})", "Distinct count"
+        else:
+            template, name = TOTALS[derivation], derivation
+        self.parameters |= set(e["parameters"])
+        return {"sql": self._add_total(template, e["sql"], {f["id"]: f for f in e["fixed"]}),
+                "role": "measure", "type": out, "label": f"{name} of {label}" if name else label}
+
+    def _row_count(self, column: str, derivation: str, label: str) -> dict:
+        """A table as a field: the count of its rows."""
+        if derivation not in ("Count", "Sum"):
+            raise NotCompiled("TEK-T102", f"{derivation} of a table")
+        # "Count of Orders", as Tableau 2026.3 heads it (the field is
+        # "Orders (Count)").
+        out = {"sql": "COUNT(*)", "role": "measure", "type": "integer", "label": f"Count of {label}"}
+        if _is_related(self.ds):
+            # A table of a relationship model: the rows of that table.
+            hit = [o for o in self.ds["object_graph"]["objects"] if o["id"] and o["id"] in column]
+            if len(hit) != 1 or not hit[0]["relation"]:
+                raise NotCompiled("TEK-F012", "a row count of a table not found in the relationships")
+            return dict(out, table=hit[0]["relation"])
+        if len(_relations(self.ds["connection"]["relation"])) != 1:
+            raise NotCompiled("TEK-T102", "a row count over joined tables")
+        return out
+
+    def _date_part(self, sql: str, kind: str, derivation: str, label: str) -> dict:
+        """A part of a date, or a date cut to one."""
         if derivation in ("MY", "MDY", "Weekday", "Hour"):
             if kind not in rules.TEMPORAL:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
