@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.2, the current release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.3, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -851,9 +851,21 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.2). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.3). |
 
 ## 19. Changes since v0.1
+
+### v0.58 (two faults found by review of the cards)
+
+- A text that itself looks like a pick ("~", or "=" and more, such as
+  "=7e") was read both as it is and as its code, so the pick of another
+  value could take its rows too. Such a text is now read by its code alone.
+- The report decoded the values of every list as picks, a workbook
+  parameter's too: a parameter with the value "=" or "==" stopped the
+  report. The build plan now gives a list's values the names the page
+  shows (`names`), and the report tells those.
+- The rows with no value no longer count toward the 200 values a list may
+  have.
 
 ### v0.57 (a list takes a value with a comma or a quote, and "Null")
 

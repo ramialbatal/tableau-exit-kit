@@ -872,6 +872,14 @@ def card_filters(queries: dict, checks: dict, inv: dict | None = None) -> tuple[
     return ok, kept
 
 
+def _names(control: dict) -> dict:
+    """What a list's values are called on the page, for the report: a pick
+    may be a code (params.choice), which is not what a reader sees."""
+    if "labels" not in control:
+        return {}
+    return {"names": [str(n) for v, n in zip(control["values"], control["labels"], strict=True) if v != ""]}
+
+
 def bill_line(c: dict, limits: dict) -> str:
     """One query's billing, in words, for its card and the report."""
     from .checks import cost_usd, cost_words, size_words
@@ -1145,7 +1153,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                         if (got := looks.renamed(ws_inv[n], q["columns"], inv["datasources"]))},
             "sections": [{"name": g, "worksheets": names} for g, names in groups],
             "filters": [{"caption": filters[b]["caption"], "blank": b, "rule": filters[b]["rule"]}
-                        for b in sorted(used_controls)],
+                        | _names(filters[b]["control"]) for b in sorted(used_controls)],
             "clicks": [{k: c[k] for k in ("dashboard", "sheet", "targets", "lost")} for c in queries.get("clicks") or []],
             "kept_at_saved_value": kept,
             "summary": {k: list(outcome.values()).count(k) for k in ("migrated", "placeholder", "skipped")}

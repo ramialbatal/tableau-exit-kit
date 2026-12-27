@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from . import TOOL_VERSION, parity, params
+from . import TOOL_VERSION, parity
 from .errors import CATALOGUE
 from .build import billing_words, left_out
 from .checks import DEFAULT_LIMITS, cost_usd, cost_words, size_words
@@ -109,12 +109,12 @@ def _reason_of(name: str, queries: dict, checks: dict, metrics: dict, inv: dict)
 def _rule_words(f: dict) -> str:
     rule = f["rule"]
     if rule.get("type") == "array":
-        vals = [params.plain(v) for v in rule["items"]["enum"]]
+        vals = f.get("names") or rule["items"]["enum"]
         if rule.get("description"):
             return f"Every value, or all but any of these {len(vals)}: " + ", ".join(vals) + "."
         return f"Any of these {len(vals)} values, or all of them: " + ", ".join(vals) + "."
     if "enum" in rule:
-        vals = [params.plain(v) if isinstance(v, str) else v for v in rule["enum"] if v != ""]
+        vals = f.get("names") or [v for v in rule["enum"] if v != ""]
         extra = ", or all of them" if "" in rule["enum"] else ""
         return "One of: " + ", ".join(str(v) for v in vals) + extra + "."
     if rule.get("type") == "number":

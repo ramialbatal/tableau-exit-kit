@@ -1412,7 +1412,9 @@ class Worksheet:
         b = "{{" + blank + "}}"
         # A text with a comma or a quote comes as its bytes in hexadecimal
         # (params.choice), so the field is looked for in that form too.
-        forms = [x, f"CONCAT('=', TO_HEX(CAST({x} AS BYTES)))"] if as_text == "string" else [x]
+        # A text that looks like such a pick is one itself, and is not read as it is.
+        forms = [f"IF(STARTS_WITH({x}, '=') OR {x} = '{params_mod.NO_VALUE}', NULL, {x})",
+                 f"CONCAT('=', TO_HEX(CAST({x} AS BYTES)))"] if as_text == "string" else [x]
         forms.append(f"IF({x} IS NULL, '{params_mod.NO_VALUE}', NULL)")
         picked = " OR ".join(f"{y} IN UNNEST(SPLIT('{b}', ','))" for y in forms)
         if mode == "page":

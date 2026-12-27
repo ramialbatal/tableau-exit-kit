@@ -67,7 +67,12 @@ def plain(pick: str) -> str:
     """The text a pick stands for; "Null" for the rows with no value."""
     if pick == NO_VALUE:
         return "Null"
-    return bytes.fromhex(pick[1:]).decode() if pick.startswith("=") else pick
+    if not pick.startswith("="):
+        return pick
+    try:
+        return bytes.fromhex(pick[1:]).decode()
+    except ValueError:              # not a pick this made: shown as it is
+        return pick
 
 
 def free_text_ok(value) -> bool:

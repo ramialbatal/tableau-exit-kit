@@ -11,7 +11,7 @@
     "skipped": 1,
     "total": 6
   },
-  "tool_version": "0.6.2",
+  "tool_version": "0.6.3",
   "worksheets": [
     {
       "columns": [
@@ -191,7 +191,7 @@
       "name": "Sales by Region",
       "parameters": [],
       "reason": null,
-      "sql": "SELECT\n  `region` AS `region`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `demo-project.sales.orders`\nWHERE (('{{f_category_2e5a5f}}' = '' OR `category` IN UNNEST(SPLIT('{{f_category_2e5a5f}}', ',')) OR CONCAT('=', TO_HEX(CAST(`category` AS BYTES))) IN UNNEST(SPLIT('{{f_category_2e5a5f}}', ',')) OR IF(`category` IS NULL, '~', NULL) IN UNNEST(SPLIT('{{f_category_2e5a5f}}', ','))))\nGROUP BY 1\nORDER BY 1\n",
+      "sql": "SELECT\n  `region` AS `region`,\n  SUM(`sales`) AS `sum_of_sales`\nFROM `demo-project.sales.orders`\nWHERE (('{{f_category_2e5a5f}}' = '' OR IF(STARTS_WITH(`category`, '=') OR `category` = '~', NULL, `category`) IN UNNEST(SPLIT('{{f_category_2e5a5f}}', ',')) OR CONCAT('=', TO_HEX(CAST(`category` AS BYTES))) IN UNNEST(SPLIT('{{f_category_2e5a5f}}', ',')) OR IF(`category` IS NULL, '~', NULL) IN UNNEST(SPLIT('{{f_category_2e5a5f}}', ','))))\nGROUP BY 1\nORDER BY 1\n",
       "status": "compiled"
     }
   ]

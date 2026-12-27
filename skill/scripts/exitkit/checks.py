@@ -322,10 +322,12 @@ def _values(answer) -> tuple[list | None, str | None]:
     out, why = _one_column(answer, empty=True)
     if out is None:
         return None, why
-    if len(out) > MAX_CHOICES:
+    if sum(v is not None for v in out) > MAX_CHOICES:
         return None, f"more than {MAX_CHOICES} values"
     if not out:
         return None, "no values"
+    if not all(v is None or isinstance(v, str) for v in out):
+        return None, "an answer of an unexpected shape"
     # The rows with no value are a pick of their own; a text may be too long for one.
     out = [NO_VALUE if v is None else choice(v) for v in out]
     if None in out:

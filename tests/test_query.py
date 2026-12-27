@@ -921,6 +921,22 @@ def test_a_card_takes_a_value_with_a_comma_and_quotes(tmp_path):
     assert sorted(v for (v,) in run(c["values_sql"]) if v) == ["East", odd, "West"]
 
 
+def test_a_text_that_looks_like_a_pick_is_not_taken_for_one():
+    """A region whose name is "~" or "=7e": "~" picks the rows with no value
+    alone, and "=7e" the region named "~" alone. Found by review, after 0.6.2."""
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as d:
+        _, w = compile_book(Path(d), rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                            filters=categorical("none:region:nk", ['"East"']), dashboards=card("none:region:nk"))
+    sql = w["sql"].replace("`p.s.orders`", "(SELECT * REPLACE (CASE order_id WHEN 1 THEN '~' WHEN 2 THEN '=7e' "
+                                           "ELSE region END AS region) FROM `p.s.orders`)")
+    assert sorted(run(fill(sql, "~")), key=str) == [(None, 57.0)]
+    assert run(fill(sql, "=7e")) == [("~", 10.0)]
+    assert run(fill(sql, "=3d3765")) == [("=7e", 20.0)]
+    assert sorted(r for r, _ in run(fill(sql, "East,=7e"))) == ["East", "~"]
+
+
 def test_a_card_that_excludes_takes_the_values_to_leave_out(tmp_path):
     """Tableau ticks the values left out. At the saved ones the query gives
     what the fixed filter gives, rows with no value kept; with none left out,

@@ -220,6 +220,13 @@ def test_rule_words(rule, words):
     assert report._rule_words({"rule": rule}) == words
 
 
+def test_a_parameter_s_values_are_told_as_they_are():
+    """"=" and "==" are values a parameter may have, not a card's coded picks. Found by review, after 0.6.2."""
+    assert report._rule_words({"rule": {"enum": ["=", "==", ">", "~"]}}) == "One of: =, ==, >, ~."
+    # A card's picks go by the names the page shows.
+    assert report._rule_words({"rule": {"enum": ["", "=4f27", "~"]}, "names": ["O'", "Null"]}) == "One of: O', Null, or all of them."
+
+
 def test_why_a_sheet_did_not_migrate_comes_from_the_first_stage_that_said_so():
     inv = {"worksheets": [{"name": "W", "blocking": ["TEK-F020"]}, {"name": "V", "blocking": []}]}
     metrics = {"worksheets": [{"name": "M", "reasons": [{"code": "TEK-T001", "detail": "SPLIT"}]}]}

@@ -139,7 +139,12 @@ def page(path, d3: str) -> str | None:
     body = re.sub(r'<script src="[^"]*"></script>', "", docs["files/index.html"]["text"])
     body = body.replace("<script>", scripts + f"<script>{docs['files/charts.js']['text']}</script><script>", 1)
     return (f"<!DOCTYPE html><meta charset=utf-8><style>{TOKENS}</style><script>{d3}</script>"
-            f"<script>{DASH % (json.dumps(docs.get('dash/params', {})), json.dumps(data))}</script>{body}")
+            f"<script>{DASH % (_inline(docs.get('dash/params', {})), _inline(data))}</script>{body}")
+
+
+def _inline(value) -> str:
+    """JSON to stand in a script of the page: a text in it cannot end the script."""
+    return json.dumps(value).replace("</", "<\\/")
 
 
 def d3_source() -> str:
