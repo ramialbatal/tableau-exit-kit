@@ -1,5 +1,5 @@
-"""Stage 6: the documents of one Claude dashboard per Tableau dashboard
-(DESIGN.md section 5, stage 6).
+"""Stage 6: the documents of one Claude dashboard per workbook, a section
+per Tableau dashboard (DESIGN.md section 5, stage 6).
 
 A Claude dashboard (the Data artifact type) is a store of documents:
 
@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, clicks, inks, looks, mapdraw, maps, params as params_mod, reflines, viz
+from . import MEASURE_VALUES, TOOL_VERSION, clicks, inks, looks, mapdraw, maps, params as params_mod, reflines, viz
 from .errors import CATALOGUE
 from .parse import bracket_parts
 
@@ -67,10 +67,6 @@ def _kind(t: str) -> str:
 def _prefix(c: dict) -> str:
     """Tableau's own word for how a field is cut or totalled: "sum", "tmn"."""
     return c["field"].split(":", 1)[0] if ":" in c["field"] else ""
-
-
-def _is_date(c: dict) -> bool:
-    return _kind(c["type"]) == "date" or _prefix(c) in DATE_PARTS
 
 
 def _axis_col(c: dict) -> dict:
@@ -122,7 +118,7 @@ def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
     loose = [m for m in meas if m["field"] not in channels]
     if named:
         cells = [m for m in meas if m in loose or m in inside]
-        if not cells or "Multiple Values" not in {f for f, ch in channels.items() if "text" in ch}:
+        if not cells or MEASURE_VALUES not in {f for f, ch in channels.items() if "text" in ch}:
             return None
     else:
         cells = inside
@@ -220,7 +216,7 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
         hit = [c for c in cols if c["field"] in coloured]
         square = {p["mark"] for p in ws_inv["panes"]} == {"Square"} or bool(spec.get("blank"))
-        if "Multiple Values" in coloured:
+        if MEASURE_VALUES in coloured:
             notes = notes + ["Tableau colours each number here by its size. This table does not."]
         if len(hit) == 1 and (hit[0].get("ramp") or hit[0]["role"] == "dimension"):
             # The numbers in the mark's colour, or on it (a highlight table).
@@ -570,6 +566,7 @@ CSS = """
 .tek-long { width: min(28rem, 80vw); resize: vertical; }
 .tek-input { font: inherit; color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
 .tek-checks { position: relative; }
+.tek-checks[data-exclude] input:checked + span { text-decoration: line-through; }
 .tek-checks summary { list-style: none; cursor: pointer; min-width: 10rem; }
 .tek-checks summary::-webkit-details-marker { display: none; }
 .tek-checks-list { position: absolute; z-index: 5; max-height: 18rem; overflow-y: auto; min-width: 100%; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
@@ -695,7 +692,8 @@ def _controls(filters: list) -> str:
                             f'<span>{html.escape(lab)}</span></label>'
                             for v, lab in zip(c["values"], c.get("labels") or c["values"], strict=True))
             out.append(f'<div class="tek-filter"><span>{cap}</span>'
-                       f'<details class="tek-checks" {attrs}><summary class="tek-input">'
+                       f'<details class="tek-checks" {attrs}{" data-exclude" if c.get("exclude") else ""}>'
+                       '<summary class="tek-input">'
                        f'<span data-draw="pick-{f["blank"]}">—</span></summary>'
                        f'<div class="tek-checks-list">{boxes}</div></details></div>')
             continue
@@ -732,7 +730,9 @@ CONTROLS_JS = """
 (function () {
   const controls = () => document.querySelectorAll('[data-param]');
   const boxes = (el) => [...el.querySelectorAll('input[type=checkbox]')];
-  // A list of picks: none means every value, so every box shows ticked.
+  // A list of picks: none means every value, so every box shows ticked. On a
+  // card that excludes, the ticked values are the ones left out, as in Tableau.
+  const leaves = (el) => el.hasAttribute('data-exclude');
   const picks = (el) => {
     const v = dash.params()[el.dataset.param];
     return Array.isArray(v) ? v : [];
@@ -740,7 +740,7 @@ CONTROLS_JS = """
   const show = () => controls().forEach((el) => {
     if (el.dataset.type === 'list') {
       const p = picks(el);
-      boxes(el).forEach((b) => { b.checked = p.length === 0 || p.includes(b.value); });
+      boxes(el).forEach((b) => { b.checked = p.includes(b.value) || (p.length === 0 && !leaves(el)); });
       return;
     }
     const v = dash.params()[el.dataset.param];
@@ -751,8 +751,8 @@ CONTROLS_JS = """
     dash.draw('pick-' + el.dataset.param, (span) => {
       const p = picks(el);
       const one = boxes(el).find((b) => b.value === p[0]);
-      span.textContent = p.length === 0 ? 'All' : p.length > 1 ? p.length + ' selected'
-        : one ? one.nextElementSibling.textContent : p[0];
+      const said = p.length > 1 ? p.length + (leaves(el) ? ' values' : ' selected') : one ? one.nextElementSibling.textContent : p[0];
+      span.textContent = p.length === 0 ? 'All' : (leaves(el) ? 'All but ' : '') + said;
     });
   });
   // Send a box's value. True when it was sent, or was already the value in
@@ -783,6 +783,11 @@ CONTROLS_JS = """
       el.addEventListener('change', () => {
         const all = boxes(el);
         const p = all.filter((b) => b.checked).map((b) => b.value);
+        if (leaves(el)) {
+          if (p.length === all.length) { show(); return; }      // one value kept at least
+          dash.setParams({ [el.dataset.param]: p });
+          return;
+        }
         if (p.length === 0) { show(); return; }       // one pick at least
         dash.setParams({ [el.dataset.param]: p.length === all.length ? [] : p });
       });
@@ -855,11 +860,14 @@ def card_filters(queries: dict, checks: dict, inv: dict | None = None) -> tuple[
                          "control": {"kind": "list", "values": [""] + values,
                                      "labels": ["(All)"] + labels}}
         else:
-            # Several picks; none means every value.
+            # Several picks; none means every value. On a card that excludes,
+            # the picks are the values left out.
+            out = {"exclude": True} if c.get("exclude") else {}
             ok[b] = f | {"type": "list", "default": c["default"],
                          "rule": {"type": "array", "items": {"enum": values},
-                                  "minItems": 0, "maxItems": len(values)},
-                         "control": {"kind": "checks", "values": values, "labels": labels}}
+                                  "minItems": 0, "maxItems": len(values),
+                                  **({"description": "The values to leave out"} if out else {})},
+                         "control": {"kind": "checks", "values": values, "labels": labels} | out}
     return ok, kept
 
 
@@ -910,136 +918,149 @@ def _bar(inv: dict, queries: dict, filters: dict, used: set, par: dict, boards: 
             for b in sorted(used, key=lambda b: (rank.get(b, len(rank)), filters[b]["caption"].lower(), b))]
 
 
-def build(inv: dict, queries: dict, checks: dict, project: str | None = None, cat: dict | None = None,
-          status: str | None = None) -> dict:
-    """One plan per Claude dashboard: its title and its documents. status is
-    stage 7's, once it has run: every status but "verified" is one line under
-    the title, so a viewer sent the link knows what the numbers are.
+class _Page:
+    """What the sections of one page share: the workbook's stages, the filters
+    a viewer can set, and what has been made so far (each sheet's stored
+    query, the maps' files, the lines of the bill)."""
 
-    Each query runs and bills in its own project, the one stage 5 checked it
-    in (checks.json). project is only for a checks.json from before 0.3.4,
-    which has none."""
-    from .verify import SHOWN
-    from .checks import DEFAULT_LIMITS, control_defaults, cost_per_open, default_values
-    from .errors import BugError
-    limits = checks.get("limits") or DEFAULT_LIMITS
-    filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
-    cards, kept_cards = card_filters(queries, checks, inv)
-    clicked = clicks.filters(queries)
-    filters, kept = filters | cards | clicked, kept | kept_cards
-    plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
-    constants = constant_fields(inv)
-    ws_inv = {w["name"]: w for w in inv["worksheets"]}
-    q_by = {w["name"]: w for w in queries["worksheets"]}
-    c_by = {w["name"]: dict(w, billing_project=w.get("billing_project") or project)
-            for w in checks["worksheets"]}
-    passed = {n for n, c in c_by.items() if c["status"] == "passed"}
-    if any(not c_by[n]["billing_project"] for n in passed):
-        raise BugError("TEK-B002", "a query that passed with no billing project")
-    cost = cost_per_open(list(c_by.values()), limits)
+    def __init__(self, inv, queries, checks, project, cat):
+        from .checks import DEFAULT_LIMITS, control_defaults, default_values
+        from .errors import BugError
+        self.inv, self.queries = inv, queries
+        self.limits = checks.get("limits") or DEFAULT_LIMITS
+        filters, kept = params_mod.filters(inv, cat) if cat else ({}, {})
+        cards, kept_cards = card_filters(queries, checks, inv)
+        self.clicked = clicks.filters(queries)
+        self.filters, self.kept = filters | cards | self.clicked, kept | kept_cards
+        self.plan_defaults = (default_values(inv, cat) if cat else {}) | control_defaults(queries)
+        self.constants = constant_fields(inv)
+        self.ws_inv = {w["name"]: w for w in inv["worksheets"]}
+        self.q_by = {w["name"]: w for w in queries["worksheets"]}
+        self.c_by = {w["name"]: dict(w, billing_project=w.get("billing_project") or project)
+                     for w in checks["worksheets"]}
+        self.passed = {n for n, c in self.c_by.items() if c["status"] == "passed"}
+        if any(not self.c_by[n]["billing_project"] for n in self.passed):
+            raise BugError("TEK-B002", "a query that passed with no billing project")
+        self.file_name = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook")
+        self.par = {p["name"]: {"text": next((m["alias"] for m in p.get("members") or [] if m.get("alias") and
+                                              m["value"]["raw"] == p.get("value")), None)
+                                or str(looks.member(p.get("value"))["value"] or ""),
+                                "raw": looks.member(p.get("value"))["value"]} for p in inv["parameters"]}
+        for p in (cat or {}).get("parameters") or []:
+            self.par.setdefault(p["name"], {})["blank"] = p["blank"]
+        self.boards = {}
+        self.groups = self._groups()
+        section_ids: set = set()
+        self.sids = {g: "s-" + dataset_id(g, section_ids) for g, _ in self.groups}
+        self.places = {(g if g in self.boards else None, n): f"c{i}" for i, (g, n) in
+                       enumerate(((g, n) for g, names in self.groups for n in names if n in self.passed), 1)}
+        self.lights = clicks.lights(inv, queries, self.places)
+        self.taken, self.datasets, self.used, self.used_filters = set(), {}, {}, set()
+        self.files, self.bills = maps.Files(), {}
 
-    groups, boards, bills = [], {}, {}
-    on_a_dashboard = set()
-    file_name = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook")
-    par = {p["name"]: {"text": next((m["alias"] for m in p.get("members") or [] if m.get("alias") and
-                                     m["value"]["raw"] == p.get("value")), None)
-                       or str(looks.member(p.get("value"))["value"] or ""),
-                       "raw": looks.member(p.get("value"))["value"]} for p in inv["parameters"]}
-    for p in (cat or {}).get("parameters") or []:
-        par.setdefault(p["name"], {})["blank"] = p["blank"]
-    tab = {n: i for i, n in enumerate(inv.get("tabs") or [])}
-    for db in sorted(inv["dashboards"], key=lambda d: (tab.get(d["name"], len(tab)), d["name"])):
-        names = []
-        for z in db["zones"]:
-            if z["type"] == "worksheet" and z.get("name") and z["name"] not in names:
-                names.append(z["name"])
-        on_a_dashboard |= set(names)
-        boards[db["name"]] = db
-        groups.append((db["name"], names))
-    loose = sorted((n for n, w in ws_inv.items() if n not in on_a_dashboard and not w["hidden"]),
-                   key=lambda n: (tab.get(n, len(tab)), n))
-    if loose:
-        groups.append((OTHER_SHEETS if groups else inv["source"].get("file", "Workbook"), loose))
+    def _groups(self) -> list:
+        """The page's sections in tab order: each Tableau dashboard with its
+        sheets, then the sheets on none."""
+        inv, groups, on_a_dashboard = self.inv, [], set()
+        tab = {n: i for i, n in enumerate(inv.get("tabs") or [])}
+        for db in sorted(inv["dashboards"], key=lambda d: (tab.get(d["name"], len(tab)), d["name"])):
+            names = []
+            for z in db["zones"]:
+                if z["type"] == "worksheet" and z.get("name") and z["name"] not in names:
+                    names.append(z["name"])
+            on_a_dashboard |= set(names)
+            self.boards[db["name"]] = db
+            groups.append((db["name"], names))
+        loose = sorted((n for n, w in self.ws_inv.items() if n not in on_a_dashboard and not w["hidden"]),
+                       key=lambda n: (tab.get(n, len(tab)), n))
+        if loose:
+            groups.append((OTHER_SHEETS if groups else inv["source"].get("file", "Workbook"), loose))
+        return groups
 
-    title = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook").replace("_", " ")
-    taken, datasets, sections, used = set(), {}, [], {}
-    section_ids: set = set()
-    used_filters: set = set()
-    files = maps.Files()
-    sids = {g: "s-" + dataset_id(g, section_ids) for g, _ in groups}
-    places = {(g if g in boards else None, n): f"c{i}" for i, (g, n) in
-              enumerate(((g, n) for g, names in groups for n in names if n in passed), 1)}
-    lights = clicks.lights(inv, queries, places)
-    for gname, names in groups:
-        cards = []
-        for n in names:
-            if n in passed:
-                if n not in used:
-                    ds_id = dataset_id(n, taken)
-                    # The SQL as compiled. Stage 5 ran it with every blank at
-                    # its saved value, which is what the page sends first. A
-                    # parameter that cannot be a dashboard filter is written
-                    # in at that value; the others keep their blank and rule.
-                    q = q_by[n]
-                    blanks = sorted(set(BLANK.findall(q["sql"])))
-                    fixed = {b: plan_defaults[b] for b in blanks if b not in filters and b in plan_defaults}
-                    # Only those: the filters' blanks stay for the page.
-                    run_sql = BLANK.sub(lambda m: fixed.get(m.group(1), m.group(0)), q["sql"])
-                    if BLANK.search(run_sql) and not all(b in filters for b in BLANK.findall(run_sql)):
-                        run_sql = c_by[n]["run_sql"]
-                    live = sorted(set(BLANK.findall(run_sql)))
-                    datasets[ds_id] = {
-                        "title": n,
-                        "description": f"The query for the Tableau worksheet “{n}”, migrated by Tableau Exit Kit.",
-                        "source": {"kind": "call", "connector": CONNECTOR, "tool": TOOL,
-                                   "args": {"projectId": c_by[n]["billing_project"], "query": run_sql}},
-                        "langs": {"query": "sql"},
-                    }
-                    if live:
-                        datasets[ds_id]["source"]["rules"] = {b: filters[b]["rule"] for b in live}
-                        used_filters.update(live)
-                    used[n] = (ds_id, q)
-                ds_id, q = used[n]
-                spec = chart_spec(ws_inv[n], q, ds_id, constants, inv["datasources"])
-                _live(spec, filters, par, {"Sheet Name": n, "Workbook Name": file_name},
-                      {f["field"]: f["blank"] for f in q.get("filters") or [] if f.get("field") and f.get("blank")})
-                here = gname if gname in boards else None
-                card = places[here, n]
-                said = spec.pop("notes", []) + clicks.notes(queries, n, here)
-                if spec["kind"] in ("viz", "cross", "table", "map") and (does := clicks.picks(queries, here, n, sids)):
-                    spec["picks"] = does
-                if card in lights:
-                    spec["lights"] = lights[card]
-                if spec["kind"] == "map":
-                    files.add(spec, c_by[n])
-                w = ws_inv[n]
-                title_html = _text(w["title_runs"], f"{card}t", w | {"filters_live": q.get("filters") or []},
-                                   {"source": ds_id, "fields": looks.dress(w, q["columns"], inv["datasources"])},
-                                   filters, par, {"Sheet Name": n, "Workbook Name": file_name}, inv["datasources"]) \
-                    if w.get("title_runs") else None
-                # A parameter on Detail shows nothing in Tableau either, and one
-                # on Color is its one colour, which a table has.
-                if spec["kind"] in ("table", "cross") and "tint" not in spec and any(
-                        x.endswith(" on Color") for x in left_out(inv, n)):
-                    spec["paint"] = inks.TABLEAU10[0]       # one value: Tableau's first colour
-                gone = [x for x in left_out(inv, n) if not x.endswith(" on Detail")
-                        and not (x.endswith(" on Color") and spec.get("paint"))]
-                bills.setdefault(n, bill_line(c_by[n], limits))
-                untitled = w["title"] == "" or any(z["type"] == "worksheet" and z["name"] == n and z.get("untitled")
-                                                   for z in (boards.get(gname) or {"zones": []})["zones"])
-                cards.append(_card(spec, card, n, gone, None, said, title_html, untitled, looks.ground_of(w)))
-            else:
-                reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
-                if reason is None and n in ws_inv and ws_inv[n]["blocking"]:
-                    code = ws_inv[n]["blocking"][0]
-                    reason = {"code": code, "message": CATALOGUE[code].message,
-                              "action": CATALOGUE[code].action}
-                cards.append(_placeholder(n, reason))
-        sid = sids[gname]
-        db = boards.get(gname)
+    def _dataset(self, n: str) -> tuple:
+        """A sheet's stored query, made once: its id and its compiled query."""
+        if n not in self.used:
+            filters, plan_defaults, c_by = self.filters, self.plan_defaults, self.c_by
+            ds_id = dataset_id(n, self.taken)
+            # The SQL as compiled. Stage 5 ran it with every blank at
+            # its saved value, which is what the page sends first. A
+            # parameter that cannot be a dashboard filter is written
+            # in at that value; the others keep their blank and rule.
+            q = self.q_by[n]
+            blanks = sorted(set(BLANK.findall(q["sql"])))
+            fixed = {b: plan_defaults[b] for b in blanks if b not in filters and b in plan_defaults}
+            # Only those: the filters' blanks stay for the page.
+            run_sql = BLANK.sub(lambda m: fixed.get(m.group(1), m.group(0)), q["sql"])
+            if BLANK.search(run_sql) and not all(b in filters for b in BLANK.findall(run_sql)):
+                run_sql = c_by[n]["run_sql"]
+            live = sorted(set(BLANK.findall(run_sql)))
+            self.datasets[ds_id] = {
+                "title": n,
+                "description": f"The query for the Tableau worksheet “{n}”, migrated by Tableau Exit Kit.",
+                "source": {"kind": "call", "connector": CONNECTOR, "tool": TOOL,
+                           "args": {"projectId": c_by[n]["billing_project"], "query": run_sql}},
+                "langs": {"query": "sql"},
+            }
+            if live:
+                self.datasets[ds_id]["source"]["rules"] = {b: filters[b]["rule"] for b in live}
+                self.used_filters.update(live)
+            self.used[n] = (ds_id, q)
+        return self.used[n]
+
+    def _chart(self, gname: str, n: str) -> str:
+        """The card of a sheet whose query passed."""
+        inv, queries, filters, par, file_name = self.inv, self.queries, self.filters, self.par, self.file_name
+        ws_inv, c_by, boards = self.ws_inv, self.c_by, self.boards
+        ds_id, q = self._dataset(n)
+        spec = chart_spec(ws_inv[n], q, ds_id, self.constants, inv["datasources"])
+        _live(spec, filters, par, {"Sheet Name": n, "Workbook Name": file_name},
+              {f["field"]: f["blank"] for f in q.get("filters") or [] if f.get("field") and f.get("blank")})
+        here = gname if gname in boards else None
+        card = self.places[here, n]
+        said = spec.pop("notes", []) + clicks.notes(queries, n, here)
+        if spec["kind"] in ("viz", "cross", "table", "map") and (does := clicks.picks(queries, here, n, self.sids)):
+            spec["picks"] = does
+        if card in self.lights:
+            spec["lights"] = self.lights[card]
+        if spec["kind"] == "map":
+            self.files.add(spec, c_by[n])
+        w = ws_inv[n]
+        title_html = _text(w["title_runs"], f"{card}t", w | {"filters_live": q.get("filters") or []},
+                           {"source": ds_id, "fields": looks.dress(w, q["columns"], inv["datasources"])},
+                           filters, par, {"Sheet Name": n, "Workbook Name": file_name}, inv["datasources"]) \
+            if w.get("title_runs") else None
+        # A parameter on Detail shows nothing in Tableau either, and one
+        # on Color is its one colour, which a table has.
+        if spec["kind"] in ("table", "cross") and "tint" not in spec and any(
+                x.endswith(" on Color") for x in left_out(inv, n)):
+            spec["paint"] = inks.TABLEAU10[0]       # one value: Tableau's first colour
+        gone = [x for x in left_out(inv, n) if not x.endswith(" on Detail")
+                and not (x.endswith(" on Color") and spec.get("paint"))]
+        self.bills.setdefault(n, bill_line(c_by[n], self.limits))
+        untitled = w["title"] == "" or any(z["type"] == "worksheet" and z["name"] == n and z.get("untitled")
+                                           for z in (boards.get(gname) or {"zones": []})["zones"])
+        return _card(spec, card, n, gone, None, said, title_html, untitled, looks.ground_of(w))
+
+    def _placeholder(self, n: str) -> str:
+        """The card of a sheet that did not migrate, with the reason."""
+        c_by, q_by, ws_inv = self.c_by, self.q_by, self.ws_inv
+        reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
+        if reason is None and n in ws_inv and ws_inv[n]["blocking"]:
+            code = ws_inv[n]["blocking"][0]
+            reason = {"code": code, "message": CATALOGUE[code].message,
+                      "action": CATALOGUE[code].action}
+        return _placeholder(n, reason)
+
+    def section(self, gname: str, names: list) -> str:
+        """One section: a Tableau dashboard's sheets and texts where its author
+        put them, or the sheets on no dashboard."""
+        filters, par, groups = self.filters, self.par, self.groups
+        cards = [self._chart(gname, n) if n in self.passed else self._placeholder(n) for n in names]
+        sid = self.sids[gname]
+        db = self.boards.get(gname)
         called, body = html.escape(gname), f'<div class="tek-grid">{"".join(cards)}</div>'
         if db:
-            say = {"Sheet Name": gname, "Workbook Name": file_name}
+            say = {"Sheet Name": gname, "Workbook Name": self.file_name}
             if db.get("title_runs") and any(z["type"] == "title" for z in db["zones"]):
                 called = _text(db["title_runs"], sid + "t", None, None, filters, par, say) or called
             items = [{"html": c, **next({k: z.get(k) or 0 for k in "xywh"} for z in db["zones"]
@@ -1053,8 +1074,28 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                                   **{k: z.get(k) or 0 for k in "xywh"}})
             if items:
                 body = arrange(items)
-        sections.append(f'<section class="tek-section" id="{sid}">'
+        return (f'<section class="tek-section" id="{sid}">'
                         + ("" if len(groups) == 1 and not db else f"<h2>{called}</h2>") + f"{body}</section>")
+
+
+def build(inv: dict, queries: dict, checks: dict, project: str | None = None, cat: dict | None = None,
+          status: str | None = None) -> dict:
+    """One plan per Claude dashboard: its title and its documents. status is
+    stage 7's, once it has run: every status but "verified" is one line under
+    the title, so a viewer sent the link knows what the numbers are.
+
+    Each query runs and bills in its own project, the one stage 5 checked it
+    in (checks.json). project is only for a checks.json from before 0.3.4,
+    which has none."""
+    from .verify import SHOWN
+    from .checks import cost_per_open
+    pg = _Page(inv, queries, checks, project, cat)
+    filters, kept, clicked, par, boards, groups = pg.filters, pg.kept, pg.clicked, pg.par, pg.boards, pg.groups
+    ws_inv, c_by, passed = pg.ws_inv, pg.c_by, pg.passed
+    cost = cost_per_open(list(c_by.values()), pg.limits)
+    title = re.sub(r"\.(twbx?|tds)$", "", inv["source"].get("file") or "Workbook").replace("_", " ")
+    sections = [pg.section(g, names) for g, names in groups]
+    datasets, used, used_filters, files, bills = pg.datasets, pg.used, pg.used_filters, pg.files, pg.bills
 
     geo_files = files.documents()
     loaders = "".join(_loader(ds_id, q["columns"] + q.get("sorters", []), q.get("totals"))

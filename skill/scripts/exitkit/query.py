@@ -40,7 +40,7 @@ from . import rules
 from . import windows
 from .catalogue import SINGLE, TABLE_NAME, _relations, _table_path, connections, stored
 from .errors import BugError, reason as _reason
-from . import TOOL_VERSION
+from . import MEASURE_NAMES, MEASURE_VALUES, TOOL_VERSION
 from .parse import bracket_parts, field_ref, member, unbracket
 
 QUERIES_SCHEMA_VERSION = 1
@@ -342,6 +342,17 @@ def _lift_totals(sql: str, hidden: list, taken: set, row_table: str | None = Non
                        "type": "real", "label": name, "sql": call, "row_table": next(iter(tables))})
         return f"`{name}`"
     return windows.replace_totals(sql, lift)
+
+
+def _group_by(keys) -> str:
+    """GROUP BY the first columns of a SELECT, one per key (none: nothing)."""
+    return ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(keys) + 1))) if keys else ""
+
+
+def _join_step(name: str, keys) -> str:
+    """Joins a step on its keys, a Null matching a Null; with no key, its one row."""
+    on = " AND ".join(f"{k} IS NOT DISTINCT FROM `{name}`.`{name}_d{i}`" for i, k in enumerate(keys, 1))
+    return f"\nLEFT JOIN `{name}`\n  ON {on}" if on else f"\nCROSS JOIN `{name}`"
 
 
 def _select(columns: list) -> str:
@@ -1235,7 +1246,8 @@ class Worksheet:
         viewer's choice. A filter this cannot do stays at its saved values.
 
             list    picks among a text, whole-number or date field's values;
-                    empty means every value, as Tableau's "(All)"
+                    empty means every value, as Tableau's "(All)". On a
+                    card that excludes, the picks are the values left out
             range   a "from" and a "to" on a number or date; an empty box
                     means no limit on that side
         """
@@ -1257,14 +1269,20 @@ class Worksheet:
         r = dict(r, label=title_of(inst["derivation"] if inst else split_instance(ref["name"])[0], r["label"]))
         if f["kind"] == "range":
             return self._range_control(f, r, blank)
-        if f["kind"] not in ("include", "all") or f.get("ranges") or r["role"] != "dimension":
+        if f["kind"] not in ("include", "all", "exclude") or f.get("ranges") or r["role"] != "dimension":
             return None
+        if f["kind"] == "exclude" and (mode == "page" or mode in ONE_VALUE_MODES):
+            return None             # a card of one value has nothing to leave out
         # Text as it is; a whole number or a date as BigQuery writes it as
         # text, which is how the values are read and how the picks come back.
         as_text = {"string": "string", "integer": "number", "date": "date"}.get(r["type"])
         if as_text is None:
             return None
         saved = [] if f["kind"] == "all" else f["members"]
+        # Rows with no value, left out: they stay out, whatever else is ticked.
+        no_null = f["kind"] == "exclude" and any(m["type"] == "null" for m in saved)
+        if no_null:
+            saved = [m for m in saved if m["type"] != "null"]
         if as_text == "date":
             # A date saved at midnight is the date ("#2018-12-01 00:00:00#").
             saved = [dict(m, value=re.sub(r" 00:00:00(\.0+)?$", "", str(m["value"])))
@@ -1288,6 +1306,13 @@ class Worksheet:
         one = mode in ONE_VALUE_MODES and len(saved) <= 1
         values = sorted({str(m["value"]) for m in saved})
         b = "{{" + blank + "}}"
+        if f["kind"] == "exclude":
+            # Tableau keeps NULL rows when other values are excluded (DESIGN.md 7.3).
+            left_out = f"{x} NOT IN UNNEST(SPLIT('{b}', ','))"
+            return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": False, "exclude": True,
+                    "default": values, "where": "row",
+                    "sql": f"({x} IS NOT NULL AND ('{b}' = '' OR {left_out}))" if no_null
+                    else f"('{b}' = '' OR {x} IS NULL OR {left_out})"}
         return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": one,
                 "default": (values[0] if values else "") if one else values,
                 "where": "row", "sql": f"('{b}' = '' OR {x} IN UNNEST(SPLIT('{b}', ',')))"}
@@ -1842,12 +1867,12 @@ class Worksheet:
         name = self.part_steps.setdefault((part, total), f"__part{len(self.part_steps) + 1}")
         return f"ANY_VALUE(`{name}`.`{name}_v`)"
 
-    def _build(self) -> dict:
+    def _columns(self) -> tuple:
+        """The fields the chart shows, in shelf order. Measure Values stands
+        for the measures it lists; Measure Names is which of them a value
+        belongs to, so each listed measure is a column of its own.
+        Gives the columns and the names taken."""
         ws = self.ws
-
-        # The fields the chart shows, in shelf order. Measure Values stands
-        # for the measures it lists; Measure Names is which of them a value
-        # belongs to, so each listed measure is a column of its own.
         refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
         for channel in CHANNEL_ORDER:
             for pane in ws["panes"]:
@@ -1855,15 +1880,15 @@ class Worksheet:
         expanded = []
         for ref in refs:
             name = (ref or {}).get("name")
-            if name == ":Measure Names" or name in maps_mod.GENERATED:
+            if name == MEASURE_NAMES or name in maps_mod.GENERATED:
                 continue        # which measure a value is; a map's own position
-            if name == "Multiple Values":
+            if name == MEASURE_VALUES:
                 if not ws.get("measure_values"):
                     raise NotCompiled("TEK-T102", "Measure Values with no list of measures")
                 expanded += ws["measure_values"]
                 continue
             expanded.append(ref)
-        spread = any((r or {}).get("name") == "Multiple Values" for r in refs)
+        spread = any((r or {}).get("name") == MEASURE_VALUES for r in refs)
         refs = expanded
         if ws.get("measure_values") and not spread:
             # A Measure Names filter with the measures on the shelves: the
@@ -1894,8 +1919,12 @@ class Worksheet:
                             "table_calc": r.get("table_calc")})
             if r.get("table"):
                 columns[-1]["row_table"] = r["table"]
+        return columns, taken
 
-        # Filters, each at its place in Tableau's order.
+    def _place_filters(self, columns) -> tuple:
+        """Each filter at its place in Tableau's order: before the FIXED steps, on
+        the rows, on the totals, on the latest date, or a control's blank."""
+        ws = self.ws
         base, rows, totals, filters, latest, controls = [], [], [], [], [], []
         sources = (
             [("data source", f) for f in self.ds["filters"]]
@@ -1906,7 +1935,7 @@ class Worksheet:
                           "field": ws["page"]["field"]})] if ws.get("page") else [])
         )
         for origin, f in sources:
-            if (f.get("field") or {}).get("name") == ":Measure Names":
+            if (f.get("field") or {}).get("name") == MEASURE_NAMES:
                 continue                # which measures to show, read above
             if f["kind"] == "condition":
                 cond = self._condition(f, origin)
@@ -1998,7 +2027,11 @@ class Worksheet:
             if r["role"] == "dimension" and r["type"] in clicks_mod.KINDS \
                     and not rules.is_calc(r["sql"]):
                 rows.append(clicks_mod.condition(_atom(r["sql"]), r["type"], c["blank"]))
+        return base, rows, totals, filters, latest, controls
 
+    def _build(self) -> dict:
+        columns, taken = self._columns()
+        base, rows, totals, filters, latest, controls = self._place_filters(columns)
         if any(_uses_a_step(c) for c in base):
             # Tableau works out FIXED after context filters, so a context
             # filter cannot depend on one.
@@ -2048,9 +2081,7 @@ class Worksheet:
             (base if step == "base" else rows).append(cond)
 
         def join_of(step: dict) -> str:
-            nm = step["name"]
-            on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1))
-            return f"\nLEFT JOIN `{nm}`\n  ON {on}" if on else f"\nCROSS JOIN `{nm}`"
+            return _join_step(step["name"], step["dimensions"])
 
         ctes = []
         for step in self.fixed_steps:
@@ -2059,16 +2090,14 @@ class Worksheet:
             if "each" in step:
                 g = list(dict.fromkeys([*dims_, *step["grain"]]))
                 picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(g, 1)] + [f"ANY_VALUE({step['each']}) AS `{nm}_e`"]
-                by = [", ".join(str(i) for i in range(1, len(x) + 1)) for x in (g, dims_)]
                 ctes.append(f"`{nm}` AS (\nSELECT " + ", ".join(
                     [f"`{nm}_d{i}`" for i in range(1, len(dims_) + 1)] + [step["expression"].format(f"`{nm}_e`") + f" AS `{nm}_v`"])
                     + f"\nFROM (\nSELECT {', '.join(picks)}\nFROM {src}{needs}{where_clause(base)}"
-                    + (f"\nGROUP BY {by[0]}" if g else "") + "\n)" + (f"\nGROUP BY {by[1]}" if dims_ else "") + "\n)")
+                    + _group_by(g) + "\n)" + _group_by(dims_) + "\n)")
                 continue
             sel = [f"{d} AS `{step['name']}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{step['name']}_v`")
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
-                if step["dimensions"] else ""
+            group = _group_by(step["dimensions"])
             ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{needs}"
                         f"{where_clause(base)}{group}\n)")
 
@@ -2115,17 +2144,15 @@ class Worksheet:
             nm = step["name"]
             sel = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{nm}_v`")
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
-                if step["dimensions"] else ""
+            group = _group_by(step["dimensions"])
             ctes.append(f"`{nm}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
         lod_joins = "".join(join_of(step) for step in self.lod_steps)
         total_joins = ""
         for (part, total), nm in self.part_steps.items():
             picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(part, 1)] + [f"{total} AS `{nm}_v`"]
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(part) + 1))) if part else ""
+            group = _group_by(part)
             ctes.append(f"`{nm}` AS (\nSELECT {', '.join(picks)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
-            on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, d in enumerate(part, 1))
-            total_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}" if part else f"\nCROSS JOIN `{nm}`"
+            total_joins += _join_step(nm, part)
         for t in built:
             # One value per grain row, then the total of those for each mark.
             nm, g = t["name"], t["grain"]
@@ -2133,16 +2160,11 @@ class Worksheet:
             picks.append(f"ANY_VALUE({t['arg']}) AS `{nm}_v`")
             inner = (f"SELECT {', '.join(picks)}\n"
                      f"FROM {src}{joins}{lod_joins}{where_clause(keep)}"
-                     + (f"\nGROUP BY {', '.join(str(i) for i in range(1, len(g) + 1))}" if g else ""))
+                     + _group_by(g))
             outer = [f"`{nm}_g{g.index(v) + 1}` AS `{nm}_d{i}`" for i, v in enumerate(view, 1)]
             outer.append(f"{t['total'].format(f'`{nm}_v`')} AS `{nm}_v`")
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(view) + 1))) if view else ""
-            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(outer)}\nFROM (\n{inner}\n){group}\n)")
-            if view:
-                on = " AND ".join(f"{v} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, v in enumerate(view, 1))
-                total_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}"
-            else:
-                total_joins += f"\nCROSS JOIN `{nm}`"
+            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(outer)}\nFROM (\n{inner}\n){_group_by(view)}\n)")
+            total_joins += _join_step(nm, view)
 
         steps = [str(v) for st in self.fixed_steps + self.top_steps + self.set_steps + self.lod_steps
                  for v in st.values()]
@@ -2281,7 +2303,7 @@ def _over_measures(ws: dict) -> bool:
     holds Measure Names and no other name."""
     return any((ws.get("totals") or {}).get(side) and [
         f["name"] for f in ws[side]["fields"] if f and f["name"].rsplit(":", 1)[-1] not in ("qk", "qi")
-    ] == [":Measure Names"] for side in ("rows", "cols"))
+    ] == [MEASURE_NAMES] for side in ("rows", "cols"))
 
 
 # --------------------------------------------------------------------------
@@ -2350,7 +2372,7 @@ def _shown_refs(ws: dict) -> list:
     out, seen = [], set()
     for r in refs:
         key = (r.get("datasource"), r.get("name")) if r else None
-        if key and key not in seen and r["name"] != ":Measure Names" and r["name"] not in maps_mod.GENERATED:
+        if key and key not in seen and r["name"] != MEASURE_NAMES and r["name"] not in maps_mod.GENERATED:
             seen.add(key)
             out.append(r)
     return out
@@ -2388,11 +2410,11 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
         raise NotCompiled("TEK-F020", "percentages, on blended data")
     shown = _shown_refs(ws)
     values = ws.get("measure_values") or []
-    if any(r["name"] == "Multiple Values" for r in shown):
+    if any(r["name"] == MEASURE_VALUES for r in shown):
         # Measure Values: each measure it lists is a column, from its own source.
         if not values:
             raise NotCompiled("TEK-T102", "Measure Values with no list of measures")
-        at = next(i for i, r in enumerate(shown) if r["name"] == "Multiple Values")
+        at = next(i for i, r in enumerate(shown) if r["name"] == MEASURE_VALUES)
         shown = shown[:at] + [m for m in values if m not in shown] + shown[at + 1:]
     elif values:
         raise NotCompiled("TEK-F013", "a Measure Names filter on blended data")
@@ -2406,7 +2428,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
 
     # The primary source's own fields, laid out as the sheet lays them out.
     def keep(r):
-        return bool(r) and (r["datasource"] == primary or (r["name"] == "Multiple Values" and p_values))
+        return bool(r) and (r["datasource"] == primary or (r["name"] == MEASURE_VALUES and p_values))
     p_ws = dict(ws, blend=None, totals=None, datasources=[primary], measure_values=p_values or None,
                 rows=dict(ws["rows"], fields=[r for r in ws["rows"]["fields"] if keep(r)]),
                 cols=dict(ws["cols"], fields=[r for r in ws["cols"]["fields"] if keep(r)]),

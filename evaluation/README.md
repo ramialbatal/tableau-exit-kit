@@ -44,15 +44,17 @@ python tools/coverage.py skill/scripts github evaluation/workbooks/github/*.twb
 prints which worksheets would migrate if the data were in BigQuery, and what
 blocks the rest. `tools/coverage_compiled.py`, with the same arguments, is
 stricter: it also builds each sheet's query (stages 3 and 4), with the
-column types the workbook records. On 21 December 2026:
+column types the workbook records. On 27 December 2026 (the last row on
+21 December, when the files not kept here were last fetched):
 
 | Set | Workbooks | Worksheets (not empty) | Nothing blocks them at stage 2 | Query built | Whole workbooks (query built) |
 |---|---|---|---|---|---|
-| `github` (these 96) | 96 | 696 | 635 (91%) | 565 (81%) | 41 |
-| `expert` | 71 | 543 | 468 (86%) | 364 (67%) | 17 |
-| `bigquery` (these 25) | 25 | 62 | 55 (89%) | 49 (79%) | 8 |
+| `github` (these 96) | 96 | 693 | 667 (96%) | 632 (91%) | 67 |
+| `expert` | 71 | 538 | 502 (93%) | 435 (81%) | 24 |
+| `bigquery` (these 25) | 25 | 59 | 56 (95%) | 53 (90%) | 15 |
 | `tableau` | 22 | 42 | 38 (90%) | 32 (76%) | 9 |
-| All 569, with those not here | 566 | 3,817 | 3,486 (91%) | 2,999 (79%) | 251 |
+| These 214 together | 214 | 1,332 | 1,263 (95%) | 1,152 (86%) | 115 |
+| All 569, with those not here (21 December) | 566 | 3,817 | 3,486 (91%) | 2,999 (79%) | 251 |
 
 Three of the files not here no longer open at their source's latest commit
 (TEK-S002), so 566 of the 569 are counted.

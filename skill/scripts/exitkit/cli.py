@@ -11,7 +11,6 @@ from pathlib import Path
 from .errors import BugError, StopError, describe
 
 EXIT_OK = 0
-EXIT_USAGE = 2      # set by argparse
 EXIT_STOP = 3
 EXIT_BUG = 4
 

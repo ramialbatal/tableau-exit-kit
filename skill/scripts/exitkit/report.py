@@ -110,6 +110,8 @@ def _rule_words(f: dict) -> str:
     rule = f["rule"]
     if rule.get("type") == "array":
         vals = rule["items"]["enum"]
+        if rule.get("description"):
+            return f"Every value, or all but any of these {len(vals)}: " + ", ".join(vals) + "."
         return f"Any of these {len(vals)} values, or all of them: " + ", ".join(vals) + "."
     if "enum" in rule:
         vals = [v for v in rule["enum"] if v != ""]
@@ -131,32 +133,14 @@ def _rule_words(f: dict) -> str:
     return "See the rule in the dashboard's sources."
 
 
-def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: dict,
-           verify: dict | None = None, url: str | None = None) -> str:
-    v = verify or {}
-    status = v.get("status") or "unverified"
-    out = [f"# Migration report: {build_plan['title']}", ""]
-    out += [f"Workbook: {inv['source'].get('file') or ''}  ",
-            f"Dashboard: {url or 'not recorded yet'}  ",
-            f"Tableau Exit Kit {TOOL_VERSION}", ""]
-    out += ["## Status", ""]
-    out += [STATUS_WORDS[status] if verify else
-            "Not checked yet: the checks of stage 7 have not run.", ""]
-    if build_plan.get("sections") and v.get("sections"):
-        out += ["| Tableau dashboard | Status |", "|---|---|"]
-        out += [f"| {_cell(s['name'])} | {s['status'].capitalize()} |" for s in v["sections"]]
-        out += [""]
-    if verify and status != "verified":
-        out += ["Viewers see this status in a line under the dashboard's title.", ""]
-
-    # What migrated
-    outcomes = build_plan["outcomes"]
+def _migrated(inv, metrics, queries, checks, outcomes, vws) -> list:
+    """What migrated: the count, then each worksheet with its result."""
+    out = []
     counts = {k: list(outcomes.values()).count(k) for k in OUTCOME_WORDS}
     out += ["## What migrated", "",
             f"{counts['migrated']} of {_n(len(outcomes), 'worksheet')} migrated. "
             f"Placeholders that say why: {counts['placeholder']}. "
             f"Hidden and on no dashboard, so not shown: {counts['skipped']}.", ""]
-    vws = v.get("worksheets") or {}
     out += ["| Worksheet | Result | Compared with Tableau | Why not, or notes |", "|---|---|---|---|"]
     for name in sorted(outcomes):
         o = outcomes[name]
@@ -181,8 +165,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
                 why = (why + " " if why else "") + "Not drawn (TEK-N016): " + ", ".join(gone) + "."
         out.append(f"| {_cell(name)} | {OUTCOME_WORDS[o]} | {PARITY_WORDS.get(par, '') if par else ''} | {_cell(why)} |")
     out += [""]
+    return out
 
-    # Differences
+
+def _differences(vws) -> list:
+    """Where the numbers differ from Tableau's, and what each match covers."""
+    out = []
     diffs = {n: w["parity"] for n, w in vws.items()
              if w.get("parity", {}).get("outcome") in (parity.FAILED, parity.NOT_READABLE)}
     if diffs:
@@ -207,8 +195,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
         out += [f"- {n}: {p.get('filters') or 'the saved filter values'}, taken "
                 f"{p.get('taken_at') or 'at a time not given'}." for n, p in sorted(matched.items())]
         out += [""]
+    return out
 
-    # Not migrated, by reason
+
+def _not_migrated(inv, metrics, queries, checks, outcomes) -> list:
+    """The placeholders, by reason, with what to do."""
+    out = []
     reasons: dict = {}
     for name, o in outcomes.items():
         if o == "placeholder":
@@ -221,8 +213,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             r = reasons[code]["r"]
             out += [f"**{code}: {r['message']}** {r.get('action') or ''}", "",
                     "Worksheets: " + ", ".join(sorted(reasons[code]["names"])) + ".", ""]
+    return out
 
-    # Filters
+
+def _filters(build_plan) -> list:
+    """What a viewer can ask for, and what stays as saved."""
+    out = []
     out += ["## Filters", ""]
     if build_plan.get("filters"):
         out += ["Anyone who can open the dashboard can ask for any value its filter allows, "
@@ -237,8 +233,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
         out += [f"- {_cell(b)}: {_cell(why)}" for b, why in sorted(kept.items())]
         out += [""]
     out += ["Tableau's other filters are written into each query at the values saved in the workbook.", ""]
+    return out
 
-    # Access
+
+def _access(checks) -> list:
+    """Whose access each query runs with."""
+    out = []
     tables = sorted({t for w in checks["worksheets"] for t in w.get("tables") or []})
     out += ["## Who sees the data", "",
             "Each chart runs its query on BigQuery live, with the access of the person viewing it. "
@@ -248,8 +248,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             "owner can see, and BigQuery's rules about each viewer stop applying. The skill never "
             "shares a connector.", "",
             "People outside the owner's organization get no live data.", ""]
+    return out
 
-    # Billing
+
+def _billing(checks, outcomes) -> list:
+    """Where each query bills, and what a run scans and costs."""
+    out = []
     cost = checks.get("cost_per_open") or {}
     limits = checks.get("limits") or DEFAULT_LIMITS
     billed = [w for w in checks["worksheets"] if w.get("billing_project") and w["name"] in outcomes]
@@ -279,9 +283,14 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             out += [f"- {_cell(b['caption'])}: `{_cell(b['billing_project'])}`, "
                     f"{words.get(b['from'], 'not set')}." for b in sources]
             out += [""]
+    return out
 
-    # Checks
+
+def _checks(checks, verify, vws) -> list:
+    """What was checked, and what no check proves."""
+    out = []
     out += ["## The checks", ""]
+    v = verify or {}
     if verify:
         docs = v.get("documents") or {}
         bad = [p for p, s in docs.items() if s != "same" and not p.startswith("files/")]
@@ -303,8 +312,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
     out.append(f"- Before the build, each query was checked: {s5.get('passed', 0)} passed, "
                f"{s5.get('failed', 0)} failed, {s5.get('refused', 0)} refused.")
     out += ["- No check proves a number right except a comparison with Tableau's own numbers.", ""]
+    return out
 
-    # Notes
+
+def _notes(inv) -> list:
+    """Each note of the inventory, once."""
+    out = []
     notes: dict = {}
     for f in inv["flags"]:
         if f["severity"] == "note":
@@ -315,8 +328,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             c = CATALOGUE[code]
             out.append(f"- {c.message} {c.action} ({_n(notes[code], 'time')}, {code})")
         out += [""]
+    return out
 
-    # Formulas
+
+def _formulas(metrics) -> list:
+    """Each calculated field with its SQL, or why it has none."""
+    out = []
     fields = [f for f in metrics.get("fields", []) if f.get("tableau_formula")]
     if fields:
         out += ["## Calculated fields", "",
@@ -327,4 +344,34 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             out.append(f"| {_cell(f['label'])} | {_span(f['tableau_formula'])} | "
                        f"{_span(_sql_of(f))} | {_cell(res)} |")
         out += [""]
+    return out
+
+
+def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: dict,
+           verify: dict | None = None, url: str | None = None) -> str:
+    v = verify or {}
+    status = v.get("status") or "unverified"
+    out = [f"# Migration report: {build_plan['title']}", ""]
+    out += [f"Workbook: {inv['source'].get('file') or ''}  ",
+            f"Dashboard: {url or 'not recorded yet'}  ",
+            f"Tableau Exit Kit {TOOL_VERSION}", ""]
+    out += ["## Status", ""]
+    out += [STATUS_WORDS[status] if verify else
+            "Not checked yet: the checks of stage 7 have not run.", ""]
+    if build_plan.get("sections") and v.get("sections"):
+        out += ["| Tableau dashboard | Status |", "|---|---|"]
+        out += [f"| {_cell(s['name'])} | {s['status'].capitalize()} |" for s in v["sections"]]
+        out += [""]
+    if verify and status != "verified":
+        out += ["Viewers see this status in a line under the dashboard's title.", ""]
+    outcomes, vws = build_plan["outcomes"], v.get("worksheets") or {}
+    out += _migrated(inv, metrics, queries, checks, outcomes, vws)
+    out += _differences(vws)
+    out += _not_migrated(inv, metrics, queries, checks, outcomes)
+    out += _filters(build_plan)
+    out += _access(checks)
+    out += _billing(checks, outcomes)
+    out += _checks(checks, verify, vws)
+    out += _notes(inv)
+    out += _formulas(metrics)
     return "\n".join(out).rstrip() + "\n"

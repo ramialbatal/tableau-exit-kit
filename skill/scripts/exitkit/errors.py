@@ -83,15 +83,13 @@ _CODES = [
     Code("TEK-F025", "block", "The worksheet uses a set, a bin or a group in a form this version does not migrate.",
          "The detail says what. Most sets, bins and groups are migrated; clusters are not. A calculated field with CASE can replace a group."),
     Code("TEK-F026", "block", "The worksheet depends on who is viewing it (a user filter or user function).",
-         "The dashboard is Blocked until BigQuery row access policies replace this rule."),
+         "The sheet is not migrated. Set the rule in BigQuery, with row access policies."),
     Code("TEK-F027", "block", "A calculated field passes raw SQL to the database.",
          "Not migrated. Rewrite the field with Tableau functions."),
-    Code("TEK-F029", "block", "The worksheet draws more than one measure axis.",
-         "Charts with several measures side by side, or on two axes, are not migrated in this version."),
     Code("TEK-F030", "block", "The worksheet refers to a data source or field that is not in the workbook.",
          "Open the workbook in Tableau, fix the broken reference and export again."),
-    Code("TEK-F031", "block", "The worksheet uses the Pages shelf.",
-         "Not migrated in this version. Use a filter in place of the page control."),
+    Code("TEK-F031", "block", "The worksheet uses the Pages shelf in a form that is not migrated.",
+         "A sheet with one field on Pages shows the page saved in the workbook. Pages of several fields, or with no saved page, are not migrated. Use a filter in place of the page control."),
     Code("TEK-F032", "block", "The worksheet shows a forecast.",
          "Not migrated. Tableau works out forecasts itself, so no query can return them."),
     # --- blocks found while translating formulas (stage 3) ------------------
@@ -107,8 +105,8 @@ _CODES = [
          "The detail names the construct."),
     Code("TEK-T006", "block", "A column has a type this version does not migrate.",
          "Arrays, records, bytes, time-of-day, geography and JSON columns are not migrated."),
-    Code("TEK-T007", "block", "A pivot turns columns of different types into one column.",
-         "BigQuery needs one type for the turned columns. Pivot only columns of one type, or cast them in a custom SQL query."),
+    Code("TEK-T007", "block", "A pivot or a union puts columns of different types into one column.",
+         "BigQuery needs one type for the column. Pivot or union only columns of one type, or cast them in a custom SQL query."),
     # --- blocks found while building the query (stage 4) ------------------
     Code("TEK-T101", "block", "The worksheet shows one mark per row (Aggregate Measures is off) with something this version does not migrate that way.",
          "The detail says what: a count, a total calculation, a level of detail value, a Top N, a set or a table calculation."),
@@ -167,6 +165,9 @@ _CODES = [
          "Neither the data source nor the workbook's locale sets a week start, so Tableau takes it from "
          "the computer that opens the workbook. The migration uses Sunday, as Tableau does in English (US). "
          "Set the week start in Tableau (Date Properties) before migrating if the dashboard's weeks start on Monday."),
+    Code("TEK-N017", "note", "Fiscal years are shown as calendar years.",
+         "A data source's fiscal year starts in the month the detail names. The migration counts years "
+         "and quarters from January, so a fiscal year or quarter on a sheet differs from Tableau's."),
     Code("TEK-N016", "note", "A parameter on the Marks card is left out.",
          "It is one value for every mark, so the chart's numbers are unchanged. The new chart does not "
          "draw or show it (as a color, label, size or tooltip line). The detail names the parameter and "

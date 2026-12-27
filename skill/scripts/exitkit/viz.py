@@ -8,10 +8,10 @@ as it is, or a number would be wrong: the sheet is then a table."""
 
 import re
 
-from . import inks, looks, reflines
+from . import MEASURE_VALUES, inks, looks, reflines
 from .parse import field_ref
 
-VALUES, NAMES = "Multiple Values", looks.NAMES
+VALUES, NAMES = MEASURE_VALUES, looks.NAMES
 # The page's own columns for Measure Values and Measure Names.
 V, N = "tek:value", "tek:name"
 CONTINUOUS = ("qk", "qi")

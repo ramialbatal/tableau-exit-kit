@@ -885,13 +885,39 @@ def test_a_one_value_card_saved_at_all(tmp_path):
 @pytest.mark.parametrize("filters,why", [
     (categorical("none:region:nk", ['&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;']), "a saved value with a comma"),
     (categorical("none:region:nk", ["%null%"]), "a saved NULL"),
-    (categorical("none:region:nk", ['"East"'], exclude=True), "an exclude filter"),
 ])
 def test_a_card_this_cannot_do_stays_at_its_saved_values(tmp_path, filters, why):
     _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
                         filters=filters, dashboards=card("none:region:nk"))
     assert w["status"] == "compiled", why
     assert w["controls"] == [] and "{{" not in w["sql"], why
+
+
+def test_a_card_that_excludes_takes_the_values_to_leave_out(tmp_path):
+    """Tableau ticks the values left out. At the saved ones the query gives
+    what the fixed filter gives, rows with no value kept; with none left out,
+    every row."""
+    shelves = {"rows": "[ds].[none:region:nk]", "cols": "[ds].[sum:sales:qk]",
+               "filters": categorical("none:category:nk", ['"A"'], exclude=True)}
+    _, fixed = compile_book(tmp_path, **shelves)
+    _, w = compile_book(tmp_path, **shelves, dashboards=card("none:category:nk"))
+    (c,) = w["controls"]
+    assert c["exclude"] is True and c["default"] == ["A"] and c["one"] is False
+    assert by_region(run(fill(w["sql"], "A"))) == by_region(run(fixed["sql"]))
+    assert by_region(run(fill(w["sql"], ""))) == by_region(
+        [("East", 27.0), ("O'Neil, \"x\"", 0.0), ("West", 105.0), (None, 57.0)])
+    assert by_region(run(fill(w["sql"], "A,B"))) == by_region(run(fixed["sql"].replace("('A')", "('A', 'B')")))
+    # Rows with no value, left out in the workbook, stay out: the card is for the others.
+    shelves["filters"] = categorical("none:category:nk", ["%null%"], exclude=True)
+    _, fixed = compile_book(tmp_path, **shelves)
+    _, w = compile_book(tmp_path, **shelves, dashboards=card("none:category:nk"))
+    assert w["controls"][0]["default"] == []
+    assert by_region(run(fill(w["sql"], ""))) == by_region(run(fixed["sql"]))
+    assert "IS NOT NULL" in fixed["sql"] and by_region(run(fill(w["sql"], "A"))) == by_region(
+        [("East", 20.0), ("West", 5.0), (None, 50.0)])
+    # A card of one value has nothing to leave out: it stays as saved.
+    _, one = compile_book(tmp_path, **shelves, dashboards=card("none:category:nk", "dropdown"))
+    assert one["controls"] == [] and "{{" not in one["sql"]
 
 
 def fill_each(sql, values):

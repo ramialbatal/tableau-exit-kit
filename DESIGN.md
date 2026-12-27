@@ -60,17 +60,17 @@ re-checked before each release, since Claude Dashboards is in beta.
 | Fact | Consequence for this design |
 |---|---|
 | A dashboard is a set of documents in its own store: one per saved query, plus the page that draws them. Claude writes them through a tool call. One document holds at most 256 KB. | We generate both from the workbook. Because Claude carries the text into the store, what is stored is compared with what was generated (section 9). |
-| A saved query is one call of one tool on one connector, with fixed arguments. | Preflight finds the BigQuery connector's name, its query tool and the shape of its answer. These differ between connectors. |
+| A saved query is one call of one tool on one connector, with fixed arguments. | The skill is written for the Google Cloud BigQuery connector: its query tool and the shape of its answer. |
 | By default a live query runs for each viewer, with that viewer's own BigQuery access. | In this mode access control stays in BigQuery. |
 | The owner can instead share their connector. Then every query runs with the owner's access, and the results are kept in the dashboard for everyone in the organization who can open it. | In this mode BigQuery rules about the viewer do not apply. The skill never shares a connector, and the report says what sharing would expose (section 11). |
-| People outside the organization get no live data. On a personal plan that is everyone but the owner. | Client-facing use is out of scope. Sharing a migrated dashboard needs an organization plan, and preflight says so. |
+| People outside the organization get no live data. On a personal plan that is everyone but the owner. | Client-facing use is out of scope. Sharing a migrated dashboard needs an organization plan, and the README says so. |
 | Only read-only queries may be stored without the person's explicit approval. The platform does not read a call before running it. | The skill is SELECT-only. The hard control is a read-only BigQuery role, not the platform (section 11). |
 | A filter is a blank in the query text, filled with the viewer's value. Nothing escapes the value. A rule on each blank limits what it may hold, and anyone who can open the dashboard can send any value the rule allows. | Each Tableau filter needs a rule that pins its values. Some Tableau filters cannot be expressed this way (section 7.3). |
 | Changing one character of a query, or of a filter rule, stops a shared query for readers until the sharer approves it again, and removes a Certified mark. | A rerun never rewrites a query that did not change, and the report lists the ones that did. |
 | A file attached to a dashboard is readable by everyone who can open it. | We never attach data as files. Live queries only. |
 | A dashboard reports its own load errors. It also reports a single displayed number that differs from its source cell. Both only for the page the person has open. Charts, tables and values over several rows are not compared. | The page check is the last verification layer, and a narrow one (section 10). |
 | A page waits about two minutes for a query. | Queries need a cost and time guard. |
-| An editor can set how old a result may be before the query runs again. | The skill sets this, as part of the cost guard. |
+| An editor can set how old a result may be before the query runs again. | Not set by the skill in this version: each opening runs the queries. |
 | The page's scripts get `d3` and the dashboard's own helper. External scripts, modules and iframes are dropped. A displayed number is tied to its source by marks in the HTML. | Chart templates are written for that runtime and carry the marks. |
 | The organization can certify exact queries. What is certified is the whole call, with its filter rules. | Certification applies to whole queries, not to single measures. It is not a home for the metric catalogue. Out of scope for v1. |
 
@@ -84,8 +84,9 @@ re-checked before each release, since Claude Dashboards is in beta.
    the workbook it accepts. A part with no handler flags the worksheet it
    belongs to.
 3. **Read-only by default.** Nothing is written to the warehouse.
-4. **Every AI contribution is flagged.** A human can always see which SQL came from rules and which came from Claude.
-5. **Reproducible.** Stable ordering, canonical formatting, a lockfile and a manifest.
+4. **No SQL from the model.** Every expression comes from a rule. A formula
+   no rule covers is not migrated, and the report says so.
+5. **Reproducible.** Stable ordering, canonical formatting and a manifest.
 6. **Nothing vanishes.** Everything found in the workbook is accounted for in
    the report: migrated, replaced by a placeholder, or skipped, with a reason.
 7. **Like Tableau when the data is bad.** Where Tableau shows Null for a bad
@@ -108,12 +109,12 @@ flowchart LR
 
 | # | Stage | Done by | Input | Output |
 |---|---|---|---|---|
-| 1 | Preflight | Code + Claude | Workbook, connector list | Go or stop, with a reason |
-| 2 | Parse | Code, Claude for the schema read | `.twb` / `.twbx`, optional `.tds` / `.tdsx` | `inventory.json`, `schema.json` |
-| 3 | Translate | Code first, Claude for gaps | `inventory.json`, `schema.json` | `metrics.json`, `migration.lock.json` |
-| 4 | Compile queries | Code | `inventory.json`, `metrics.json` | `queries/*.sql`, filter rules |
-| 5 | Check SQL | Code for parsing, Claude for the dry run | `queries/*.sql` | Pass or fail per query |
-| 6 | Build | Code templates, written to the store by Claude | Checked queries, chart specs | Claude dashboards, `manifest.json` |
+| 1 | Preflight | Code (part of stage 2) | Workbook | Go or stop, with a reason |
+| 2 | Parse | Code | `.twb` / `.twbx`, optional `.tds` / `.tdsx` | `inventory.json` |
+| 3 | Translate | Code, Claude for the schema read | `inventory.json`, `schema.json` | `metrics.json` |
+| 4 | Compile queries | Code | `inventory.json`, `metrics.json` | `queries.json`, `queries/*.sql`, filter rules |
+| 5 | Check SQL | Code for parsing and judging, Claude for the dry run and the trial run | `queries.json` | `checks.json`: pass or fail per query |
+| 6 | Build | Code templates, written to the store by Claude | Checked queries, chart specs | One Claude dashboard, `manifest.json` |
 | 7 | Verify | Code | Stored documents, new results, optional Tableau exports | Status per dashboard and per number |
 | 8 | Report | Code | Everything above | `migration-report.md` |
 
@@ -122,12 +123,12 @@ Claude's connector, so Claude passes the SQL in and the answer back.
 
 ### Stage notes
 
-**1. Preflight.** Stop early, with a clear message, if the workbook does not
-open, if BigQuery is not connected in Claude, or if none of the workbook's
-data sources point at BigQuery. A workbook with some BigQuery sources goes
-ahead. The other sources (Excel, Salesforce and so on) are listed and their
-worksheets skipped. Preflight also notes the user's plan, since on a personal
-plan only the owner sees live data.
+**1. Preflight.** It has no script of its own: stage 2 stops with a code and
+a clear message if the workbook does not open or none of its data sources
+point at BigQuery, and the run stops after stage 2 if BigQuery is not
+connected in Claude. A workbook with some BigQuery sources goes ahead. The
+other sources (Excel, Salesforce and so on) are listed and their worksheets
+skipped.
 
 **2. Parse.** A workbook is XML (`.twb`), or a zip that contains the XML
 (`.twbx`). The parser extracts data sources, joins, custom SQL, calculated
@@ -137,8 +138,8 @@ open embedded data extracts.
 
 The column types come from the warehouse, not from the workbook. The workbook
 keeps its own copy of each table's columns, and that copy can be out of date.
-After parsing, the current columns and types of every table the workbook uses
-are read through the connector into `schema.json`. A column the workbook uses
+At the start of stage 3, the current columns and types of every table the
+workbook uses are read through the connector into `schema.json`. A column the workbook uses
 that is no longer there is found here, before any SQL is written.
 
 Two cases that v0.1 skipped are read here:
@@ -168,14 +169,12 @@ A dry run checks the SQL against the tables. It cannot see an error that
 depends on the data, a query that is too slow, or a result that is too large.
 So each query that passes is then run once, at its default filter values,
 with a job time limit (`jobTimeoutMs`, two minutes by default) that BigQuery
-enforces. This trial run records the row count and the time taken. Its cost is inside
-the budget in section 13.
+enforces. This trial run records the row count and the time taken.
 
-**6. Build.** One Claude dashboard per Tableau dashboard. Each worksheet
-becomes one saved live query plus one chart drawn from a fixed template.
-A worksheet that is on no dashboard is not dropped silently: it is listed in
-the report, and built on a page of its own if the workbook published it as a
-tab.
+**6. Build.** One Claude dashboard per workbook. Each Tableau dashboard is a
+section of its page, and each worksheet becomes one saved live query plus one
+chart drawn from a fixed template. A worksheet that is on no dashboard is not
+dropped: it is drawn in a last section of its own.
 
 A chart template is chosen from the worksheet's shelves, not only from its
 mark type. Most worksheets are saved with the mark type "Automatic", and
@@ -191,13 +190,13 @@ the same choice for the cases it supports and flags the rest.
 | File | Purpose |
 |---|---|
 | `inventory.json` | Everything found in the workbook, in a stable order. The single input to all later stages. |
-| `schema.json` | The columns and types of every table the workbook uses, as the warehouse has them now. |
-| `decisions.json` | The user's answers at the checkpoint (section 13), so a rerun does not ask again. |
+| `schema-needs.json`, `schema.json` | The tables and columns the workbook uses, and their types as the warehouse has them now. |
 | `metrics.json` | The metric catalogue: one entry per field that a migratable worksheet uses, with its Tableau formula, its SQL expression, how the SQL was produced, or the reason it was not translated. JSON, so every stage reads it with the standard library. The report shows it in readable form. |
-| `queries/<dashboard>/<sheet>.sql` | The exact SQL stored in each dashboard. |
-| `views.sql` | Optional. One view per data source, with its row-level calculated fields as columns, for the data team to review and apply themselves. Never run by the skill. Aggregate measures are not views: they have no rows of their own until a chart gives them a grouping. They stay in the catalogue. |
-| `migration.lock.json` | AI-translated formulas, keyed by a hash of the formula together with its resolved columns, their types and the tool version, so reruns reuse them. |
-| `manifest.json` | Maps each Tableau dashboard to its Claude dashboard, with a hash of each stored query, so a rerun updates instead of duplicating and leaves unchanged queries alone. It also records how far each dashboard got, so an interrupted run can continue. |
+| `queries.json`, `queries/<sheet>.sql` | Each worksheet's query, its columns and its filter blanks, or the reason it has none. The `.sql` files hold the exact SQL stored in the dashboard. |
+| `checks-plan.json`, `checks.json` | What stage 5 asks BigQuery, and its verdict per query, with what one opening scans and costs. |
+| `dashboard/plan.json`, `dashboard/writes.json` | The documents of the dashboard, and the ones to write. |
+| `manifest.json` | The workbook's Claude dashboard, with a hash of each stored query, so a rerun updates instead of duplicating and leaves unchanged queries alone. |
+| `verify-plan.json`, `verify.json` | What stage 7 reads and runs, and its verdict. |
 | `migration-report.md` | What migrated, what did not and why, and the verification status of each dashboard. |
 
 Sketch of a catalogue entry:
@@ -209,7 +208,7 @@ Sketch of a catalogue entry:
   tableau_formula: "COUNTD(IF [Last Login] >= DATEADD('day', -30, TODAY()) THEN [User Id] END)"
   fields: {Last Login: {column: last_login, type: DATE}, User Id: {column: user_id, type: INT64}}
   sql: "COUNT(DISTINCT IF(last_login >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY), user_id, NULL))"
-  origin: rules        # rules | ai
+  origin: rules        # rules | column | table
   formula_hash: "sha256:..."
   used_in: [exec_overview/kpi_active, retention/trend]
 ```
@@ -262,7 +261,8 @@ Top N filters are computed at the same point as `FIXED`: each is a step of
 its own over `base`, ranking the field's values by its expression and
 keeping the top or bottom N, joined back like `FIXED`. Ties at the edge are
 broken by the value itself, so exactly N are kept; what Tableau does with
-ties is to be checked against Tableau. Conditional filters are flagged.
+ties is to be checked against Tableau. A condition filter is a step of the
+same kind.
 
 ### 7.2 Sources with several tables
 
@@ -274,8 +274,8 @@ ties is to be checked against Tableau. Conditional filters are flagged.
 - **Joins.** The join is written in the workbook. It is migrated as written.
 - **Relationships.** Tableau chooses the join for each chart from the fields
   the chart uses, and totals each table at its own level before joining.
-  Writing a relationship as one flat join counts rows twice. A data source
-  with relationships between two or more tables is flagged in v1.
+  Writing a relationship as one flat join counts rows twice. Migrated as
+  section 7.5 says.
 
 ### 7.3 Filters and parameters
 
@@ -287,17 +287,19 @@ is mapped by kind:
 |---|---|
 | A filter with no control shown on the dashboard | Written into the SQL as a constant. Viewers cannot change it. |
 | A data source filter or extract filter | Written into the SQL as a constant, in `base`. |
-| A list of values with a control | A blank with a rule that lists the allowed values. The list is read from the data when the migration runs. |
+| A list of values with a control | A blank with a rule that lists the allowed values. The list is read from the data when the migration runs. A card that excludes takes the values to leave out. |
 | A date or date range with a control | A blank with a date pattern as its rule. |
 | A numeric parameter | A blank with a number rule, with the parameter's own minimum and maximum. |
 | A text parameter with a fixed list | A blank with a rule that lists the values. |
 | A free-text parameter | A blank whose rule allows short text a viewer can type: letters, digits, spaces and a few signs, 100 characters at most, or any length where the saved value is longer. A saved value with other signs cannot be sent, so the parameter is written in at its saved value instead, and the report lists it. |
-| A wildcard filter, a relative date filter set by the viewer | Flagged in v1. |
+| A relative date | Written into the SQL as saved. Viewers cannot change it. |
+| A wildcard filter | Flagged. |
 
 Known limits, each one reported per filter:
 
 - A value that contains a quote, a backslash, a backtick or a comma cannot
-  be passed in a blank. Such values are left out of the control.
+  be passed in a blank. A list with such a value gets no control: the filter
+  stays at its saved picks (TEK-N013).
 - A list read from the data is fixed at migration time. A value that appears
   later is missing until the migration is run again.
 - Filtering on the page instead of in the query is not used for charts with
@@ -380,8 +382,8 @@ A filter on a related table's field that is not in the view keeps the rows
 related to one that passes it. Table calculations are windows over the
 result. Refused with TEK-F012 and the reason: a dimension of a table related
 to the measure's table only through another; a field mixing columns of
-several tables; and, on a relationship model, level of detail expressions,
-sets by a total, Top N filters and filters on totals. A logical table that is itself a
+several tables; and, on a relationship model, level of detail expressions
+that mix tables, sets by a total and conditions on a total. A logical table that is itself a
 join or pivot is refused too.
 
 ### 7.6 Blends
@@ -422,11 +424,8 @@ joins) blends them: Tableau's own help, "Blend Your Data", is the source.
 Translation turns one Tableau formula into one BigQuery expression. It works
 from the resolved columns and their types, not from the formula text alone.
 
-Two tiers.
-
-**Tier 1: rules (code).** A translator with a fixed, tested list of Tableau
-functions and operators and their BigQuery equivalents. Planned coverage for
-v1:
+**Rules (code).** A translator with a fixed, tested list of Tableau
+functions and operators and their BigQuery equivalents. The first list:
 
 - Aggregates: `SUM`, `AVG`, `MIN`, `MAX`, `COUNT`, `COUNTD`
 - Logic: `IF / ELSEIF / ELSE`, `CASE`, `IIF`, `IFNULL`, `ZN`, `ISNULL`, `IN`
@@ -436,14 +435,14 @@ v1:
 - Operators: `+ - * /`, comparison, `AND / OR / NOT`, string `+`, date plus or minus days
 - Level of detail: `FIXED`, `INCLUDE`, `EXCLUDE` (as grouped steps, section 7.1)
 
-This list is built (milestone M2). Some forms inside it are left out on
-purpose, because what Tableau does is not confirmed: the week number, a week
-with no week start set, text functions with a computed length, and dates
-written in a locale's own form. `skill/references/tableau-to-sql.md` lists
-them, and lists which rules still have to be confirmed against Tableau.
+This list is built, with many more functions since (section 19;
+`rules.SUPPORTED_FUNCTIONS` is the whole list). Some forms are left out on
+purpose, because what Tableau does is not confirmed: a backslash in text,
+dates written in a locale's own form, and `DATE` of text.
+`skill/references/tableau-to-sql.md` lists them, and lists which rules still
+have to be confirmed against Tableau.
 
-`MEDIAN` and `PERCENTILE` are read from the sorted list of a mark's values
-(open question 4).
+`MEDIAN` and `PERCENTILE` are read from the sorted list of a mark's values.
 
 Places where the two languages differ and the rule must handle it. Each one
 has golden tests:
@@ -455,14 +454,14 @@ has golden tests:
 | Date functions take dates and datetimes alike | Separate functions per type, and `TIMESTAMP_ADD` takes no month or year | Choose the function from the column type |
 | A date compared with a datetime | A type error | Cast one side, by column type |
 | Week start is a setting of the data source | `WEEK` starts on Sunday | Read the setting, use `WEEK(MONDAY)` and so on |
-| Fiscal year start is a setting of the data source | No equivalent | Read the setting. Flag if not January. |
+| Fiscal year start is a setting of the data source | No equivalent | Years count from January. A note says so if the setting is another month (TEK-N017). |
 | `MIN(a, b)` and `MAX(a, b)` with two arguments | Aggregates take one | `LEAST` and `GREATEST` |
 | `INT("abc")`, `FLOAT("abc")` give NULL | `CAST` is an error | `SAFE_CAST` |
 | `INT(2.7)` is 2: the decimals are cut off | `CAST(2.7 AS INT64)` is 3: it rounds | `TRUNC` first |
 | `IIF(test, a, b)` gives NULL when the test is NULL | `IF(test, a, b)` gives `b` | `CASE WHEN test THEN a WHEN NOT test THEN b END` |
 | `CEILING` and `FLOOR` give a whole number | `CEIL` and `FLOOR` give a decimal one | `SAFE_CAST(... AS INT64)` |
 | `DATEDIFF` counts the boundaries crossed, on any date type | `TIMESTAMP_DIFF` counts whole intervals | Go through `DATETIME_DIFF` |
-| `DATEPART('week', d)` | Weeks of the year are numbered differently | Not translated in v1 |
+| `DATEPART('week', d)` | Weeks of the year are numbered differently | Counted from the data source's week start, as Tableau does |
 | `SQRT`, `LN`, `LOG` of a value outside their range give NULL | An error | The `SAFE.` prefix |
 
 The rows on division, failed conversions and out-of-range maths follow one
@@ -471,29 +470,16 @@ BigQuery raises an error, the translation uses BigQuery's safe form. A
 BigQuery error fails the whole query, so one bad row would blank a chart that
 Tableau drew without complaint.
 
-**Tier 2: AI-assisted.** Only for a row-level formula that uses a function
-outside the list. Claude returns one expression, not a query. The result:
+**No second tier.** An earlier design let Claude translate a formula the
+rules do not cover. It was not built: Claude never writes SQL.
 
-- is checked by the parser: no subquery, no table reference, and no column
-  that the original formula did not use,
-- is marked `origin: ai` in the catalogue and in the report,
-- must pass the same SQL checks as any other query,
-- is saved in the lockfile, so it is asked once and reused after,
-- makes its dashboard "unverified" until a parity check passes.
-
-The flagged list in section 12 always wins over tier 2. A table calculation,
-an `INCLUDE` or `EXCLUDE` expression or a user function is never sent to
-Claude, because its meaning depends on the worksheet and cannot be translated
-from the formula alone.
-
-A formula that neither tier can handle is not migrated. Its chart is replaced
-by a visible placeholder and listed in the report.
+A formula the rules cannot handle is not migrated (TEK-T001). Its chart is
+replaced by a visible placeholder and listed in the report.
 
 ## 9. Determinism
 
-The claim is precise: the same workbook, the same lockfile, the same answers
-in `decisions.json`, the same tool version and the same `schema.json` give
-byte-identical generated
+The claim is precise: the same workbook, the same billing projects, the same
+tool version and the same `schema.json` give byte-identical generated
 files (`inventory.json`, `metrics.json`, `queries/`, the page). `manifest.json`
 holds the identifiers of the dashboards that were created, so it differs
 between users.
@@ -501,9 +487,6 @@ between users.
 - All lists are sorted by a stable key before writing.
 - SQL is printed by one formatter with one configuration.
 - Pages are generated from templates plus a chart spec, never designed freehand.
-- AI output is frozen in `migration.lock.json`. The first run on a formula is
-  the only one that is not repeatable. Committing the lockfile makes later
-  runs repeatable for everyone.
 - `manifest.json` makes reruns idempotent: update, never duplicate. A query
   whose hash did not change is not written again, because rewriting a shared
   query stops it for readers (section 3).
@@ -563,8 +546,6 @@ Status of each dashboard in the report:
 | Partial | Built, but one or more charts are placeholders. Listed in the report. |
 | Failed | A parity or page check failed. Details in the report. |
 | Incomplete | A step could not finish for a reason outside the workbook: a connector error, a timeout, the cost budget. Running again picks it up. |
-| Blocked | Depends on Tableau row-level rules. See section 11. |
-| Skipped | Uses features outside v1 scope. |
 
 The status is also shown on the dashboard itself, in one line under the
 title, for every status except Verified. A viewer who was sent the link never
@@ -575,17 +556,17 @@ unlabelled.
 
 | Risk | Control |
 |---|---|
-| The skill changes or deletes warehouse data | The hard control is the BigQuery role: read access only, on the datasets the dashboards need. This is required setup, and the README says so first. The SQL parser allowlist (one `SELECT`, no DDL or DML) is a second layer. It is not enforcement on its own, because Claude carries the SQL from the checker to the connector. `views.sql` is a file for humans. |
+| The skill changes or deletes warehouse data | The hard control is the BigQuery role: read access only, on the datasets the dashboards need. This is required setup, and the README says so first. The SQL parser allowlist (one `SELECT`, no DDL or DML) is a second layer. It is not enforcement on its own, because Claude carries the SQL from the checker to the connector. |
 | Data is exposed to people who should not see it | Live queries only. No data attached as files. Dashboards stay private. The user shares them. While each viewer uses their own connector, their own BigQuery access applies. |
 | The owner later shares their connector | Then every viewer sees what the owner can see, and BigQuery rules about the viewer stop applying. The skill never shares a connector. The report says this in plain words for every dashboard, and names the data each one reads. |
-| Tableau row-level rules are lost in migration | User filters and user functions are detected. That dashboard is Blocked. It is built only when the user confirms that BigQuery row access policies replace the rules, and its report entry and its page both say it must never run on a shared connector. |
+| Tableau row-level rules are lost in migration | User filters and user functions are detected. A sheet that uses them is not migrated (TEK-F026): its card and the report say to set the rule in BigQuery, with row access policies. |
 | Access rules that are not in the workbook | Tableau Server permissions, rules inside published data sources, and a service account that Tableau connects with are all outside the workbook. The skill cannot see them. The report says so, and says that viewers need their own BigQuery access to the listed tables, which may be more than Tableau gave them. |
 | A viewer sends a filter value the page does not offer | Every blank has a rule that pins its values: a list, a date pattern, a number range, or short text with no quote, backslash or backtick. Filters without a control are constants in the SQL (section 7.3). |
 | Custom SQL calls a table function | Allowed only for a function of a dataset the workbook names, like a table. A table function is a saved `SELECT`: it cannot change data. Its arguments are checked like the rest of the query. |
 | A malicious workbook attacks the parser | Safe XML parsing (no external entities), zip path and size checks, nothing executed. |
-| Text in the workbook instructs Claude (prompt injection) | Workbook text reaches Claude in many places: formulas, field and sheet names, comments, the inventory and the report. Quoting it is not a defence. The controls are limits on what a hijacked step could do: the read-only role, AI output held to one expression over the formula's own columns (section 8), stored-equals-generated (section 9), and no ability to share. |
+| Text in the workbook instructs Claude (prompt injection) | Workbook text reaches Claude in many places: formulas, field and sheet names, comments, the inventory and the report. Quoting it is not a defence. The controls are limits on what a hijacked step could do: the read-only role, no SQL from the model (section 8), stored-equals-generated (section 9), and no ability to share. |
 | Secrets or raw data leak from the workbook | Embedded extracts are never opened. Connection usernames, tokens and server details are stripped from `inventory.json` and the report. |
-| Queries are expensive, and every viewer runs them | Three guards. A dry-run bytes estimate with a per-query cap: queries over the cap are flagged, not stored. A freshness setting on each dashboard so a result is reused instead of run again (proposed default: one day). And the report gives the estimated bytes per dashboard load, since the cap bounds one query and not the total. Queries that use `TODAY()` are noted: BigQuery does not serve them from its own cache. |
+| Queries are expensive, and every viewer runs them | Two guards. A dry-run bytes estimate with a per-query cap (100 GB): queries over the cap are flagged, not stored. And the report gives the estimated bytes per dashboard load, since the cap bounds one query and not the total. Queries that use `TODAY()` are noted: BigQuery does not serve them from its own cache. |
 | The skill itself is tampered with | No dependencies outside Python's standard library. Scripts make no network calls. Open source and reviewable. |
 
 ## 12. Scope for v1
@@ -617,7 +598,7 @@ unlabelled.
 - Maps of shapes from a spatial file, and of area codes or NUTS regions
 - Forecasts, clusters, wildcard filters
 - Dashboard actions other than click to filter and highlighting (left out and reported)
-- Row-level rules (user filters and user functions): Blocked, section 11
+- Row-level rules (user filters and user functions), section 11
 - Anything in the workbook the parser has no handler for
 
 `tools/coverage.py` and `tools/coverage_compiled.py` measure what this
@@ -634,10 +615,8 @@ There are three responses.
 
 - **Continue and report.** The default. The item is left out or labelled,
   and the report says why and what the user can do.
-- **Ask.** One checkpoint, after stage 5 and before stage 6. Up to that point
-  nothing has been created. All questions come together in one message, each
-  with a recommended answer. If nothing triggers a question, there is no
-  checkpoint and the migration runs straight through.
+- **Ask.** One question, before stage 5's checks: which project each data
+  source's queries bill to. Up to that point nothing has run on BigQuery.
 - **Stop.** Nothing is built. The message says what is wrong and the one
   thing to do about it.
 
@@ -648,32 +627,29 @@ There are three responses.
 | The file is not a workbook, or is damaged (broken zip, XML that does not parse) | To export it again from Tableau |
 | The workbook comes from a Tableau version outside the supported range | Which versions are supported |
 | No data source points at BigQuery | Which sources were found |
-| BigQuery is not connected in Claude, or the connection is lost during the run | To connect and run again. The run resumes where it stopped. |
+| BigQuery is not connected in Claude | To connect and run again |
 | The user can read none of the tables the workbook uses | Which tables, and that read access is needed |
-| `manifest.json`, the lockfile or `decisions.json` cannot be read, or was written by a newer version of the tool | Not to continue. Guessing here would create duplicate dashboards. |
+| `manifest.json` cannot be read, or was written by a newer version of the tool | Not to continue. Guessing here would create duplicate dashboards. |
 | A script fails, or its output does not pass validation | That this is a bug in the skill, with the error code to report. Claude does not write the missing output by hand. |
 
 ### When to ask
 
 | Trigger | Question | If the user does not answer |
 |---|---|---|
-| More than one BigQuery connector is connected | Which one to use. This is the only question that can come early, at preflight, since the checks need it. | Stop |
 | Before stage 5's checks | The billing project of each data source's queries, all in one question: by default the project that holds its data, or the billing project the workbook names. The user confirms or changes any of them. | Stop if a data source has no project to bill (TEK-S011) |
-| Row-level rules were found in a dashboard | Do BigQuery row access policies replace these rules? | The dashboard stays Blocked |
-| The migration's own queries (filter lists, trial runs) would scan more than a budget (proposed: 100 GB in total) | The estimate, and whether to go ahead | Queries over the budget are not run. Their charts are built and marked Incomplete. |
-| A rerun would replace a dashboard that a person has edited since the last run | Keep theirs, replace it, or create a new copy | Keep theirs |
-| A rerun would change a query that is shared or certified | Readers lose this query until it is shared again. Change it? | Leave the old query in place |
 
-Answers are saved in `decisions.json`, so a rerun does not ask again.
+Nothing else is asked. A query that would scan more than 100 GB is not run
+and not stored (TEK-T204). Earlier designs also asked about row-level rules,
+a dashboard edited since the last run and a shared query: none is built.
 
 ### What is never asked
 
-Unsupported features, layout and formatting choices, empty data, missing
-Tableau exports, and formulas that went to Claude. These are reported or
+Unsupported features, layout and formatting choices, empty data and missing
+Tableau exports. These are reported or
 labelled. Asking about them would turn a migration into an interview.
 
-A dashboard where no chart can migrate is not created. It is listed as
-Skipped.
+A sheet that cannot migrate is a card that says why, so a dashboard where
+no chart can migrate is a page of such cards.
 
 ### What is never done without asking
 
@@ -706,7 +682,7 @@ step that does the first two at all.
 | Dates | Queries return dates as dates. The page never converts them to the viewer's local time, which can shift the day. |
 | `TODAY()` and `NOW()` | BigQuery uses UTC. The report notes each use (open question 6). |
 | Not-a-number and infinity | Shown as such. Never shown as 0 or blank. |
-| A result with very many rows | Each query asks for one row more than a cap (proposed: 10,000). If that row comes back, the chart says it shows the first rows only, and the report lists it. |
+| A result with very many rows | Each query asks for one row more than a cap (proposed: 10,000). If that row comes back, the query fails its trial run (TEK-T205): the chart is a card that says so, and the report lists it. |
 | Field names with spaces, quotes, reserved words or non-Latin letters | Every identifier is quoted. Result columns get generated names (`c1`, `c2`), and the page maps them to labels. |
 | Two fields, sheets or dashboards with the same name, or names unsafe as file names | File names are a cleaned name plus a short hash of the original. |
 | Right-to-left and non-English text | Passed through unchanged. The page takes its language from the workbook's locale and lets each label set its own direction. |
@@ -715,23 +691,23 @@ step that does the first two at all.
 
 | Case | What the skill does |
 |---|---|
-| Calculated fields that no worksheet uses | Not translated and not sent to Claude. Listed in the report. |
+| Calculated fields that no worksheet uses | Not translated. |
 | Fields that refer to other calculated fields | Resolved in dependency order. A field that depends on a flagged field is flagged. |
 | Initial SQL, `RAWSQL` functions, legacy SQL connections, custom SQL that is not one `SELECT` | Flagged. |
 | Parameters inside custom SQL | Become blanks of the kinds in section 7.3, written where Tableau writes the value: text quoted, a date as `DATE '...'`, a whole number kept whole. A parameter that cannot be a filter is written in at its saved value and reported. One of an unknown type is flagged. |
 | Number and date formats, sort orders, renamed values (aliases) | Number formats, sort orders and renamed values are applied by the page, with no change to a query (section 19, v0.37). A sort the page cannot do from its own rows is told on the card. Date formats, and number formats that are not certain, keep the page's own style and are not reported. |
 | Totals and subtotals | Worked out from the rows in the same query (section 19, v0.41). Left out and reported where that cannot be exact. |
-| Reference lines, trend lines, forecasts, dual axes | Left out and reported. |
+| Reference lines, trend lines, dual axes, forecasts | Reference lines, bands, box plots, trend lines and dual axes are drawn. A confidence interval is left out (TEK-N004). A forecast stops its sheet (TEK-F032). |
 | Text, images and web page objects on a dashboard | Text is kept. Images and web pages are left out and reported. |
-| Phone and tablet layouts, floating objects | The default layout is used, in reading order. |
-| A very large workbook | Each dashboard is processed on its own. One failure does not stop the others. |
+| Phone and tablet layouts, floating objects | Phone and tablet layouts are ignored. Each sheet stands where the author put it, in rows and columns (section 19, v0.38). |
+| A very large workbook | Each worksheet is processed on its own. One failure does not stop the others. |
 
 ### The run itself
 
 | Case | What the skill does |
 |---|---|
-| The run is interrupted | All state is in files, never in Claude's memory of the conversation. `manifest.json` records how far each dashboard got. A rerun continues. A half-written dashboard is finished or rewritten, never duplicated. |
-| A connector call fails or times out | Retried (proposed: three times). After that the chart is Incomplete, not Failed, and a rerun picks it up. |
+| The run is interrupted | All state is in files, never in Claude's memory of the conversation. A rerun writes into the dashboard `manifest.json` names, never a second one. |
+| A connector call fails or times out | The dashboard is Incomplete, not Failed, and a rerun picks it up. |
 | A query takes longer than the page's limit in its trial run | The chart is a placeholder with the reason. |
 | A page is too big for one stored document | It is split across several files. |
 | A dashboard in the manifest has been deleted | A new one is created and the report says so. |
@@ -748,8 +724,8 @@ step that does the first two at all.
 - **Scripts decide, Claude relays.** Each script exits with an error code
   from a fixed catalogue. Each code has one sentence for the user and one
   action. Claude passes it on. It does not work around a failed script.
-- **BigQuery is the authority on valid SQL.** `sqlglot` does not cover all of
-  BigQuery's language. A query is accepted only after the dry run.
+- **BigQuery is the authority on valid SQL.** The skill's own checker does
+  not cover all of BigQuery's language. A query is accepted only after the dry run.
 - **Trial run.** A dry run cannot see errors that depend on the data. Each
   query is run once before it is stored (section 5, stage 5).
 - **Truth from Tableau, not only golden SQL.** A golden pair proves the SQL
@@ -764,8 +740,8 @@ step that does the first two at all.
   It must never crash, hang or produce a partial inventory.
 - **Real workbooks before each release.** The census set is run again. No
   crash, and the counts add up.
-- **Logs without data.** `run.log` records steps and error codes. It never
-  records values from the warehouse.
+- **Outputs without data.** The files of a run hold steps, codes, SQL and
+  counts. Values from the warehouse are only in the answers Claude relays.
 
 ## 16. Repository layout
 
@@ -810,10 +786,10 @@ standard-library checker (`sqlcheck.py`), so the skill ships no dependency.
 ## 17. Open questions
 
 The numbers stay as first written, since other sections refer to them.
-Questions 1, 2, 3, 5 and 7 are answered.
+Questions 1 to 5 and 7 are answered.
 
 1. **Answered.** Which features do real workbooks use (the census)? See
-   `evaluation/README.md` (79% of 3,817 public sheets build a query) and
+   `evaluation/README.md` (86% of the 1,332 sheets kept there build a query) and
    section 19 for how that share grew.
 2. **Answered.** How consistent is workbook XML across Tableau versions? Which versions do we support? The parser reads public workbooks from versions 8.2 to 2026.3 (`evaluation/`). Answered for BigQuery since: 71 public workbooks that connect to BigQuery, and Tableau's own save of a truth workbook on BigQuery (`truth/tableau-2026-12-16/`).
 3. **Answered.** Can the store be written from a file on every Claude surface? On claude.ai with the Artifact connector, yes (`db_write_files`, checked 14 December 2026). On surfaces without that tool, one write is capped at 64 KB and the text passes through Claude.
@@ -822,7 +798,7 @@ Questions 1, 2, 3, 5 and 7 are answered.
 6. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
 7. **Answered.** Which characters does Tableau escape with a backslash inside a filter value? Public workbooks show `\#` for `#`, and the parser drops the backslash before any character. Answered: T9 and T10 of the first Tableau session (a value with `#`, one with a backslash) match.
 8. Where do the tests that need BigQuery run in CI? By hand they run in the `tableau-exit-kit` sandbox project (see below). CI would need a service account on it.
-9. Are the limits right: 100 GB and a two-minute job limit per query, 10,000 rows per result, three retries, one day of freshness?
+9. Are the limits right: 100 GB and a two-minute job limit per query, 10,000 rows per result?
 
 Answered since v0.1:
 
@@ -863,15 +839,38 @@ Answered since v0.1:
 
 | # | Milestone | Done when |
 |---|---|---|
-| M0 | Answer the open questions | Section 17 is closed, including the census |
+| M0 | Answer the open questions | Section 17 is closed, including the census. **Done** but for questions 6, 8 and 9. |
 | M1 | Parser | A demo workbook produces a stable `inventory.json`, an unknown element flags its worksheet, and damaged files produce a stop message. **Done.** Read on 569 public workbooks, 71 of them on BigQuery. |
-| M2 | Translator, tier 1 | Golden tests pass for the section 8 list and its differences table. **Done.** Its SQL runs on BigQuery, and the functions of the truth workbooks match Tableau. |
+| M2 | Translator | Golden tests pass for the section 8 list and its differences table. **Done.** Its SQL runs on BigQuery, and the functions of the truth workbooks match Tableau. |
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.0). |
 
 ## 19. Changes since v0.1
+
+### v0.53 (a filter card that excludes is a control)
+
+A card in Tableau's "Exclude" mode was kept at its saved choice. It is now
+the same checklist as any list: the ticked values are the ones left out,
+struck through as Tableau shows them, and none ticked is every value. Rows
+with no value stay in, as Tableau keeps them (section 7.3); where the
+workbook leaves those rows out, they stay out and the card is for the other
+values. One value at least is kept. A card of one value (a dropdown, a
+slider) that excludes stays as saved. Of the 119 filter cards of the sample
+workbooks, 107 are controls: one more, a card sixteen sheets share.
+
+### v0.52 (long functions split; no output changes)
+
+The four longest functions of the scripts are split into named steps:
+the inventory's (`parse.build_inventory`, 407 lines to 133), the query
+builder's (`Worksheet._build`, 373 to 220), the page builder's (`build.build`,
+now a small `_Page` class) and the report's (a function per section). SQL
+written in several places has one name (`_group_by`, `_join_step`), and so
+have a blank column and Tableau's two own fields. Every stage's output on
+every sample, truth and demo workbook is byte for byte what it was. Left
+for later: `viz` in `charts.js`, one function of a thousand lines whose
+steps share some forty values of the layout.
 
 ### v0.51 (each drawn page compared with its workbook's file)
 
@@ -897,6 +896,11 @@ with no data, left empty. What the comparison changed:
 - **A range filter's end saved with every digit of its double**
   ("2.7000000000000002") is the same number at its shortest, so the filter
   keeps its card.
+- **A fiscal year that does not start in January** is noted (TEK-N017):
+  years and quarters count from January. The setting was read and unused.
+- **Sections 1 to 18 were read against the code** and brought up to date:
+  the second translation tier, the lockfile, the checkpoint of several
+  questions and the freshness setting were planned and never built.
 
 Known and left: about one filter card in five stays at its saved choice
 (exclusions, ranges of members, values with a comma, sets), each with

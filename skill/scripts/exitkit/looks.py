@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from . import inks
+from . import MEASURE_NAMES, MEASURE_VALUES, inks
 from .parse import field_ref, member
 
 NUMBERS = frozenset({"integer", "real", "decimal"})
@@ -25,7 +25,7 @@ PREFIXES = PERCENT_PREFIXES | PLAIN_PREFIXES | {
     "wd", "hr", "md", "my", "mdy", "tyr", "tqr", "tmn", "twk", "tdy", "thr", "io", "std", "stp", "var", "vrp", "med"}
 # How to add up a measure over the rows of one category.
 ADD_UP = {"sum": "sum", "cnt": "sum", "min": "min", "max": "max"}
-NAMES = ":Measure Names"
+NAMES = MEASURE_NAMES
 BY_ITSELF = frozenset({"natural-sort", "alphabetic-sort"})
 
 
@@ -341,7 +341,7 @@ def _said(runs: list, by_field: dict, here: set, page: str | None = None) -> lis
             out.append(how | {"param": name})
         elif name in by_field:
             out.append(how | {"c": by_field[name]})
-        elif name in ("Multiple Values", NAMES):
+        elif name in (MEASURE_VALUES, NAMES):
             out.append(how | {"v" if name != NAMES else "n": True})
         elif name in here:
             return None
