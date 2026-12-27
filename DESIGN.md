@@ -880,9 +880,10 @@ Tableau shows, read by a separate reader that shares no code with the skill:
 the mark of each sheet (Automatic as Tableau's help resolves it), titles,
 headers and axis titles, saved colours, sort orders, the sheets, texts and
 arrangement of each dashboard, filter cards, click and highlight actions
-(with real clicks in a browser) and tooltips. Of 1,176 charts, 37 differ in
-their mark, each a table where Tableau draws marks this version does not, or
-a decoration with no data. What the comparison changed:
+(with real clicks in a browser) and tooltips. Of 1,176 charts, eleven are a
+table where Tableau draws marks (a density, polygons, squares or bars with
+nothing to measure them, a pie of one slice), and six are a coloured block
+with no data, left empty. What the comparison changed:
 
 - **A tooltip Tableau writes itself** names each field: "State: Texas", then
   "Orders: 19,620". It was the values in a heading and the numbers below.
