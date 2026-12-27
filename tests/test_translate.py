@@ -47,6 +47,11 @@ def fails(formula, week_start=None):
 
 
 OK = [
+    # --- a one-word field without its brackets, as Tableau takes it --------------
+    ("SUM(n)", "SUM(`n`)", "integer"),
+    ("{ FIXED s : SUM(n) }", "`__fixed_1`", "integer"),
+    # --- a backslash is a character like any other ------------------------------
+    ("REPLACE([s], '\\n', '')", "REPLACE(`s`, '\\\\n', '')", "string"),
     # --- aggregates -------------------------------------------------------------
     ("SUM([n])", "SUM(`n`)", "integer"),
     ("SUM([x])", "SUM(`x`)", "real"),
@@ -228,11 +233,10 @@ FAIL = [
     ("", "TEK-T002"),
     ("SUM(", "TEK-T002"),
     ("[n] [n]", "TEK-T002"),
-    ("region", "TEK-T002"),
+    ("region", "TEK-T004"),               # a field without brackets, and there is none
     ("IF [b] THEN 1", "TEK-T002"),
     ("CASE [s] ELSE 1 END", "TEK-T002"),
     ("'unclosed", "TEK-T002"),
-    ("'a\\b'", "TEK-T002"),              # what a backslash means in Tableau is not confirmed
     ("1e5", "TEK-T002"),
     ("SUM([n], [n])", "TEK-T002"),
     ("[loop_a]", "TEK-T002"),
@@ -267,7 +271,10 @@ FAIL = [
     ("DATETRUNC('week', [d])", "TEK-T005"),           # no week start set
     ("DATEPART('week', [d])", "TEK-T005"),            # weeks are numbered differently
     ("DATEPART('weekday', [d])", "TEK-T005"),
-    ("DATETRUNC([s], [d])", "TEK-T005"),
+    ("DATETRUNC([n], [d])", "TEK-T003"),
+    ("DATETRUNC([s], [d])", "TEK-T005"),               # no week start for the week's branch
+    ("DATENAME([s], [d])", "TEK-T005"),                # the week's name is not confirmed
+    ("DATETRUNC([s], { FIXED [s] : MIN([d]) })", "TEK-T005"),
     ("DATETRUNC('week', [d], 'someday')", "TEK-T005"),
     ("#1/2/2025#", "TEK-T005"),                       # day first or month first?
     ("SPLIT([s], ',', [n])", "TEK-T005"),
@@ -433,3 +440,12 @@ def test_a_quote_written_twice_is_one_quote():
     assert sql.text == "`s` = 'O\\'Hanrahan'"
     sql, _ = tr('[s] = "say ""hi"""')
     assert sql.text == "`s` = 'say \"hi\"'"
+
+
+def test_a_date_part_from_a_parameter_has_a_branch_for_each():
+    sql, _ = tr("DATETRUNC([Parameters].[Parameter 2], [d])", "monday")
+    assert sql.kind == "date" and sql.text == (
+        "CASE LOWER(TRIM('{{p_str}}')) WHEN 'year' THEN DATE_TRUNC(`d`, YEAR) "
+        "WHEN 'quarter' THEN DATE_TRUNC(`d`, QUARTER) WHEN 'month' THEN DATE_TRUNC(`d`, MONTH) "
+        "WHEN 'week' THEN DATE_TRUNC(`d`, WEEK(MONDAY)) WHEN 'day' THEN DATE_TRUNC(`d`, DAY) "
+        "WHEN 'hour' THEN `d` WHEN 'minute' THEN `d` WHEN 'second' THEN `d` END")

@@ -9,12 +9,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .formula import tokenize
+from .formula import KEYWORDS, tokenize
 
-KEYWORDS = frozenset({
-    "IF", "THEN", "ELSEIF", "ELSE", "END", "CASE", "WHEN", "AND", "OR", "NOT",
-    "IN", "TRUE", "FALSE", "NULL", "FIXED", "INCLUDE", "EXCLUDE",
-})
 # Tableau also writes "50." (a set's condition, for one), meaning 50.0.
 _NUMBER = re.compile(r"\d+(\.\d*)?|\.\d+")
 MAX_DEPTH = 100
@@ -239,10 +235,8 @@ class _Parser:
             q = t.text[0]
             if len(t.text) < 2 or t.text[-1] != q:
                 raise FormulaError("a text value is not closed")
-            value = t.text[1:-1].replace(q * 2, q)
-            if "\\" in value:
-                raise FormulaError("a text value holds a backslash")
-            return Str(value)
+            # A backslash is a character like any other: '\\n' is two letters.
+            return Str(t.text[1:-1].replace(q * 2, q))
         if t.kind == "date":
             if len(t.text) < 3 or t.text[-1] != "#":
                 raise FormulaError("a date value is not closed")
@@ -283,7 +277,7 @@ class _Parser:
                         args.append(self.expr())
                 self.expect_op(")")
                 return Call(upper, tuple(args))
-            raise FormulaError(f"a name that is not a function: {t.text!r}")
+            return Field(None, t.text)      # a one-word name without its brackets
         raise FormulaError(f"unexpected {t.text!r}")
 
     def if_(self):

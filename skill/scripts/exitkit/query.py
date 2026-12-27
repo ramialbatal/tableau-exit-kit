@@ -413,14 +413,14 @@ def _as_dates(field: str, members: list) -> list:
     """A discrete Month / Year or exact date's values as Tableau saves them,
     numbers (202107 is July 2021, 20210715 the 15th), as dates."""
     kind = field.split(":", 1)[0]
-    if kind not in ("my", "mdy"):
+    if kind not in ("my", "md", "mdy"):
         return members
     out = []
     for m in members:
         v = str(m.get("value"))
         if m["type"] == "number" and kind == "my" and re.fullmatch(r"\d{6}", v):
             m = dict(m, type="date", value=f"{v[:4]}-{v[4:]}-01")
-        elif m["type"] == "number" and kind == "mdy" and re.fullmatch(r"\d{8}", v):
+        elif m["type"] == "number" and kind != "my" and re.fullmatch(r"\d{8}", v):
             m = dict(m, type="date", value=f"{v[:4]}-{v[4:6]}-{v[6:]}")
         out.append(m)
     return out
@@ -882,6 +882,10 @@ class Worksheet:
             if derivation not in (None, "User", "None"):
                 raise NotCompiled("TEK-T102", f"{derivation} of a total")
             return {"sql": sql, "role": "measure", "type": kind, "label": label}
+        if derivation == "User" and not (e["fields"] or e["fixed"] or e["row_level"]):
+            # A formula of constants and parameters only: Tableau counts it
+            # as a total, one value whatever the marks.
+            return {"sql": f"MAX({sql})", "role": "measure", "type": kind, "label": label}
         if derivation in (None, "None"):
             return {"sql": sql, "role": "dimension", "type": kind, "label": label}
         if derivation == "InOut":
@@ -923,6 +927,9 @@ class Worksheet:
             # the grouping is the same and only the numbers differ.
             return {"sql": f"EXTRACT(DAYOFWEEK FROM {sql})", "role": "dimension", "type": "integer",
                     "label": f"Weekday of {label}"}
+        if self.ds["date_options"].get("calendar") == "iso8601" and kind in rules.TEMPORAL \
+                and derivation in DATE_PART_DERIVATIONS.keys() | TRUNC_DERIVATIONS.keys() | {"Week", "MY"}:
+            return self._iso_part(sql, kind, derivation, label)
         if derivation == "Week":
             if kind not in rules.TEMPORAL:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
@@ -949,6 +956,25 @@ class Worksheet:
             return {"sql": f"{prefix}_TRUNC({sql}, {unit})", "role": "dimension", "type": kind,
                     "label": f"{derivation.split('-')[0]} of {label}"}
         raise NotCompiled("TEK-T102", f"derivation {derivation}")
+
+    @staticmethod
+    def _iso_part(sql: str, kind: str, derivation: str, label: str) -> dict:
+        """A part of a date where the data source's calendar is ISO 8601's:
+        its years hold whole weeks, and it has no months. Only fields on a
+        sheet follow the calendar; formulas do not (help: ISO-8601
+        Week-Based Calendar)."""
+        week = f"EXTRACT(ISOWEEK FROM {sql})"
+        parts = {"Year": f"EXTRACT(ISOYEAR FROM {sql})", "Week": week,
+                 # Quarters of 13 weeks; a 53rd week is in the last one.
+                 "Quarter": f"LEAST(4, DIV({week} - 1, 13) + 1)"}
+        starts = {"Year-Trunc": "ISOYEAR", "Week-Trunc": "ISOWEEK", "Day-Trunc": "DAY"}
+        name = f"{derivation.split('-')[0]} of {label}"
+        if derivation in parts:
+            return {"sql": parts[derivation], "role": "dimension", "type": "integer", "label": name}
+        if derivation in starts:
+            return {"sql": f"{rules.TYPE_PREFIX[kind]}_TRUNC({sql}, {starts[derivation]})",
+                    "role": "dimension", "type": kind, "label": name}
+        raise NotCompiled("TEK-T102", f"{derivation} on the ISO 8601 calendar")
 
     # -- filters --------------------------------------------------------------
 
@@ -994,6 +1020,7 @@ class Worksheet:
             values, null = self._members(_as_dates(f["field"]["name"], f["members"]), r["type"])
             inside = [f"{x} IN ({', '.join(values)})"] if values else []
             for rg in f.get("ranges", []):
+                rg = {k: _as_dates(f["field"]["name"], [v])[0] for k, v in rg.items() if v}
                 if not rg.get("from") and not rg.get("to"):
                     raise NotCompiled("TEK-T103", "a range of values with no ends")
                 ends = []
@@ -1029,7 +1056,13 @@ class Worksheet:
             for side, op in (("min", ">="), ("max", "<=")):
                 raw = f.get(side)
                 if raw not in (None, ""):
-                    bounds.append(f"{x} {op} {self._literal(member(raw), r['type'])}")
+                    m = member(raw)
+                    if r["type"] == "date" and m["type"] == "date" and len(m["value"]) > 10:
+                        # A time of day on a date with none: the date is its
+                        # midnight, before any later time that day.
+                        op = ">" if side == "min" and m["value"][11:] != "00:00:00" else op
+                        m = dict(m, value=m["value"][:10])
+                    bounds.append(f"{x} {op} {self._literal(m, r['type'])}")
             cond = " AND ".join(bounds) or f"{x} IS NOT NULL"
             if inc == "in-range-or-null":
                 cond = f"{x} IS NULL OR ({cond})"

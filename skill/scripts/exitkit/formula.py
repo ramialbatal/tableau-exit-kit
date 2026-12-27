@@ -39,6 +39,13 @@ USER_FUNCTIONS = frozenset({
 })
 
 LOD_KEYWORDS = frozenset({"FIXED", "INCLUDE", "EXCLUDE"})
+# The words of the language itself. Any other word is a function when a "("
+# follows it, else a field: Tableau takes a field with a one-word name
+# without its brackets, as in SUM(Sales).
+KEYWORDS = LOD_KEYWORDS | {
+    "IF", "THEN", "ELSEIF", "ELSE", "END", "CASE", "WHEN", "AND", "OR", "NOT",
+    "IN", "TRUE", "FALSE", "NULL",
+}
 
 
 @dataclass(frozen=True)
@@ -145,6 +152,8 @@ def scan(formula: str) -> Scan:
             upper = t.text.upper()
             if nxt is not None and nxt.kind == "op" and nxt.text == "(":
                 functions.add(upper)
+            elif upper not in KEYWORDS and (None, t.text) not in fields:
+                fields.append((None, t.text))
             if upper in LOD_KEYWORDS and i > 0 and tokens[i - 1].text == "{":
                 lod.add(upper)
         elif t.kind == "op" and t.text == "{":

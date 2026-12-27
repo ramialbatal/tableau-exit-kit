@@ -40,6 +40,8 @@ PARAMETER_KINDS = {"string": "string", "integer": "integer", "real": "real",
 
 DATE_PARTS = ("year", "quarter", "month", "week", "day")
 TIME_PARTS = ("hour", "minute", "second")
+# Functions whose first argument names a part of a date.
+PART_FUNCTIONS = frozenset({"DATETRUNC", "DATEPART", "DATENAME", "DATEADD", "DATEDIFF"})
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
 
@@ -496,7 +498,31 @@ class Translator:
         if handler is None:
             raise Untranslatable("TEK-T001", name)
         ctx.functions.add(name)
+        if name in PART_FUNCTIONS and node.args and not isinstance(node.args[0], calc.Str):
+            return self._chosen_part(node, handler, ctx)
         return handler(node, ctx)
+
+    def _chosen_part(self, node, handler, ctx: Context) -> Sql:
+        """A date function whose part is worked out, as DATETRUNC([Period],
+        [Order Date]) with a parameter for the period: BigQuery takes only a
+        part written in the query, so there is one branch for each."""
+        part = self.expr(node.args[0], ctx)
+        self._need(part, ("string",), "a date part")
+        before, branches = len(ctx.fixed), []
+        for name in DATE_PARTS + TIME_PARTS:
+            try:
+                x = handler(calc.Call(node.name, (calc.Str(name), *node.args[1:])), ctx)
+            except Untranslatable:
+                if name in DATE_PARTS:
+                    raise           # else choosing it would show nothing
+                continue            # an hour of a date with no time
+            if not branches or x.kind == branches[0][1].kind:
+                branches.append((name, x))
+        if len(ctx.fixed) > before:
+            raise Untranslatable("TEK-T005", f"{node.name} without a fixed date part, on a level of detail value")
+        whens = " ".join(f"WHEN '{name}' THEN {x.text}" for name, x in branches)
+        return Sql(f"CASE LOWER(TRIM({part.text})) {whens} END", branches[0][1].kind,
+                   mixing([part] + [x for _name, x in branches]), True)
 
     def _args(self, node, ctx: Context, low: int, high: int | None = None) -> list:
         high = low if high is None else high

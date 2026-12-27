@@ -999,11 +999,13 @@ def test_a_group(tmp_path, default, expected):
     assert sorted(run(w["sql"])) == sorted(expected)
 
 
-def test_a_group_of_values_with_both_quotes_stays_blocked(tmp_path):
-    cols = COLUMNS + group_column([("&quot;G&quot;", ["&quot;a&apos;b\\&quot;c&quot;"])])
-    inv, _ = compile_book(tmp_path, rows="[ds].[none:Region (group):nk]", cols="[ds].[sum:sales:qk]",
-                          columns=cols, instances=GROUP_INST)
-    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F025"] == ["categorical-bin"]
+def test_a_group_of_values_with_both_quotes(tmp_path):
+    """O'Neil, "x" is one of the regions: both kinds of quote in one value."""
+    cols = COLUMNS + group_column([("&quot;G&quot;", ["&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;"])])
+    _, w = compile_book(tmp_path, rows="[ds].[none:Region (group):nk]", cols="[ds].[sum:sales:qk]",
+                        columns=cols, instances=GROUP_INST)
+    assert w["status"] == "compiled", w["reason"]
+    assert ("G", 0.0) in run(w["sql"])
 
 
 def test_measure_names_on_colour_with_the_measures_on_the_shelves(tmp_path):
