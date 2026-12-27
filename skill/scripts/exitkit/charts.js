@@ -1977,7 +1977,7 @@
       return (m.L.says ? words(m.L.says, s, m.r, m.r[M] || valueOf(m)) : (() => { const c = valueOf(m); return c ? say(m.r, c) : ''; })()).trim();
     }
     function valueOf(m) {
-      const c = m.L.angle || (m.L.y && stands(m.L) ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.x ? s.xs[m.L.x[0]][m.L.x[1]].col : m.L.y ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.size || (m.L.color && !m.L.color.dim ? m.L.color : null));
+      const c = m.L.angle || (m.L.y && stands(m.L) ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.x ? s.xs[m.L.x[0]][m.L.x[1]].col : m.L.y ? s.ys[m.L.y[0]][m.L.y[1]].col : (s.melt && m.r[M]) || m.L.size || (m.L.color && !m.L.color.dim ? m.L.color : null));
       return c && c.name === V ? m.r[M] || c : c;
     }
     const put = clear(), wrote = [];

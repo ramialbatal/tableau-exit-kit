@@ -224,7 +224,7 @@ def plan(inv: dict, cat: dict, queries: dict, project: str | None = None,
     for w in queries["worksheets"]:
         bp = bp_of.get(ds_of.get(w["name"]))
         entry = {"name": w["name"], "status": "skipped", "run_sql": None, "tables": [],
-                 "columns": [c["alias"] for c in w["columns"]]
+                 "columns": [c["alias"] for c in w["columns"] + w.get("sorters", [])]
                  + ([w["totals"]["name"]] if w.get("totals") else []), "reason": None,
                  "billing_project": bp if w["status"] == "compiled" else None}
         if w["status"] == "compiled":

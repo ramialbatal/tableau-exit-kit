@@ -197,7 +197,7 @@ def _total_of(tr, col_name: str) -> str | None:
         out = tr.expr(tree, ctx)
     except (rules.Untranslatable, calc.FormulaError):
         return None
-    if ctx.fixed or ctx.parameters:
+    if ctx.fixed:
         return None
     return out.text
 

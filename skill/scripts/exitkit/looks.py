@@ -489,7 +489,44 @@ def reorders(s: dict | None) -> bool:
                             and s["settings"].get("direction") != "DESC")
 
 
-def order_of(ws: dict, columns: list, datasources: list, rows_only: bool = False) -> tuple[list | None, list]:
+def _by_measure(ws: dict, columns: list, c: dict, s: dict, rows_only: bool) -> tuple[dict | None, list]:
+    """(how the page can sort a field by a measure from its own rows, or
+    None, the fields within whose values it is sorted)."""
+    by, dims = _by(s), [d for d in columns if d["role"] == "dimension"]
+    hits = [m for m in columns if m["field"] == by["name"] and m["role"] == "measure" and not m.get("sorts")]
+    shelf = next((x for x in ([f["name"] for f in ws[side]["fields"] if f] for side in ("rows", "cols"))
+                  if c["field"] in x), [])
+    within = [d["alias"] for d in dims[:dims.index(c)] if "shelf-sort" in s["kind"] and d["field"] in shelf]
+    whole = {c["alias"], *within} == {d["alias"] for d in dims} and not rows_only
+    agg = "sum" if whole else None if ws.get("percentages") or rows_only else \
+        ADD_UP.get((_parts(by["name"]) or [""])[0])
+    if len(hits) != 1 or not agg or s.get("filtered") or hits[0]["type"] not in NUMBERS:
+        return None, within
+    return {"by": hits[0]["alias"], "agg": agg}, within
+
+
+def _by_hand(s: dict) -> bool:
+    return bool(s["order"]) or "manual" in (s["kind"], s["settings"].get("class")) or s["kind"] == "manual-sort"
+
+
+def unsorted(ws: dict, columns: list, datasources: list, rows_only: bool = False) -> list:
+    """The fields sorted by a number that is not on the sheet, or that its
+    marks do not add up to: (column, the number's field, within)."""
+    out = []
+    for c in columns:
+        if c["role"] != "dimension" or c["field"].rsplit(":", 1)[-1] in ("qk", "qi") or rows_only:
+            continue
+        s = sort_of(ws, c["field"], datasources)
+        if not reorders(s) or _by_hand(s) or not _by(s) or s.get("filtered"):
+            continue
+        entry, within = _by_measure(ws, columns, c, s, rows_only)
+        if entry is None:
+            out.append((c, _by(s), within))
+    return out
+
+
+def order_of(ws: dict, columns: list, datasources: list, rows_only: bool = False,
+             sorters: list = ()) -> tuple[list | None, list]:
     """(the order of the rows, notes). One entry per dimension, the outermost
     first, as the query orders them:
 
@@ -499,13 +536,12 @@ def order_of(ws: dict, columns: list, datasources: list, rows_only: bool = False
         desc    downwards
         shown   by the names given to the values
 
-    None when the query's order is already the sheet's. A sort the page
+    sorters: the query's hidden columns, each the number a field is sorted
+    by. None when the query's order is already the sheet's. A sort the page
     cannot do from its own rows leaves that field in its own order, and a
     note says so."""
-    dims = [c for c in columns if c["role"] == "dimension"]
-    shelves = [[f["name"] for f in ws[s]["fields"] if f] for s in ("rows", "cols")]
     out, notes, moved = [], [], False
-    for i, c in enumerate(dims):
+    for c in (c for c in columns if c["role"] == "dimension"):
         entry = {"name": c["alias"]}
         out.append(entry)
         if c["field"].rsplit(":", 1)[-1] in ("qk", "qi"):
@@ -515,25 +551,21 @@ def order_of(ws: dict, columns: list, datasources: list, rows_only: bool = False
         why = None
         if reorders(s):
             by = _by(s)
-            if s["order"] or "manual" in (s["kind"], s["settings"].get("class")) or s["kind"] == "manual-sort":
+            if _by_hand(s):
                 keys = [_key(b, c["type"]) for b in s["order"] if b != "%all%"]     # "%all%": the total
                 if down or not keys or None in keys:
                     why = "in an order set by hand, which could not be read"
                 else:
                     entry["list"] = keys
             elif by:
-                hits = [m for m in columns if m["field"] == by["name"] and m["role"] == "measure"]
-                shelf = next((x for x in shelves if c["field"] in x), [])
-                nested = "shelf-sort" in s["kind"]
-                within = [d["alias"] for d in dims[:i] if nested and d["field"] in shelf]
-                whole = {c["alias"], *within} == {d["alias"] for d in dims} and not rows_only
-                agg = "sum" if whole else None if ws.get("percentages") or rows_only else \
-                    ADD_UP.get((_parts(by["name"]) or [""])[0])
-                if len(hits) != 1 or not agg or s.get("filtered") or hits[0]["type"] not in NUMBERS:
+                how, within = _by_measure(ws, columns, c, s, rows_only)
+                if hidden := next((x for x in sorters if x["sorts"] == c["alias"]), None):
+                    how = {"by": hidden["alias"], "agg": "max"}     # the same on each of its marks
+                if how:
+                    entry.update(how, within=within, desc=down)
+                else:
                     col = _column(ws, by["name"], datasources) or {}
                     why = f"by {col.get('caption') or col.get('name') or 'another field'}"
-                else:
-                    entry.update(by=hits[0]["alias"], agg=agg, within=within, desc=down)
             elif down:
                 entry["desc"] = True
             else:

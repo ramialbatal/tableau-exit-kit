@@ -217,6 +217,13 @@ OK = [
     ("[s] = [Parameters].[Parameter 2]", "`s` = '{{p_str}}'", "boolean"),
     ("[ts] >= [Parameters].[Parameter 3]", "`ts` >= TIMESTAMP(DATE '{{p_date}}')", "boolean"),
     ("[x] * [Parameters].[Parameter 4]", "`x` * ({{p_real}})", "real"),
+    # --- powers, angles, spreads and the value rows share ------------------------------------
+    ("[n] ^ 2 + 1", "SAFE.POW(`n`, 2) + 1", "real"),
+    ("SIN([x]) + ACOS([x])", "SIN(`x`) + SAFE.ACOS(`x`)", "real"),
+    ("RADIANS([x])", "(`x` * ACOS(-1) / 180)", "real"),
+    ("STDEV([x])", "STDDEV_SAMP(`x`)", "real"),
+    ("VARP([x])", "VAR_POP(`x`)", "real"),
+    ("ATTR([s])", "CASE WHEN MIN(`s`) = MAX(`s`) THEN MIN(`s`) END", "string"),
     # --- comments ------------------------------------------------------------------------
     ("// a note\nSUM([n]) /* inline */ + 1", "SUM(`n`) + 1", "integer"),
 ]
@@ -224,11 +231,11 @@ OK = [
 FAIL = [
     # outside the rules
     ("REGEXP_MATCH([s], 'a')", "TEK-T001"),
-    ("WINDOW_MEDIAN(SUM([n]))", "TEK-T001"),
-    ("MEDIAN([n])", "TEK-T001"),
-    ("ATTR([s])", "TEK-T001"),
+    ("WINDOW_MEDIAN(SUM([n]), -1, 0)", "TEK-T005"),
+    ("PERCENTILE([n], [x])", "TEK-T002"),
+    ("PERCENTILE([n], 2)", "TEK-T002"),
     ("[x] % 2", "TEK-T003"),                 # modulo of a number with decimals
-    ("[n] ^ 2", "TEK-T001"),
+    ("[s] ^ 2", "TEK-T003"),
     # cannot be read
     ("", "TEK-T002"),
     ("SUM(", "TEK-T002"),
@@ -365,6 +372,11 @@ def test_the_rule_list_matches_the_design():
         "STR", "FIND", "FINDNTH", "STARTSWITH", "ENDSWITH", "LTRIM", "RTRIM", "SPACE", "SPLIT",
         "POWER", "SQRT", "SQUARE", "LN", "EXP", "LOG", "SIGN", "PI", "MAKEDATE", "WEEK",
         "DATENAME", "DATEPARSE",
+        # v0.48
+        "MEDIAN", "PERCENTILE", "STDEV", "STDEVP", "VAR", "VARP", "ATTR",
+        "SIN", "COS", "TAN", "COT", "ASIN", "ACOS", "ATAN", "ATAN2", "RADIANS", "DEGREES",
+        "WINDOW_MEDIAN", "WINDOW_PERCENTILE", "WINDOW_STDEV", "WINDOW_STDEVP", "WINDOW_VAR", "WINDOW_VARP",
+        "WINDOW_CORR", "WINDOW_COVAR", "WINDOW_COVARP",
     }
 
 

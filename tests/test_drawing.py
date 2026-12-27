@@ -203,6 +203,13 @@ CASES |= {
     "label of a cut part": (spec("sales", "region", pane("Bar", color="segment", text="sales") | {"labels": {"show": "true"}}, more=axes("sales", min=100.0, max=200.0)),
                             rows("region segment sales", ("A", "y", 60), ("A", "x", 110))),
 }
+NAMES, VALUES = ({"datasource": "d", "name": n} for n in (":Measure Names", "Multiple Values"))
+SQUARES = pane("Square", color="profit")
+CASES["measures in one colour"] = (
+    spec("region", "", SQUARES | {"encodings": [*SQUARES["encodings"], {"channel": "text", "field": VALUES}],
+                                  "labels": {"show": "true"}},
+         more={"cols": {"fields": [NAMES]}, "measure_values": [ref("sales"), ref("profit")]}, also="sales"),
+    rows("region sales profit", ("A", 100, 7), ("B", 900, 3)))
 ONE_ALONE = {"axes": [{"field": field_of("sales"), "index": 0, "alone": True},
                       {"field": field_of("profit"), "index": 0, "fold": True, "sync": True}]}
 CASES |= {
@@ -281,6 +288,11 @@ def test_the_largest_of_too_many_names_keeps_its_colour(drawn):
 def test_a_synchronized_axis_is_one_scale_in_each_pane(drawn):
     a, b = heights(drawn["same axis for both"])
     assert a == pytest.approx(10 * b, rel=0.05)
+
+
+def test_each_measure_of_a_coloured_table_has_its_own_number(drawn):
+    """All coloured by the profit, which only the profit's column writes."""
+    assert {"100", "900", "7", "3"} <= set(drawn["measures in one colour"]["words"])
 
 
 def test_a_total_over_measure_names_keeps_the_header_in_line(drawn):

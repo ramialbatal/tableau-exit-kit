@@ -45,7 +45,7 @@ SUPPORTED_DERIVATIONS = frozenset({
     "Attribute",            # ATTR: the value where all rows share it
     "MY", "MDY",            # discrete month and year, discrete exact date
     "Weekday", "Hour", "Week",
-    "Stdev", "StdevP", "Var", "VarP",
+    "Stdev", "StdevP", "Var", "VarP", "Median",
     "InOut",                # a set's membership: in or out
 })
 MEASURE_NAMES_FIELDS = frozenset({":Measure Names", "Multiple Values"})
@@ -1382,7 +1382,7 @@ class Parser:
               "nested": a.get("field"),
               "other": sorted(k for k in ("from", "to", "window-options", "level-address") if k in a),
               "from": a.get("from"), "to": a.get("to"), "window": a.get("window-options"),
-              "order": [], "address": []}
+              "level": field_ref(a.get("level-address")), "order": [], "address": []}
 
         def order(o):
             tc["order"].append(field_ref(self.take(o, {"field"}, scope, path + "/order").get("field")))

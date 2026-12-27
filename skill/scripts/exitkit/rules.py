@@ -54,6 +54,25 @@ TC_ORDER = "\x00tcorder"
 # The fields a table calculation moves along, as a tie-break after an
 # ORDER BY of its own (", `a` ASC NULLS FIRST"), or nothing.
 TC_THEN = "\x00tcthen"
+# TOTAL() of a total that cannot be added up from the marks' own, such as a
+# distinct count: worked out from the rows of the partition. The total goes
+# between the two.
+TC_TOTAL, TC_END = "\x00tctotal", "\x00tcend"
+_TC_MARK = re.compile("\x00tc(?:part|order|then|total)(?!<)")
+
+
+def is_calc(sql: str) -> bool:
+    """Whether an expression holds a table calculation still to be placed."""
+    return "\x00tc" in sql
+
+
+def tagged(sql: str, name: str) -> str:
+    """A table calculation used by another, its markers signed with its
+    name: each may move along fields of its own. Those of the calculations
+    it uses itself are signed already."""
+    return _TC_MARK.sub(lambda m: f"{m.group()}<{name.encode().hex()}>", sql)
+
+
 # The aggregate each total becomes inside TOTAL(): the total over the
 # partition, worked out from the marks' own totals.
 TOTAL_OF = {"SUM({})": "SUM({}) OVER ({p})", "COUNT({})": "SUM({}) OVER ({p})",
@@ -65,6 +84,19 @@ class Untranslatable(Exception):
         super().__init__(f"{code} {detail}".strip())
         self.code = code
         self.detail = detail
+
+
+def percentile_sql(share: str) -> str:
+    """The template of an exact percentile, between the two values nearest to
+    it as Tableau's is. BigQuery has none that is a total like SUM, so it is
+    read from the sorted list of the values."""
+    at = f"({share} * (COUNT({{0}}) - 1))"
+    values = "ARRAY_AGG({0} IGNORE NULLS ORDER BY {0})"
+    low, high = (f"{values}[SAFE_OFFSET(CAST({way}{at} AS INT64))]" for way in ("FLOOR", "CEIL"))
+    return f"({low} + ({high} - {low}) * ({at} - FLOOR{at}))"
+
+
+MEDIAN = percentile_sql("0.5")
 
 
 @dataclass(frozen=True)
@@ -317,6 +349,8 @@ class Translator:
         if node.qualifier is not None:
             raise Untranslatable("TEK-T005", "a field from another data source")
         out = self.field(node.name, ctx)
+        if ctx.stack and is_calc(out.text):
+            out = Sql(tagged(out.text, node.name), out.kind, out.agg, out.atom, out.const)
         return out if out.atom else Sql(f"({out.text})", out.kind, out.agg, True, out.const)
 
     def _unary(self, node, ctx: Context) -> Sql:
@@ -352,7 +386,9 @@ class Translator:
             return Sql(f"IF({b(right)} = 0, NULL, MOD({left.text}, {right.text}))", "integer",
                        agg, True, const)
         if op == "^":
-            raise Untranslatable("TEK-T001", f"operator {op}")
+            self._need(left, NUMERIC, op)
+            self._need(right, NUMERIC, op)
+            return Sql(f"SAFE.POW({left.text}, {right.text})", "real", agg, True, const)
 
         lk, rk = left.kind, right.kind
         if op == "/":
@@ -553,7 +589,7 @@ class Translator:
                 return Sql(f"SAFE_DIVIDE(SUM(SUM({x.text})) OVER ({TC_PART}), "
                            f"SUM(COUNT({x.text})) OVER ({TC_PART}))", kind, True, True, False)
             if template not in TOTAL_OF:
-                raise Untranslatable("TEK-T001", f"{node.name} inside TOTAL")
+                return Sql(TC_TOTAL + template.format(x.text) + TC_END, kind, True, True, False)
             inner = template.format(x.text)
             return Sql(TOTAL_OF[template].format(inner, p=TC_PART), kind, True, True, False)
         lods = [f for f in ctx.fixed[first_step:] if f.get("kind") is None]
@@ -581,8 +617,6 @@ class Translator:
         if not x.agg:
             # Tableau's rule: a table calculation works on the marks' totals.
             raise Untranslatable("TEK-T005", f"{node.name} of a row value")
-        if TC_PART in x.text:
-            raise Untranslatable("TEK-T005", "a table calculation of a table calculation")
         return x
 
     _RUNNING = {"RUNNING_SUM": "SUM", "RUNNING_AVG": "AVG", "RUNNING_MIN": "MIN",
@@ -630,6 +664,53 @@ class Translator:
                    kind, True, True, False)
 
     _fn_window_sum = _fn_window_avg = _fn_window_min = _fn_window_max = _fn_window_count = _window
+
+    _SPREAD = {"WINDOW_STDEV": "STDDEV_SAMP", "WINDOW_STDEVP": "STDDEV_POP", "WINDOW_VAR": "VAR_SAMP",
+               "WINDOW_VARP": "VAR_POP", "WINDOW_CORR": "CORR", "WINDOW_COVAR": "COVAR_SAMP",
+               "WINDOW_COVARP": "COVAR_POP"}
+
+    def _spread_window(self, node, ctx):
+        """A spread of the marks' values, or how two of them go together."""
+        two = 1 if node.name in ("WINDOW_CORR", "WINDOW_COVAR", "WINDOW_COVARP") else 0
+        if len(node.args) == 2 + two:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        values = [self._over(calc.Call(node.name, (a,)), ctx) for a in node.args[:1 + two]]
+        for x in values:
+            self._need(x, NUMERIC, node.name)
+        frame = ""
+        if len(node.args) == 3 + two:
+            start, end = self._bound(node.args[1 + two], False), self._bound(node.args[2 + two], True)
+            frame = f" {TC_ORDER} ROWS BETWEEN {start} AND {end}"
+        elif len(node.args) != 1 + two:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        args = ", ".join(x.text for x in values)
+        return Sql(f"{self._SPREAD[node.name]}({args}) OVER ({TC_PART}{frame})", "real", True, True, False)
+
+    _fn_window_stdev = _fn_window_stdevp = _fn_window_var = _fn_window_varp = _spread_window
+    _fn_window_corr = _fn_window_covar = _fn_window_covarp = _spread_window
+
+    def _fn_window_median(self, node, ctx):
+        if len(node.args) != 1:
+            # BigQuery works a median out over the whole partition only.
+            raise Untranslatable("TEK-T005", "WINDOW_MEDIAN of some of the marks")
+        return self._window_share(node, ctx, "0.5")
+
+    def _fn_window_percentile(self, node, ctx):
+        if len(node.args) != 2:
+            raise Untranslatable("TEK-T005", "WINDOW_PERCENTILE of some of the marks")
+        return self._window_share(node, ctx, self._share(node.args[1]))
+
+    def _window_share(self, node, ctx, share: str):
+        x = self._over(calc.Call(node.name, node.args[:1]), ctx)
+        self._need(x, NUMERIC, node.name)
+        return Sql(f"PERCENTILE_CONT({x.text}, {share}) OVER ({TC_PART})", "real", True, True, False)
+
+    @staticmethod
+    def _share(node) -> str:
+        """A percentile's share, a number from 0 to 1."""
+        if not isinstance(node, calc.Num) or not 0 <= float(node.text) <= 1:
+            raise Untranslatable("TEK-T002", "a percentile that is not a number from 0 to 1")
+        return node.text
 
     def _fn_total(self, node, ctx):
         if ctx.in_lod or ctx.in_total:
@@ -744,6 +825,31 @@ class Translator:
                 return Sql(f"SUM(COUNT(*)) OVER ({TC_PART})", "integer", True, True, False)
             return Sql("COUNT(*)", "integer", True, True, False)    # rows of the table
         return self._aggregate(node, ctx, "COUNT({})", None, "integer")
+
+    def _fn_median(self, node, ctx):
+        return self._aggregate(node, ctx, MEDIAN, NUMERIC, "real")
+
+    def _fn_percentile(self, node, ctx):
+        if len(node.args) != 2:
+            raise Untranslatable("TEK-T002", f"PERCENTILE with {len(node.args)} arguments")
+        one = calc.Call(node.name, node.args[:1])
+        return self._aggregate(one, ctx, percentile_sql(self._share(node.args[1])), NUMERIC, "real")
+
+    def _fn_stdev(self, node, ctx):
+        return self._aggregate(node, ctx, "STDDEV_SAMP({})", NUMERIC, "real")
+
+    def _fn_stdevp(self, node, ctx):
+        return self._aggregate(node, ctx, "STDDEV_POP({})", NUMERIC, "real")
+
+    def _fn_var(self, node, ctx):
+        return self._aggregate(node, ctx, "VAR_SAMP({})", NUMERIC, "real")
+
+    def _fn_varp(self, node, ctx):
+        return self._aggregate(node, ctx, "VAR_POP({})", NUMERIC, "real")
+
+    def _fn_attr(self, node, ctx):
+        """The value every row shares, else nothing (Tableau shows "*")."""
+        return self._aggregate(node, ctx, "CASE WHEN MIN({0}) = MAX({0}) THEN MIN({0}) END", None, lambda k: k)
 
     def _fn_countd(self, node, ctx):
         return self._aggregate(node, ctx, "COUNT(DISTINCT {})", None, "integer")
@@ -1192,6 +1298,36 @@ class Translator:
         if len(node.args) == 2:
             return self._math(node, ctx, "SAFE.LOG({}, {})", 2)
         return self._math(node, ctx, "SAFE.LOG10({})")
+
+    def _fn_sin(self, node, ctx):
+        return self._math(node, ctx, "SIN({})")
+
+    def _fn_cos(self, node, ctx):
+        return self._math(node, ctx, "COS({})")
+
+    def _fn_tan(self, node, ctx):
+        return self._math(node, ctx, "TAN({})")
+
+    def _fn_cot(self, node, ctx):
+        return self._math(node, ctx, "SAFE_DIVIDE(1, TAN({}))")
+
+    def _fn_asin(self, node, ctx):
+        return self._math(node, ctx, "SAFE.ASIN({})")
+
+    def _fn_acos(self, node, ctx):
+        return self._math(node, ctx, "SAFE.ACOS({})")
+
+    def _fn_atan(self, node, ctx):
+        return self._math(node, ctx, "ATAN({})")
+
+    def _fn_atan2(self, node, ctx):
+        return self._math(node, ctx, "ATAN2({}, {})", 2)
+
+    def _fn_radians(self, node, ctx):
+        return self._math(node, ctx, "({} * ACOS(-1) / 180)")
+
+    def _fn_degrees(self, node, ctx):
+        return self._math(node, ctx, "({} * 180 / ACOS(-1))")
 
     def _fn_sign(self, node, ctx):
         (x,) = self._args(node, ctx, 1)

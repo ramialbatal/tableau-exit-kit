@@ -70,10 +70,9 @@ says why; the other sheets still migrate.
 - **Analytics:** forecasts, clusters, and R or Python scripts (`SCRIPT_`
   functions).
 - **Filters:** wildcard filters and a few rarer forms.
-- **Functions:** `MEDIAN`, `PERCENTILE`, regular expressions (`REGEXP_`),
-  trigonometry, spatial functions and raw SQL (`RAWSQL_`), among others.
-- **Table calculations:** `PREVIOUS_VALUE`, window medians, percentiles,
-  deviations and correlations, and nested calculations with their own settings.
+- **Functions:** regular expressions (`REGEXP_`), spatial functions and raw
+  SQL (`RAWSQL_`), among others.
+- **Table calculations:** `PREVIOUS_VALUE`, and a few rarer forms.
 - **Row-level security:** sheets that use user filters or functions such as
   `USERNAME()`. Set the rule in BigQuery instead.
 

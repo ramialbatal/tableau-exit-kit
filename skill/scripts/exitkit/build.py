@@ -205,7 +205,7 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         spec["notes"] = spec.get("notes", []) + [f"Tableau also shows totals here. This version cannot work out totals {q['totals_left_out']}."]
     if spec["kind"] in ("kpi", "kpis", "map"):
         return spec                     # places have no order
-    order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
+    order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")), q.get("sorters") or [])
     if spec["kind"] == "table":
         # Names on Rows are written once for the rows they head.
         rows = [f["name"] for f in ws_inv["rows"]["fields"] if f]
@@ -1114,7 +1114,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
         sections.append(f'<section class="tek-section" id="{sid}">'
                         + ("" if len(groups) == 1 and not db else f"<h2>{called}</h2>") + f"{body}</section>")
 
-    loaders = "".join(_loader(ds_id, q["columns"], q.get("totals"))
+    loaders = "".join(_loader(ds_id, q["columns"] + q.get("sorters", []), q.get("totals"))
                       for ds_id, q in sorted(used.values(), key=lambda v: v[0]))
     used_controls = used_filters - set(clicked)
     bar = _bar(inv, queries, filters, used_controls, par, boards)
