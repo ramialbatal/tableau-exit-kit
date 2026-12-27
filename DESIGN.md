@@ -850,6 +850,15 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.56 (more long functions split; no output changes)
+
+In `query.py`: the tables of a relationship model and the ways between
+them are a class (`_Related`), and the query on them reads in two steps;
+how a field is resolved hands totals of level of detail values, row counts
+and date parts each to a function of its own; a blend names what the sheet
+shows, the primary's part and a secondary's links. Every stage's output on
+every sample, truth and demo workbook is byte for byte what it was.
+
 ### v0.55 (a range card keeps the end the workbook saved)
 
 Tableau saves the end of a range on a real number as its double, with up to
