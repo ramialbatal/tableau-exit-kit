@@ -849,7 +849,7 @@ def card_filters(queries: dict, checks: dict, inv: dict | None = None) -> tuple[
             kept[b] = f"{c['label']}: {reason['message']} {reason.get('detail') or ''}".strip()
             continue
         values = got["values"]
-        labels = [renamed.get(b, {}).get(v, v) for v in values]
+        labels = [renamed.get(b, {}).get(v, v) for v in map(params_mod.plain, values)]
         f = {"blank": b, "name": c["label"], "caption": c["label"], "type": "string"}
         if c["one"] and c.get("all") is False:
             # A page: one value, always.

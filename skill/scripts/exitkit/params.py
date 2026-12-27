@@ -48,6 +48,21 @@ def safe_choice(value) -> bool:
     return all(ch in CHOICE_SIGNS or unicodedata.category(ch)[0] in "LMN" for ch in value)
 
 
+def choice(value) -> str | None:
+    """A text as a list of picks holds it: itself, or, where it has a comma,
+    a quote or another sign a pick cannot have, "=" and its bytes in
+    hexadecimal, as a click's value is sent (clicks.py). None for a text too
+    long to be a pick."""
+    if safe_choice(value):
+        return value
+    return "=" + value.encode().hex() if isinstance(value, str) and len(value) <= 100 else None
+
+
+def plain(pick: str) -> str:
+    """The text a pick stands for."""
+    return bytes.fromhex(pick[1:]).decode() if pick.startswith("=") else pick
+
+
 def free_text_ok(value) -> bool:
     """What LONG_TEXT lets in, checked here: the page refuses anything else,
     so a saved value outside it could never be sent, not even first."""

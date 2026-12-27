@@ -297,9 +297,13 @@ is mapped by kind:
 
 Known limits, each one reported per filter:
 
-- A value that contains a quote, a backslash, a backtick or a comma cannot
-  be passed in a blank. A list with such a value gets no control: the filter
-  stays at its saved picks (TEK-N013).
+- A value of a list that contains a quote, a backslash, a comma or another
+  sign a pick cannot have is sent as "=" and its bytes in hexadecimal, as a
+  click's value is, and the query looks for the field in that form too. It
+  cannot end the text it is written in, nor be taken for two picks. The
+  page and the report show the value's own text. A list with a value of
+  more than 100 characters gets no control: the filter stays at its saved
+  picks (TEK-N013).
 - A list read from the data is fixed at migration time. A value that appears
   later is missing until the migration is run again.
 - Filtering on the page instead of in the query is not used for charts with
@@ -849,6 +853,18 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.1). |
 
 ## 19. Changes since v0.1
+
+### v0.57 (a list takes a value with a comma or a quote)
+
+A card whose field had one value with a comma, a quote or an unusual sign
+("O'Brien", "Smith, John") stayed at its saved picks. Such a value is now a
+pick like any other, sent as "=" and its bytes in hexadecimal
+(`params.choice`), the form a click's value already has. A text field's
+condition looks for it both ways: `x IN UNNEST(SPLIT('{{b}}', ','))` or
+`CONCAT('=', TO_HEX(CAST(x AS BYTES)))` in the same list. The rule still
+lists every allowed pick, and no pick can hold a quote or a comma, so the
+blank stays inside its text. Left at their saved picks: a list of more than
+200 values, and one with a value of more than 100 characters.
 
 ### v0.56 (more long functions split; no output changes)
 

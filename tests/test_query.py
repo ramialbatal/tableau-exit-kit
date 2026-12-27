@@ -883,7 +883,6 @@ def test_a_one_value_card_saved_at_all(tmp_path):
 
 
 @pytest.mark.parametrize("filters,why", [
-    (categorical("none:region:nk", ['&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;']), "a saved value with a comma"),
     (categorical("none:region:nk", ["%null%"]), "a saved NULL"),
 ])
 def test_a_card_this_cannot_do_stays_at_its_saved_values(tmp_path, filters, why):
@@ -891,6 +890,24 @@ def test_a_card_this_cannot_do_stays_at_its_saved_values(tmp_path, filters, why)
                         filters=filters, dashboards=card("none:region:nk"))
     assert w["status"] == "compiled", why
     assert w["controls"] == [] and "{{" not in w["sql"], why
+
+
+def test_a_card_takes_a_value_with_a_comma_and_quotes(tmp_path):
+    """Such a value is sent as its bytes in hexadecimal, so it cannot end the
+    text it is written in, nor be taken for two picks."""
+    odd = "O'Neil, \"x\""
+    code = "=" + odd.encode().hex()
+    for exclude in (False, True):
+        shelves = {"rows": "[ds].[none:region:nk]", "cols": "[ds].[sum:sales:qk]", "filters": categorical(
+            "none:region:nk", ['&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;'], exclude=exclude)}
+        _, fixed = compile_book(tmp_path, **shelves)
+        _, w = compile_book(tmp_path, **shelves, dashboards=card("none:region:nk"))
+        (c,) = w["controls"]
+        assert c["default"] == [code]
+        assert by_region(run(fill(w["sql"], code))) == by_region(run(fixed["sql"]))
+        both = by_region(run(fill(w["sql"], "East," + code)))
+        assert both == by_region([(None, 57.0), ("West", 105.0)] if exclude else [("East", 27.0), (odd, 0.0)])
+    assert sorted(v for (v,) in run(c["values_sql"]) if v) == ["East", odd, "West"]
 
 
 def test_a_card_that_excludes_takes_the_values_to_leave_out(tmp_path):

@@ -106,8 +106,7 @@ says why; the other sheets still migrate.
 - A filter card is a control of the dashboard: a list of text, whole numbers,
   dates or true and false (also one that excludes), or a range. It stays at
   the choice saved in the workbook, and the report says so, when its field
-  has more than 200 values, or a value with a comma, a quote or an unusual
-  sign (such as "O'Brien" or "Smith, John").
+  has more than 200 values or a value of more than 100 characters.
 - Trend lines are fitted on the page to the marks shown: straight,
   logarithmic, exponential, power and polynomial, with their confidence bands.
 - An author's own picture shapes are plain circles.

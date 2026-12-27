@@ -1400,35 +1400,39 @@ class Worksheet:
             # A date saved at midnight is the date ("#2018-12-01 00:00:00#").
             saved = [dict(m, value=re.sub(r" 00:00:00(\.0+)?$", "", str(m["value"])))
                      if m["type"] == "date" else m for m in saved]
+        saved = [dict(m, value=params_mod.choice(str(m["value"]))) if m["type"] == as_text else m for m in saved]
         for m in saved:
-            if m["type"] != as_text or not params_mod.safe_choice(str(m["value"])):
+            if m["type"] != as_text or m["value"] is None:
                 return None
             if as_text == "number" and not re.fullmatch(r"-?\d+", m["value"]):
                 return None
             if as_text == "date" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", m["value"]):
                 return None
         x = r["sql"] if as_text == "string" else f"CAST({r['sql']} AS STRING)"
+        b = "{{" + blank + "}}"
+        # A text with a comma or a quote comes as its bytes in hexadecimal
+        # (params.choice), so the field is looked for in that form too.
+        forms = [x, f"CONCAT('=', TO_HEX(CAST({x} AS BYTES)))"] if as_text == "string" else [x]
         if mode == "page":
             # Pages: always one page, with no "(All)".
             if len(saved) != 1:
                 return None
-            v = str(saved[0]["value"])
-            b = "{{" + blank + "}}"
             return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": True,
-                    "all": False, "default": v, "where": "row", "sql": f"{x} = '{b}'"}
+                    "all": False, "default": str(saved[0]["value"]), "where": "row",
+                    "sql": "(" + " OR ".join(f"{y} = '{b}'" for y in forms) + ")"}
         one = mode in ONE_VALUE_MODES and len(saved) <= 1
         values = sorted({str(m["value"]) for m in saved})
-        b = "{{" + blank + "}}"
         if f["kind"] == "exclude":
             # Tableau keeps NULL rows when other values are excluded (DESIGN.md 7.3).
-            left_out = f"{x} NOT IN UNNEST(SPLIT('{b}', ','))"
+            left_out = " AND ".join(f"{y} NOT IN UNNEST(SPLIT('{b}', ','))" for y in forms)
             return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": False, "exclude": True,
                     "default": values, "where": "row",
                     "sql": f"({x} IS NOT NULL AND ('{b}' = '' OR {left_out}))" if no_null
                     else f"('{b}' = '' OR {x} IS NULL OR {left_out})"}
         return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": one,
                 "default": (values[0] if values else "") if one else values,
-                "where": "row", "sql": f"('{b}' = '' OR {x} IN UNNEST(SPLIT('{b}', ',')))"}
+                "where": "row",
+                "sql": f"('{b}' = '' OR " + " OR ".join(f"{y} IN UNNEST(SPLIT('{b}', ','))" for y in forms) + ")"}
 
     def _range_control(self, f: dict, r: dict, blank: str) -> dict | None:
         inc = f.get("included_values") or "in-range"

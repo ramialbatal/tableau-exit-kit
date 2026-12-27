@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 
 from . import TOOL_VERSION, geo, rules
-from .params import MAX_CHOICES, safe_choice
+from .params import MAX_CHOICES, choice
 from .catalogue import _table_path, connections, stored
 from .errors import StopError, reason as _reason
 from .parse import _is_bigquery, member
@@ -325,8 +325,9 @@ def _values(answer) -> tuple[list | None, str | None]:
         return None, f"more than {MAX_CHOICES} values"
     if not out:
         return None, "no values"
-    if not all(safe_choice(v) for v in out):
-        return None, "a value with a comma, a quote or a sign a list cannot hold"
+    out = [choice(v) for v in out]
+    if None in out:
+        return None, "a value of more than 100 characters"
     return out, None
 
 
