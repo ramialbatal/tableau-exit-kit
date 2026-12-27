@@ -287,7 +287,7 @@ is mapped by kind:
 |---|---|
 | A filter with no control shown on the dashboard | Written into the SQL as a constant. Viewers cannot change it. |
 | A data source filter or extract filter | Written into the SQL as a constant, in `base`. |
-| A list of values with a control | A blank with a rule that lists the allowed values. The list is read from the data when the migration runs. |
+| A list of values with a control | A blank with a rule that lists the allowed values. The list is read from the data when the migration runs. A card that excludes takes the values to leave out. |
 | A date or date range with a control | A blank with a date pattern as its rule. |
 | A numeric parameter | A blank with a number rule, with the parameter's own minimum and maximum. |
 | A text parameter with a fixed list | A blank with a rule that lists the values. |
@@ -848,6 +848,17 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.0). |
 
 ## 19. Changes since v0.1
+
+### v0.53 (a filter card that excludes is a control)
+
+A card in Tableau's "Exclude" mode was kept at its saved choice. It is now
+the same checklist as any list: the ticked values are the ones left out,
+struck through as Tableau shows them, and none ticked is every value. Rows
+with no value stay in, as Tableau keeps them (section 7.3); where the
+workbook leaves those rows out, they stay out and the card is for the other
+values. One value at least is kept. A card of one value (a dropdown, a
+slider) that excludes stays as saved. Of the 119 filter cards of the sample
+workbooks, 107 are controls: one more, a card sixteen sheets share.
 
 ### v0.52 (long functions split; no output changes)
 

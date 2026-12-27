@@ -566,6 +566,7 @@ CSS = """
 .tek-long { width: min(28rem, 80vw); resize: vertical; }
 .tek-input { font: inherit; color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
 .tek-checks { position: relative; }
+.tek-checks[data-exclude] input:checked + span { text-decoration: line-through; }
 .tek-checks summary { list-style: none; cursor: pointer; min-width: 10rem; }
 .tek-checks summary::-webkit-details-marker { display: none; }
 .tek-checks-list { position: absolute; z-index: 5; max-height: 18rem; overflow-y: auto; min-width: 100%; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
@@ -691,7 +692,8 @@ def _controls(filters: list) -> str:
                             f'<span>{html.escape(lab)}</span></label>'
                             for v, lab in zip(c["values"], c.get("labels") or c["values"], strict=True))
             out.append(f'<div class="tek-filter"><span>{cap}</span>'
-                       f'<details class="tek-checks" {attrs}><summary class="tek-input">'
+                       f'<details class="tek-checks" {attrs}{" data-exclude" if c.get("exclude") else ""}>'
+                       '<summary class="tek-input">'
                        f'<span data-draw="pick-{f["blank"]}">—</span></summary>'
                        f'<div class="tek-checks-list">{boxes}</div></details></div>')
             continue
@@ -728,7 +730,9 @@ CONTROLS_JS = """
 (function () {
   const controls = () => document.querySelectorAll('[data-param]');
   const boxes = (el) => [...el.querySelectorAll('input[type=checkbox]')];
-  // A list of picks: none means every value, so every box shows ticked.
+  // A list of picks: none means every value, so every box shows ticked. On a
+  // card that excludes, the ticked values are the ones left out, as in Tableau.
+  const leaves = (el) => el.hasAttribute('data-exclude');
   const picks = (el) => {
     const v = dash.params()[el.dataset.param];
     return Array.isArray(v) ? v : [];
@@ -736,7 +740,7 @@ CONTROLS_JS = """
   const show = () => controls().forEach((el) => {
     if (el.dataset.type === 'list') {
       const p = picks(el);
-      boxes(el).forEach((b) => { b.checked = p.length === 0 || p.includes(b.value); });
+      boxes(el).forEach((b) => { b.checked = p.includes(b.value) || (p.length === 0 && !leaves(el)); });
       return;
     }
     const v = dash.params()[el.dataset.param];
@@ -747,8 +751,8 @@ CONTROLS_JS = """
     dash.draw('pick-' + el.dataset.param, (span) => {
       const p = picks(el);
       const one = boxes(el).find((b) => b.value === p[0]);
-      span.textContent = p.length === 0 ? 'All' : p.length > 1 ? p.length + ' selected'
-        : one ? one.nextElementSibling.textContent : p[0];
+      const said = p.length > 1 ? p.length + (leaves(el) ? ' values' : ' selected') : one ? one.nextElementSibling.textContent : p[0];
+      span.textContent = p.length === 0 ? 'All' : (leaves(el) ? 'All but ' : '') + said;
     });
   });
   // Send a box's value. True when it was sent, or was already the value in
@@ -779,6 +783,11 @@ CONTROLS_JS = """
       el.addEventListener('change', () => {
         const all = boxes(el);
         const p = all.filter((b) => b.checked).map((b) => b.value);
+        if (leaves(el)) {
+          if (p.length === all.length) { show(); return; }      // one value kept at least
+          dash.setParams({ [el.dataset.param]: p });
+          return;
+        }
         if (p.length === 0) { show(); return; }       // one pick at least
         dash.setParams({ [el.dataset.param]: p.length === all.length ? [] : p });
       });
@@ -851,11 +860,14 @@ def card_filters(queries: dict, checks: dict, inv: dict | None = None) -> tuple[
                          "control": {"kind": "list", "values": [""] + values,
                                      "labels": ["(All)"] + labels}}
         else:
-            # Several picks; none means every value.
+            # Several picks; none means every value. On a card that excludes,
+            # the picks are the values left out.
+            out = {"exclude": True} if c.get("exclude") else {}
             ok[b] = f | {"type": "list", "default": c["default"],
                          "rule": {"type": "array", "items": {"enum": values},
-                                  "minItems": 0, "maxItems": len(values)},
-                         "control": {"kind": "checks", "values": values, "labels": labels}}
+                                  "minItems": 0, "maxItems": len(values),
+                                  **({"description": "The values to leave out"} if out else {})},
+                         "control": {"kind": "checks", "values": values, "labels": labels} | out}
     return ok, kept
 
 

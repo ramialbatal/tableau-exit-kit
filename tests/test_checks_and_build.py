@@ -530,3 +530,70 @@ def test_a_week_start_that_is_not_a_day_is_dropped():
     # d's is dropped, and d starts its weeks as Tableau would with none set:
     # by the locale, here none, so Sunday (TEK-N015 when weeks are used).
     assert opts == {"d": {"start_of_week": "sunday"}, "e": {"start_of_week": "sunday"}}
+
+
+def test_a_card_that_excludes_strikes_out_its_picks():
+    """The same checklist, marked: the page ticks only what is left out, and
+    the report says what the rule lets a viewer ask for."""
+    from exitkit import report
+    c = {"kind": "list", "blank": "f_region_1", "label": "Region", "one": False, "exclude": True, "default": ["East"]}
+    ok, kept = build.card_filters({"worksheets": [{"name": "W", "controls": [c]}]},
+                                  {"controls": {"f_region_1": {"values": ["East", "West"]}}})
+    f = ok["f_region_1"]
+    assert kept == {} and f["control"]["exclude"] is True and f["default"] == ["East"]
+    assert 'data-type="list" aria-label="Region" data-exclude>' in build._controls([f])
+    assert report._rule_words(f) == "Every value, or all but any of these 2: East, West."
+
+
+CHECKLISTS = r"""
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => {
+  const [html, js, start] = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const b = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
+  const p = await b.newPage(), wrong = [];
+  p.on('pageerror', (e) => wrong.push(e.message));
+  await p.setContent('<body>' + html);
+  await p.addScriptTag({ content: `(() => { let now = ${JSON.stringify(start)}; const all = [];
+    const go = ([n, f]) => { const e = document.querySelector('[data-draw="' + n + '"]'); if (e) f(e); };
+    window.dash = { params: () => now, setParams: (x) => { now = { ...now, ...x }; all.forEach(go); },
+                    draw: (n, f) => { all.push([n, f]); go([n, f]); } }; })()` });
+  await p.addScriptTag({ content: js });
+  const see = () => p.evaluate(() => ({ params: dash.params(), said: document.querySelector('[data-draw]').textContent,
+    ticked: [...document.querySelectorAll('input:checked')].map((x) => x.value),
+    struck: [...document.querySelectorAll('input:checked + span')].filter((x) => getComputedStyle(x).textDecorationLine === 'line-through').length }));
+  const out = [await see()];
+  for (const v of ['West', 'East', 'North', 'East']) {
+    await p.evaluate((v) => document.querySelector(`input[value="${v}"]`).click(), v);
+    out.push(await see());
+  }
+  await b.close();
+  console.log(JSON.stringify({ out, wrong }));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+
+def test_a_card_that_excludes_in_a_browser():
+    """Ticked is left out, and struck through. Nothing ticked is every value;
+    the last value cannot be left out too."""
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("needs node")
+    c = {"kind": "list", "blank": "f_r", "label": "Region", "one": False, "exclude": True, "default": ["East"]}
+    ok, _ = build.card_filters({"worksheets": [{"name": "W", "controls": [c]}]},
+                               {"controls": {"f_r": {"values": ["East", "North", "West"]}}})
+    page = f"<style>{build.CSS}</style>" + build._controls([ok["f_r"]])
+    done = subprocess.run(["node", "-e", CHECKLISTS], input=json.dumps([page, build.CONTROLS_JS, {"f_r": ["East"]}]),
+                          capture_output=True, text=True)
+    if "Cannot find module" in done.stderr:
+        pytest.skip("needs playwright")
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout)
+    assert got["wrong"] == []
+    first, west, none, north, all_but_one = (
+        (x["params"]["f_r"], x["ticked"], x["said"], x["struck"]) for x in got["out"][:5])
+    assert first == (["East"], ["East"], "All but East", 1)
+    assert west == (["East", "West"], ["East", "West"], "All but 2 values", 2)
+    assert none[0] == ["West"] and none[2] == "All but West"
+    # North too: two of three left out. East as well would leave nothing.
+    assert north[0] == ["North", "West"] and all_but_one == north

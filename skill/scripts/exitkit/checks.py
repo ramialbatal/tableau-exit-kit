@@ -253,6 +253,7 @@ def plan(inv: dict, cat: dict, queries: dict, project: str | None = None,
                         check(sql, allowed)
                         cards[c["blank"]] = {"blank": c["blank"], "label": c["label"],
                                              "one": c["one"], "default": c["default"],
+                                             **({"exclude": True} if c.get("exclude") else {}),
                                              "values_sql": sql, "billing_project": bp}
                 entry["status"] = "to_check"
             except Refused as e:

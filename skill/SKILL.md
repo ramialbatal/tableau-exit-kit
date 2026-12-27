@@ -226,7 +226,8 @@ bills and what a run scans; the page's header gives the total per project.
 
 Workbook parameters, and the filter cards of Tableau's dashboards (a list
 of text, whole numbers or dates; a range of numbers or dates), become
-filters on the dashboard, listed in `filters` with the
+filters on the dashboard (a card that excludes takes the values to leave
+out), listed in `filters` with the
 rule that limits what a viewer can send: tell the user, in words, what each
 rule lets a viewer ask for. A card offers only the values read in stage 5,
 so a value added to the data later cannot be picked until the dashboard is

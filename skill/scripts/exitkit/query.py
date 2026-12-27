@@ -1246,7 +1246,8 @@ class Worksheet:
         viewer's choice. A filter this cannot do stays at its saved values.
 
             list    picks among a text, whole-number or date field's values;
-                    empty means every value, as Tableau's "(All)"
+                    empty means every value, as Tableau's "(All)". On a
+                    card that excludes, the picks are the values left out
             range   a "from" and a "to" on a number or date; an empty box
                     means no limit on that side
         """
@@ -1268,14 +1269,20 @@ class Worksheet:
         r = dict(r, label=title_of(inst["derivation"] if inst else split_instance(ref["name"])[0], r["label"]))
         if f["kind"] == "range":
             return self._range_control(f, r, blank)
-        if f["kind"] not in ("include", "all") or f.get("ranges") or r["role"] != "dimension":
+        if f["kind"] not in ("include", "all", "exclude") or f.get("ranges") or r["role"] != "dimension":
             return None
+        if f["kind"] == "exclude" and (mode == "page" or mode in ONE_VALUE_MODES):
+            return None             # a card of one value has nothing to leave out
         # Text as it is; a whole number or a date as BigQuery writes it as
         # text, which is how the values are read and how the picks come back.
         as_text = {"string": "string", "integer": "number", "date": "date"}.get(r["type"])
         if as_text is None:
             return None
         saved = [] if f["kind"] == "all" else f["members"]
+        # Rows with no value, left out: they stay out, whatever else is ticked.
+        no_null = f["kind"] == "exclude" and any(m["type"] == "null" for m in saved)
+        if no_null:
+            saved = [m for m in saved if m["type"] != "null"]
         if as_text == "date":
             # A date saved at midnight is the date ("#2018-12-01 00:00:00#").
             saved = [dict(m, value=re.sub(r" 00:00:00(\.0+)?$", "", str(m["value"])))
@@ -1299,6 +1306,13 @@ class Worksheet:
         one = mode in ONE_VALUE_MODES and len(saved) <= 1
         values = sorted({str(m["value"]) for m in saved})
         b = "{{" + blank + "}}"
+        if f["kind"] == "exclude":
+            # Tableau keeps NULL rows when other values are excluded (DESIGN.md 7.3).
+            left_out = f"{x} NOT IN UNNEST(SPLIT('{b}', ','))"
+            return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": False, "exclude": True,
+                    "default": values, "where": "row",
+                    "sql": f"({x} IS NOT NULL AND ('{b}' = '' OR {left_out}))" if no_null
+                    else f"('{b}' = '' OR {x} IS NULL OR {left_out})"}
         return {"kind": "list", "blank": blank, "label": r["label"], "x": x, "one": one,
                 "default": (values[0] if values else "") if one else values,
                 "where": "row", "sql": f"('{b}' = '' OR {x} IN UNNEST(SPLIT('{b}', ',')))"}

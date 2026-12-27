@@ -110,6 +110,8 @@ def _rule_words(f: dict) -> str:
     rule = f["rule"]
     if rule.get("type") == "array":
         vals = rule["items"]["enum"]
+        if rule.get("description"):
+            return f"Every value, or all but any of these {len(vals)}: " + ", ".join(vals) + "."
         return f"Any of these {len(vals)} values, or all of them: " + ", ".join(vals) + "."
     if "enum" in rule:
         vals = [v for v in rule["enum"] if v != ""]
