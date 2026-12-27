@@ -344,6 +344,17 @@ def _lift_totals(sql: str, hidden: list, taken: set, row_table: str | None = Non
     return windows.replace_totals(sql, lift)
 
 
+def _group_by(keys) -> str:
+    """GROUP BY the first columns of a SELECT, one per key (none: nothing)."""
+    return ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(keys) + 1))) if keys else ""
+
+
+def _join_step(name: str, keys) -> str:
+    """Joins a step on its keys, a Null matching a Null; with no key, its one row."""
+    on = " AND ".join(f"{k} IS NOT DISTINCT FROM `{name}`.`{name}_d{i}`" for i, k in enumerate(keys, 1))
+    return f"\nLEFT JOIN `{name}`\n  ON {on}" if on else f"\nCROSS JOIN `{name}`"
+
+
 def _select(columns: list) -> str:
     return ",\n  ".join(f"{sql} AS `{name}`" for name, sql in columns)
 
@@ -1842,12 +1853,12 @@ class Worksheet:
         name = self.part_steps.setdefault((part, total), f"__part{len(self.part_steps) + 1}")
         return f"ANY_VALUE(`{name}`.`{name}_v`)"
 
-    def _build(self) -> dict:
+    def _columns(self) -> tuple:
+        """The fields the chart shows, in shelf order. Measure Values stands
+        for the measures it lists; Measure Names is which of them a value
+        belongs to, so each listed measure is a column of its own.
+        Gives the columns and the names taken."""
         ws = self.ws
-
-        # The fields the chart shows, in shelf order. Measure Values stands
-        # for the measures it lists; Measure Names is which of them a value
-        # belongs to, so each listed measure is a column of its own.
         refs = list(ws["rows"]["fields"]) + list(ws["cols"]["fields"])
         for channel in CHANNEL_ORDER:
             for pane in ws["panes"]:
@@ -1894,8 +1905,12 @@ class Worksheet:
                             "table_calc": r.get("table_calc")})
             if r.get("table"):
                 columns[-1]["row_table"] = r["table"]
+        return columns, taken
 
-        # Filters, each at its place in Tableau's order.
+    def _place_filters(self, columns) -> tuple:
+        """Each filter at its place in Tableau's order: before the FIXED steps, on
+        the rows, on the totals, on the latest date, or a control's blank."""
+        ws = self.ws
         base, rows, totals, filters, latest, controls = [], [], [], [], [], []
         sources = (
             [("data source", f) for f in self.ds["filters"]]
@@ -1998,7 +2013,11 @@ class Worksheet:
             if r["role"] == "dimension" and r["type"] in clicks_mod.KINDS \
                     and not rules.is_calc(r["sql"]):
                 rows.append(clicks_mod.condition(_atom(r["sql"]), r["type"], c["blank"]))
+        return base, rows, totals, filters, latest, controls
 
+    def _build(self) -> dict:
+        columns, taken = self._columns()
+        base, rows, totals, filters, latest, controls = self._place_filters(columns)
         if any(_uses_a_step(c) for c in base):
             # Tableau works out FIXED after context filters, so a context
             # filter cannot depend on one.
@@ -2048,9 +2067,7 @@ class Worksheet:
             (base if step == "base" else rows).append(cond)
 
         def join_of(step: dict) -> str:
-            nm = step["name"]
-            on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1))
-            return f"\nLEFT JOIN `{nm}`\n  ON {on}" if on else f"\nCROSS JOIN `{nm}`"
+            return _join_step(step["name"], step["dimensions"])
 
         ctes = []
         for step in self.fixed_steps:
@@ -2059,16 +2076,14 @@ class Worksheet:
             if "each" in step:
                 g = list(dict.fromkeys([*dims_, *step["grain"]]))
                 picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(g, 1)] + [f"ANY_VALUE({step['each']}) AS `{nm}_e`"]
-                by = [", ".join(str(i) for i in range(1, len(x) + 1)) for x in (g, dims_)]
                 ctes.append(f"`{nm}` AS (\nSELECT " + ", ".join(
                     [f"`{nm}_d{i}`" for i in range(1, len(dims_) + 1)] + [step["expression"].format(f"`{nm}_e`") + f" AS `{nm}_v`"])
                     + f"\nFROM (\nSELECT {', '.join(picks)}\nFROM {src}{needs}{where_clause(base)}"
-                    + (f"\nGROUP BY {by[0]}" if g else "") + "\n)" + (f"\nGROUP BY {by[1]}" if dims_ else "") + "\n)")
+                    + _group_by(g) + "\n)" + _group_by(dims_) + "\n)")
                 continue
             sel = [f"{d} AS `{step['name']}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{step['name']}_v`")
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
-                if step["dimensions"] else ""
+            group = _group_by(step["dimensions"])
             ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{needs}"
                         f"{where_clause(base)}{group}\n)")
 
@@ -2115,17 +2130,15 @@ class Worksheet:
             nm = step["name"]
             sel = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{nm}_v`")
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
-                if step["dimensions"] else ""
+            group = _group_by(step["dimensions"])
             ctes.append(f"`{nm}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
         lod_joins = "".join(join_of(step) for step in self.lod_steps)
         total_joins = ""
         for (part, total), nm in self.part_steps.items():
             picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(part, 1)] + [f"{total} AS `{nm}_v`"]
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(part) + 1))) if part else ""
+            group = _group_by(part)
             ctes.append(f"`{nm}` AS (\nSELECT {', '.join(picks)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
-            on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, d in enumerate(part, 1))
-            total_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}" if part else f"\nCROSS JOIN `{nm}`"
+            total_joins += _join_step(nm, part)
         for t in built:
             # One value per grain row, then the total of those for each mark.
             nm, g = t["name"], t["grain"]
@@ -2133,16 +2146,11 @@ class Worksheet:
             picks.append(f"ANY_VALUE({t['arg']}) AS `{nm}_v`")
             inner = (f"SELECT {', '.join(picks)}\n"
                      f"FROM {src}{joins}{lod_joins}{where_clause(keep)}"
-                     + (f"\nGROUP BY {', '.join(str(i) for i in range(1, len(g) + 1))}" if g else ""))
+                     + _group_by(g))
             outer = [f"`{nm}_g{g.index(v) + 1}` AS `{nm}_d{i}`" for i, v in enumerate(view, 1)]
             outer.append(f"{t['total'].format(f'`{nm}_v`')} AS `{nm}_v`")
-            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(view) + 1))) if view else ""
-            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(outer)}\nFROM (\n{inner}\n){group}\n)")
-            if view:
-                on = " AND ".join(f"{v} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, v in enumerate(view, 1))
-                total_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}"
-            else:
-                total_joins += f"\nCROSS JOIN `{nm}`"
+            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(outer)}\nFROM (\n{inner}\n){_group_by(view)}\n)")
+            total_joins += _join_step(nm, view)
 
         steps = [str(v) for st in self.fixed_steps + self.top_steps + self.set_steps + self.lod_steps
                  for v in st.values()]
