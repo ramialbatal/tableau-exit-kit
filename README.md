@@ -128,6 +128,12 @@ says why; the other sheets still migrate.
 ## Access, sharing and cost
 
 - **Read-only.** It only runs `SELECT`s. Give the connector a read-only role.
+- **Migrate workbooks you trust.** A workbook's names, formulas and comments
+  are read by Claude, and a hostile one could be written to mislead it. The
+  skill limits the harm: Claude writes no SQL and no dashboard itself, the
+  role is read-only, and nothing is shared. For a workbook from someone you
+  do not know, use a chat with no other connector switched on (mail, files,
+  chat tools). On the dashboard, such text is shown as plain text.
 - **Private by default.** The dashboard is yours until you share it.
   Sharing it with live data needs an organization plan; elsewhere, only you see numbers.
 - **Each viewer's own access applies.** Someone who cannot read a table sees
