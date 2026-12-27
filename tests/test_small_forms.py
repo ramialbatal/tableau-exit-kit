@@ -3,7 +3,7 @@ back when one small thing in them is not read. The numbers are worked out by
 hand from ORDERS in test_query.py."""
 
 import pytest
-from exitkit import rules
+from exitkit import loader, parse, rules
 
 from test_query import COLUMNS, INSTANCES, ORDERS_SCHEMA, compile_book, run
 
@@ -155,3 +155,12 @@ def test_hiding_unknown_places_does_not_hold_a_map_back(tmp_path):
 def test_powers_as_tableau_reads_them(formula, sql):
     tr = rules.Translator({"n": rules.Column("`n`", "integer", "INT64")}, {"f": formula}, {})
     assert tr.field("f", rules.Context()).text == sql
+
+
+def test_a_title_emptied_by_its_author_is_empty(tmp_path):
+    inv, _ = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]")
+    assert inv["worksheets"][0]["title"] is None            # no title element: the sheet's name
+    xml = (tmp_path / "w.twb").read_text().replace("<table>", "<layout-options><title><formatted-text/></title>"
+                                                   "</layout-options><table>", 1)
+    (tmp_path / "w.twb").write_text(xml)
+    assert parse.build_inventory(loader.load(tmp_path / "w.twb"))["worksheets"][0]["title"] == ""

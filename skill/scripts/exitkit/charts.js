@@ -581,12 +581,15 @@
     return d;
   };
 
-  // A tooltip's lines: a heading, then a value per series, the one pointed at
-  // in bold; past ten, the largest, and how many more there are.
+  // A field in a tooltip, as Tableau writes one: "Region: West".
+  const field = (label, text, color) => ({ id: '', name: `${label}:`, v: null, text, color });
+
+  // A tooltip's lines: a heading if there is one, then a value per series,
+  // the one pointed at in bold; past ten, the largest, and how many more.
   function tipLines(head, items, on, foot) {
-    const out = [div('tek-tip-head', head)];
+    const out = head ? [div('tek-tip-head', head)] : [];
     let list = items;
-    if (items.length > 10) {
+    if (items.length > 10 && items.every((x) => typeof x.v === 'number')) {
       const top = new Set(items.slice().sort((a, b) => Math.abs(b.v || 0) - Math.abs(a.v || 0)).slice(0, 9));
       list = items.filter((x) => top.has(x) || x.id === on);
     }
@@ -835,7 +838,7 @@
         if (levels[level].measures) return s.cells.map((c) => ({ ...h, m: c, path: [...h.path, { id: c.name, text: c.label }] }));
         const c = levels[level], seen = new Map();
         h.rows.forEach((r) => { const id = idOf(r[c.name]); if (!seen.has(id)) seen.set(id, []); seen.get(id).push(r); });
-        return [...seen].map(([id, own]) => ({ ...h, rows: own, key: h.key + '\u0001' + id, path: [...h.path, { id, text: word(own[0][c.name], c) }] }));
+        return [...seen].map(([id, own]) => ({ ...h, rows: own, key: h.key + '\u0001' + id, path: [...h.path, { id, text: word(own[0][c.name], c), label: c.label }] }));
       });
       out[0].rows = inOrder;
       levels.forEach((c, i) => { out = deal(i, out); });
@@ -941,7 +944,8 @@
         }
         if (here.length) {
           const what = here.flatMap((r) => [...shown, ...s.tips].map((m) => ({ id: '', name: m.label, v: r[m.name], text: cell(r[m.name], m) })));
-          about.set(td, s.tip ? [here, l.m || c.m] : [[...l.path, ...c.path].filter((p) => p.text).map((p) => p.text).join(' · '), what]);
+          about.set(td, s.tip ? [here, l.m || c.m] : ['', [...[...l.path, ...c.path].filter((p) => p.text && p.label).map((p) => field(p.label, p.text)),
+            ...what.map((w) => ({ ...w, name: `${w.name}:` }))]]);
           if (s.blank) td.setAttribute('aria-label', what.map((w) => `${w.name}: ${w.text}`).join(', '));
           dim.push([td, here]);
           if (s.picks || s.lights) can.set(td, [here[0], here.length > 1 ? new Set([...s.down, ...s.across].map((q) => q.name)) : undefined]);
@@ -1250,7 +1254,9 @@
     const describe = (m) => (m.L.tip ? words(m.L.tip, m.L, m.r) : '') || [m.name, ...m.L.tips.map((c) => `${c.label}: ${cell(m.r[c.name], c)}`)]
       .filter(Boolean).join(' · ');
     const tells = (sel) => sel.attr('aria-label', describe)
-      .on('pointermove pointerdown', (ev, m) => { if (m.L.tip !== false) tip.show(ev, m.L.tip ? told(m.L, m.r) : describe(m)); })
+      .on('pointermove pointerdown', (ev, m) => {
+        if (m.L.tip !== false) tip.show(ev, m.L.tip ? told(m.L, m.r) : tipLines('', [m.name && field(m.L.place || 'Place', m.name), ...m.L.tips.map((c) => field(c.label, cell(m.r[c.name], c)))].filter(Boolean)));
+      })
       .on('pointerleave', (ev) => tip.hide(ev));
 
     // One layer, on one of the maps. labels: where there is one already.
@@ -2264,10 +2270,10 @@
     const tell = (m) => {
       if (m.L.tip === false) return null;
       if (m.L.tip) return told({ ...m.L, val: valueOf(m) }, m.r, m.r[M] || valueOf(m));
-      const head = m.L.tips.filter((c) => c.dim).map((c) => say(m.r, c)).join(' · ');
-      const seen = new Set();
-      return tipLines(head || (m.r[M] ? m.r[M].label : ''), m.L.tips.filter((c) => !c.dim && !seen.has(c.name) && seen.add(c.name))
-        .map((c) => ({ id: '', name: c.name === V && m.r[M] ? m.r[M].label : c.label, v: null, text: say(m.r, c), color: m.color })));
+      // Tableau's own: each field of the mark and its value, the names first.
+      const seen = new Set([N]);
+      return tipLines('', [...m.L.tips.filter((c) => c.dim), ...m.L.tips.filter((c) => !c.dim)].filter((c) => !seen.has(c.name) && seen.add(c.name))
+        .map((c) => field(c.name === V && m.r[M] ? m.r[M].label : c.label, say(m.r, c), c.dim ? undefined : m.color)));
     };
     const ring = front.append('rect').style('fill', 'none').style('stroke', 'var(--color-fg)').attr('stroke-width', 1).style('display', 'none');
     const spotOn = (m) => {
@@ -2426,9 +2432,10 @@
       if (T && !own.length) { nothing(el); return; }
       const rows = arrange(own, s, s.totals ? summed(own, d.data.filter((r) => +r[T.name]), T) : []);
       if (s.kind === 'word') {
-        // A value in a title: the one all the rows share, else the field's name.
+        // A value in a title: the one all the rows share. Of several,
+        // Tableau writes "All" for a dimension; a number has its name here.
         const all = new Set(rows.map((r) => cell(r[s.col.name], s.col)));
-        el.textContent = all.size === 1 ? [...all][0] : all.size ? s.col.label : '';
+        el.textContent = all.size === 1 ? [...all][0] : all.size ? (s.col.dim ? 'All' : s.col.label) : '';
       } else if (s.kind === 'kpi') kpi(el, s, rows);
       else if (s.kind === 'table') table(el, s, rows);
       else if (s.kind === 'cross') cross(el, s, rows);

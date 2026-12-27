@@ -29,6 +29,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import re
+from decimal import Decimal
 
 from . import clicks as clicks_mod
 from . import geo as geo_mod
@@ -1312,6 +1313,10 @@ class Worksheet:
                 continue
             m = member(raw)
             v = str(m["value"])
+            if kind == "number" and m["type"] == "number" and not re.fullmatch(pattern, v):
+                # Tableau writes a real number with every digit of its
+                # double ("2.7000000000000002"): the same number, at its shortest.
+                v = _shortest(v)
             if kind == "date" and m["type"] == "date":
                 v = re.sub(r" 00:00:00(\.0+)?$", "", v)
             if kind == "datetime" and m["type"] == "date":
@@ -2284,6 +2289,16 @@ def _over_measures(ws: dict) -> bool:
 # --------------------------------------------------------------------------
 
 SHARED = "\x00shared"
+
+
+def _shortest(number: str) -> str:
+    """A decimal number as the shortest text that is the same double, with
+    no exponent; itself where there is none."""
+    try:
+        d = Decimal(repr(float(number)))
+    except (ValueError, OverflowError):
+        return number
+    return format(d, "f") if d.is_finite() else number
 
 
 def _controls(inv: dict) -> dict:

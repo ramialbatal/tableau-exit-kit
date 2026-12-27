@@ -1907,3 +1907,12 @@ def test_a_number_a_sheet_is_only_sorted_by_is_in_the_catalogue(tmp_path):
                         "name='[sum:order_id:qk]' pivot='key' type='quantitative'/>", columns=columns)
     assert w["status"] == "compiled", w["reason"]
     assert [x["sorts"] for x in w["sorters"]] == ["region"]
+
+
+# --- found by the comparison with Tableau's files, after 0.6.0 -------------------------------
+
+@pytest.mark.parametrize("saved,short", [("2.7000000000000002", "2.7"), ("5.8149999999999995", "5.8149999999999995"),
+                                         ("670.80999999999995", "670.81"), ("1e-7", "0.0000001"), ("abc", "abc")])
+def test_a_real_number_saved_with_every_digit_is_the_same_number_at_its_shortest(saved, short):
+    assert query._shortest(saved) == short
+    assert short == "abc" or float(saved) == float(short)

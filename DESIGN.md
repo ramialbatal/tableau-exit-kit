@@ -873,6 +873,34 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.51 (each drawn page compared with its workbook's file)
+
+Every sample page was drawn and compared with what the workbook's XML says
+Tableau shows, read by a separate reader that shares no code with the skill:
+the mark of each sheet (Automatic as Tableau's help resolves it), titles,
+headers and axis titles, saved colours, sort orders, the sheets, texts and
+arrangement of each dashboard, filter cards, click and highlight actions
+(with real clicks in a browser) and tooltips. Of 1,176 charts, 37 differ in
+their mark, each a table where Tableau draws marks this version does not, or
+a decoration with no data. What the comparison changed:
+
+- **A tooltip Tableau writes itself** names each field: "State: Texas", then
+  "Orders: 19,620". It was the values in a heading and the numbers below.
+- **Sheets side by side on a dashboard stay side by side.** A chart with
+  panes across took the page's width, whatever the author had laid out; it
+  now scrolls in the place the author gave it. Off a dashboard it still
+  takes the width.
+- **A title its author emptied** is empty: the sheet's name was written.
+- **A field in a title, of several values, is "All"**, as Tableau writes a
+  dimension; the field's name was written.
+- **A range filter's end saved with every digit of its double**
+  ("2.7000000000000002") is the same number at its shortest, so the filter
+  keeps its card.
+
+Known and left: about one filter card in five stays at its saved choice
+(exclusions, ranges of members, values with a comma, sets), each with
+TEK-N013; eleven sorts by a number carry a note on the page.
+
 ### v0.50 (unions, FIXED of FIXED, more functions)
 
 - **Unions.** `all="true"` on a union is Tableau's ordinary union of the

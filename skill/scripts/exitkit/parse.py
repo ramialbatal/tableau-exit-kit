@@ -1780,7 +1780,8 @@ class Parser:
 
         def layout_options(lo):
             text = "".join(r.text or "" for r in lo.iter("run")).strip()
-            ws["title"] = text or None
+            # A title emptied by its author is "": Tableau writes nothing there.
+            ws["title"] = text or ("" if any(t == "title" for t, _ in kids(lo)) else None)
             for t, c in kids(lo):
                 if t == "title":
                     ws["title_runs"] = _runs(c)

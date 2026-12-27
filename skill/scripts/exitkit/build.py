@@ -497,7 +497,6 @@ CSS = """
 .tek-row { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: stretch; }
 .tek-part { flex: 1 1 280px; min-width: min(100%, 280px); display: flex; flex-direction: column; }
 .tek-part > * { flex: 1 1 auto; }
-.tek-part:has(.tek-wide) { flex-basis: 100%; }
 .tek-text { overflow-wrap: anywhere; white-space: pre-line; align-self: stretch; }
 .tek-mid { text-align: center; }
 .tek-end { text-align: right; }
@@ -1026,8 +1025,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                 gone = [x for x in left_out(inv, n) if not x.endswith(" on Detail")
                         and not (x.endswith(" on Color") and spec.get("paint"))]
                 bills.setdefault(n, bill_line(c_by[n], limits))
-                untitled = any(z["type"] == "worksheet" and z["name"] == n and z.get("untitled")
-                               for z in (boards.get(gname) or {"zones": []})["zones"])
+                untitled = w["title"] == "" or any(z["type"] == "worksheet" and z["name"] == n and z.get("untitled")
+                                                   for z in (boards.get(gname) or {"zones": []})["zones"])
                 cards.append(_card(spec, card, n, gone, None, said, title_html, untitled, looks.ground_of(w)))
             else:
                 reason = (c_by.get(n) or {}).get("reason") or (q_by.get(n) or {}).get("reason")
