@@ -1866,3 +1866,44 @@ def test_a_set_by_another_fields_condition_stays_refused():
                           {"f": "__CONDSET([a], [b] = 'x', 0)"}, {})
     with pytest.raises(rules.Untranslatable, match="not on a total"):
         tr.field("f", rules.Context())
+
+
+# --- found by review before 0.6.0 ----------------------------------------------------------
+
+def test_a_union_leaves_out_a_column_whose_types_do_not_go_together(tmp_path):
+    union = ("<relation all='true' name='both' type='union'>"
+             "<relation connection='bq' name='orders' table='[s].[orders]' type='table'/>"
+             "<relation connection='bq' name='old' table='[s].[customers]' type='table'/></relation>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", relation=union,
+                        tables={"both/orders": {"columns": ORDERS_SCHEMA},
+                                "both/old": {"columns": ORDERS_SCHEMA | {"order_id": "STRING"}}})
+    assert w["status"] == "compiled", w["reason"]
+    assert w["sql"].count("SELECT * EXCEPT (`order_id`), ") == 2
+
+
+def test_a_formula_of_constants_with_aggregate_measures_off_is_not_a_total(tmp_path):
+    columns, instances = calculation("1 + 2")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[usr:calc:qk]", columns=columns,
+                        instances=instances, view_extra="", pane="<mark class='Automatic'/>")
+    assert "MAX(1 + 2)" in w["sql"]
+    xml_off = (tmp_path / "w.twb").read_text().replace("<aggregation value='true'/>", "<aggregation value='false'/>")
+    (tmp_path / "w.twb").write_text(xml_off)
+    inv = parse.build_inventory(loader.load(tmp_path / "w.twb"))
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {"ds": {"tables": {
+        "orders": {"columns": ORDERS_SCHEMA}}}}})
+    off = query.build_queries(inv, cat)["worksheets"][0]
+    assert off["status"] == "compiled" and "(1 + 2) AS" in off["sql"].replace("1 + 2 AS", "(1 + 2) AS") \
+        and "MAX(" not in off["sql"]
+    assert len(run(off["sql"])) == len(ORDERS)          # a mark for each row
+
+
+def test_a_number_a_sheet_is_only_sorted_by_is_in_the_catalogue(tmp_path):
+    sort = "<computed-sort column='[ds].[none:region:nk]' direction='DESC' using='[ds].[avg:sales:qk]'/>"
+    inst = INSTANCES + ("<column-instance column='[sales]' derivation='Avg' name='[avg:sales:qk]' "
+                        "pivot='key' type='quantitative'/>")
+    columns = COLUMNS + "<column name='[other]' datatype='real' role='measure' type='quantitative'/>"
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:order_id:qk]", view_extra=sort,
+                        instances=inst + "<column-instance column='[order_id]' derivation='Sum' "
+                        "name='[sum:order_id:qk]' pivot='key' type='quantitative'/>", columns=columns)
+    assert w["status"] == "compiled", w["reason"]
+    assert [x["sorts"] for x in w["sorters"]] == ["region"]

@@ -411,16 +411,20 @@ def _miss(k, column, a, b) -> dict:
     return {"row": list(k), "column": column["name"], "ours": a, "tableau": b}
 
 
-def check(columns: list, ours_answer: dict, truth: dict, totals: dict | None = None) -> dict:
+def check(columns: list, ours_answer: dict, truth: dict, totals: dict | None = None,
+          hidden: tuple = ()) -> dict:
     """One worksheet. truth: {"kind": "export", "text": ...} or
     {"kind": "answer", "answer": ...}, with "taken_at" and "filters" as the
-    person gave them. totals: the query's, if it has any. Never raises: an unreadable input is an outcome."""
+    person gave them. totals: the query's, if it has any. hidden: the columns
+    the page never shows (a number a field is sorted by). Never raises: an unreadable input is an outcome."""
     base = {"source": truth.get("kind"), "taken_at": truth.get("taken_at"),
             "filters": truth.get("filters")}
     try:
         if truth.get("unreadable"):
             raise NotReadable(truth["unreadable"])
         ours = read_answer(ours_answer)
+        keep = [i for i, h in enumerate(ours[0]) if h not in hidden]
+        ours = ([ours[0][i] for i in keep], [[r[i] for i in keep] for r in ours[1]])
         if totals and totals["name"] in ours[0]:
             # The sheet's totals, which Tableau's exports of its marks leave out.
             at = ours[0].index(totals["name"])

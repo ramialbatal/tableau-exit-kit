@@ -210,20 +210,25 @@ class _Parser:
         return node
 
     def unary(self):
+        """A power. Tableau negates first and reads powers left to right
+        (help: "Operator precedence"): -2 ^ 2 is 4, and 2 ^ 3 ^ 2 is 64."""
+        node = self.negated()
+        while self.is_op("^"):
+            self.i += 1
+            node = Binary("^", node, self.negated())
+        return node
+
+    def negated(self):
         if self.is_op("-"):
             self.i += 1
             self.depth += 1
             if self.depth > MAX_DEPTH:
                 raise FormulaError("the formula is nested too deeply")
             try:
-                return Unary("-", self.unary())
+                return Unary("-", self.negated())
             finally:
                 self.depth -= 1
-        node = self.primary()
-        if self.is_op("^"):
-            self.i += 1
-            return Binary("^", node, self.unary())
-        return node
+        return self.primary()
 
     def primary(self):
         t = self.take()

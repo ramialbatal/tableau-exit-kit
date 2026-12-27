@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from exitkit import build
-from test_query import COLUMNS, INSTANCES, categorical, compile_book, measure_names_filter, run
+from test_query import INSTANCES, categorical, compile_book, measure_names_filter, run
 
 R, C, S = "[ds].[none:region:nk]", "[ds].[none:category:nk]", "[ds].[sum:sales:qk]"
 MORE = INSTANCES + """

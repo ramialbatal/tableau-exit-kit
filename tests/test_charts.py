@@ -8,7 +8,6 @@ import subprocess
 
 import pytest
 
-from conftest import ROOT
 from exitkit import build, inks
 
 NODE = shutil.which("node")

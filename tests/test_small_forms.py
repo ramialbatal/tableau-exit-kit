@@ -3,6 +3,7 @@ back when one small thing in them is not read. The numbers are worked out by
 hand from ORDERS in test_query.py."""
 
 import pytest
+from exitkit import rules
 
 from test_query import COLUMNS, INSTANCES, ORDERS_SCHEMA, compile_book, run
 
@@ -142,3 +143,15 @@ def test_hiding_unknown_places_does_not_hold_a_map_back(tmp_path):
                         pane="<mark class='Automatic'/><encodings><lod column='[ds].[none:region:nk]'/>"
                              "<size column='[ds].[sum:sales:qk]'/></encodings>")
     assert ok(w)["map"]["level"] == "country"
+
+
+# --- found by review before 0.6.0 ----------------------------------------------------------
+
+@pytest.mark.parametrize("formula,sql", [
+    ("-[n] ^ 2", "SAFE.POW(-`n`, 2)"),                  # Tableau negates first
+    ("2 ^ 3 ^ 2", "SAFE.POW(SAFE.POW(2, 3), 2)"),       # and reads powers left to right
+    ("[n] ^ -2", "SAFE.POW(`n`, -2)"),
+])
+def test_powers_as_tableau_reads_them(formula, sql):
+    tr = rules.Translator({"n": rules.Column("`n`", "integer", "INT64")}, {"f": formula}, {})
+    assert tr.field("f", rules.Context()).text == sql

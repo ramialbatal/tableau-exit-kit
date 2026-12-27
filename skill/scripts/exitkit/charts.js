@@ -1197,7 +1197,8 @@
 
     // A map for each value of the other fields on Rows and Columns.
     const at = (cols) => (r) => cols.map((c) => idOf(r[c.name])).join('\u0001');
-    const heads = (cols) => [...new Map(rows.map((r) => [at(cols)(r), r])).entries()].map(([k, r]) => ({ k, t: cols.map((c) => cell(r[c.name], c)).join(' · ') }));
+    // With no rows, the outlines alone.
+    const heads = (cols) => (rows.length ? [...new Map(rows.map((r) => [at(cols)(r), r])).entries()].map(([k, r]) => ({ k, t: cols.map((c) => cell(r[c.name], c)).join(' · ') })) : [{ k: '', t: '' }]);
     const down = heads(by.down), across = heads(by.across), side = by.down.length ? 90 : 0;
     const wide = Math.max(el.clientWidth || 600, 240);
     const w = across.length > 1 || side ? Math.max((wide - side) / Math.max(1, across.length) - 4, 180) : wide;

@@ -150,6 +150,20 @@ def _dry_run(rel: dict, inv: dict) -> dict:
 # Resolving the columns of one data source
 # --------------------------------------------------------------------------
 
+def _union_left_out(ds: dict, tables: dict) -> dict:
+    """Table key -> its columns a union cannot hold: those whose types in
+    the union's tables do not go together."""
+    made, out = _union_tables(ds, tables), {}
+    for key, _rel, union in stored(ds["connection"]["relation"]):
+        if union is None or key not in tables:
+            continue
+        kinds = {c.lower(): bq for c, bq in made[union["name"]]["columns"].items()}
+        mixed = sorted(c for c in tables[key]["columns"] if kinds[c.lower()] == MIXED)
+        if mixed:
+            out[key] = mixed
+    return out
+
+
 def _warehouse_kind(bq_type: str):
     base = re.split(r"[(<]", bq_type.strip().upper(), maxsplit=1)[0].strip()
     return rules.WAREHOUSE_KINDS.get(base)
@@ -216,6 +230,19 @@ def _pivot_table(pivot: dict, tables: dict) -> dict:
     elif None not in kinds:
         cols[pivot["values_column"]] = MIXED
     return {pivot.get("name") or "": {"columns": cols}} if pivot["pivoted"] else {}
+
+
+def _sorted_by(inv: dict) -> set:
+    """(data source, column) of each field a sheet is sorted by."""
+    out = set()
+    for ws in inv["worksheets"]:
+        own = {(i["datasource"], i["name"]): i["column"] for i in ws.get("instances") or []}
+        for s in ws.get("sorts") or []:
+            ref = parse.field_ref(s["settings"].get("using") or s["settings"].get("measure-to-sort-by"))
+            column = own.get((ref["datasource"], ref["name"])) if ref else None
+            if column and ref["datasource"] in ws["datasources"]:
+                out.add((ref["datasource"], column))
+    return out
 
 
 def _total_of(tr, col_name: str) -> str | None:
@@ -333,7 +360,9 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
 
     # What a click may filter, though no sheet shows it. It is on no sheet, so
     # it can stop none: where it does not translate, it is not in the catalogue.
-    far = clicks.far_fields(inv) - set(used)
+    # Nor does a number a sheet is only sorted by: without it the sheet
+    # keeps its own order.
+    far = (clicks.far_fields(inv) | _sorted_by(inv)) - set(used)
     used |= {key: [] for key in far}
 
     translators = {}
@@ -418,6 +447,8 @@ def build_catalogue(inv: dict, schema: dict) -> dict:
         "parameters": [{"name": n, "caption": captions.get(n), "blank": parameters[n].blank,
                         "type": parameters[n].kind} for n in sorted(used_parameters)],
         "fields": entries,
+        "unions": {name: out for name, ds in sorted(datasources.items()) if parse._is_bigquery(ds)
+                   and (out := _union_left_out(ds, (schema["datasources"].get(name) or {}).get("tables", {})))},
         "worksheets": worksheets,
         "summary": {
             "fields": {"total": len(entries),

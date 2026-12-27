@@ -37,7 +37,7 @@ from . import maps as maps_mod
 from . import params as params_mod
 from . import rules
 from . import windows
-from .catalogue import SINGLE, TABLE_NAME, _relations, _table_path, connections
+from .catalogue import SINGLE, TABLE_NAME, _relations, _table_path, connections, stored
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
 from .parse import bracket_parts, field_ref, member, unbracket
@@ -171,8 +171,13 @@ def _one_relation(rel: dict, conns: dict, several: bool) -> str:
     elif rel["type"] == "union":
         # By name, as Tableau puts them together; a column a table lacks is
         # Null. Each row keeps the name of its table.
-        parts = [f"SELECT *, {rules.quote_string(_union_name(x))} AS `{TABLE_NAME}`\nFROM {_one_relation(x, conns, False)}"
-                 for x in rel["relations"]]
+        # A column whose types do not go together is left out: the union
+        # would fail on it, and no sheet can use it (TEK-T007).
+        def star(x):
+            out = ", ".join(rules.quote_identifier(c) for c in x.get("left_out") or [])
+            return f"* EXCEPT ({out})" if out else "*"
+        parts = [f"SELECT {star(x)}, {rules.quote_string(_union_name(x))} AS `{TABLE_NAME}`\n"
+                 f"FROM {_one_relation(x, conns, False)}" for x in rel["relations"]]
         out = "(\n" + "\nFULL OUTER UNION ALL BY NAME\n".join(parts) + "\n)"
     else:
         raise NotCompiled("TEK-T104", f"relation {rel['type']}")
@@ -637,7 +642,7 @@ class Worksheet:
         # With no setting saved, Tableau computes along Table (across).
         plain = {"ordering": "Rows", "ordering_field": None, "order": []}
         main = quick[-1] if quick else next((t for t in calcs if not t.get("nested")), plain)
-        if len(calcs) > 1 and not quick:
+        if (len(calcs) > 1 or any(t.get("nested") for t in calcs)) and not quick:
             # A calculation that uses others: each has a setting of its own.
             for t in calcs:
                 if t.get("nested"):
@@ -646,8 +651,6 @@ class Worksheet:
             for name in self._names():
                 if name not in nested and f"<{name.encode().hex()}>" in r["sql"]:
                     nested[name] = next(iter(self._own_calcs(name)), plain)
-        elif main.get("nested"):
-            raise NotCompiled("TEK-F020", "a table calculation with settings for a nested one alone")
         for t in (main, *nested.values()):
             other = set(t.get("other") or ())
             if t.get("type") == "WindowTotal":
@@ -1034,8 +1037,9 @@ class Worksheet:
             return {"sql": sql, "role": "measure", "type": kind, "label": label}
         if derivation == "User" and not (e["fields"] or e["fixed"] or e["row_level"]):
             # A formula of constants and parameters only: Tableau counts it
-            # as a total, one value whatever the marks.
-            return {"sql": f"MAX({sql})", "role": "measure", "type": kind, "label": label}
+            # as a total, one value whatever the marks. With Aggregate
+            # Measures off there is a mark, and so the value, for each row.
+            return {"sql": sql if self.rows_only else f"MAX({sql})", "role": "measure", "type": kind, "label": label}
         if derivation in (None, "None"):
             return {"sql": sql, "role": "dimension", "type": kind, "label": label}
         if derivation == "InOut":
@@ -1657,6 +1661,8 @@ class Worksheet:
                 x["checks"] = [c for c in x["checks"] if (k := (c["alias"], c["level"])) not in seen and not seen.add(k)]
             first["checks"] += [c for x in over for c in x.pop("checks")]
         if "by" in m:
+            if any(r["name"] not in alias for refs in m["by"].values() for r in refs):
+                raise NotCompiled("TEK-T102", "a map whose fields are not in the query")
             first["by"] = {side: [alias[r["name"]] for r in refs] for side, refs in m["by"].items()}
         return first
 
@@ -1790,6 +1796,9 @@ class Worksheet:
             out["sorters"] = [{"alias": c["alias"], "sorts": c.get("sorts"), "type": c["type"]} for c in hidden]
         return out
 
+    # What resolving a field adds to the query, beside its SQL.
+    _GATHERED = ("parameters", "fixed", "fixed_steps", "set_steps", "lod_steps", "top_steps", "totals", "part_steps")
+
     def _add_sorters(self, columns: list, taken: set, having: list) -> None:
         """A hidden column for each field the sheet sorts by a number it does
         not show, or one its marks do not add up to: that number for each of
@@ -1798,23 +1807,25 @@ class Worksheet:
         for c, by, within in looks.unsorted(self.ws, columns, [self.ds], self.rows_only):
             if by.get("datasource") not in (None, self.ds["name"]):
                 continue
-            params = set(self.parameters)
+            # A sorter given up leaves nothing behind: no step, no parameter.
+            before = {k: copy.copy(getattr(self, k)) for k in self._GATHERED}
             try:
                 r = self.resolve({"datasource": self.ds["name"], "name": by["name"]})
             except (rules.Untranslatable, NotCompiled):
-                self.parameters = params
+                vars(self).update(before)
                 continue
             each = {c["alias"], *within}
             whole = each == {d["alias"] for d in columns if d["role"] == "dimension"}
             sql = r["sql"]
             if r["role"] != "measure" or r["type"] not in rules.NUMERIC or rules.is_calc(sql) or related and not (
                     whole and tables_of(sql) and tables_of(sql) <= {t for m in columns if m["role"] == "measure"
-                                                                    for t in tables_of(m["sql"])}):
-                self.parameters = params
+                                                                    for t in tables_of(m["sql"])}) \
+                    or len(self.totals) != len(before["totals"]):       # the sheet's own totals would be lost
+                vars(self).update(before)
                 continue
             if not whole:
                 if having or _of_its_own_grain(sql):
-                    self.parameters = params
+                    vars(self).update(before)
                     continue
                 sql = self._part_total(tuple(d["sql"] for d in columns if d["alias"] in each), sql)
             columns.append({"alias": alias_for("sort", taken), "field": by["name"], "column": "", "role": "measure",
@@ -2483,6 +2494,19 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
             "blend": {"primary": primary, "secondaries": [o for o in b["secondaries"]]}}
 
 
+def _without_mixed(ds: dict, unions: dict) -> dict:
+    """The data source with, on each table of a union, the columns the
+    union leaves out (the catalogue's "unions")."""
+    mine = unions.get(ds["name"])
+    if not mine:
+        return ds
+    ds = copy.deepcopy(ds)
+    for key, rel, _union in stored(ds["connection"]["relation"]):
+        if mine.get(key):
+            rel["left_out"] = mine[key]
+    return ds
+
+
 def _with_parameters(ds: dict, parameters: dict) -> dict:
     """The data source with each custom SQL query decoded once, its
     parameters as filter blanks. A query that cannot be keeps its reason,
@@ -2511,7 +2535,8 @@ def _all_relations(rel: dict | None) -> list:
 def build_queries(inv: dict, cat: dict) -> dict:
     parameters = {p["name"]: rules.Parameter(blank=p["blank"], kind=p["type"])
                   for p in cat.get("parameters", [])}
-    datasources = {ds["name"]: _with_parameters(ds, parameters) for ds in inv["datasources"]}
+    datasources = {ds["name"]: _with_parameters(_without_mixed(ds, cat.get("unions") or {}), parameters)
+                   for ds in inv["datasources"]}
     fields = {(e["datasource"], e["column"]): e for e in cat["fields"]}
     status = {w["name"]: w for w in cat["worksheets"]}
     controls = _controls(inv)

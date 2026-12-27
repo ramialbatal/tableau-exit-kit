@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.0; 0.4.0 is the last release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.0, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -869,7 +869,7 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.0). |
 
 ## 19. Changes since v0.1
 
@@ -889,6 +889,13 @@ Answered since v0.1:
   `MAKEDATETIME` and the ISO 8601 parts of a date; and dates cut to the hour,
   minute or second. Regular expressions run as BigQuery reads them, as a live
   Tableau connection's do.
+- **Found by review, and mended before release:** `-[x] ^ 2` negates first
+  and powers read left to right, as Tableau's help has it; a setting saved
+  for a calculation inside another alone is followed; a number a sheet is
+  only sorted by is in the catalogue, and is left out of the comparison with
+  Tableau; a sorter given up leaves no step behind; a union leaves out a
+  column whose types do not go together (`unions` in metrics.json); a map
+  with no rows keeps its outlines.
 - **To confirm on BigQuery:** the union, and `MAKETIME`'s day (1 January 1899).
 - Sample sheets compiling: 1,097 before v0.49, 1,151 now.
 
