@@ -62,6 +62,17 @@ Three of the files not here no longer open at their source's latest commit
 `tests/test_evaluation.py` fails if the number of sheets that would migrate
 falls in any of the first four sets.
 
+To look at the pages themselves with no BigQuery,
+
+```
+python tools/sample_pages.py out evaluation/workbooks/github/*.twb
+```
+
+writes each workbook's page with invented rows (it needs Node and d3). The
+numbers mean nothing; the shapes, titles, headers and layout are the page's
+own. `tests/test_sample_pages.py` draws every one in a browser and fails on
+a page that breaks or a chart that draws nothing.
+
 ## What this measures, and what it does not
 
 This counts what the skill can read and turn into SQL. It does not prove the

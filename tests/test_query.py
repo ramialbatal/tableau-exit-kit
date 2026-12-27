@@ -963,6 +963,42 @@ def test_a_range_card_at_its_saved_ends_matches_the_fixed_filter(tmp_path):
     assert by_region(run(fill_each(live["sql"], {"from": "5", "to": "60"}))) == by_region(run(fixed["sql"]))
 
 
+def test_a_range_card_keeps_every_digit_of_a_real_end(tmp_path):
+    """Tableau saves a real end as its double. The one just above 7 leaves the
+    sales of 7 out; rounded to nine decimals it would let them in."""
+    inst = INSTANCES + ("<column-instance column='[sales]' derivation='None' name='[none:sales:qk]' "
+                        "pivot='key' type='quantitative'/>")
+    args = dict(rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
+                filters=range_filter("none:sales:qk", "7.0000000000000009", "100"), instances=inst)
+    _, fixed = compile_book(tmp_path, **args)
+    _, live = compile_book(tmp_path, **args, dashboards=card("none:sales:qk", "slider"))
+    (c,) = live["controls"]
+    assert c["default"] == ["7.000000000000001", "100"]
+    at_saved = by_region(run(fill_each(live["sql"], {"from": c["default"][0], "to": "100"})))
+    assert at_saved == by_region(run(fixed["sql"])) == by_region([("East", 30.0), ("West", 100.0), (None, 50.0)])
+    assert at_saved != by_region(run(fill_each(live["sql"], {"from": "7", "to": "100"})))
+
+
+def test_a_card_on_a_true_or_false_field_is_a_list(tmp_path):
+    """Sales of 20 and more: 20 (East), 100 (West), 50 (no region)."""
+    calc = ("<column caption='big' name='[big]' datatype='boolean' role='dimension' type='nominal'>"
+            "<calculation class='tableau' formula='[sales] &gt;= 20'/></column>")
+    args = dict(rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", columns=COLUMNS + calc,
+                filters=categorical("none:big:nk", ["true"]),
+                instances=INSTANCES + "<column-instance column='[big]' derivation='None' "
+                                      "name='[none:big:nk]' pivot='key' type='nominal'/>")
+    _, fixed = compile_book(tmp_path, **args)
+    _, w = compile_book(tmp_path, **args, dashboards=card("none:big:nk"))
+    assert w["status"] == "compiled", w["reason"]
+    (c,) = w["controls"]
+    assert c["default"] == ["true"]
+    big = [("East", 20.0), ("West", 100.0), (None, 50.0)]
+    assert by_region(run(fill(w["sql"], "true"))) == by_region(run(fixed["sql"])) == by_region(big)
+    assert by_region(run(fill(w["sql"], "false"))) == by_region(
+        [("East", 7.0), ("O'Neil, \"x\"", 0.0), ("West", 5.0), (None, 7.0)])
+    assert sorted(v for (v,) in run(c["values_sql"])) == ["false", "true"]
+
+
 def test_a_card_on_whole_numbers_is_a_list(tmp_path):
     _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]",
                         filters=categorical("none:order_id:ok", ["1", "3"]),
@@ -1195,6 +1231,11 @@ def test_a_date_and_time_range_card(tmp_path):
     assert w["status"] == "compiled", w["reason"]
     (c,) = w["controls"]
     assert c["type"] == "datetime" and c["default"] == ["2025-01-01T10:00:00", "2025-01-01T12:00:00"]
+    # An end saved to the fraction of a second keeps it.
+    _, part = dated_book(tmp_path, range_filter("none:t:qk", None, "#2025-01-01 12:00:00.200#"), card("none:t:qk", "slider"))
+    assert part["controls"][0]["default"] == ["", "2025-01-01T12:00:00.200"]
+    assert run_dated(fill_each(part["sql"], {"from": "", "to": "2025-01-01T12:00:00.200"}),
+                     [(0, dt.datetime(2025, 1, 1, 12, 0, 0, 200000), 1.0), (0, dt.datetime(2025, 1, 1, 12, 0, 0, 201000), 2.0)]) == [(1.0,)]
     rows = [(0, dt.datetime(2025, 1, 1, 9, 59, 59), 1.0), (0, dt.datetime(2025, 1, 1, 10, 0, 0), 2.0),
             (0, dt.datetime(2025, 1, 1, 12, 0, 0), 4.0), (0, dt.datetime(2025, 1, 1, 12, 0, 1), 8.0)]
     sql = fill_each(w["sql"], {"from": "2025-01-01T10:00:00", "to": "2025-01-01T12:00:00"})

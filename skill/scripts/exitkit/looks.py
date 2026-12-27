@@ -582,9 +582,14 @@ def filter_names(ws: dict, field: str, datasources: list) -> list:
     """The names given to the values a filter offers, by the value as text."""
     if (_parts(field) or ["none"])[0] != "none":
         return []
-    aliases = (_column(ws, field, datasources) or {}).get("aliases") or []
-    return [[str(member(a["key"])["value"]), a["value"]] for a in aliases if a["value"]
-            and member(a["key"])["type"] in ("string", "number")]
+    col = _column(ws, field, datasources) or {}
+    aliases = [(member(a["key"]), a["value"]) for a in col.get("aliases") or [] if a["value"]]
+    if col.get("datatype") == "boolean":
+        # As Tableau writes them: True and False, or a set's In and Out.
+        given = {bool(m["value"]): name for m, name in aliases if m["type"] == "boolean"}
+        words = ("In", "Out") if col.get("set") else ("True", "False")
+        return [[key, given.get(is_it, word)] for key, is_it, word in zip(("true", "false"), (True, False), words, strict=True)]
+    return [[str(m["value"]), name] for m, name in aliases if m["type"] in ("string", "number")]
 
 
 def renamed(ws: dict, columns: list, datasources: list) -> dict:

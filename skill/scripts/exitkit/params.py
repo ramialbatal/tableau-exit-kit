@@ -34,9 +34,10 @@ MAX_STEPS_IN_A_LIST = 50
 CHOICE_SIGNS = set(" .&/_()+:-%#!?@*")
 # A "from" or "to" box of a range card: empty for no limit, else a plain
 # number or date. Years 1900 to 2099, so a year half typed (0002) is refused.
-BOUND_NUMBER = r"^(|-?[0-9]{1,15}(\.[0-9]{1,9})?)$"
+# Every digit of a double, as Tableau saves a real number ("5.8149999999999995").
+BOUND_NUMBER = r"^(|-?[0-9]{1,15}(\.[0-9]{1,17})?)$"
 BOUND_DATE = r"^(|(19|20)[0-9]{2}-[01][0-9]-[0-3][0-9])$"
-BOUND_DATETIME = r"^(|(19|20)[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9])$"
+BOUND_DATETIME = r"^(|(19|20)[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9](\.[0-9]{1,3})?)$"
 MAX_CHOICES = 200
 
 

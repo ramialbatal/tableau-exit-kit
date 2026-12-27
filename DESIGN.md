@@ -287,7 +287,7 @@ is mapped by kind:
 |---|---|
 | A filter with no control shown on the dashboard | Written into the SQL as a constant. Viewers cannot change it. |
 | A data source filter or extract filter | Written into the SQL as a constant, in `base`. |
-| A list of values with a control | A blank with a rule that lists the allowed values. The list is read from the data when the migration runs. A card that excludes takes the values to leave out. |
+| A list of values with a control | A blank with a rule that lists the allowed values (text, whole numbers, dates, true or false). The list is read from the data when the migration runs. A card that excludes takes the values to leave out. |
 | A date or date range with a control | A blank with a date pattern as its rule. |
 | A numeric parameter | A blank with a number rule, with the parameter's own minimum and maximum. |
 | A text parameter with a fixed list | A blank with a rule that lists the values. |
@@ -602,7 +602,8 @@ unlabelled.
 - Anything in the workbook the parser has no handler for
 
 `tools/coverage.py` and `tools/coverage_compiled.py` measure what this
-covers on public workbooks (`evaluation/README.md`).
+covers on public workbooks (`evaluation/README.md`), and
+`tools/sample_pages.py` draws their pages with invented rows.
 
 ## 13. Stop, ask or continue
 
@@ -848,6 +849,39 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.0). |
 
 ## 19. Changes since v0.1
+
+### v0.56 (more long functions split; no output changes)
+
+In `query.py`: the tables of a relationship model and the ways between
+them are a class (`_Related`), and the query on them reads in two steps;
+how a field is resolved hands totals of level of detail values, row counts
+and date parts each to a function of its own; a blend names what the sheet
+shows, the primary's part and a secondary's links. Every stage's output on
+every sample, truth and demo workbook is byte for byte what it was.
+
+### v0.55 (a range card keeps the end the workbook saved)
+
+Tableau saves the end of a range on a real number as its double, with up to
+seventeen digits ("5.8149999999999995"), and a time to the fraction of a
+second. Such a card stayed at its saved choice. The rule of a number's end
+now takes those digits, and a real column is compared as FLOAT64, since
+NUMERIC keeps nine decimals and would move the end past the row that stands
+on it. A time's end takes up to three digits of a second, and its box steps
+by the thousandth where the saved end has them. Every range card of the
+sample workbooks is now a control.
+
+A card on a true-or-false field is a list like any other, its two values
+by Tableau's words for them: True and False, a set's In and Out, or the
+names the author gave.
+
+### v0.54 (every sample page is drawn on each change)
+
+`tools/sample_pages.py` writes the page of each sample workbook with
+invented rows, to open with no BigQuery. `tests/test_sample_pages.py` draws
+all of them in a browser and fails on a page error, on a chart that draws
+nothing, or on fewer charts than before (1,263 on 174 pages). The numbers
+mean nothing; that a change breaks no sample's drawing is what is checked.
+No change to the skill.
 
 ### v0.53 (a filter card that excludes is a control)
 
