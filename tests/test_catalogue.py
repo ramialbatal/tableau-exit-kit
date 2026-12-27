@@ -88,14 +88,14 @@ def test_schema_needs(demo_sales):
 # --- a field that cannot be translated ---------------------------------------------------
 
 def test_untranslated_field_keeps_its_worksheet_in_the_count(tmp_path):
-    inv, _ = book(tmp_path, columns=CALC.format(formula="REGEXP_MATCH([a], &quot;x&quot;)"),
+    inv, _ = book(tmp_path, columns=CALC.format(formula="REGEXP_EXTRACT_NTH([a], &quot;x&quot;, 1)"),
                   deps=USE_C, cols="[ds].[usr:c:qk]")
     cat = catalogue.build_catalogue(inv, schema())
     e = entry(cat, "c")
     assert e["status"] == "untranslated" and e["sql"] is None
-    assert e["reason"]["code"] == "TEK-T001" and e["reason"]["detail"] == "REGEXP_MATCH"
+    assert e["reason"]["code"] == "TEK-T001" and e["reason"]["detail"] == "REGEXP_EXTRACT_NTH"
     assert cat["worksheets"] == [{"name": "W", "status": "untranslated", "reasons": [
-        {"field": "ds/c", "code": "TEK-T001", "detail": "REGEXP_MATCH"}]}]
+        {"field": "ds/c", "code": "TEK-T001", "detail": "REGEXP_EXTRACT_NTH"}]}]
     assert cat["summary"]["worksheets"]["untranslated"] == 1
     assert cat["summary"]["fields"] == {"total": 2, "translated": 1, "untranslated": 1}
 

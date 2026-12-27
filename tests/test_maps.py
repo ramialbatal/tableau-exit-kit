@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from exitkit import build, checks, geo
+from exitkit import build, checks, geo, mapdraw, maps
+from exitkit.build import _axis_col, _words
 
 
 # --- names ---------------------------------------------------------------------------
@@ -41,9 +42,10 @@ def test_every_outline_has_a_place_and_every_place_a_position():
 
 
 def test_the_page_files_fit_in_a_document():
-    for level in ("country", "us_state"):
-        doc = {"text": build.geo_file(level)}
-        assert len(json.dumps(doc, separators=(",", ":")).encode()) < 250_000, level
+    for level, only in (("country", None), ("us_state", None), ("county", None), ("zip", "0123456789"),
+                        ("city", {"USA", "GBR", "DEU", "FRA", "CHN", "IND", "BRA"})):
+        for name, text in maps.geo_files(level, only).items():
+            assert len(json.dumps({"text": text}, separators=(",", ":"), ensure_ascii=False).encode()) < 250_000, name
 
 
 # --- the check in stage 5 ---------------------------------------------------------------
@@ -86,6 +88,10 @@ def test_names_not_read_in_full_are_not_drawn():
 
 # --- the chart spec ---------------------------------------------------------------------
 
+def map_spec(ws, q):
+    return mapdraw.spec_of(ws, q, q["columns"], [], _axis_col, lambda one: _words(one, q["columns"]))
+
+
 def ws(mark, encodings):
     return {"name": "W", "title": None, "rows": {"fields": []}, "cols": {"fields": []},
             "panes": [{"mark": mark, "encodings": [{"channel": c, "field": {"datasource": "d", "name": f}}
@@ -106,12 +112,12 @@ MAP = {"kind": "places", "level": "us_state", "geo": [{"alias": "state", "level"
     ("Circle", [("lod", "none:state:nk"), ("color", "sum:sales:qk")], "points"),
 ])
 def test_filled_or_points_as_tableau_draws(mark, encodings, style):
-    spec = build.map_spec(ws(mark, encodings), {"columns": COLS, "map": dict(MAP, mark=mark)})
+    spec = map_spec(ws(mark, encodings), {"columns": COLS, "map": dict(MAP, mark=mark)})
     assert spec["style"] == style and spec["kind"] == "map"
 
 
 def test_the_tooltip_shows_the_other_columns():
-    spec = build.map_spec(ws("Multipolygon", [("color", "sum:sales:qk")]), {"columns": COLS, "map": dict(MAP, mark="Multipolygon")})
+    spec = map_spec(ws("Multipolygon", [("color", "sum:sales:qk")]), {"columns": COLS, "map": dict(MAP, mark="Multipolygon")})
     assert spec["color"] == "sales" and spec["colorType"] == "number"
     assert [t["name"] for t in spec["tips"]] == ["sales", "profit"]
 
@@ -161,19 +167,19 @@ def test_a_city_map_passes_with_the_countries_its_names_are_in():
 
 
 def test_the_page_holds_only_the_cities_of_its_countries():
-    text = build.geo_file("city", {"IRL"})
+    text = "".join(maps.geo_files("city", {"IRL"}).values())
     assert "Dublin" in text and "Springfield" not in text and "GeoNames" in text
     assert len(text.encode()) < 100_000
 
 
 def test_a_city_map_is_points_with_its_country_and_state_as_context():
-    ws = {"panes": [{"encodings": []}]}
+    ws = {"rows": {"fields": []}, "cols": {"fields": []}, "title": None, "panes": [{"mark": "Automatic", "encodings": []}]}
     q = {"map": {"kind": "places", "level": "city", "mark": "Automatic", "checks": [],
                  "defaults": {"country": "USA", "us_state": None},
                  "geo": [{"alias": "city", "level": "city"}, {"alias": "state", "level": "us_state"}]},
          "columns": [{"field": "c", "alias": "city", "label": "City", "type": "string", "role": "dimension"},
                      {"field": "s", "alias": "state", "label": "State", "type": "string", "role": "dimension"}]}
-    spec = build.map_spec(ws, q)
+    spec = map_spec(ws, q)
     assert spec["style"] == "points" and spec["context"] == {"us_state": "state"}
     assert spec["defaults"] == {"country": "USA", "us_state": None}
 
@@ -191,3 +197,43 @@ def test_a_measure_against_a_measure_is_a_scatter_plot():
     rows = build.chart_spec(dict(inv, rows={"fields": []}), {"columns": COLS[:2], "map": None,
                                                              "rows_only": True}, "src")
     assert [x["mark"] for x in rows["layers"]] == ["Circle"]        # a mark for each row
+
+
+# --- ZIP codes, counties, layers and small maps ---------------------------------------------
+
+@pytest.mark.parametrize("name,state,want", [
+    ("Los Angeles", "CA", "06037"), ("Los Angeles County", "CA", "06037"), ("Washington", None, None),
+    ("Washington", "OR", "41067"), ("Baltimore", "MD", "24005"), ("Baltimore City", "MD", "24510"),
+    ("Orleans Parish", "LA", "22071"), (6037, None, "06037"), ("St. Louis", "TX", None), ("Mohave", None, "04015"),
+])
+def test_county_names(name, state, want):
+    assert geo.county(name, state) == want
+
+
+def test_zip_codes_as_numbers_and_with_four_more_digits():
+    assert geo.match("zip", [2139, "02139", "10001-1234", "90210.0", "ABC"]) == (
+        {2139: "02139", "02139": "02139", "10001-1234": "10001", "90210.0": "90210"}, ["ABC"])
+
+
+def test_the_check_of_a_zip_map_says_which_zip_codes_the_page_needs():
+    plan = {"controls": [{"blank": "map:W:z", "map": {"worksheet": "W", "alias": "z", "level": "zip"}, "values_sql": ""}]}
+    assert checks.judge_maps(plan, {"map:W:z": answer(["2139", "10001"])}) == {"W": {"unmatched": [], "zips": ["0", "1"]}}
+    assert set(k[0] for k in geo.zip_subset(["0", "1"])["places"]) == {"0", "1"}
+
+
+def test_layers_are_drawn_one_over_the_other_with_their_own_marks():
+    one = lambda mark, *enc: ws(mark, enc)["panes"][0]
+    sheet = ws("Automatic", []) | {"panes": [one("Automatic"), one("Multipolygon", ("lod", "none:state:nk"), ("color", "sum:sales:qk")),
+                                             one("Pie", ("lod", "none:state:nk"), ("color", "none:kind:nk"), ("wedge-size", "sum:profit:qk"))]}
+    kind = {"alias": "kind", "field": "none:kind:nk", "role": "dimension", "type": "string", "label": "Kind"}
+    spec = map_spec(sheet, {"columns": [*COLS, kind], "map": MAP | {"mark": "Multipolygon", "pane": 1,
+                                                                    "over": [MAP | {"mark": "Pie", "pane": 2}]}})
+    assert (spec["style"], spec["split"], spec["merge"]) == ("filled", ["state"], [["sales", "sum"]])
+    pie, = spec["over"]
+    assert (pie["style"], pie["angle"], pie["color"]) == ("pie", "profit", "kind") and "merge" not in pie
+
+
+def test_a_filled_zip_map_says_it_has_dots():
+    q = {"columns": COLS, "map": MAP | {"level": "zip", "mark": "Multipolygon", "geo": [{"alias": "state", "level": "zip"}]}}
+    spec = map_spec(ws("Multipolygon", [("color", "sum:sales:qk")]), q)
+    assert spec["style"] == "points" and "ZIP" in mapdraw.notes_of(spec)[0]

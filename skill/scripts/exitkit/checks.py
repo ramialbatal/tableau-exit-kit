@@ -21,7 +21,7 @@ import re
 
 from . import TOOL_VERSION, geo, rules
 from .params import MAX_CHOICES, safe_choice
-from .catalogue import _relations, _table_path, connections
+from .catalogue import _table_path, connections, stored
 from .errors import StopError, reason as _reason
 from .parse import _is_bigquery, member
 from .query import MAX_PLACES
@@ -75,7 +75,7 @@ def _data_projects(ds: dict) -> list:
     for c in conns.values():
         if c.get("class") == "bigquery" and c.get("project"):
             out.add(c["project"])
-    for rel in _relations(ds["connection"]["relation"]):
+    for _key, rel, _union in stored(ds["connection"]["relation"]):
         if rel.get("type") == "table":
             path = _table_path(rel, conns.get(rel.get("connection"), {}))
             if path and path.count(".") == 2:
@@ -147,7 +147,7 @@ def allowed_datasets(inv: dict) -> set:
         for c in conns.values():
             if c.get("class") == "bigquery" and c.get("project"):
                 out.add((c["project"], c.get("dataset") or None))
-        for rel in _relations(ds["connection"]["relation"]):
+        for _key, rel, _union in stored(ds["connection"]["relation"]):
             if rel.get("type") == "table":
                 path = _table_path(rel, conns.get(rel.get("connection"), {}))
                 if path and path.count(".") == 2:
@@ -224,7 +224,7 @@ def plan(inv: dict, cat: dict, queries: dict, project: str | None = None,
     for w in queries["worksheets"]:
         bp = bp_of.get(ds_of.get(w["name"]))
         entry = {"name": w["name"], "status": "skipped", "run_sql": None, "tables": [],
-                 "columns": [c["alias"] for c in w["columns"]]
+                 "columns": [c["alias"] for c in w["columns"] + w.get("sorters", [])]
                  + ([w["totals"]["name"]] if w.get("totals") else []), "reason": None,
                  "billing_project": bp if w["status"] == "compiled" else None}
         if w["status"] == "compiled":
@@ -359,12 +359,15 @@ def judge_maps(plan_doc: dict, values: dict) -> dict:
             out[m["worksheet"]] = {"reason": _reason(
                 "TEK-T208", f"{len(missing)} of {len(names)} names: " + ", ".join(map(str, missing[:10])))}
             continue
-        mine["unmatched"] = sorted(map(str, missing))[:50]
+        mine["unmatched"] = sorted({*mine["unmatched"], *map(str, missing)})[:50]
         if m["level"] == "city":
             # The page holds the cities of every country these names are in.
             places, aliases = geo.load("city")["places"], geo.load("city")["aliases"]
-            mine["countries"] = sorted({places[k]["cc"] for v in found
-                                        for k in aliases[geo.normalize(v)]})
+            mine["countries"] = sorted({*mine.get("countries", []), *(places[k]["cc"] for v in found
+                                                                     for k in aliases[geo.normalize(v)])})
+        if m["level"] == "zip":
+            # And the ZIP codes near these: those with the same first digit.
+            mine["zips"] = sorted({*mine.get("zips", []), *(k[0] for k in found.values())})
     return out
 
 
@@ -451,6 +454,8 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             entry["map_unmatched"] = maps[w["name"]]["unmatched"]
             if "countries" in maps[w["name"]]:
                 entry["map_countries"] = maps[w["name"]]["countries"]
+            if "zips" in maps[w["name"]]:
+                entry["map_zips"] = maps[w["name"]]["zips"]
         entry["status"] = "passed"
         out.append(entry)
     statuses = [w["status"] for w in out]

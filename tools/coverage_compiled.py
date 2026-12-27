@@ -28,7 +28,7 @@ def schema(inv):
                  for m in ds["metadata"]}
         tables = {}
         for t, body in needs["datasources"][ds["name"]]["tables"].items():
-            tables[t] = {"columns": {c: kinds.get((t, c)) or "STRING" for c in body["columns"]}}
+            tables[t] = {"columns": {c: kinds.get((t, c)) or kinds.get((t.rpartition("/")[0], c)) or "STRING" for c in body["columns"]}}
         out["datasources"][ds["name"]] = {"tables": tables}
     return out
 

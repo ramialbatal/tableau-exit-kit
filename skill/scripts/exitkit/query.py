@@ -33,12 +33,14 @@ import re
 from . import clicks as clicks_mod
 from . import geo as geo_mod
 from . import looks
+from . import maps as maps_mod
 from . import params as params_mod
 from . import rules
-from .catalogue import _relations, _table_path, connections
+from . import windows
+from .catalogue import SINGLE, TABLE_NAME, _relations, _table_path, connections, stored
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
-from .parse import GENERATED_GEO_FIELDS, bracket_parts, field_ref, member, unbracket
+from .parse import bracket_parts, field_ref, member, unbracket
 
 QUERIES_SCHEMA_VERSION = 1
 
@@ -48,20 +50,27 @@ PREFIX_DERIVATIONS = {
     "cnt": "Count", "ctd": "CountD", "usr": "User",
     "yr": "Year", "qr": "Quarter", "mn": "Month", "dy": "Day",
     "tyr": "Year-Trunc", "tqr": "Quarter-Trunc", "tmn": "Month-Trunc",
-    "twk": "Week-Trunc", "tdy": "Day-Trunc",
+    "twk": "Week-Trunc", "tdy": "Day-Trunc", "thr": "Hour-Trunc", "tmi": "Minute-Trunc", "tsc": "Second-Trunc",
     "attr": "Attribute", "my": "MY", "mdy": "MDY", "wd": "Weekday", "hr": "Hour",
-    "io": "InOut", "wk": "Week",
+    "io": "InOut", "wk": "Week", "med": "Median",
 }
-TOTALS = {"Sum": "SUM", "Avg": "AVG", "Min": "MIN", "Max": "MAX", "Count": "COUNT",
+TOTALS = {"Sum": "SUM({0})", "Avg": "AVG({0})", "Min": "MIN({0})", "Max": "MAX({0})", "Count": "COUNT({0})",
           # Tableau's STDEV and VAR are of a sample; STDEVP and VARP of a population.
-          "Stdev": "STDDEV_SAMP", "StdevP": "STDDEV_POP", "Var": "VAR_SAMP", "VarP": "VAR_POP"}
+          "Stdev": "STDDEV_SAMP({0})", "StdevP": "STDDEV_POP({0})", "Var": "VAR_SAMP({0})",
+          "VarP": "VAR_POP({0})", "Median": rules.MEDIAN}
 DATE_PART_DERIVATIONS = {"Year": "YEAR", "Quarter": "QUARTER", "Month": "MONTH", "Day": "DAY"}
 TRUNC_DERIVATIONS = {"Year-Trunc": "YEAR", "Quarter-Trunc": "QUARTER", "Month-Trunc": "MONTH",
-                     "Week-Trunc": "WEEK", "Day-Trunc": "DAY"}
+                     "Week-Trunc": "WEEK", "Day-Trunc": "DAY",
+                     "Hour-Trunc": "HOUR", "Minute-Trunc": "MINUTE", "Second-Trunc": "SECOND"}
 JOIN_KINDS = {"inner": "INNER JOIN", "left": "LEFT JOIN", "right": "RIGHT JOIN", "full": "FULL JOIN"}
 JOIN_OPERATORS = {"=": "=", "<>": "<>", "<": "<", "<=": "<=", ">": ">", ">=": ">="}
 CHANNEL_ORDER = ("color", "size", "wedge-size", "shape", "text", "path", "lod", "tooltip")
+# A table calculation's place for its partition or order, and a total over its
+# partition: signed with the name of a calculation used by another.
+_TC_PLACE = re.compile("\x00tc(part|order|then)(<[0-9a-f]+>)?")
+_PART_TOTAL = re.compile(f"{rules.TC_TOTAL}(<[0-9a-f]+>)?(.*?){rules.TC_END}", re.S)
 _FIXED_TOKEN = re.compile(r"`(__fixed_\d+)`")
+_STEP_VALUE = re.compile(r"`(__fx\d+)`\.`__fx\d+_v`")
 TOTAL_MARK = "\x00total{}\x00"       # a total of level of detail values, until built
 # With Aggregate Measures off, these aggregations of one row are its value.
 ROW_VALUE = frozenset({"Sum", "Avg", "Min", "Max", "Attribute"})
@@ -82,7 +91,7 @@ ONE_VALUE_MODES = ("dropdown", "radiolist", "slider")
 
 def _total_type(derivation: str, kind: str) -> str:
     """The type of a total: AVG and the spreads are real, counts whole."""
-    if derivation in ("Avg", "Stdev", "StdevP", "Var", "VarP"):
+    if derivation in ("Avg", "Stdev", "StdevP", "Var", "VarP", "Median"):
         return "real"
     return "integer" if derivation in ("Count", "CountD") else kind
 
@@ -115,7 +124,7 @@ def split_instance(name: str) -> tuple[str | None, str]:
 # exports (truth/): "Sales", "Avg. Per Customer", "Count of customers".
 TITLES = {"Sum": "", "Avg": "Avg. ", "Min": "Min. ", "Max": "Max. ", "Count": "Count of ",
           "Stdev": "Std. dev. of ", "StdevP": "Std. dev. (pop.) of ", "Var": "Variance of ",
-          "VarP": "Variance (pop.) of ", "InOut": "In / Out of "}
+          "VarP": "Variance (pop.) of ", "Median": "Median ", "InOut": "In / Out of "}
 
 
 def title_of(derivation: str | None, label: str) -> str:
@@ -159,11 +168,27 @@ def _one_relation(rel: dict, conns: dict, several: bool) -> str:
             raise NotCompiled(*rel["sql_error"])
         sql = rel["sql"] if "sql" in rel else decode_custom_sql(rel.get("sql_raw") or "")
         out = f"(\n{sql}\n)"
+    elif rel["type"] == "union":
+        # By name, as Tableau puts them together; a column a table lacks is
+        # Null. Each row keeps the name of its table.
+        # A column whose types do not go together is left out: the union
+        # would fail on it, and no sheet can use it (TEK-T007).
+        def star(x):
+            out = ", ".join(rules.quote_identifier(c) for c in x.get("left_out") or [])
+            return f"* EXCEPT ({out})" if out else "*"
+        parts = [f"SELECT {star(x)}, {rules.quote_string(_union_name(x))} AS `{TABLE_NAME}`\n"
+                 f"FROM {_one_relation(x, conns, False)}" for x in rel["relations"]]
+        out = "(\n" + "\nFULL OUTER UNION ALL BY NAME\n".join(parts) + "\n)"
     else:
         raise NotCompiled("TEK-T104", f"relation {rel['type']}")
-    if several or rel["type"] == "text":
+    if several or rel["type"] != "table":
         out += f" AS {rules.quote_identifier(alias)}"
     return out
+
+
+def _union_name(rel: dict) -> str:
+    parts = [p for part in rel.get("table_parts", []) for p in part.split(".")]
+    return parts[-1] if parts else rel.get("name") or ""
 
 
 def _pivot_sql(rel: dict, conns: dict) -> str:
@@ -173,7 +198,7 @@ def _pivot_sql(rel: dict, conns: dict) -> str:
     values column. A Null value keeps its row (INCLUDE NULLS), as Tableau
     keeps it (DESIGN.md 19, v0.15)."""
     inner = rel.get("relations") or []
-    if len(inner) != 1 or inner[0]["type"] not in ("table", "text") or not rel.get("pivoted"):
+    if len(inner) != 1 or inner[0]["type"] not in SINGLE or not rel.get("pivoted"):
         raise NotCompiled("TEK-T104", "a pivot of joined tables")
     name = inner[0].get("name") or ""
     if any(c["table"] != name for c in rel["pivoted"]):
@@ -252,7 +277,7 @@ def source_sql(ds: dict) -> str:
     if not rel:
         raise NotCompiled("TEK-T104", "no tables")
     conns = connections(ds)
-    if rel["type"] in ("table", "text"):
+    if rel["type"] in SINGLE:
         return _one_relation(rel, conns, False)
     if rel["type"] == "pivot":
         return _pivot_sql(rel, conns)
@@ -263,7 +288,7 @@ def source_sql(ds: dict) -> str:
         raise NotCompiled("TEK-T104", "tables without distinct names")
 
     def walk(r: dict) -> str:
-        if r["type"] in ("table", "text"):
+        if r["type"] in SINGLE:
             return _one_relation(r, conns, True)
         if r["type"] != "join":
             raise NotCompiled("TEK-T104", f"relation {r['type']}")
@@ -299,37 +324,14 @@ def _is_related(ds: dict) -> bool:
 
 
 _COLUMN_OF = re.compile(r"`((?:[^`\\]|\\.)+)`\.`((?:[^`\\]|\\.)+)`")
-_TOTAL_CALL = re.compile(r"\b(SUM|AVG|MIN|MAX|COUNT)\(")
 
 
 def _lift_totals(sql: str, hidden: list, taken: set, row_table: str | None = None) -> str:
     """A table calculation's SQL with each total over rows (SUM(x),
     COUNT(*), ...) taken out as a hidden column of its own, and put back as
     that column's name: the window then runs over a query of those
-    columns. A total of a total (SUM(SUM(x)) OVER ...) keeps its outer
-    part."""
-    out, i = [], 0
-    while i < len(sql):
-        m = _TOTAL_CALL.search(sql, i)
-        if m is None:
-            out.append(sql[i:])
-            break
-        depth, j = 0, m.end() - 1
-        while j < len(sql):
-            if sql[j] == "(":
-                depth += 1
-            elif sql[j] == ")":
-                depth -= 1
-                if depth == 0:
-                    break
-            j += 1
-        inside = sql[m.end():j]
-        if _TOTAL_CALL.search(inside) or "OVER" in inside.upper():
-            # Not innermost: keep the name and look inside it.
-            out.append(sql[i:m.end()])
-            i = m.end()
-            continue
-        call = sql[m.start():j + 1]
+    columns."""
+    def lift(call):
         tables = tables_of(call) or ({row_table} if row_table and call == "COUNT(*)" else set())
         if len(tables) != 1:
             raise NotCompiled("TEK-F012", "a table calculation of a total not of one table, "
@@ -337,9 +339,19 @@ def _lift_totals(sql: str, hidden: list, taken: set, row_table: str | None = Non
         name = alias_for("total", taken)
         hidden.append({"alias": name, "field": name, "column": name, "role": "measure",
                        "type": "real", "label": name, "sql": call, "row_table": next(iter(tables))})
-        out.append(sql[i:m.start()] + f"`{name}`")
-        i = j + 1
-    return "".join(out)
+        return f"`{name}`"
+    return windows.replace_totals(sql, lift)
+
+
+def _select(columns: list) -> str:
+    return ",\n  ".join(f"{sql} AS `{name}`" for name, sql in columns)
+
+
+def _around(sql: str, outer: list) -> str:
+    """A query with others around it, each reading the one before."""
+    for columns in outer:
+        sql = f"SELECT\n  {_select(columns)}\nFROM (\n{sql}\n)"
+    return sql
 
 
 def tables_of(sql: str) -> set:
@@ -413,17 +425,30 @@ def _as_dates(field: str, members: list) -> list:
     """A discrete Month / Year or exact date's values as Tableau saves them,
     numbers (202107 is July 2021, 20210715 the 15th), as dates."""
     kind = field.split(":", 1)[0]
-    if kind not in ("my", "mdy"):
+    if kind not in ("my", "md", "mdy"):
         return members
     out = []
     for m in members:
         v = str(m.get("value"))
         if m["type"] == "number" and kind == "my" and re.fullmatch(r"\d{6}", v):
             m = dict(m, type="date", value=f"{v[:4]}-{v[4:]}-01")
-        elif m["type"] == "number" and kind == "mdy" and re.fullmatch(r"\d{8}", v):
+        elif m["type"] == "number" and kind != "my" and re.fullmatch(r"\d{8}", v):
             m = dict(m, type="date", value=f"{v[:4]}-{v[4:6]}-{v[6:]}")
         out.append(m)
     return out
+
+
+def _of_its_own_grain(sql: str) -> bool:
+    """Whether a total reads an INCLUDE or EXCLUDE, or level of detail values:
+    each is worked out for the view's own marks."""
+    return "`__lod" in sql or "\x00total" in sql
+
+
+def _setting(tc: dict, signed: str | None) -> dict:
+    """The setting for a part of a table calculation: its own, or that of
+    the calculation it uses."""
+    inside = tc.get("inside") or {}
+    return inside.get(bytes.fromhex(signed[1:-1]).decode(), tc) if signed else tc
 
 
 def _grouped(sql: str) -> str:
@@ -447,6 +472,7 @@ class Worksheet:
         self.fixed: dict = {}         # (dims, expression) -> step name
         self.fixed_steps: list = []
         self.set_steps: list = []
+        self.part_steps: dict = {}    # (dimensions, total) -> the name of a TOTAL() step
         self.lod_steps: list = []     # INCLUDE and EXCLUDE, at this view's dimensions
         self.totals: list = []        # totals of level of detail values, built at the end
         # Aggregate Measures off: one mark per row, each measure its row's value.
@@ -510,16 +536,34 @@ class Worksheet:
                     self.set_steps.append(dict(f, name=step))
                 return f"COALESCE(`{step}`.`{step}_in`, FALSE)"
             grain.update(f["dimensions"])
-            key = (tuple(f["dimensions"]), f["expression"])
+            body = self._fixed_body(f, local)
+            key = (tuple(f["dimensions"]), str(body))
             step = self.fixed.get(key)
             if step is None:
                 step = f"__fx{len(self.fixed_steps) + 1}"
                 self.fixed[key] = step
-                self.fixed_steps.append({"name": step, "dimensions": list(f["dimensions"]),
-                                         "expression": f["expression"]})
+                self.fixed_steps.append({"name": step, "dimensions": list(f["dimensions"])} | body)
             return f"`{step}`.`{step}_v`"
 
         return _FIXED_TOKEN.sub(swap, text)
+
+    def _fixed_body(self, f: dict, local: dict) -> dict:
+        """What a FIXED step works out: {"expression"}, with the names of
+        the steps it reads ("needs"). A total of another FIXED alone is of
+        that one's values, one for each of its groups ("each": the value,
+        "grain": the groups), not one for each row."""
+        inside = [local[x] for x in _FIXED_TOKEN.findall(f["expression"]) if x in local]
+        if any(x.get("kind") or x.get("lod") not in (None, "total") for x in inside):
+            raise NotCompiled("TEK-T102", "a set inside a level of detail expression")
+        out, grain, value = {"expression": f["expression"]}, set(), None
+        if any(x.get("lod") == "total" for x in inside):
+            if len(inside) != 1 or _FIXED_TOKEN.fullmatch(f["expression"]) is None:
+                raise NotCompiled("TEK-T102", "a FIXED expression of a total of level of detail values, with other things")
+            value = self._swap(inside[0]["arg"], local, None, grain)
+            out = {"expression": inside[0]["template"], "each": value, "grain": sorted(grain)}
+        elif inside:
+            out["expression"] = value = self._swap(f["expression"], local, None, grain)
+        return out | {"needs": sorted(set(_STEP_VALUE.findall(value)))} if value else out
 
     def _lod_step(self, f: dict, view: list) -> str:
         """An INCLUDE or EXCLUDE step: its total over the rows the filters
@@ -571,53 +615,87 @@ class Worksheet:
         r = self._resolve(ref)
         inst = self.instances.get((ref["datasource"], ref["name"])) or {}
         calcs = inst.get("table_calcs") or []
-        quick = [t for t in calcs if t.get("type")]
+        quick, nested = [t for t in calcs if t.get("type")], {}
         if quick:
-            if len(calcs) != 1:
+            if len(calcs) != len(quick) or len(quick) > 2:
                 raise NotCompiled("TEK-F020", "a quick table calculation with more settings")
+            first = r
             r = self._quick(r, quick[0], inst["derivation"], inst.get("column"))
-        if rules.TC_PART not in r["sql"] and rules.TC_ORDER not in r["sql"]:
+            if len(quick) == 2:
+                # A secondary calculation, on the first one's numbers.
+                nested["first"] = quick[0]
+                r = dict(r, sql=rules.tagged(r["sql"], "first"))
+                if quick[1]["type"] == "PctTotal":
+                    if quick[0]["type"] != "CumTotal":
+                        raise NotCompiled("TEK-F020", "percent of total of a table calculation")
+                    # Of the measure's total, so a running total ends at 100%.
+                    whole = self._partition_total(first["sql"], inst["derivation"], inst.get("column"))
+                    r = dict(r, sql=f"SAFE_DIVIDE({r['sql']}, {whole})", type="real",
+                             label=f"% of Total {r['label']}")
+                else:
+                    r = self._quick(r, quick[1], None)
+        if not rules.is_calc(r["sql"]):
             return r
         if not calcs:
             column = inst.get("column") or split_instance(ref["name"])[1]
-            col = next((c for c in self.ds["columns"] if c["name"] == column), None)
-            calcs = (col or {}).get("table_calcs") or []
-        if len(calcs) > 1:
-            raise NotCompiled("TEK-F020", "settings for several nested table calculations")
+            calcs = self._own_calcs(column)
         # With no setting saved, Tableau computes along Table (across).
-        tc = calcs[0] if calcs else {"ordering": "Rows", "ordering_field": None, "order": []}
-        moving = quick and quick[0]["type"] == "WindowTotal"
-        if tc.get("nested") or (tc.get("other") and not (moving and set(tc["other"]) <= {
-                "from", "to", "window-options"})):
-            raise NotCompiled("TEK-F020", "a table calculation with settings for nested calculations "
-                              "or a window of its own")
-        if tc.get("ordering") not in TC_DIRECTIONS:
-            raise NotCompiled("TEK-F020", f"a table calculation computed using {tc.get('ordering')}")
-        return dict(r, table_calc=tc)
+        plain = {"ordering": "Rows", "ordering_field": None, "order": []}
+        main = quick[-1] if quick else next((t for t in calcs if not t.get("nested")), plain)
+        if (len(calcs) > 1 or any(t.get("nested") for t in calcs)) and not quick:
+            # A calculation that uses others: each has a setting of its own.
+            for t in calcs:
+                if t.get("nested"):
+                    name = (field_ref(t["nested"]) or {}).get("name") or unbracket(t["nested"])
+                    nested[split_instance(name)[1] if name not in self._names() else name] = t
+            for name in self._names():
+                if name not in nested and f"<{name.encode().hex()}>" in r["sql"]:
+                    nested[name] = next(iter(self._own_calcs(name)), plain)
+        for t in (main, *nested.values()):
+            other = set(t.get("other") or ())
+            if t.get("type") == "WindowTotal":
+                other -= {"from", "to", "window-options"}
+            if t.get("type") in ("Difference", "PctDiff", "PctValue"):
+                other -= {"level-address"}
+            if other:
+                raise NotCompiled("TEK-F020", "a table calculation with a window or a level of its own")
+            if t.get("ordering") not in TC_DIRECTIONS:
+                raise NotCompiled("TEK-F020", f"a table calculation computed using {t.get('ordering')}")
+        return dict(r, table_calc=dict(main, inside=nested))
+
+    def _names(self) -> set:
+        return {c["name"] for c in self.ds["columns"]}
+
+    def _own_calcs(self, column: str) -> list:
+        """The table calculation settings a calculated field has of its own."""
+        return next((c for c in self.ds["columns"] if c["name"] == column), {}).get("table_calcs") or []
+
+    def _partition_total(self, x: str, derivation: str | None, column: str | None) -> str:
+        """TOTAL() of a mark's total, over a table calculation's partition."""
+        if fn := QUICK_TOTAL.get(derivation):
+            return f"{fn}({x}) OVER ({rules.TC_PART})"
+        total = self._entry(column).get("total_sql") if derivation == "User" and column else None
+        if derivation in ("CountD", "Avg", "Median"):
+            total = rules.TC_TOTAL + x + rules.TC_END
+        if not total:
+            raise NotCompiled("TEK-F020", f"percent of total of {derivation or 'a calculation'}")
+        return total
 
     def _quick(self, r: dict, tc: dict, derivation: str | None, column: str | None = None) -> dict:
         """A quick table calculation on a mark's total."""
         if r["role"] != "measure":
             raise NotCompiled("TEK-F020", "a quick table calculation on a dimension")
         x, label = r["sql"], title_of(derivation, r["label"])     # "% of Total Sales"
-        if rules.TC_PART in x or rules.TC_ORDER in x:
+        if derivation and rules.is_calc(x):
             raise NotCompiled("TEK-F020", "a quick table calculation on a table calculation")
         part, order = rules.TC_PART, rules.TC_ORDER
         kind = tc["type"]
         if kind == "PctTotal":
-            fn = QUICK_TOTAL.get(derivation)
-            if fn is None and derivation == "User" and column:
-                # An aggregate calculation: divided by TOTAL of it, the
-                # calculation over the partition (SUM(a)/SUM(b) is
-                # SUM of a's totals over SUM of b's), not a sum of marks.
-                total = self._entry(column).get("total_sql")
-                if total:
-                    return dict(r, sql=f"SAFE_DIVIDE({x}, {total})", type="real",
-                                label=f"% of Total {label}")
-            if fn is None:
-                raise NotCompiled("TEK-F020", f"percent of total of {derivation or 'a calculation'}")
-            return dict(r, sql=f"SAFE_DIVIDE({x}, {fn}({x}) OVER ({part}))", type="real",
-                        label=f"% of Total {label}")
+            # Divided by TOTAL of it: the calculation over the partition
+            # (SUM(a)/SUM(b) is SUM of a's totals over SUM of b's, and a
+            # distinct count counts again), not a sum of the marks.
+            return dict(r, sql=f"SAFE_DIVIDE({x}, {self._partition_total(x, derivation, column)})",
+                        type="real", label=f"% of Total {label}")
         if kind == "CumTotal":
             fn = QUICK_RUNNING.get(tc.get("aggregation") or "Sum")
             if fn is None:
@@ -635,6 +713,8 @@ class Worksheet:
                 over = f"RANK() OVER ({part} ORDER BY {x} {way} NULLS LAST)"
             elif "Dense" in opts:
                 over = f"DENSE_RANK() OVER ({part} ORDER BY {x} {way} NULLS LAST)"
+            elif "Unique" in opts:
+                over = f"ROW_NUMBER() OVER ({part} ORDER BY {x} {way} NULLS LAST{rules.TC_THEN})"
             elif "Modified" in opts and r["type"] in rules.NUMERIC:
                 over = (f"COUNT({x}) OVER ({part} ORDER BY {x} {way} "
                         "RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)")
@@ -691,7 +771,7 @@ class Worksheet:
         found = set().union(*(tables_of(x) for x in texts)) | {c["row_table"] for c in columns if c.get("row_table")}
         rels = {r.get("name"): r for r in _relations(self.ds["connection"]["relation"])}
         if len(found) != 1 or next(iter(found)) not in rels or \
-                rels[next(iter(found))]["type"] not in ("table", "text"):
+                rels[next(iter(found))]["type"] not in SINGLE:
             return None
         for c in columns:
             c.pop("row_table", None)
@@ -709,7 +789,7 @@ class Worksheet:
             r = self.resolve(f["field"])
         except NotCompiled:
             return None
-        if rules.TC_PART not in r["sql"] and rules.TC_ORDER not in r["sql"]:
+        if not rules.is_calc(r["sql"]):
             return None
         if f.get("context"):
             raise NotCompiled("TEK-F020", "a context filter on a table calculation")
@@ -737,7 +817,7 @@ class Worksheet:
         if diff == "Fixed" and len(tc["address"]) == 1 and tc.get("ordering") == "Field" \
                 and tc.get("ordering_field"):
             f = self.resolve(tc["ordering_field"])
-            if f["role"] != "dimension" or rules.TC_PART in f["sql"]:
+            if f["role"] != "dimension" or rules.is_calc(f["sql"]):
                 raise NotCompiled("TEK-F020", "a difference from a mark of a field that is not a dimension")
             value = self._literal(member(tc["address"][0]), f["type"])
             return f"MAX(IF({_grouped(f['sql'])} = {value}, {x}, NULL)) OVER ({rules.TC_PART})"
@@ -758,7 +838,7 @@ class Worksheet:
         part = [_grouped(c["sql"]) for c in columns if c["role"] == "dimension" and c["field"] in names]
         over = ("PARTITION BY " + ", ".join(part)) if part else ""
         for c in columns:
-            if c["role"] != "measure":
+            if c["role"] != "measure" or c.get("hides"):
                 continue
             if str(c["field"]).startswith("pcto:"):
                 # Tableau saves the setting twice: here, and as a percent of
@@ -771,53 +851,126 @@ class Worksheet:
             c["sql"] = f"SAFE_DIVIDE({c['sql']}, SUM({c['sql']}) OVER ({over}))"
             c["type"] = "real"
 
+    def _along(self, tc: dict, dims: list) -> list:
+        """The view's dimensions a table calculation moves along, in their
+        order. It restarts at each value of the others."""
+        way = tc["ordering"]
+        if way in ("Columns", "Rows"):
+            shelf = {(r or {}).get("name") for r in self.ws["rows" if way == "Columns" else "cols"]["fields"]}
+            return [d for d in dims if d["field"] in shelf]
+        if way == "CellInPane":
+            return []           # each mark alone
+        if way in ("ColumnInPane", "RowInPane"):
+            # A pane: down (or across) the innermost field of Rows (or
+            # Columns), restarting at each value of the outer ones.
+            shelf = self.ws["rows" if way == "ColumnInPane" else "cols"]["fields"]
+            return [d for d in dims if d["field"] in {(r or {}).get("name") for r in shelf}][-1:]
+        wanted = [f for f in ([tc["ordering_field"]] if tc.get("ordering_field") else tc["order"]) if f]
+        if not wanted or any(f.get("datasource") != self.ds["name"] for f in wanted):
+            raise NotCompiled("TEK-F020", "a table calculation along fields of another data source")
+        along: list = []
+        for f in wanted:
+            along += [d for d in dims if f["name"] in (d["field"], d["column"]) and d not in along]
+        if not along:
+            raise NotCompiled("TEK-F020", "a table calculation along a field not in the view")
+        if tc.get("level"):
+            # "At the level" of a year, say: from a quarter to the same
+            # quarter of the year before.
+            at = next((i for i, d in enumerate(along) if tc["level"]["name"] in (d["field"], d["column"])), None)
+            if at is None:
+                raise NotCompiled("TEK-F020", "a table calculation at the level of a field not in the view")
+            along = along[:at + 1]
+        return along
+
+    def _partition_totals(self, columns: list, having: list) -> None:
+        """Each TOTAL() that is not a sum of the marks' own totals, as a step
+        of its own: the total over the rows of each partition."""
+        dims = [c for c in columns if c["role"] == "dimension"]
+        for c in columns:
+            def step(m, tc=c.get("table_calc")):
+                if having:
+                    # Tableau leaves the hidden marks' rows out of it.
+                    raise NotCompiled("TEK-F020", "a total over several marks, with a filter on a total")
+                mine = _setting(tc, m.group(1))
+                along = self._along(mine, dims)
+                if _of_its_own_grain(m.group(2)):
+                    raise NotCompiled("TEK-F020", "a total over several marks of a level of detail expression")
+                return self._part_total(tuple(d["sql"] for d in dims if d not in along), m.group(2))
+            c["sql"] = _PART_TOTAL.sub(step, c["sql"])
+
+    def _walk_order(self, columns: list, dims: list) -> dict:
+        """How each dimension a table calculation moves along is walked: its
+        alias -> the ORDER BY terms for it, or a function that makes them.
+        In the order the sheet shows its values, as Tableau does."""
+        shown = {e["name"]: e for e in looks.order_of(
+            self.ws, columns, [self.ds], self.rows_only, [c for c in columns if c.get("sorts")])[0] or []}
+        out = {}
+        for d in dims:
+            x, e = _grouped(d["sql"]), shown.get(d["alias"], {})
+            own = [f"{x} ASC NULLS FIRST"]
+            sort = looks.sort_of(self.ws, d["field"], [self.ds])
+            if not looks.reorders(sort):
+                out[d["alias"]] = own
+            elif "list" in e:
+                # Set by hand: the author's order, then any new values.
+                listed = _as_dates(d["field"], [member(b) for b in sort["order"] if b != "%all%"])
+                whens = " ".join(f"WHEN {x} IS NULL THEN {i}" if m["type"] == "null"
+                                 else f"WHEN {x} = {self._literal(m, d['type'])} THEN {i}"
+                                 for i, m in enumerate(listed))
+                out[d["alias"]] = [f"CASE {whens} ELSE {len(listed)} END ASC", *own]
+            elif "by" in e:
+                within = [_grouped(c["sql"]) for c in dims if c["alias"] in (*e["within"], d["alias"])]
+                way = "DESC" if e["desc"] else "ASC"
+
+                def by(value, e=e, within=within, way=way, own=own):
+                    x = value if len(within) == len(dims) else \
+                        f"{e['agg'].upper()}({value}) OVER (PARTITION BY {', '.join(within)})"
+                    return [f"{x} {way} NULLS LAST", *own]
+                out[d["alias"]] = (e["by"], by)
+            elif e.get("desc"):
+                out[d["alias"]] = [f"{x} DESC NULLS LAST"]
+            else:
+                out[d["alias"]] = None          # in a way that is not known here
+        return out
+
     def _window(self, columns: list) -> None:
         """Fills in each table calculation's partition and order: the
         view's dimensions it moves along, in their order, and the rest."""
-        ws = self.ws
-        on_rows = {(r or {}).get("name") for r in ws["rows"]["fields"]}
-        on_cols = {(r or {}).get("name") for r in ws["cols"]["fields"]}
         dims = [c for c in columns if c["role"] == "dimension"]
-        # By the sheet's sort or the field's default order, any but its own
-        # values upwards.
-        sorted_fields = {d["field"] for d in dims if looks.reorders(looks.sort_of(ws, d["field"], [self.ds]))}
-        for c in columns:
-            tc = c.pop("table_calc", None)
-            if tc is None:
-                continue
-            way = tc["ordering"]
-            if way == "Columns":
-                along = [d for d in dims if d["field"] in on_rows]
-            elif way == "Rows":
-                along = [d for d in dims if d["field"] in on_cols]
-            elif way == "CellInPane":
-                along = []          # each mark alone
-            elif way in ("ColumnInPane", "RowInPane"):
-                # A pane: down (or across) the innermost field of Rows (or
-                # Columns), restarting at each value of the outer ones.
-                shelf = ws["rows" if way == "ColumnInPane" else "cols"]["fields"]
-                inner = [d for d in dims if d["field"] in {(r or {}).get("name") for r in shelf}]
-                along = inner[-1:]
-            else:
-                wanted = [f for f in ([tc["ordering_field"]] if tc.get("ordering_field") else tc["order"]) if f]
-                if not wanted or any(f.get("datasource") != self.ds["name"] for f in wanted):
-                    raise NotCompiled("TEK-F020", "a table calculation along fields of another data source")
-                along = []
-                for f in wanted:
-                    hits = [d for d in dims if f["name"] in (d["field"], d["column"]) and d not in along]
-                    along += hits
-                if not along:
-                    raise NotCompiled("TEK-F020", "a table calculation along a field not in the view")
-            rest = [d for d in dims if d not in along]
-            if (rules.TC_ORDER in c["sql"] or rules.TC_THEN in c["sql"]) and any(d["field"] in sorted_fields for d in along):
+        by_alias, walked = {c["alias"]: c for c in columns}, self._walk_order(columns, dims)
+
+        def terms(d: dict, asked: tuple) -> list:
+            way = walked[d["alias"]]
+            if way is None:
                 raise NotCompiled("TEK-F020", "a table calculation along a sorted field")
-            part = ("PARTITION BY " + ", ".join(_grouped(d["sql"]) for d in rest)) if rest else ""
-            # Along the fields in their order, as Tableau draws them: NULL first.
-            order = "ORDER BY " + (", ".join(f"{_grouped(d['sql'])} ASC NULLS FIRST" for d in along)
-                                   if along else "NULL")
-            then = "".join(f", {_grouped(d['sql'])} ASC NULLS FIRST" for d in along)
-            c["sql"] = (c["sql"].replace(rules.TC_PART, part).replace(rules.TC_ORDER, order)
-                        .replace(rules.TC_THEN, then))
+            if isinstance(way, list):
+                return way
+            alias, make = way
+            return make(placed(by_alias[alias], asked))
+
+        def placed(c: dict, asked: tuple = ()) -> str:
+            """A column's SQL with its table calculations in place."""
+            tc = c.get("table_calc")
+            if tc is None:
+                return c["sql"]
+            if c["alias"] in asked:
+                raise NotCompiled("TEK-F020", "a table calculation along a field sorted by it")
+
+            def fill(m):
+                along = self._along(_setting(tc, m.group(2)), dims)
+                if m.group(1) == "part":
+                    rest = [d for d in dims if d not in along]
+                    return ("PARTITION BY " + ", ".join(_grouped(d["sql"]) for d in rest)) if rest else ""
+                order = [t for d in along for t in terms(d, (*asked, c["alias"]))]
+                if m.group(1) == "then":
+                    return "".join(f", {t}" for t in order)
+                return "ORDER BY " + (", ".join(order) or "NULL")
+            return _TC_PLACE.sub(fill, c["sql"])
+
+        done = [placed(c) for c in columns]
+        for c, sql in zip(columns, done, strict=True):
+            c["sql"] = sql
+            c.pop("table_calc", None)
 
     def _resolve(self, ref: dict) -> dict:
         if ref is None or ref.get("datasource") != self.ds["name"]:
@@ -856,7 +1009,7 @@ class Worksheet:
             elif derivation == "CountD":
                 template, name = "COUNT(DISTINCT {})", "Distinct count"
             else:
-                template, name = TOTALS[derivation] + "({})", derivation
+                template, name = TOTALS[derivation], derivation
             self.parameters |= set(e["parameters"])
             return {"sql": self._add_total(template, e["sql"], {f["id"]: f for f in e["fixed"]}),
                     "role": "measure", "type": out, "label": f"{name} of {label}" if name else label}
@@ -882,6 +1035,11 @@ class Worksheet:
             if derivation not in (None, "User", "None"):
                 raise NotCompiled("TEK-T102", f"{derivation} of a total")
             return {"sql": sql, "role": "measure", "type": kind, "label": label}
+        if derivation == "User" and not (e["fields"] or e["fixed"] or e["row_level"]):
+            # A formula of constants and parameters only: Tableau counts it
+            # as a total, one value whatever the marks. With Aggregate
+            # Measures off there is a mark, and so the value, for each row.
+            return {"sql": sql if self.rows_only else f"MAX({sql})", "role": "measure", "type": kind, "label": label}
         if derivation in (None, "None"):
             return {"sql": sql, "role": "dimension", "type": kind, "label": label}
         if derivation == "InOut":
@@ -892,7 +1050,7 @@ class Worksheet:
         if derivation in TOTALS:
             if derivation not in ("Min", "Max", "Count") and kind not in rules.NUMERIC:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
-            return {"sql": f"{TOTALS[derivation]}({sql})", "role": "measure",
+            return {"sql": TOTALS[derivation].format(sql), "role": "measure",
                     "type": _total_type(derivation, kind),
                     "label": f"{derivation} of {label}"}
         if derivation == "CountD":
@@ -923,6 +1081,9 @@ class Worksheet:
             # the grouping is the same and only the numbers differ.
             return {"sql": f"EXTRACT(DAYOFWEEK FROM {sql})", "role": "dimension", "type": "integer",
                     "label": f"Weekday of {label}"}
+        if self.ds["date_options"].get("calendar") == "iso8601" and kind in rules.TEMPORAL \
+                and derivation in DATE_PART_DERIVATIONS.keys() | TRUNC_DERIVATIONS.keys() | {"Week", "MY"}:
+            return self._iso_part(sql, kind, derivation, label)
         if derivation == "Week":
             if kind not in rules.TEMPORAL:
                 raise NotCompiled("TEK-T102", f"{derivation} of a {kind}")
@@ -945,10 +1106,31 @@ class Worksheet:
                 if not start:
                     raise NotCompiled("TEK-T102", "a week, with no week start set in the data source")
                 unit = f"WEEK({start.upper()})"
+            if unit in ("HOUR", "MINUTE", "SECOND") and kind == "date":
+                sql, kind = f"DATETIME({sql})", "datetime"
             prefix = rules.TYPE_PREFIX[kind]
             return {"sql": f"{prefix}_TRUNC({sql}, {unit})", "role": "dimension", "type": kind,
                     "label": f"{derivation.split('-')[0]} of {label}"}
         raise NotCompiled("TEK-T102", f"derivation {derivation}")
+
+    @staticmethod
+    def _iso_part(sql: str, kind: str, derivation: str, label: str) -> dict:
+        """A part of a date where the data source's calendar is ISO 8601's:
+        its years hold whole weeks, and it has no months. Only fields on a
+        sheet follow the calendar; formulas do not (help: ISO-8601
+        Week-Based Calendar)."""
+        week = f"EXTRACT(ISOWEEK FROM {sql})"
+        parts = {"Year": f"EXTRACT(ISOYEAR FROM {sql})", "Week": week,
+                 # Quarters of 13 weeks; a 53rd week is in the last one.
+                 "Quarter": f"LEAST(4, DIV({week} - 1, 13) + 1)"}
+        starts = {"Year-Trunc": "ISOYEAR", "Week-Trunc": "ISOWEEK", "Day-Trunc": "DAY"}
+        name = f"{derivation.split('-')[0]} of {label}"
+        if derivation in parts:
+            return {"sql": parts[derivation], "role": "dimension", "type": "integer", "label": name}
+        if derivation in starts:
+            return {"sql": f"{rules.TYPE_PREFIX[kind]}_TRUNC({sql}, {starts[derivation]})",
+                    "role": "dimension", "type": kind, "label": name}
+        raise NotCompiled("TEK-T102", f"{derivation} on the ISO 8601 calendar")
 
     # -- filters --------------------------------------------------------------
 
@@ -994,6 +1176,7 @@ class Worksheet:
             values, null = self._members(_as_dates(f["field"]["name"], f["members"]), r["type"])
             inside = [f"{x} IN ({', '.join(values)})"] if values else []
             for rg in f.get("ranges", []):
+                rg = {k: _as_dates(f["field"]["name"], [v])[0] for k, v in rg.items() if v}
                 if not rg.get("from") and not rg.get("to"):
                     raise NotCompiled("TEK-T103", "a range of values with no ends")
                 ends = []
@@ -1029,7 +1212,13 @@ class Worksheet:
             for side, op in (("min", ">="), ("max", "<=")):
                 raw = f.get(side)
                 if raw not in (None, ""):
-                    bounds.append(f"{x} {op} {self._literal(member(raw), r['type'])}")
+                    m = member(raw)
+                    if r["type"] == "date" and m["type"] == "date" and len(m["value"]) > 10:
+                        # A time of day on a date with none: the date is its
+                        # midnight, before any later time that day.
+                        op = ">" if side == "min" and m["value"][11:] != "00:00:00" else op
+                        m = dict(m, value=m["value"][:10])
+                    bounds.append(f"{x} {op} {self._literal(m, r['type'])}")
             cond = " AND ".join(bounds) or f"{x} IS NOT NULL"
             if inc == "in-range-or-null":
                 cond = f"{x} IS NULL OR ({cond})"
@@ -1190,13 +1379,13 @@ class Worksheet:
             no("a filter on the latest value")
         if self.ws.get("percentages"):
             no("percentages")
-        if any(rules.TC_PART in x or rules.TC_ORDER in x for x in conds):
+        if any(rules.is_calc(x) for x in conds):
             no("a filter on a table calculation")
         if any(c.get("table_calc") for c in columns):
             return self._related_windows(columns, filters, conds, controls)
         rels = {r.get("name"): r for r in _relations(self.ds["connection"]["relation"])}
-        if None in rels or any(r["type"] not in ("table", "text") for r in rels.values()):
-            no("a table made of a join, a union or a pivot")
+        if None in rels or any(r["type"] not in SINGLE for r in rels.values()):
+            no("a table made of a join or a pivot")
         conns = connections(self.ds)
         edges = _relationship_edges(self.ds)
 
@@ -1417,6 +1606,9 @@ class Worksheet:
         and the calculation is a window over that query's rows."""
         if any(c["role"] == "dimension" and c.get("table_calc") for c in columns):
             raise NotCompiled("TEK-F020", "a table calculation used as a dimension")
+        if any(rules.TC_TOTAL in c["sql"] for c in columns):
+            raise NotCompiled("TEK-F020", "a total over several marks that does not add up, on tables "
+                              "related by relationships")
         taken = {c["alias"] for c in columns}
         hidden: list = []
         outer_sql = {}
@@ -1431,44 +1623,81 @@ class Worksheet:
             proxy.append(p)
         self._window(proxy)
         dpos = ", ".join(str(i) for i, c in enumerate(columns, 1) if c["role"] == "dimension")
-        sql = ("SELECT\n  " + ",\n  ".join(f"{p['sql']} AS `{p['alias']}`" for p in proxy)
-               + "\nFROM (\n" + inner["sql"] + ")" + (f"\nORDER BY {dpos}" if dpos else "") + "\n")
+        sql = (_around(inner["sql"].rstrip("\n"), windows.layers([(p["alias"], p["sql"]) for p in proxy])) + (f"\nORDER BY {dpos}" if dpos else "") + "\n")
         for c in columns:
             del c["sql"], c["column"]
             for k in ("table_calc", "row_table"):
                 c.pop(k, None)
         return dict(inner, sql=sql, columns=columns, map=self._map(columns, sql))
 
+    def _add_members(self, columns: list, taken: set) -> None:
+        """A hidden column for a map of regions made of places (a group of
+        states): the places in each, a line for each."""
+        for layer in maps_mod.layers(self.ws.get("map")):
+            if "members" not in layer:
+                continue
+            r = self.resolve(layer["members"])
+            if _is_related(self.ds) or r["role"] != "dimension" or self.rows_only:
+                raise NotCompiled("TEK-F024", "a map of regions, on tables related by relationships")
+            x = f"CAST({r['sql']} AS STRING)"
+            columns.append({"alias": alias_for("places", taken), "field": layer["geo"][0]["name"], "column": "",
+                            "role": "measure", "type": "string", "label": "", "hides": "members",
+                            "sql": f"ARRAY_TO_STRING(ARRAY_AGG(DISTINCT {x} IGNORE NULLS ORDER BY {x}), '\\n')"})
+
     def _map(self, columns: list, sql: str) -> dict | None:
-        """A map sheet: which columns hold its places (or its latitude and
-        longitude), and, for each place column, a query for the names it
-        will draw, so stage 5 can check they are places on the map."""
+        """A map sheet: for each layer, which columns hold its places (or its
+        latitude and longitude), and, for each place column, a query for the
+        names it will draw, so stage 5 can check they are places on the map."""
         m = self.ws.get("map")
         if not m:
             return None
-        alias = {c["field"]: c["alias"] for c in columns}
+        alias = {c["field"]: c["alias"] for c in columns if not c.get("hides")}
+        members = {c["field"]: c["alias"] for c in columns if c.get("hides") == "members"}
+        first, *over = [self._map_layer(x, alias, members, sql) for x in maps_mod.layers(m)]
+        if over:
+            first["over"] = over
+            seen = set()                # a check for each column, once
+            for x in (first, *over):
+                x["checks"] = [c for c in x["checks"] if (k := (c["alias"], c["level"])) not in seen and not seen.add(k)]
+            first["checks"] += [c for x in over for c in x.pop("checks")]
+        if "by" in m:
+            if any(r["name"] not in alias for refs in m["by"].values() for r in refs):
+                raise NotCompiled("TEK-T102", "a map whose fields are not in the query")
+            first["by"] = {side: [alias[r["name"]] for r in refs] for side, refs in m["by"].items()}
+        return first
+
+    def _map_layer(self, m: dict, alias: dict, members: dict, sql: str) -> dict:
+        at = {"pane": m["pane"]} if "pane" in m else {}
         if m["kind"] == "points" and m["level"] == "xy":
             lat, lon = alias.get(m["lat"]["name"]), alias.get(m["lon"]["name"])
             if not lat or not lon:
                 raise NotCompiled("TEK-T102", "a map whose latitude or longitude is not in the query")
             return {"kind": "points", "level": "xy", "lat": lat, "lon": lon, "mark": m["mark"], "geo": [],
-                    "checks": []}
+                    "checks": []} | at
         geo = []
-        levels = m.get("levels") or [m["level"]] + ["country"] * (len(m["geo"]) - 1)
-        for ref, level in zip(m["geo"], levels, strict=True):
+        for ref, level in zip(m["geo"], m["levels"], strict=True):
             a = alias.get(ref["name"])
             if a is None:
                 raise NotCompiled("TEK-T102", "a map whose places are not in the query")
-            if m["level"] == "us_state" and level == "country":
+            if m["level"] in maps_mod.IN_THE_US and level == "country":
                 level = "country_usa"       # a US state map's country: it must be the US
             geo.append({"alias": a, "level": level})
-        # A city map's state and country only say where to look for each city.
-        checked = [g for g in geo if m["level"] != "city" or g["level"] == "city"]
-        checks = [{"alias": g["alias"], "level": g["level"],
-                   "sql": f"SELECT DISTINCT CAST(`{g['alias']}` AS STRING) AS `value`\nFROM (\n{sql})\n"
-                          f"LIMIT {MAX_PLACES + 1}\n"} for g in checked]
-        out = {"kind": "places", "level": m["level"], "geo": geo, "mark": m["mark"], "checks": checks}
-        if m["level"] == "city":
+        names = "FROM (\n" + sql + ")"
+        if "members" in m:
+            at["members"] = members[m["geo"][0]["name"]]
+            checks = [{"alias": at["members"], "level": m["level"],
+                       "sql": f"SELECT DISTINCT `value`\n{names}, UNNEST(SPLIT(`{at['members']}`, '\\n')) AS `value`\n"
+                              f"LIMIT {MAX_PLACES + 1}\n"}]
+        else:
+            # A city's, a county's or a ZIP code's state and country only say
+            # where to look for it.
+            fine = m["level"] in ("city", "county", "zip")
+            checks = [{"alias": g["alias"], "level": g["level"],
+                       "sql": f"SELECT DISTINCT CAST(`{g['alias']}` AS STRING) AS `value`\n{names}\n"
+                              f"LIMIT {MAX_PLACES + 1}\n"}
+                      for g in geo if not fine or g["level"] in (m["level"], "country_usa")]
+        out = {"kind": "places", "level": m["level"], "geo": geo, "mark": m["mark"], "checks": checks} | at
+        if m["level"] in ("city", "county"):
             # Edit Locations' fixed country and state, for a view without them.
             d = self.ds.get("geo_defaults") or {}
             out["defaults"] = {
@@ -1558,6 +1787,57 @@ class Worksheet:
     # -- the query --------------------------------------------------------------
 
     def build(self) -> dict:
+        """The sheet's query. "sorters": the columns only its order, or its
+        map, needs."""
+        out = self._build()
+        hidden = [c for c in out["columns"] if c.get("hides")]
+        if hidden:
+            out["columns"] = [c for c in out["columns"] if not c.get("hides")]
+            out["sorters"] = [{"alias": c["alias"], "sorts": c.get("sorts"), "type": c["type"]} for c in hidden]
+        return out
+
+    # What resolving a field adds to the query, beside its SQL.
+    _GATHERED = ("parameters", "fixed", "fixed_steps", "set_steps", "lod_steps", "top_steps", "totals", "part_steps")
+
+    def _add_sorters(self, columns: list, taken: set, having: list) -> None:
+        """A hidden column for each field the sheet sorts by a number it does
+        not show, or one its marks do not add up to: that number for each of
+        the field's values, from the rows."""
+        related = _is_related(self.ds)
+        for c, by, within in looks.unsorted(self.ws, columns, [self.ds], self.rows_only):
+            if by.get("datasource") not in (None, self.ds["name"]):
+                continue
+            # A sorter given up leaves nothing behind: no step, no parameter.
+            before = {k: copy.copy(getattr(self, k)) for k in self._GATHERED}
+            try:
+                r = self.resolve({"datasource": self.ds["name"], "name": by["name"]})
+            except (rules.Untranslatable, NotCompiled):
+                vars(self).update(before)
+                continue
+            each = {c["alias"], *within}
+            whole = each == {d["alias"] for d in columns if d["role"] == "dimension"}
+            sql = r["sql"]
+            if r["role"] != "measure" or r["type"] not in rules.NUMERIC or rules.is_calc(sql) or related and not (
+                    whole and tables_of(sql) and tables_of(sql) <= {t for m in columns if m["role"] == "measure"
+                                                                    for t in tables_of(m["sql"])}) \
+                    or len(self.totals) != len(before["totals"]):       # the sheet's own totals would be lost
+                vars(self).update(before)
+                continue
+            if not whole:
+                if having or _of_its_own_grain(sql):
+                    vars(self).update(before)
+                    continue
+                sql = self._part_total(tuple(d["sql"] for d in columns if d["alias"] in each), sql)
+            columns.append({"alias": alias_for("sort", taken), "field": by["name"], "column": "", "role": "measure",
+                            "type": r["type"], "sql": sql, "label": "", "hides": "order", "sorts": c["alias"]})
+
+    def _part_total(self, part: tuple, total: str) -> str:
+        """A total over the rows of the marks that share some of their
+        fields, from a step of its own."""
+        name = self.part_steps.setdefault((part, total), f"__part{len(self.part_steps) + 1}")
+        return f"ANY_VALUE(`{name}`.`{name}_v`)"
+
+    def _build(self) -> dict:
         ws = self.ws
 
         # The fields the chart shows, in shelf order. Measure Values stands
@@ -1570,7 +1850,7 @@ class Worksheet:
         expanded = []
         for ref in refs:
             name = (ref or {}).get("name")
-            if name == ":Measure Names" or name in GENERATED_GEO_FIELDS:
+            if name == ":Measure Names" or name in maps_mod.GENERATED:
                 continue        # which measure a value is; a map's own position
             if name == "Multiple Values":
                 if not ws.get("measure_values"):
@@ -1710,8 +1990,8 @@ class Worksheet:
                 r = self.resolve({"datasource": self.ds["name"], "name": c["name"]})
             except (rules.Untranslatable, NotCompiled):
                 continue                # not a field of this sheet's data
-            if r["role"] == "dimension" and r["type"] in clicks_mod.KINDS and rules.TC_PART not in r["sql"] \
-                    and rules.TC_ORDER not in r["sql"]:
+            if r["role"] == "dimension" and r["type"] in clicks_mod.KINDS \
+                    and not rules.is_calc(r["sql"]):
                 rows.append(clicks_mod.condition(_atom(r["sql"]), r["type"], c["blank"]))
 
         if any(_uses_a_step(c) for c in base):
@@ -1721,6 +2001,8 @@ class Worksheet:
         if self._late and (_is_related(self.ds) or self.rows_only):
             raise NotCompiled("TEK-F020", "a filter on a table calculation, on tables related by "
                               "relationships or with Aggregate Measures off")
+        self._add_sorters(columns, taken, totals)
+        self._add_members(columns, taken)
         only = self._one_table(columns, base + rows + totals + [x for _, x in latest]) \
             if _is_related(self.ds) else None
         if _is_related(self.ds) and only is None:
@@ -1732,6 +2014,7 @@ class Worksheet:
         src = only or source_sql(self.ds)
         dims = [c for c in columns if c["role"] == "dimension"]
         view = list(dict.fromkeys(c["sql"] for c in dims))
+        self._partition_totals(columns, totals)
         built = self._finish_totals(view)        # names any more steps it needs
         mark = "\x00total"
         if any(mark in c for c in base + rows) \
@@ -1759,13 +2042,29 @@ class Worksheet:
             cond = f"{x} = (SELECT MAX({x}) FROM {src}{where_clause(base)})"
             (base if step == "base" else rows).append(cond)
 
+        def join_of(step: dict) -> str:
+            nm = step["name"]
+            on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, d in enumerate(step["dimensions"], 1))
+            return f"\nLEFT JOIN `{nm}`\n  ON {on}" if on else f"\nCROSS JOIN `{nm}`"
+
         ctes = []
         for step in self.fixed_steps:
+            nm, dims_ = step["name"], step["dimensions"]
+            needs = "".join(join_of(x) for x in self.fixed_steps if x["name"] in step.get("needs", ()))
+            if "each" in step:
+                g = list(dict.fromkeys([*dims_, *step["grain"]]))
+                picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(g, 1)] + [f"ANY_VALUE({step['each']}) AS `{nm}_e`"]
+                by = [", ".join(str(i) for i in range(1, len(x) + 1)) for x in (g, dims_)]
+                ctes.append(f"`{nm}` AS (\nSELECT " + ", ".join(
+                    [f"`{nm}_d{i}`" for i in range(1, len(dims_) + 1)] + [step["expression"].format(f"`{nm}_e`") + f" AS `{nm}_v`"])
+                    + f"\nFROM (\nSELECT {', '.join(picks)}\nFROM {src}{needs}{where_clause(base)}"
+                    + (f"\nGROUP BY {by[0]}" if g else "") + "\n)" + (f"\nGROUP BY {by[1]}" if dims_ else "") + "\n)")
+                continue
             sel = [f"{d} AS `{step['name']}_d{i}`" for i, d in enumerate(step["dimensions"], 1)]
             sel.append(f"{step['expression']} AS `{step['name']}_v`")
             group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
                 if step["dimensions"] else ""
-            ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}"
+            ctes.append(f"`{step['name']}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{needs}"
                         f"{where_clause(base)}{group}\n)")
 
         for step in self.set_steps:
@@ -1803,13 +2102,7 @@ class Worksheet:
         for step in self.set_steps:
             nm = step["name"]
             joins += f"\nLEFT JOIN `{nm}`\n  ON {step['key']} IS NOT DISTINCT FROM `{nm}`.`{nm}_k`"
-        for step in self.fixed_steps:
-            if step["dimensions"]:
-                on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{step['name']}`.`{step['name']}_d{i}`"
-                                  for i, d in enumerate(step["dimensions"], 1))
-                joins += f"\nLEFT JOIN `{step['name']}`\n  ON {on}"
-            else:
-                joins += f"\nCROSS JOIN `{step['name']}`"
+        joins += "".join(join_of(step) for step in self.fixed_steps)
 
         keep = base + rows
         for step in self.lod_steps:
@@ -1820,16 +2113,14 @@ class Worksheet:
             group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(step["dimensions"]) + 1))) \
                 if step["dimensions"] else ""
             ctes.append(f"`{nm}` AS (\nSELECT {', '.join(sel)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
-        lod_joins = ""
-        for step in self.lod_steps:
-            nm = step["name"]
-            if step["dimensions"]:
-                on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`"
-                                  for i, d in enumerate(step["dimensions"], 1))
-                lod_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}"
-            else:
-                lod_joins += f"\nCROSS JOIN `{nm}`"
+        lod_joins = "".join(join_of(step) for step in self.lod_steps)
         total_joins = ""
+        for (part, total), nm in self.part_steps.items():
+            picks = [f"{d} AS `{nm}_d{i}`" for i, d in enumerate(part, 1)] + [f"{total} AS `{nm}_v`"]
+            group = ("\nGROUP BY " + ", ".join(str(i) for i in range(1, len(part) + 1))) if part else ""
+            ctes.append(f"`{nm}` AS (\nSELECT {', '.join(picks)}\nFROM {src}{joins}{where_clause(keep)}{group}\n)")
+            on = " AND ".join(f"{d} IS NOT DISTINCT FROM `{nm}`.`{nm}_d{i}`" for i, d in enumerate(part, 1))
+            total_joins += f"\nLEFT JOIN `{nm}`\n  ON {on}" if part else f"\nCROSS JOIN `{nm}`"
         for t in built:
             # One value per grain row, then the total of those for each mark.
             nm, g = t["name"], t["grain"]
@@ -1850,7 +2141,7 @@ class Worksheet:
 
         steps = [str(v) for st in self.fixed_steps + self.top_steps + self.set_steps + self.lod_steps
                  for v in st.values()]
-        if any(m in x for x in base + rows + totals + steps for m in (rules.TC_PART, rules.TC_ORDER)):
+        if any(rules.is_calc(x) for x in base + rows + totals + steps):
             # Tableau filters on a table calculation last, over the marks.
             raise NotCompiled("TEK-F020", "a filter, a set or a level of detail expression "
                               "on a table calculation")
@@ -1861,7 +2152,9 @@ class Worksheet:
         self._window(columns)
         if summed and any(re.search(r"\bOVER\b", c["sql"]) for c in columns):
             raise BugError("TEK-B002", "a total of a table calculation")
-        select = ",\n  ".join(f"{c['sql']} AS `{c['alias']}`" for c in columns)
+        inner, *outer = windows.layers([(c["alias"], c["sql"]) for c in columns])
+        place = {name: str(i) for i, (name, _x) in enumerate(inner, 1)}
+        select = _select(inner)
         if summed:
             # Which names a row is a total over, a bit for each dimension.
             select += ",\n  " + " + ".join(
@@ -1871,7 +2164,7 @@ class Worksheet:
         if self.rows_only:
             # One mark per row: no grouping; a filter on a measure is on its row.
             if self.top_steps or self.set_steps or self.lod_steps or built or any(
-                    c.get("table_calc") for c in columns) or rules.TC_PART in select:
+                    c.get("table_calc") for c in columns) or rules.is_calc(select):
                 raise NotCompiled("TEK-T101", "a Top N, a set, a level of detail expression or a "
                                               "table calculation, with Aggregate Measures off")
             keep = keep + totals
@@ -1889,9 +2182,10 @@ class Worksheet:
                 "(" + ", ".join(at[c["alias"]] for c in dims if c["alias"] not in off) + ")"
                 for off in summed.pop("sets")) + ")"
         elif dims:
-            sql += "\nGROUP BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
+            sql += "\nGROUP BY " + ", ".join(place[c["alias"]] for c in dims)
         if totals:
             sql += "\nHAVING " + "\n  AND ".join(f"({c})" for c in totals)
+        sql = _around(sql, outer)
         if dims:
             sql += "\nORDER BY " + ", ".join(str(columns.index(c) + 1) for c in dims)
         sql += "\n"
@@ -1904,7 +2198,7 @@ class Worksheet:
             # Filters on table calculations: over the finished marks.
             shown = [c for c in columns if not c.get("hidden")]
             order = [str(shown.index(c) + 1) + " NULLS FIRST" for c in shown if c["role"] == "dimension"]
-            sql = (f"SELECT\n  " + ",\n  ".join(f"`{c['alias']}`" for c in shown) + f"\nFROM (\n{sql})\nWHERE "
+            sql = ("SELECT\n  " + ",\n  ".join(f"`{c['alias']}`" for c in shown) + f"\nFROM (\n{sql})\nWHERE "
                    + "\n  AND ".join(f"({c})" for c in self._late)
                    + (f"\nORDER BY {', '.join(order)}" if order else "") + "\n")
             columns[:] = shown
@@ -1926,7 +2220,7 @@ class Worksheet:
         sides = total_sides(self.ws, dims)
         if not sides:
             return None
-        using = {c["alias"]: self.instances[k]["total_using"] for c in columns
+        using = {c["alias"]: self.instances[k]["total_using"] for c in columns if not c.get("hides")
                  for k in [(self.ds["name"], c["field"])] if self.instances.get(k, {}).get("total_using")}
         dropped = {a for side in sides for off in side for a in off}
         on_colour = {e["field"]["name"] for p in self.ws["panes"] for e in p["encodings"]
@@ -2041,7 +2335,7 @@ def _shown_refs(ws: dict) -> list:
     out, seen = [], set()
     for r in refs:
         key = (r.get("datasource"), r.get("name")) if r else None
-        if key and key not in seen and r["name"] != ":Measure Names" and r["name"] not in GENERATED_GEO_FIELDS:
+        if key and key not in seen and r["name"] != ":Measure Names" and r["name"] not in maps_mod.GENERATED:
             seen.add(key)
             out.append(r)
     return out
@@ -2158,7 +2452,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
         s_cols = s["columns"]
         if any(c["role"] == "dimension" for c in s_cols[len(links):]):
             raise NotCompiled("TEK-F013", "a dimension of a secondary data source that is not a link")
-        if rules.TC_PART in s["sql"] or " OVER (" in s["sql"]:
+        if rules.is_calc(s["sql"]) or " OVER (" in s["sql"]:
             raise NotCompiled("TEK-F020", "a table calculation on a secondary data source")
         al = f"__s{n}"
         on = " AND ".join(f"`__p`.`{p_dims[pr['primary']]['alias']}` = `{al}`.`{sc['alias']}`"
@@ -2192,12 +2486,25 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
             out_cols.append(col)
             select.append(f"{expr} AS `{col['alias']}`")
     dims = [i for i, c in enumerate(out_cols, 1) if c["role"] == "dimension"]
-    sql = (f"SELECT\n  " + ",\n  ".join(select) + f"\nFROM (\n{p['sql']}) AS `__p`\n" + "\n".join(joins)
+    sql = ("SELECT\n  " + ",\n  ".join(select) + f"\nFROM (\n{p['sql']}) AS `__p`\n" + "\n".join(joins)
            + (("\nORDER BY " + ", ".join(f"{i} NULLS FIRST" for i in dims)) if dims else "") + "\n")
     return {"sql": sql, "columns": out_cols, "filters": filters, "map": None,
             "parameters": sorted(parameters),
             "controls": sorted({c["blank"]: c for c in made}.values(), key=lambda c: c["blank"]),
             "blend": {"primary": primary, "secondaries": [o for o in b["secondaries"]]}}
+
+
+def _without_mixed(ds: dict, unions: dict) -> dict:
+    """The data source with, on each table of a union, the columns the
+    union leaves out (the catalogue's "unions")."""
+    mine = unions.get(ds["name"])
+    if not mine:
+        return ds
+    ds = copy.deepcopy(ds)
+    for key, rel, _union in stored(ds["connection"]["relation"]):
+        if mine.get(key):
+            rel["left_out"] = mine[key]
+    return ds
 
 
 def _with_parameters(ds: dict, parameters: dict) -> dict:
@@ -2228,7 +2535,8 @@ def _all_relations(rel: dict | None) -> list:
 def build_queries(inv: dict, cat: dict) -> dict:
     parameters = {p["name"]: rules.Parameter(blank=p["blank"], kind=p["type"])
                   for p in cat.get("parameters", [])}
-    datasources = {ds["name"]: _with_parameters(ds, parameters) for ds in inv["datasources"]}
+    datasources = {ds["name"]: _with_parameters(_without_mixed(ds, cat.get("unions") or {}), parameters)
+                   for ds in inv["datasources"]}
     fields = {(e["datasource"], e["column"]): e for e in cat["fields"]}
     status = {w["name"]: w for w in cat["worksheets"]}
     controls = _controls(inv)

@@ -113,14 +113,20 @@ def test_a_sort_by_the_sheets_own_measure(tmp_path):
     assert "notes" not in s
 
 
-def test_a_sort_the_page_cannot_do_is_told(tmp_path):
+def test_a_sort_by_a_number_that_is_not_shown(tmp_path):
     avg = "<column-instance column='[n]' derivation='Avg' name='[avg:n:qk]' pivot='key' type='quantitative'/>"
     s, _, _ = sheet(tmp_path, deps=avg, view_extra=computed("avg:n:qk"))
-    assert "order" not in s and s["notes"] == ["a is in its own order here. Tableau sorts it by n."]
-    # An average does not add up over a second field.
+    assert s["order"] == [{"name": "a", "by": "sort", "agg": "max", "within": [], "desc": True}]
+    assert "notes" not in s and [c["name"] for c in s["columns"]] == ["a", "sum_of_n"]
+    # An average does not add up over a second field: it is worked out for each value of a.
     s, _, _ = sheet(tmp_path, deps=avg, rows="([ds].[none:a:nk] / [ds].[none:b:nk])", cols="[ds].[avg:n:qk]",
                     view_extra=computed("avg:n:qk"))
-    assert "order" not in s and s["notes"]
+    assert s["order"][0] == {"name": "a", "by": "sort", "agg": "max", "within": [], "desc": True}
+
+
+def test_a_sort_the_page_cannot_do_is_told(tmp_path):
+    s, _, _ = sheet(tmp_path, view_extra=computed("none:b:nk"))
+    assert "order" not in s and s["notes"] == ["a is in its own order here. Tableau sorts it by b."]
 
 
 def test_a_sort_from_the_axis_is_within_the_outer_field(tmp_path):

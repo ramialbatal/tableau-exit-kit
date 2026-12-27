@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, clicks, inks, looks, params as params_mod, reflines, viz
+from . import TOOL_VERSION, clicks, inks, looks, mapdraw, maps, params as params_mod, reflines, viz
 from .errors import CATALOGUE
 from .parse import bracket_parts
 
@@ -35,7 +35,6 @@ DATE_TYPES = ("date", "datetime", "timestamp")
 CONTINUOUS = ("qk",)                    # Tableau's suffix for a continuous field
 CHARTS_JS = Path(__file__).with_name("charts.js")
 # The map files a page loads, by the kind of place: name in the dashboard -> source.
-GEO_FILES = {"country": "geo-world.js", "us_state": "geo-us.js", "city": "geo-cities.js"}
 OTHER_SHEETS = "Other sheets"
 # How a date field's values read on a chart, by the prefix Tableau gives the
 # field: "tmn:Order Date:qk" is a whole month, "mn:Order Date:ok" its number.
@@ -168,11 +167,18 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
     """The chart a sheet becomes, with its values written and ordered as
     Tableau's (looks.py). "notes": what the reader is told about its order."""
     cols = looks.dress(ws_inv, q["columns"], datasources)
+    if q.get("map"):
+        spec = {"source": source, "label": _plain_title(ws_inv), "columns": [_axis_col(c) for c in cols]} \
+            | mapdraw.spec_of(ws_inv, q, cols, datasources, _axis_col, lambda ws: _words(ws, cols))
+        inside = {n for x in maps.layers(spec) for n in x.pop("inside", [])}
+        spec["notes"] = mapdraw.notes_of(spec) + _inside(inside)
+        if "by" in spec and (order := looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")),
+                                                     q.get("sorters") or [])[0]):
+            spec["order"] = order
+        if not spec["notes"]:
+            del spec["notes"]
+        return _lost_colours(spec, ws_inv, cols, datasources)
     spec = _chart(ws_inv, q | {"columns": cols}, source, constants)
-    if spec["kind"] == "map":
-        meas = [c for c in cols if c["role"] == "measure"]
-        m = next((c for c in cols if c["alias"] == ((spec.get("val") or {}).get("name") or spec.get("y"))), meas[0] if meas else None)
-        spec["paint"] = looks.paint_of(ws_inv, m, meas, datasources) if m else inks.TABLEAU10[0]
     # A number on Rows or Columns has an axis there, with nothing beside it too.
     measures = {c["field"] for c in cols if c["role"] == "measure"} | {viz.VALUES}
     on_axis = any(f and f["name"] in measures and viz.is_continuous(f["name"])
@@ -195,17 +201,15 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
     else:
         spec = _told(spec, ws_inv, cols)
-    lost = sorted({x for c in cols if c.get("ramp")
-                   and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
-    if lost and spec["kind"] in ("map", "viz"):
-        spec["notes"] = spec.get("notes", []) + [f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]
+    if spec["kind"] == "viz":
+        spec = _lost_colours(spec, ws_inv, cols, datasources)
     if q.get("totals"):
         spec["totals"] = _totals(ws_inv, q, cols)
     if q.get("totals_left_out"):
         spec["notes"] = spec.get("notes", []) + [f"Tableau also shows totals here. This version cannot work out totals {q['totals_left_out']}."]
-    if spec["kind"] in ("kpi", "kpis", "map"):
-        return spec                     # places have no order
-    order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")))
+    if spec["kind"] in ("kpi", "kpis"):
+        return spec
+    order, notes = looks.order_of(ws_inv, cols, datasources, bool(q.get("rows_only")), q.get("sorters") or [])
     if spec["kind"] == "table":
         # Names on Rows are written once for the rows they head.
         rows = [f["name"] for f in ws_inv["rows"]["fields"] if f]
@@ -256,6 +260,13 @@ def _plain_title(ws_inv: dict) -> str:
     return title if title and not looks._TOKEN.search(title) else ws_inv["name"]
 
 
+def _lost_colours(spec: dict, ws_inv: dict, cols: list, datasources: list) -> dict:
+    lost = sorted({x for c in cols if c.get("ramp")
+                   and (x := looks.ramp_of(looks._colour_rule(ws_inv, c["field"], datasources))[1])})
+    return spec if not lost else spec | {"notes": spec.get("notes", []) + [
+        f"Tableau's colours “{x}” are not known here, so these are its usual ones." for x in lost]}
+
+
 def _words(ws: dict, cols: list) -> dict:
     """A layer's tooltip and labels (looks.told_of), from its one pane."""
     x = looks.told_of(ws, None, {c["field"]: {k: v for k, v in _axis_col(c).items() if k not in ("inks", "ramp")}
@@ -293,10 +304,7 @@ def _told(spec: dict, ws_inv: dict, cols: list) -> dict:
         said = [{k: v for k, v in p.items() if k in "tcvn"} for p in says or [] if str(p.get("t", "x")).strip()]
         if said in ([{"v": True}], [{"c": by_field.get(field.get((s.get("val") or {}).get("name")))}]):
             x.pop("says")               # the number drawn, which every label is
-        if s["kind"] == "map":
-            if not x["labels"]:
-                s["text"] = None
-        if s["kind"] in ("map", "kpi", "cross"):
+        if s["kind"] in ("kpi", "cross"):
             x.pop("labels")
             x.pop("only", None)
         if s["kind"] == "cross" and (len(x.get("says") or []) < 2 or any(
@@ -362,8 +370,6 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset) -> dict:
     spec = {"source": source, "label": _plain_title(ws_inv),
             "columns": [_axis_col(c) for c in cols]}
 
-    if q.get("map"):
-        return spec | map_spec(ws_inv, q)
     if not any(c.get("bin") for c in dims) and not q.get("rows_only") and mark != "Pie":
         if cross := _cross_spec(ws_inv, dims, meas, mark):
             return spec | cross
@@ -378,62 +384,6 @@ def _chart(ws_inv: dict, q: dict, source: str, constants: frozenset) -> dict:
                 {"kind": "kpi", "y": m["alias"], "val": _axis_col(m), "title": m["label"],
                  "source": source, "label": m["label"], "columns": spec["columns"]} for m in meas]}
     return spec | {"kind": "table"}
-
-
-def map_spec(ws_inv: dict, q: dict) -> dict:
-    """A map: its places (or latitude and longitude), what colour, size and
-    labels show, and whether Tableau fills the places or draws points."""
-    m = q["map"]
-    by_field = {c["field"]: c for c in q["columns"]}
-
-    def channel(name):
-        for pane in ws_inv["panes"]:
-            for e in pane["encodings"]:
-                if e["channel"] == name and e["field"] and e["field"]["name"] in by_field:
-                    return by_field[e["field"]["name"]]
-        return None
-
-    color, size, text = channel("color"), channel("size"), channel("text")
-    if m["level"] == "xy" or m["mark"] in ("Circle", "Shape", "Square"):
-        style = "points"
-    elif m["mark"] == "Multipolygon":
-        style = "filled"
-    else:
-        # Tableau's "Automatic": filled when colour shows a measure, as it
-        # draws a filled map then; points otherwise.
-        style = "filled" if color and color["role"] == "measure" and not size else "points"
-    # The place is the tooltip's title; its other place columns (the country
-    # of a US state) say nothing more, so they are left out.
-    shown = {m.get("lat"), m.get("lon")} | {g["alias"] for g in m["geo"]}
-    if m["level"] == "city":
-        style = "points"        # a city is a point, as Tableau draws it
-    context = {g["level"]: g["alias"] for g in m["geo"][1:] if g["level"] in ("country", "us_state")}
-    return {"kind": "map", "level": m["level"], "style": style,
-            "context": context, "defaults": m.get("defaults") or {},
-            "geo": m["geo"][0]["alias"] if m["geo"] else None, "lat": m.get("lat"), "lon": m.get("lon"),
-            "color": color["alias"] if color else None, "colorType": _kind(color["type"]) if color else None,
-            "colorCol": _axis_col(color) if color else None,
-            "size": size["alias"] if size else None,
-            "text": text["alias"] if text else None, "textCol": _axis_col(text) if text else None,
-            "tips": [_axis_col(c) for c in q["columns"] if c["alias"] not in shown]}
-
-
-def geo_file(level: str, countries=None) -> str:
-    """The map file a page loads: the outlines and names as a script. For
-    cities, those of the countries given."""
-    from . import geo
-    if level == "city":
-        data = geo.city_subset(countries or [])
-        return ("// Cities for Tableau Exit Kit: GeoNames (CC BY 4.0, geonames.org), from\n"
-                "// geonamescache (MIT licence, Ramiro Gomez).\n"
-                "window.TEK_GEO = window.TEK_GEO || {};\nwindow.TEK_GEO.city = "
-                + json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + ";\n")
-    data = geo.load(level)
-    return ("// Map outlines and place names for Tableau Exit Kit. Natural Earth (public domain)\n"
-            "// and US Census Bureau (public domain), as TopoJSON from world-atlas and us-atlas\n"
-            "// (ISC licence, Mike Bostock).\n"
-            f"window.TEK_GEO = window.TEK_GEO || {{}};\nwindow.TEK_GEO[{json.dumps(level)}] = "
-            + json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + ";\n")
 
 
 def _loader(ds_id: str, cols: list, totals: dict | None = None) -> str:
@@ -564,6 +514,8 @@ CSS = """
 .tek-panel h4, .tek-card > h4 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
 .tek-kpis { display: flex; flex-wrap: wrap; gap: var(--cds-gap-lg); }
 .tek-chart-box { position: relative; }
+.tek-maps { display: grid; overflow-x: auto; gap: 4px; }
+.tek-maps-head { font-size: var(--cds-font-size-caption); text-align: center; align-self: center; }
 .tek-kpi { white-space: pre-line; line-height: 1.2; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.6rem; font-variant-numeric: tabular-nums; min-height: 3rem; }
 .tek-table-wrap { overflow: auto; max-height: 560px; }
 .tek-card:has(.tek-wide) { grid-column: 1 / -1; }
@@ -1014,8 +966,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     taken, datasets, sections, used = set(), {}, [], {}
     section_ids: set = set()
     used_filters: set = set()
-    levels: set = set()
-    city_countries: set = set()
+    files = maps.Files()
     sids = {g: "s-" + dataset_id(g, section_ids) for g, _ in groups}
     places = {(g if g in boards else None, n): f"c{i}" for i, (g, n) in
               enumerate(((g, n) for g, names in groups for n in names if n in passed), 1)}
@@ -1061,15 +1012,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
                 if card in lights:
                     spec["lights"] = lights[card]
                 if spec["kind"] == "map":
-                    # Points and cities are drawn on the world's outlines.
-                    levels.add("country" if spec["level"] in ("xy", "city") else spec["level"])
-                    if spec["level"] == "city":
-                        levels.add("city")
-                        if "us_state" in spec["context"]:
-                            levels.add("us_state")      # the names of a row's state
-                        city_countries.update(c_by[n].get("map_countries") or [])
-                        if spec.get("defaults", {}).get("country"):
-                            city_countries.add(spec["defaults"]["country"])
+                    files.add(spec, c_by[n])
                 w = ws_inv[n]
                 title_html = _text(w["title_runs"], f"{card}t", w | {"filters_live": q.get("filters") or []},
                                    {"source": ds_id, "fields": looks.dress(w, q["columns"], inv["datasources"])},
@@ -1114,7 +1057,8 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
         sections.append(f'<section class="tek-section" id="{sid}">'
                         + ("" if len(groups) == 1 and not db else f"<h2>{called}</h2>") + f"{body}</section>")
 
-    loaders = "".join(_loader(ds_id, q["columns"], q.get("totals"))
+    geo_files = files.documents()
+    loaders = "".join(_loader(ds_id, q["columns"] + q.get("sorters", []), q.get("totals"))
                       for ds_id, q in sorted(used.values(), key=lambda v: v[0]))
     used_controls = used_filters - set(clicked)
     bar = _bar(inv, queries, filters, used_controls, par, boards)
@@ -1135,7 +1079,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
         + ("<ul>" + "".join(f'<li>{html.escape(n)}: {html.escape(b)}</li>' for n, b in bills.items()) + "</ul>"
            if bills else "") + "</details>"
         + f"\n<script>\n{loaders}</script>\n"
-        + "".join(f'<script src="{GEO_FILES[lv]}"></script>\n' for lv in sorted(levels))
+        + "".join(f'<script src="{name}"></script>\n' for name in geo_files)
         + "<script src=\"charts.js\"></script>\n"
         + (f"<script>{CONTROLS_JS}</script>\n" if bar else "")
     )
@@ -1143,7 +1087,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
     docs = {"dash/meta": {"title": title}, "files/index.html": {"text": page},
             **({"dash/params": {b: filters[b]["default"] for b in sorted(used_filters)}} if used_filters else {}),
             "files/charts.js": {"text": charts_js()},
-            **{f"files/{GEO_FILES[lv]}": {"text": geo_file(lv, city_countries)} for lv in sorted(levels)}}
+            **{f"files/{name}": {"text": text} for name, text in geo_files.items()}}
     for ds_id, body in datasets.items():
         docs[f"datasets/{ds_id}"] = body
     hashes = {p: "sha256:" + hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()

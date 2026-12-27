@@ -264,8 +264,7 @@ def _layer(ws, pane, y, x, own, on, known, by, dims, datasources, told, melted, 
         if VALUES in ms:
             return None
         # What cannot be added up must be one value, which the page checks.
-        out["merge"] = [[known[f]["name"], _part(f) if _part(f) in ADD | LEAST and f.count(":") == 2 else "same"]
-                        for f in sorted(ms)]
+        out["merge"] = [[known[f]["name"], adds(f)] for f in sorted(ms)]
     if not y and not x and mark not in ("Text", "Pie"):
         if mark not in SYMBOLS:
             return None
@@ -286,6 +285,12 @@ def _layer(ws, pane, y, x, own, on, known, by, dims, datasources, told, melted, 
                                        *(f for ch in channels.values() for f in ch)]) if f in known]
     out["tips"] = [known[f] for f in sorted(shown, key=lambda f: not known[f]["dim"])]
     return out
+
+
+def adds(f: str) -> str:
+    """How a measure's marks make one mark of them all: added up, the least
+    or the most; else they must be the same, which the page checks."""
+    return _part(f) if _part(f) in ADD | LEAST and f.count(":") == 2 else "same"
 
 
 def _part(f: str) -> str:

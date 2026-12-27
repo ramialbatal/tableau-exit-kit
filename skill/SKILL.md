@@ -283,11 +283,11 @@ Send `OUT/migration-report.md` to the user. Do not rewrite it.
 
 ## Maps
 
-Maps of countries, US states and cities are migrated: filled or as points, as
-Tableau draws them, with colour, size, labels and tooltips. Maps of ZIP
-codes, counties or other regions, and maps of shapes from a spatial file,
-are not. A map fewer than 90% of whose place names are found at its level
-(country, US state or city) fails stage 5 with TEK-T208, so it is a placeholder rather than a map that
+Maps of countries, US states, counties, ZIP codes and cities are migrated:
+filled, points, pies, lines or density, in layers, as Tableau draws them. ZIP
+codes are dots at their centres, never filled areas. Maps of other places
+(area codes, NUTS), and of shapes from a spatial file, are not. A map fewer than 90% of whose place names are found at its level
+(a country, a US state, ...) fails stage 5 with TEK-T208, so it is a placeholder rather than a map that
 leaves places out; for the others, the report and the map itself name the
 places that are not on it. Tell the user which maps those are.
 

@@ -363,7 +363,7 @@
       if (c.unit === 'year') return utc.year(d);
       if (c.unit === 'quarter-year') return `${utc.year(d)} Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
       if (c.unit === 'month-year') return utc.month(d);
-      const clock = +d % 86400000 ? d3.utcFormat(' %H:%M')(d) : '';
+      const clock = +d % 86400000 ? d3.utcFormat(+d % 60000 ? ' %H:%M:%S' : ' %H:%M')(d) : '';
       return utc.day(d) + clock;
     }
     if (c.fmt && typeof v === 'number') return written(c.fmt, v);
@@ -985,7 +985,7 @@
   // Lines: one, or one per value of a series, over dates, numbers or names.
   // A line starts again at each value of an outer field, as Tableau's panes do.
   // --- maps ------------------------------------------------------------------
-  // Outlines come from the geo files the builder adds (geo-world.js, geo-us.js):
+  // Outlines come from the geo files the builder adds (geo-world.js, geo-us.js, ...):
   // {topology, object, places: {key: {name, shape, c}}, aliases: {name: key}}.
 
   // The same as normalize() in the skill's geo.py, so a name matches here as
@@ -1051,195 +1051,323 @@
     return out;
   }
 
+  // A US county's FIPS code, by its name and state or by the code itself.
+  // The same as county() in the skill's geo.py.
+  function countyKey(v, state) {
+    const c = (window.TEK_GEO || {}).county;
+    if (!c) return null;
+    const text = String(v);
+    if (/^\d{4,5}$/.test(text)) return c.places[text.padStart(5, '0')] ? text.padStart(5, '0') : null;
+    const n = normalize(v);
+    let keys = c.aliases[n] || c.aliases[n.replace(/ (county|parish|borough|census area|municipality|municipio|city and borough|city)$/, '')] || [];
+    if (state) {
+      keys = keys.filter((k) => c.places[k].st === state);
+      const towns = keys.filter((k) => k.slice(2) >= '500');
+      keys = (n.endsWith(' city') && towns.length ? towns : keys).slice(0, 1);
+    }
+    return keys.length === 1 ? keys[0] : null;
+  }
+  // A ZIP code's five digits, as zip_code() in the skill's geo.py.
+  const zipKey = (v) => { const m = /^(\d{3,5})(\.0+|-?\d{4})?$/.exec(String(v).trim()); return m ? m[1].padStart(5, '0') : ''; };
+
+  // Several rows as one mark: totals over the fields only another layer
+  // shows. how: [column, "sum", "min", "max", "join" or "same"]. Null when
+  // they cannot be one.
+  function merged(rows, key, how) {
+    const by = new Map();
+    let wrong = false;
+    rows.forEach((r) => {
+      const k = key(r), was = by.get(k);
+      if (!was) { by.set(k, { ...r }); return; }
+      how.forEach(([n, to]) => {
+        const v = r[n];
+        if (to === 'same') { if (idOf(v) !== idOf(was[n])) wrong = true; return; }
+        if (to === 'join') { was[n] = [...new Set(`${was[n] || ''}\n${v || ''}`.split('\n').filter(Boolean))].join('\n'); return; }
+        if (typeof v !== 'number') return;
+        was[n] = typeof was[n] !== 'number' ? v : to === 'min' ? Math.min(was[n], v) : to === 'max' ? Math.max(was[n], v) : was[n] + v;
+      });
+    });
+    return wrong ? null : [...by.values()];
+  }
+
+  const point = (c) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: c } });
+  // A place's largest piece of land, so France frames France and not French
+  // Guiana too.
+  const mainland = (f) => (f.geometry.type !== 'MultiPolygon' ? f : {
+    type: 'Feature',
+    geometry: { type: 'Polygon', coordinates: d3.greatest(f.geometry.coordinates,
+      (c) => d3.geoArea({ type: 'Polygon', coordinates: c })) },
+  });
+  // Places as one: a region made of states.
+  const together = (shapes_) => (shapes_.length < 2 ? shapes_[0] || null : { type: 'Feature', geometry: { type: 'MultiPolygon',
+    coordinates: shapes_.flatMap((f) => (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates])) } });
+
+  // A value's place in a layer: {key, shape, lonlat}, or null for none.
+  function placeOf(L, r, v) {
+    if (L.level === 'zip') {
+      const c = window.TEK_GEO.zip.places[zipKey(v)];
+      return c ? { key: zipKey(v), shape: null, lonlat: c } : null;
+    }
+    if (L.level === 'city' || L.level === 'county') {
+      // The row's country and state, else Edit Locations' fixed ones.
+      const pick = (level) => {
+        const alias = (L.context || {})[level], x = alias && r[alias];
+        if (!alias) return { key: (L.defaults || {})[level] || null, ok: true };
+        if (x === null || x === undefined || x === '') return { key: null, ok: true };
+        const g = (window.TEK_GEO || {})[level], key = g ? g.aliases[normalize(x)] : null;
+        return { key: key || null, ok: !!key };
+      };
+      const st = pick('us_state');
+      if (!st.ok) return null;
+      if (L.level === 'county') {
+        const key = countyKey(v, st.key), geo = shapes('county');
+        return key ? { key, shape: geo.features[geo.g.places[key].shape], lonlat: null } : null;
+      }
+      const cc = pick('country'), key = cc.ok ? cityKey(v, cc.key, st.key) : null;
+      const place = key && window.TEK_GEO.city.places[key];
+      return place ? { key, shape: null, lonlat: place.c } : null;
+    }
+    const geo = shapes(L.level), key = geo.g.aliases[normalize(v)], place = key && geo.g.places[key];
+    return place ? { key, shape: place.shape === null ? null : geo.features[place.shape], lonlat: place.c } : null;
+  }
+
+  // Each row's place in a layer: an outline, or a dot where it is too small.
+  function placed(L, rows, unknown) {
+    const marks = [];
+    rows.forEach((r) => {
+      if (L.level === 'xy') {
+        const lat = +r[L.lat], lon = +r[L.lon];
+        if (Number.isFinite(lat) && Number.isFinite(lon) && r[L.lat] !== null && r[L.lon] !== null) {
+          marks.push({ L, r, shape: null, lonlat: [lon, lat], name: '' });
+        }
+        return;
+      }
+      const v = r[L.geo], name = String(v);
+      if (v === null || v === undefined || v === '') return;
+      if (L.members) {
+        const all = String(r[L.members] || '').split('\n').filter(Boolean).map((x) => placeOf(L, r, x) || (unknown.add(x), null)).filter(Boolean);
+        const shape = together([...new Set(all.map((p) => p.shape).filter(Boolean))]);
+        // Places with no outline here (ZIP codes): a dot for each.
+        if (shape) marks.push({ L, r, key: name, shape, lonlat: null, name, region: true });
+        else marks.push(...all.map((p) => ({ L, r, ...p, name, region: true })));
+        return;
+      }
+      const at = placeOf(L, r, v);
+      if (at) marks.push({ L, r, ...at, name }); else unknown.add(name);
+    });
+    return marks;
+  }
+
+  // A layer's colours: shades of one colour for a number (a second for
+  // negatives), the series colours for a category; the same without one.
+  function mapInks(L, marks) {
+    const vals = L.color ? marks.map((m) => m.r[L.color]) : [], clear = (x) => (L.alpha === undefined ? x : L.alpha);
+    if (L.color && L.colorType === 'number') {
+      const sh = shades(L.colorCol.ramp || { stops: ['#b9ddf1', '#2a5783'] }, vals.filter((v) => typeof v === 'number'));
+      return { paint: (m) => sh.of(m.r[L.color]), shade: (m) => (typeof m.r[L.color] === 'number' ? clear(1) : 0.3), dot: 1, key: { sh } };
+    }
+    if (!L.color) return { paint: () => L.paint || TEN[0], shade: () => clear(0.85), dot: clear(0.75) };
+    const by = colours(L.colorCol, vals);
+    const pick = new Map(vals.slice().sort(ordered).map((v) => [cell(v, L.colorCol), by.get(keyOf(v, L.colorCol))]));
+    return { paint: (m) => pick.get(cell(m.r[L.color], L.colorCol)), shade: () => clear(0.85), dot: clear(0.75), key: { pick } };
+  }
+
   function map(el, s, rows) {
-    const w = Math.max(el.clientWidth || 600, 240);
-    const xy = s.level === 'xy';
-    const city = s.level === 'city';
-    const geo = shapes(xy || city ? 'country' : s.level);
     const box = document.createElement('div');
     box.className = 'tek-chart-box tek-map';
-    if (!geo && !xy) {
+    const usa = ['us_state', 'county', 'zip'], all = [s, ...(s.over || [])];
+    const atHome = all.some((L) => usa.includes(L.level)) && !all.some((L) => L.level === 'country');
+    const geo = shapes(atHome ? 'us_state' : 'country');
+    if (all.some((L) => (L.level === 'xy' ? false : !(window.TEK_GEO || {})[L.level] || !geo))) {
       const p = document.createElement('p');
       p.className = 'tek-msg';
       p.textContent = 'The map outlines did not load.';
       el.replaceChildren(p);
       return;
     }
-
-    // Each row's place: an outline, or a dot where the place is too small.
-    const marks = [];
-    const unknown = new Set();
-    rows.forEach((r) => {
-      if (xy) {
-        const lat = +r[s.lat], lon = +r[s.lon];
-        if (Number.isFinite(lat) && Number.isFinite(lon) && r[s.lat] !== null && r[s.lon] !== null) {
-          marks.push({ r, lonlat: [lon, lat], name: '' });
-        }
-        return;
-      }
-      const v = r[s.geo];
-      if (v === null || v === undefined || v === '') return;
-      if (city) {
-        // The row's country and state, else Edit Locations' fixed ones.
-        const ctx = s.context || {}, dflt = s.defaults || {};
-        const pick = (level, alias) => {
-          if (!alias) return { key: dflt[level] || null, ok: true };
-          const x = r[alias];
-          if (x === null || x === undefined || x === '') return { key: null, ok: true };
-          const g = (window.TEK_GEO || {})[level];
-          const key = g ? g.aliases[normalize(x)] : null;
-          return { key: key || null, ok: !!key };
-        };
-        const cc = pick('country', ctx.country), st = pick('us_state', ctx.us_state);
-        const key = cc.ok && st.ok ? cityKey(v, cc.key, st.key) : null;
-        const place = key && window.TEK_GEO.city.places[key];
-        if (!place) { unknown.add(String(v)); return; }
-        marks.push({ r, key, shape: null, lonlat: place.c, name: String(v) });
-        return;
-      }
-      const key = geo.g.aliases[normalize(v)];
-      const place = key && geo.g.places[key];
-      if (!place) { unknown.add(String(v)); return; }
-      const shape = place.shape === null ? null : geo.features[place.shape];
-      marks.push({ r, key, shape, lonlat: place.c, name: String(v) });
+    const by = s.by || { down: [], across: [] }, unknown = new Set();
+    let lacking = 0;
+    const layers = all.map((L) => {
+      const mine = L.merge ? merged(rows, (r) => L.split.map((n) => idOf(r[n])).join('\u0001'), L.merge) : rows;
+      if (!mine) lacking += 1;
+      const marks = placed(L, mine || [], unknown);
+      return { L, marks, inks: mapInks(L, marks), stands: L.merge ? new Set(L.split) : undefined };
     });
+    const marks = layers.flatMap((x) => x.marks);
+
+    // A map for each value of the other fields on Rows and Columns.
+    const at = (cols) => (r) => cols.map((c) => idOf(r[c.name])).join('\u0001');
+    // With no rows, the outlines alone.
+    const heads = (cols) => (rows.length ? [...new Map(rows.map((r) => [at(cols)(r), r])).entries()].map(([k, r]) => ({ k, t: cols.map((c) => cell(r[c.name], c)).join(' · ') })) : [{ k: '', t: '' }]);
+    const down = heads(by.down), across = heads(by.across), side = by.down.length ? 90 : 0;
+    const wide = Math.max(el.clientWidth || 600, 240);
+    const w = across.length > 1 || side ? Math.max((wide - side) / Math.max(1, across.length) - 4, 180) : wide;
 
     // Zoom to the data, as Tableau does; the US keeps its usual frame.
-    const projection = s.level === 'us_state' ? d3.geoAlbersUsa() : d3.geoNaturalEarth1();
-    // Each place's largest piece of land, so France frames France and not
-    // French Guiana too.
-    const mainland = (f) => (f.geometry.type !== 'MultiPolygon' ? f : {
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: d3.greatest(f.geometry.coordinates,
-        (c) => d3.geoArea({ type: 'Polygon', coordinates: c })) },
-    });
-    const focus = s.level === 'us_state' ? geo.features
-      : marks.map((m) => (m.shape ? mainland(m.shape) : { type: 'Feature', geometry: { type: 'Point', coordinates: m.lonlat } }));
+    const projection = atHome ? d3.geoAlbersUsa() : d3.geoNaturalEarth1();
+    const whole = atHome && all.some((L) => L.level === 'us_state');
+    const focus = whole ? geo.features
+      : marks.filter((m) => !atHome || m.shape || projection(m.lonlat)).map((m) => (m.shape ? mainland(m.shape) : point(m.lonlat)));
     const fc = { type: 'FeatureCollection', features: focus.length ? focus : (geo ? geo.features : []) };
-    if (s.level !== 'us_state' && focus.length) {
+    if (!whole && focus.length) {
       // Some country around nearby places, as Tableau keeps: at least 30
-      // degrees across and 15 high.
-      const [[x0, b0], [x1, b1]] = d3.geoBounds(fc);
+      // degrees across and 15 high, and less for ZIP codes and counties.
+      const [[x0, b0], [x1, b1]] = d3.geoBounds(fc), least = atHome ? 3 : 30;
       const cx = (x0 + x1) / 2, cy = (b0 + b1) / 2;
-      const dx = Math.max(15, (x1 - x0) / 2), dy = Math.max(7.5, (b1 - b0) / 2);
-      if (x1 - x0 < 30 || b1 - b0 < 15) {
-        fc.features = fc.features.concat([{ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: [
-          [cx - dx, Math.max(-85, cy - dy)], [cx + dx, Math.min(85, cy + dy)]] } }]);
+      const dx = Math.max(least / 2, (x1 - x0) / 2), dy = Math.max(least / 4, (b1 - b0) / 2);
+      if (x1 - x0 < least || b1 - b0 < least / 2) {
+        const corners = [[cx - dx, Math.max(-85, cy - dy)], [cx + dx, Math.min(85, cy + dy)]];
+        fc.features = fc.features.concat([{ type: 'Feature', geometry: { type: 'MultiPoint',
+          coordinates: atHome ? corners.filter((c) => projection(c)) : corners } }]);
       }
     }
-    const pad = 8;
+    layers.forEach((x) => {
+      const sizes = x.marks.map((m) => Math.abs(+m.r[x.L.size] || 0)), most = Math.max(8, Math.min(28, w / 30));
+      x.filled = x.L.style === 'filled' && x.L.level !== 'xy' && x.L.level !== 'city';
+      x.big = x.L.size ? d3.scaleSqrt().domain([0, d3.max(sizes) || 1]).range([2, most]) : null;
+      x.radius = (m) => (x.big ? x.big(Math.abs(+m.r[x.L.size] || 0)) : x.filled || m.region ? 4 : 6);
+      x.pad = x.filled ? 0 : x.L.style === 'heat' ? 30 : x.L.style === 'pie' ? 14 : x.big ? most : 6;
+    });
+    const pad = 8 + d3.max(layers, (x) => x.pad);        // room for a mark at the edge
     projection.fitWidth(w - 2 * pad, fc);
     const path = d3.geoPath(projection);
     const [[, y0], [, y1]] = path.bounds(fc);
-    const h = Math.min(520, Math.max(180, Math.ceil(y1 - y0) + 2 * pad));
+    const h = Math.min(520, Math.max(side || across.length > 1 ? 120 : 180, Math.ceil(y1 - y0) + 2 * pad));
     projection.fitExtent([[pad, pad], [w - pad, h - pad]], fc);
 
     // Where a place's point or label goes: the centre of its largest piece
     // of land (France's mainland, not French Guiana), else the point stored
     // for a place too small for an outline. Null when off the map.
+    const spot = new Map();
     const pos = (m) => {
-      const p = projection(m.shape ? d3.geoCentroid(mainland(m.shape)) : m.lonlat);
-      return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? p : null;
+      if (!spot.has(m)) {
+        const p = projection(m.shape ? d3.geoCentroid(m.region ? m.shape : mainland(m.shape)) : m.lonlat);
+        spot.set(m, p && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? p : null);
+      }
+      return spot.get(m);
     };
-    const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
-      .attr('aria-label', s.label);
     const tip = tooltip(box, s);
-    const describe = (m) => (s.tip ? words(s.tip, s, m.r) : '') || [m.name, ...s.tips.map((c) => `${c.label}: ${cell(m.r[c.name], c)}`)]
+    const describe = (m) => (m.L.tip ? words(m.L.tip, m.L, m.r) : '') || [m.name, ...m.L.tips.map((c) => `${c.label}: ${cell(m.r[c.name], c)}`)]
       .filter(Boolean).join(' · ');
+    const tells = (sel) => sel.attr('aria-label', describe)
+      .on('pointermove pointerdown', (ev, m) => { if (m.L.tip !== false) tip.show(ev, m.L.tip ? told(m.L, m.r) : describe(m)); })
+      .on('pointerleave', (ev) => tip.hide(ev));
 
-    // Colour: shades of one colour for a number (a second for negatives),
-    // the series colours for a category; the same colour without one.
-    const colVals = s.color ? marks.map((m) => m.r[s.color]) : [];
-    let paint = () => s.paint || TEN[0];
-    let shade = () => 0.85;
-    let legend = null;
-    if (s.color && s.colorType === 'number') {
-      const nums = colVals.filter((v) => typeof v === 'number');
-      const sh = shades(s.colorCol.ramp || { stops: ['#b9ddf1', '#2a5783'] }, nums);
-      paint = (m) => sh.of(m.r[s.color]);
-      shade = (m) => (typeof m.r[s.color] === 'number' ? 1 : 0.3);
-      legend = { kind: 'range', sh };
-    } else if (s.color) {
-      const by = colours(s.colorCol, colVals);
-      const pick = new Map(colVals.slice().sort(ordered).map((v) => [cell(v, s.colorCol), by.get(keyOf(v, s.colorCol))]));
-      const cats = [...pick.keys()];
-      paint = (m) => pick.get(cell(m.r[s.color], s.colorCol));
-      legend = { kind: 'cats', cats, pick };
+    // One layer, on one of the maps. labels: where there is one already.
+    const draw = (svg, x, mine, labels) => {
+      const { L, inks, filled, radius } = x, { paint, shade } = inks;
+      const dots = mine.filter((m) => (!filled || !m.shape) && pos(m));
+      const round = (sel) => sel.attr('cx', (m) => pos(m)[0]).attr('cy', (m) => pos(m)[1]);
+      if (filled) {
+        tells(svg.append('g').selectAll('path').data(mine.filter((m) => m.shape)).join('path')
+          .attr('d', (m) => path(m.shape)).style('fill', paint).style('fill-opacity', shade)
+          .style('stroke', (m) => (m.region ? paint(m) : 'var(--color-border-line)')).attr('stroke-width', 0.5));
+      }
+      if (L.style === 'heat') {
+        // How close the marks are, each counted as much as its colour's number.
+        const much = (m) => (L.color && L.colorType === 'number' ? Math.max(0, +m.r[L.color] || 0) : 1);
+        const hills = d3.contourDensity().x((m) => pos(m)[0]).y((m) => pos(m)[1]).weight(much).size([w, h]).bandwidth(14).thresholds(16)(dots);
+        const top = d3.max(hills, (c) => c.value) || 1;
+        const hot = d3.piecewise(d3.interpolateRgb, ((L.colorCol || {}).ramp || { stops: ['#b9ddf1', '#2a5783'] }).stops);
+        svg.append('g').attr('class', 'tek-heat').style('pointer-events', 'none').selectAll('path').data(hills).join('path').attr('d', d3.geoPath())
+          .style('fill', (c) => hot(c.value / top)).style('fill-opacity', 0.18);
+        tells(round(svg.append('g').selectAll('circle').data(dots).join('circle')).attr('r', 6).style('fill', 'transparent'));
+      } else if (L.style === 'line') {
+        const lines = d3.groups(dots, (m) => L.lines.map((n) => idOf(m.r[n])).join('\u0001')).map(([, list]) => (
+          L.path ? list.slice().sort((a, b) => ordered(a.r[L.path], b.r[L.path])) : list));
+        const ways = svg.append('g').selectAll('path').data(lines.filter((l) => l.length > 1)).join('path')
+          .attr('class', 'tek-way').attr('d', (l) => d3.line()(l.map(pos))).style('fill', 'none').style('stroke', (l) => paint(l[0]))
+          .style('stroke-opacity', (l) => shade(l[0])).attr('stroke-width', 2);
+        ways.style('pointer-events', 'none');
+        tells(round(svg.append('g').selectAll('circle').data(dots).join('circle')).attr('r', (m) => (lines.some((l) => l.length < 2 && l[0] === m) ? 3 : 5))
+          .style('fill', (m) => (lines.some((l) => l.length < 2 && l[0] === m) ? paint(m) : 'transparent')));
+      } else if (L.style === 'pie') {
+        const pies = d3.groups(dots, (m) => pos(m).join()), size = (list) => d3.sum(list, (m) => Math.abs(+m.r[L.size] || 0));
+        const big = d3.scaleSqrt().domain([0, d3.max(d3.groups(x.marks.filter(pos), (m) => pos(m).join() + at(by.down)(m.r) + at(by.across)(m.r)), ([, l]) => size(l)) || 1]).range([3, Math.max(8, Math.min(22, w / 36))]);
+        const wedge = d3.pie().sort(null).value((m) => (L.angle ? Math.abs(+m.r[L.angle] || 0) : 1));
+        pies.sort((a, b) => size(b[1]) - size(a[1])).forEach(([, list]) => {
+          const slices = new Map(wedge(list).map((q) => [q.data, q])), out = d3.arc().innerRadius(0).outerRadius(L.size ? big(size(list)) : 10);
+          tells(svg.append('g').selectAll('path').data(list).join('path').attr('class', 'tek-slice').attr('d', (m) => out(slices.get(m)))
+            .attr('transform', (m) => `translate(${pos(m)})`).style('fill', paint).style('fill-opacity', shade)
+            .style('stroke', 'var(--color-panel)').attr('stroke-width', 0.5));
+        });
+      } else if (L.style !== 'text') {
+        // Points: every place in a point map, and the places too small for
+        // an outline in a filled one.
+        tells(round(svg.append('g').selectAll('circle').data(dots.sort((a, b) => (L.size ? radius(b) - radius(a) : 0))).join('circle'))
+          .attr('r', radius).style('fill', paint).style('fill-opacity', (m) => (L.color && L.colorType === 'number' ? shade(m) : inks.dot))
+          .style('stroke', 'var(--color-panel)').attr('stroke-width', 1));
+      }
+      // Labels where an outline has room for one
+      if ((L.text || L.says) && L.style !== 'pie') {
+        // and no other label is, as Tableau leaves them out.
+        const says = (m) => (L.says ? flatLabel(L, m.r) : cell(m.r[L.text], L.textCol));
+        const room = mine.filter((m) => pos(m) && (filled && m.shape ? path.area(m.shape) > 900 : !filled)).filter((m) => {
+          const [px, py] = pos(m), half = says(m).length * 3.2, on = py - (filled || L.style === 'text' ? 0 : 10);
+          if (labels.some((o) => Math.abs(o.x - px) < o.half + half && Math.abs(o.y - on) < 12)) return false;
+          labels.push({ x: px, y: on, half });
+          return true;
+        });
+        svg.append('g').selectAll('text').data(room).join('text')
+          .attr('x', (m) => pos(m)[0])
+          .attr('y', (m) => pos(m)[1] - (filled || L.style === 'text' ? 0 : 10))
+          .attr('text-anchor', 'middle').attr('dy', '0.35em').style('pointer-events', 'none')
+          .style('font-size', 'var(--cds-font-size-caption)').style('fill', 'var(--color-fg)')
+          .text(says);
+      }
+    };
+
+    const stands = new Map(layers.map((x) => [x.L, x.stands]));
+    const drawn = down.flatMap((d) => across.map((a) => {
+      const here = (m) => at(by.down)(m.r) === d.k && at(by.across)(m.r) === a.k;
+      const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
+        .attr('aria-label', [s.label, d.t, a.t].filter(Boolean).join(', '));
+      // Every outline, faint, for the setting; then the data.
+      svg.append('g').selectAll('path').data(geo ? geo.features : []).join('path').attr('d', path)
+        .style('fill', 'var(--color-panel)').style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5);
+      const labels = [];
+      layers.forEach((x) => draw(svg, x, x.marks.filter(here), labels));
+      const spots = svg.selectAll('path, circle').filter((m) => m && m.r), under = (ev) => d3.select(ev.target).datum() || {};
+      lit(s, () => { const on = bright(s); spots.style('opacity', (m) => (!on || on(m.r, stands.get(m.L)) ? null : FAINT)); });
+      if (taps(s)) { spots.style('cursor', 'pointer'); svg.on('click', (ev) => tap(s, under(ev).r, stands.get(under(ev).L))); }
+      svg.on('pointermove', (ev) => shine('hover', s, under(ev).r, stands.get(under(ev).L))).on('pointerleave', () => shine('hover', s));
+      return svg.node();
+    }));
+    if (!by.down.length && !by.across.length) box.prepend(...drawn);
+    else {
+      const grid = div('tek-maps'), head = (t) => div('tek-maps-head', t);
+      grid.style.gridTemplateColumns = `${side ? side + 'px ' : ''}repeat(${across.length}, ${w}px)`;
+      if (by.across.length) { if (side) grid.append(head('')); across.forEach((a) => grid.append(head(a.t))); }
+      down.forEach((d, i) => { if (side) grid.append(head(d.t)); grid.append(...drawn.slice(i * across.length, (i + 1) * across.length)); });
+      box.prepend(grid);
     }
 
-    // Every outline, faint, for the setting; then the data.
-    svg.append('g').selectAll('path').data(geo ? geo.features : []).join('path').attr('d', path)
-      .style('fill', 'var(--color-panel)').style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5);
-    const filled = s.style === 'filled' && !xy && !city;
-    if (filled) {
-      svg.append('g').selectAll('path').data(marks.filter((m) => m.shape)).join('path')
-        .attr('d', (m) => path(m.shape)).style('fill', paint).style('fill-opacity', shade)
-        .style('stroke', 'var(--color-border-line)').attr('stroke-width', 0.5)
-        .attr('aria-label', describe)
-        .on('pointermove pointerdown', (ev, m) => tip.show(ev, s.tip ? told(s, m.r) : describe(m))).on('pointerleave', (ev) => tip.hide(ev));
-    }
-    // Points: every place in a point map, and the places too small for an
-    // outline in a filled one.
-    const dots = marks.filter((m) => (!filled || !m.shape) && pos(m));
-    const sizes = s.size ? dots.map((m) => Math.abs(+m.r[s.size] || 0)) : [];
-    const radius = s.size ? d3.scaleSqrt().domain([0, d3.max(sizes) || 1]).range([2, Math.max(8, Math.min(28, w / 30))])
-      : () => (filled ? 4 : 6);
-    svg.append('g').selectAll('circle').data(dots.sort((a, b) => (s.size ? Math.abs(+b.r[s.size] || 0) - Math.abs(+a.r[s.size] || 0) : 0)))
-      .join('circle')
-      .attr('cx', (m) => pos(m)[0]).attr('cy', (m) => pos(m)[1])
-      .attr('r', (m) => (s.size ? radius(Math.abs(+m.r[s.size] || 0)) : radius()))
-      .style('fill', paint).style('fill-opacity', (m) => (s.color && s.colorType === 'number' ? shade(m) : 0.75))
-      .style('stroke', 'var(--color-panel)').attr('stroke-width', 1)
-      .attr('aria-label', describe)
-      .on('pointermove pointerdown', (ev, m) => tip.show(ev, s.tip ? told(s, m.r) : describe(m))).on('pointerleave', (ev) => tip.hide(ev));
-    // Labels where an outline has room for one.
-    if (s.text || s.says) {
-      const room = marks.filter((m) => pos(m) && (filled && m.shape ? path.area(m.shape) > 900 : !filled));
-      svg.append('g').selectAll('text').data(room).join('text')
-        .attr('x', (m) => pos(m)[0])
-        .attr('y', (m) => pos(m)[1] - (filled ? 0 : 10))
-        .attr('text-anchor', 'middle').attr('dy', '0.35em').style('pointer-events', 'none')
-        .style('font-size', 'var(--cds-font-size-caption)').style('fill', 'var(--color-fg)')
-        .text((m) => (s.says ? flatLabel(s, m.r) : cell(m.r[s.text], s.textCol)));
-    }
-    const spots = svg.selectAll('path, circle').filter((m) => m && m.r), under = (ev) => (d3.select(ev.target).datum() || {}).r;
-    lit(s, () => { const on = bright(s); spots.style('opacity', (m) => (!on || on(m.r) ? null : FAINT)); });
-    if (taps(s)) { spots.style('cursor', 'pointer'); svg.on('click', (ev) => tap(s, under(ev))); }
-    svg.on('pointermove', (ev) => shine('hover', s, under(ev))).on('pointerleave', () => shine('hover', s));
-    box.prepend(svg.node());
-
-    if (legend) {
+    layers.forEach(({ L, inks }) => {
+      if (!inks.key || (L.style === 'heat' && L.colorType === 'number')) return;
       const lg = document.createElement('div');
       lg.className = 'tek-legend';
-      if (legend.kind === 'range') {
-        lg.append(...rampKey(s.colorCol, legend.sh).childNodes);
-      } else {
-        legend.cats.forEach((c) => {
+      if (inks.key.sh) lg.append(...rampKey(L.colorCol, inks.key.sh).childNodes);
+      else {
+        inks.key.pick.forEach((ink, c) => {
           const item = document.createElement('span');
           const sw = document.createElement('i');
-          sw.style.background = legend.pick.get(c);
+          sw.style.background = ink;
           item.append(sw, document.createTextNode(c));
           lg.appendChild(item);
         });
       }
       box.appendChild(lg);
-    }
+    });
+    const note = (t) => { const p = document.createElement('p'); p.className = 'tek-note'; p.textContent = t; box.appendChild(p); };
     // Places this projection has no room for (the usual US map shows the 50
     // states and DC, not Puerto Rico or Guam), named rather than dropped.
-    const off = marks.filter((m) => !pos(m) && !(filled && m.shape && path(m.shape)));
-    if (off.length) {
-      const note = document.createElement('p');
-      note.className = 'tek-note';
-      note.textContent = `Not shown on this map (${off.length}): ${off.map((m) => m.name).sort().join(', ')}`;
-      box.appendChild(note);
-    }
+    const off = layers.flatMap((x) => x.marks.filter((m) => !pos(m) && !(x.filled && m.shape && path(m.shape))));
+    if (off.length) note(`Not shown on this map (${off.length}): ${off.map((m) => m.name).sort().join(', ')}`);
     if (unknown.size) {
-      const note = document.createElement('p');
-      note.className = 'tek-note';
       const list = [...unknown].sort();
-      note.textContent = `Not on the map (${list.length}): ${list.slice(0, 12).join(', ')}${list.length > 12 ? ', …' : ''}`;
-      box.appendChild(note);
+      note(`Not on the map (${list.length}): ${list.slice(0, 12).join(', ')}${list.length > 12 ? ', …' : ''}`);
     }
+    if (lacking) note('Not drawn: marks Tableau adds here from a total these rows do not have.');
     el.replaceChildren(box);
   }
 
@@ -1360,20 +1488,9 @@
       if (L.merge || (s.melt && ![...s.down, ...s.across].some((c) => c.name === N) && !L.split.includes(N))) {
         // The same mark once: totals over what only other layers show, and
         // once for all measures where this layer shows none of them.
-        let wrong = false;
-        const by = new Map(), key = keyFor([...s.down, ...s.across, ...[ay, ax].filter((a) => a && a.col.dim).map((a) => a.col), ...L.split.map((n) => ({ name: n }))]);
-        rows.forEach((r) => {
-          const k = key(r), was = by.get(k);
-          if (!was) { by.set(k, { ...r }); return; }
-          (L.merge || []).forEach(([n, how]) => {
-            const v = r[n];
-            if (how === 'same') { if (idOf(v) !== idOf(was[n])) wrong = true; return; }
-            if (typeof v !== 'number') return;
-            was[n] = typeof was[n] !== 'number' ? v : how === 'min' ? Math.min(was[n], v) : how === 'max' ? Math.max(was[n], v) : was[n] + v;
-          });
-        });
-        if (wrong) { lacking += 1; return; }
-        mine = [...by.values()];
+        const once = merged(rows, keyFor([...s.down, ...s.across, ...[ay, ax].filter((a) => a && a.col.dim).map((a) => a.col), ...L.split.map((n) => ({ name: n }))]), L.merge || []);
+        if (!once) { lacking += 1; return; }
+        mine = once;
         // Such a mark stands for these fields alone.
         L.stands = new Set([...s.down, ...s.across, ...[ay, ax].filter(Boolean).map((a) => a.col)].map((c) => c.name).concat(L.split));
       }
@@ -1977,7 +2094,7 @@
       return (m.L.says ? words(m.L.says, s, m.r, m.r[M] || valueOf(m)) : (() => { const c = valueOf(m); return c ? say(m.r, c) : ''; })()).trim();
     }
     function valueOf(m) {
-      const c = m.L.angle || (m.L.y && stands(m.L) ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.x ? s.xs[m.L.x[0]][m.L.x[1]].col : m.L.y ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.size || (m.L.color && !m.L.color.dim ? m.L.color : null));
+      const c = m.L.angle || (m.L.y && stands(m.L) ? s.ys[m.L.y[0]][m.L.y[1]].col : m.L.x ? s.xs[m.L.x[0]][m.L.x[1]].col : m.L.y ? s.ys[m.L.y[0]][m.L.y[1]].col : (s.melt && m.r[M]) || m.L.size || (m.L.color && !m.L.color.dim ? m.L.color : null));
       return c && c.name === V ? m.r[M] || c : c;
     }
     const put = clear(), wrote = [];

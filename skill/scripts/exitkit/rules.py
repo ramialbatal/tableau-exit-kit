@@ -40,6 +40,8 @@ PARAMETER_KINDS = {"string": "string", "integer": "integer", "real": "real",
 
 DATE_PARTS = ("year", "quarter", "month", "week", "day")
 TIME_PARTS = ("hour", "minute", "second")
+# Functions whose first argument names a part of a date.
+PART_FUNCTIONS = frozenset({"DATETRUNC", "DATEPART", "DATENAME", "DATEADD", "DATEDIFF"})
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}")
 
@@ -52,6 +54,25 @@ TC_ORDER = "\x00tcorder"
 # The fields a table calculation moves along, as a tie-break after an
 # ORDER BY of its own (", `a` ASC NULLS FIRST"), or nothing.
 TC_THEN = "\x00tcthen"
+# TOTAL() of a total that cannot be added up from the marks' own, such as a
+# distinct count: worked out from the rows of the partition. The total goes
+# between the two.
+TC_TOTAL, TC_END = "\x00tctotal", "\x00tcend"
+_TC_MARK = re.compile("\x00tc(?:part|order|then|total)(?!<)")
+
+
+def is_calc(sql: str) -> bool:
+    """Whether an expression holds a table calculation still to be placed."""
+    return "\x00tc" in sql
+
+
+def tagged(sql: str, name: str) -> str:
+    """A table calculation used by another, its markers signed with its
+    name: each may move along fields of its own. Those of the calculations
+    it uses itself are signed already."""
+    return _TC_MARK.sub(lambda m: f"{m.group()}<{name.encode().hex()}>", sql)
+
+
 # The aggregate each total becomes inside TOTAL(): the total over the
 # partition, worked out from the marks' own totals.
 TOTAL_OF = {"SUM({})": "SUM({}) OVER ({p})", "COUNT({})": "SUM({}) OVER ({p})",
@@ -63,6 +84,19 @@ class Untranslatable(Exception):
         super().__init__(f"{code} {detail}".strip())
         self.code = code
         self.detail = detail
+
+
+def percentile_sql(share: str) -> str:
+    """The template of an exact percentile, between the two values nearest to
+    it as Tableau's is. BigQuery has none that is a total like SUM, so it is
+    read from the sorted list of the values."""
+    at = f"({share} * (COUNT({{0}}) - 1))"
+    values = "ARRAY_AGG({0} IGNORE NULLS ORDER BY {0})"
+    low, high = (f"{values}[SAFE_OFFSET(CAST({way}{at} AS INT64))]" for way in ("FLOOR", "CEIL"))
+    return f"({low} + ({high} - {low}) * ({at} - FLOOR{at}))"
+
+
+MEDIAN = percentile_sql("0.5")
 
 
 @dataclass(frozen=True)
@@ -83,7 +117,7 @@ class Context:
     functions: set = field(default_factory=set)
     uses_clock: bool = False
     stack: list = field(default_factory=list)
-    in_lod: bool = False
+    in_lod: str = ""            # inside one: "FIXED", or another kind of place
     row_level: bool = False     # a column is used outside any LOD expression
     in_total: bool = False      # inside TOTAL(): totals become totals over the partition
 
@@ -177,6 +211,18 @@ def together(items: list, what: str) -> tuple[list, str]:
     return [_widen(x, kind) for x in items], kind
 
 
+def _fields_of(node) -> set:
+    """The fields a formula reads row by row: not its parameters, nor what
+    is inside a FIXED expression."""
+    if isinstance(node, calc.Field):
+        return set() if node.qualifier == "Parameters" else {node.name}
+    if isinstance(node, calc.Lod) and node.kind == "FIXED":
+        return set()
+    if isinstance(node, tuple):
+        return set().union(*map(_fields_of, node))
+    return set().union(*(_fields_of(v) for v in vars(node).values())) if hasattr(node, "__dict__") else set()
+
+
 def mixing(items: list) -> bool:
     """One result for the group: a total, or a row value. Never both."""
     aggs = [x for x in items if x.agg]
@@ -261,8 +307,7 @@ class Translator:
         if isinstance(col, Untranslatable):
             raise col           # why this column could not be resolved
         ctx.columns[name] = col
-        if not ctx.in_lod:
-            ctx.row_level = True
+        ctx.row_level = True
         return Sql(col.sql, col.kind)
 
     # -- the tree ---------------------------------------------------------------
@@ -315,6 +360,8 @@ class Translator:
         if node.qualifier is not None:
             raise Untranslatable("TEK-T005", "a field from another data source")
         out = self.field(node.name, ctx)
+        if ctx.stack and is_calc(out.text):
+            out = Sql(tagged(out.text, node.name), out.kind, out.agg, out.atom, out.const)
         return out if out.atom else Sql(f"({out.text})", out.kind, out.agg, True, out.const)
 
     def _unary(self, node, ctx: Context) -> Sql:
@@ -350,7 +397,9 @@ class Translator:
             return Sql(f"IF({b(right)} = 0, NULL, MOD({left.text}, {right.text}))", "integer",
                        agg, True, const)
         if op == "^":
-            raise Untranslatable("TEK-T001", f"operator {op}")
+            self._need(left, NUMERIC, op)
+            self._need(right, NUMERIC, op)
+            return Sql(f"SAFE.POW({left.text}, {right.text})", "real", agg, True, const)
 
         lk, rk = left.kind, right.kind
         if op == "/":
@@ -427,15 +476,18 @@ class Translator:
     def _lod(self, node, ctx: Context) -> Sql:
         """A FIXED, INCLUDE or EXCLUDE expression becomes its own grouped
         step (DESIGN.md 7.1). Here it is only named: stage 4 builds the step,
-        as INCLUDE and EXCLUDE depend on the dimensions in the view."""
-        if ctx.in_lod:
+        as INCLUDE and EXCLUDE depend on the dimensions in the view. A FIXED
+        may total another FIXED: its step then reads that one's."""
+        if ctx.in_lod and (ctx.in_lod, node.kind) != ("FIXED", "FIXED"):
             raise Untranslatable("TEK-T005", f"{node.kind} inside another level of detail expression")
-        ctx.in_lod = True
+        around = ctx.in_lod, ctx.row_level
         try:
+            ctx.in_lod = "a dimension"
             dims = [self.expr(d, ctx) for d in node.dims]
+            ctx.in_lod = node.kind
             inner = self.expr(node.expr, ctx)
         finally:
-            ctx.in_lod = False
+            ctx.in_lod, ctx.row_level = around
         if any(d.agg for d in dims):
             raise Untranslatable("TEK-T005", f"a total used as a {node.kind} dimension")
         if not inner.agg:
@@ -478,9 +530,13 @@ class Translator:
         if len(node.args) != 3 or literal_int(node.args[2]) not in (0, 1):
             raise Untranslatable("TEK-T002", "a condition set in a form not read")
         key, cond = self.expr(node.args[0], ctx), self.expr(node.args[1], ctx)
+        self._need(cond, ("boolean",), "a set's condition")
+        if not key.agg and not key.const and not cond.agg and _fields_of(node.args[1]) <= _fields_of(node.args[0]):
+            # A condition on the set's own field: each value answers for itself.
+            known = f"{b(key)} IS NOT NULL AND " if literal_int(node.args[2]) == 1 else ""
+            return Sql(f"({known}COALESCE({cond.text}, FALSE))", "boolean")
         if key.agg or key.const or not cond.agg:
             raise Untranslatable("TEK-T005", "a condition set whose condition is not on a total")
-        self._need(cond, ("boolean",), "a set's condition")
         step = f"__fixed_{len(ctx.fixed) + 1}"
         ctx.fixed.append({"id": step, "kind": "condition", "key": key.text, "condition": cond.text,
                           "null_out": literal_int(node.args[2]) == 1, "type": "boolean"})
@@ -496,7 +552,31 @@ class Translator:
         if handler is None:
             raise Untranslatable("TEK-T001", name)
         ctx.functions.add(name)
+        if name in PART_FUNCTIONS and node.args and not isinstance(node.args[0], calc.Str):
+            return self._chosen_part(node, handler, ctx)
         return handler(node, ctx)
+
+    def _chosen_part(self, node, handler, ctx: Context) -> Sql:
+        """A date function whose part is worked out, as DATETRUNC([Period],
+        [Order Date]) with a parameter for the period: BigQuery takes only a
+        part written in the query, so there is one branch for each."""
+        part = self.expr(node.args[0], ctx)
+        self._need(part, ("string",), "a date part")
+        before, branches = len(ctx.fixed), []
+        for name in DATE_PARTS + TIME_PARTS:
+            try:
+                x = handler(calc.Call(node.name, (calc.Str(name), *node.args[1:])), ctx)
+            except Untranslatable:
+                if name in DATE_PARTS:
+                    raise           # else choosing it would show nothing
+                continue            # an hour of a date with no time
+            if not branches or x.kind == branches[0][1].kind:
+                branches.append((name, x))
+        if len(ctx.fixed) > before:
+            raise Untranslatable("TEK-T005", f"{node.name} without a fixed date part, on a level of detail value")
+        whens = " ".join(f"WHEN '{name}' THEN {x.text}" for name, x in branches)
+        return Sql(f"CASE LOWER(TRIM({part.text})) {whens} END", branches[0][1].kind,
+                   mixing([part] + [x for _name, x in branches]), True)
 
     def _args(self, node, ctx: Context, low: int, high: int | None = None) -> list:
         high = low if high is None else high
@@ -527,11 +607,11 @@ class Translator:
                 return Sql(f"SAFE_DIVIDE(SUM(SUM({x.text})) OVER ({TC_PART}), "
                            f"SUM(COUNT({x.text})) OVER ({TC_PART}))", kind, True, True, False)
             if template not in TOTAL_OF:
-                raise Untranslatable("TEK-T001", f"{node.name} inside TOTAL")
+                return Sql(TC_TOTAL + template.format(x.text) + TC_END, kind, True, True, False)
             inner = template.format(x.text)
             return Sql(TOTAL_OF[template].format(inner, p=TC_PART), kind, True, True, False)
         lods = [f for f in ctx.fixed[first_step:] if f.get("kind") is None]
-        if lods and not row_arg and not ctx.in_lod:
+        if lods and not row_arg and ctx.in_lod in ("", "FIXED"):
             # A total of level of detail values only, like AVG({FIXED ...}):
             # Tableau works it out at the expressions' grain, not row by row,
             # so it is named here and built by stage 4 (DESIGN.md 19, v0.15).
@@ -555,8 +635,6 @@ class Translator:
         if not x.agg:
             # Tableau's rule: a table calculation works on the marks' totals.
             raise Untranslatable("TEK-T005", f"{node.name} of a row value")
-        if TC_PART in x.text:
-            raise Untranslatable("TEK-T005", "a table calculation of a table calculation")
         return x
 
     _RUNNING = {"RUNNING_SUM": "SUM", "RUNNING_AVG": "AVG", "RUNNING_MIN": "MIN",
@@ -604,6 +682,53 @@ class Translator:
                    kind, True, True, False)
 
     _fn_window_sum = _fn_window_avg = _fn_window_min = _fn_window_max = _fn_window_count = _window
+
+    _SPREAD = {"WINDOW_STDEV": "STDDEV_SAMP", "WINDOW_STDEVP": "STDDEV_POP", "WINDOW_VAR": "VAR_SAMP",
+               "WINDOW_VARP": "VAR_POP", "WINDOW_CORR": "CORR", "WINDOW_COVAR": "COVAR_SAMP",
+               "WINDOW_COVARP": "COVAR_POP"}
+
+    def _spread_window(self, node, ctx):
+        """A spread of the marks' values, or how two of them go together."""
+        two = 1 if node.name in ("WINDOW_CORR", "WINDOW_COVAR", "WINDOW_COVARP") else 0
+        if len(node.args) == 2 + two:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        values = [self._over(calc.Call(node.name, (a,)), ctx) for a in node.args[:1 + two]]
+        for x in values:
+            self._need(x, NUMERIC, node.name)
+        frame = ""
+        if len(node.args) == 3 + two:
+            start, end = self._bound(node.args[1 + two], False), self._bound(node.args[2 + two], True)
+            frame = f" {TC_ORDER} ROWS BETWEEN {start} AND {end}"
+        elif len(node.args) != 1 + two:
+            raise Untranslatable("TEK-T002", f"{node.name} with {len(node.args)} arguments")
+        args = ", ".join(x.text for x in values)
+        return Sql(f"{self._SPREAD[node.name]}({args}) OVER ({TC_PART}{frame})", "real", True, True, False)
+
+    _fn_window_stdev = _fn_window_stdevp = _fn_window_var = _fn_window_varp = _spread_window
+    _fn_window_corr = _fn_window_covar = _fn_window_covarp = _spread_window
+
+    def _fn_window_median(self, node, ctx):
+        if len(node.args) != 1:
+            # BigQuery works a median out over the whole partition only.
+            raise Untranslatable("TEK-T005", "WINDOW_MEDIAN of some of the marks")
+        return self._window_share(node, ctx, "0.5")
+
+    def _fn_window_percentile(self, node, ctx):
+        if len(node.args) != 2:
+            raise Untranslatable("TEK-T005", "WINDOW_PERCENTILE of some of the marks")
+        return self._window_share(node, ctx, self._share(node.args[1]))
+
+    def _window_share(self, node, ctx, share: str):
+        x = self._over(calc.Call(node.name, node.args[:1]), ctx)
+        self._need(x, NUMERIC, node.name)
+        return Sql(f"PERCENTILE_CONT({x.text}, {share}) OVER ({TC_PART})", "real", True, True, False)
+
+    @staticmethod
+    def _share(node) -> str:
+        """A percentile's share, a number from 0 to 1."""
+        if not isinstance(node, calc.Num) or not 0 <= float(node.text) <= 1:
+            raise Untranslatable("TEK-T002", "a percentile that is not a number from 0 to 1")
+        return node.text
 
     def _fn_total(self, node, ctx):
         if ctx.in_lod or ctx.in_total:
@@ -718,6 +843,31 @@ class Translator:
                 return Sql(f"SUM(COUNT(*)) OVER ({TC_PART})", "integer", True, True, False)
             return Sql("COUNT(*)", "integer", True, True, False)    # rows of the table
         return self._aggregate(node, ctx, "COUNT({})", None, "integer")
+
+    def _fn_median(self, node, ctx):
+        return self._aggregate(node, ctx, MEDIAN, NUMERIC, "real")
+
+    def _fn_percentile(self, node, ctx):
+        if len(node.args) != 2:
+            raise Untranslatable("TEK-T002", f"PERCENTILE with {len(node.args)} arguments")
+        one = calc.Call(node.name, node.args[:1])
+        return self._aggregate(one, ctx, percentile_sql(self._share(node.args[1])), NUMERIC, "real")
+
+    def _fn_stdev(self, node, ctx):
+        return self._aggregate(node, ctx, "STDDEV_SAMP({})", NUMERIC, "real")
+
+    def _fn_stdevp(self, node, ctx):
+        return self._aggregate(node, ctx, "STDDEV_POP({})", NUMERIC, "real")
+
+    def _fn_var(self, node, ctx):
+        return self._aggregate(node, ctx, "VAR_SAMP({})", NUMERIC, "real")
+
+    def _fn_varp(self, node, ctx):
+        return self._aggregate(node, ctx, "VAR_POP({})", NUMERIC, "real")
+
+    def _fn_attr(self, node, ctx):
+        """The value every row shares, else nothing (Tableau shows "*")."""
+        return self._aggregate(node, ctx, "CASE WHEN MIN({0}) = MAX({0}) THEN MIN({0}) END", None, lambda k: k)
 
     def _fn_countd(self, node, ctx):
         return self._aggregate(node, ctx, "COUNT(DISTINCT {})", None, "integer")
@@ -853,6 +1003,40 @@ class Translator:
         # NULL for a day that does not exist, where BigQuery raises an error.
         return Sql(f"SAFE.DATE({y.text}, {m.text}, {d.text})", "date", mixing([y, m, d]), True,
                    y.const and m.const and d.const)
+
+    def _fn_maketime(self, node, ctx):
+        """A time of day. Tableau has no time alone: its day is 1 January 1899."""
+        parts = self._args(node, ctx, 3)
+        for x in parts:
+            self._need(x, ("integer",), "MAKETIME")
+        return Sql(f"SAFE.DATETIME(1899, 1, 1, {', '.join(x.text for x in parts)})", "datetime", mixing(parts), True,
+                   all(x.const for x in parts))
+
+    def _fn_makedatetime(self, node, ctx):
+        day, time = self._args(node, ctx, 2)
+        for x in (day, time):
+            self._need(x, TEMPORAL, "MAKEDATETIME")
+        self._need(time, ("datetime", "timestamp"), "the time in MAKEDATETIME")
+        return Sql(f"DATETIME(DATE({day.text}), TIME({time.text}))", "datetime", mixing([day, time]), True,
+                   day.const and time.const)
+
+    def _iso(self, node, ctx, text: str) -> Sql:
+        (d,) = self._args(node, ctx, 1)
+        self._need(d, TEMPORAL, node.name)
+        return Sql(text.format(d.text), "integer", d.agg, True, d.const)
+
+    def _fn_isoyear(self, node, ctx):
+        return self._iso(node, ctx, "EXTRACT(ISOYEAR FROM {0})")
+
+    def _fn_isoweek(self, node, ctx):
+        return self._iso(node, ctx, "EXTRACT(ISOWEEK FROM {0})")
+
+    def _fn_isoquarter(self, node, ctx):
+        # Quarters of 13 weeks; a 53rd week is in the last one.
+        return self._iso(node, ctx, "LEAST(4, DIV(EXTRACT(ISOWEEK FROM {0}) - 1, 13) + 1)")
+
+    def _fn_isoweekday(self, node, ctx):
+        return self._iso(node, ctx, "(MOD(EXTRACT(DAYOFWEEK FROM {0}) + 5, 7) + 1)")      # Monday is 1
 
     def _fn_week(self, node, ctx):
         if not 1 <= len(node.args) <= 2:
@@ -1098,7 +1282,66 @@ class Translator:
             return Sql(f"CAST({x.text} AS STRING)", "string", x.agg, True, x.const)
         raise Untranslatable("TEK-T003", f"STR of a {x.kind} value")
 
+    def _fn_char(self, node, ctx):
+        (n,) = self._args(node, ctx, 1)
+        self._need(n, ("integer",), "CHAR")
+        return Sql(f"CHR({n.text})", "string", n.agg, True, n.const)
+
+    def _fn_ascii(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"ASCII({s.text})", "integer", s.agg, True, s.const)
+
+    def _fn_proper(self, node, ctx):
+        (s,) = self._strings(node, ctx, 1)
+        return Sql(f"INITCAP({s.text})", "string", s.agg, True, s.const)
+
+    # Regular expressions. Tableau hands a live connection's to the database,
+    # so BigQuery's own (RE2) are what the workbook runs today.
+    def _fn_regexp_match(self, node, ctx):
+        s, pattern = self._strings(node, ctx, 2)
+        return Sql(f"REGEXP_CONTAINS({s.text}, {pattern.text})", "boolean", mixing([s, pattern]), True,
+                   s.const and pattern.const)
+
+    def _fn_regexp_extract(self, node, ctx):
+        s, pattern = self._strings(node, ctx, 2)
+        return Sql(f"REGEXP_EXTRACT({s.text}, {pattern.text})", "string", mixing([s, pattern]), True,
+                   s.const and pattern.const)
+
+    def _fn_regexp_replace(self, node, ctx):
+        s, pattern, new = self._strings(node, ctx, 3)
+        if isinstance(node.args[2], calc.Str):      # a group is $1 in Tableau, \1 in BigQuery
+            text = re.sub(r"\$(\d)", r"\\\1", node.args[2].value.replace("\\", "\\\\"))
+            new = Sql(quote_string(text), "string", const=True)
+        return Sql(f"REGEXP_REPLACE({s.text}, {pattern.text}, {new.text})", "string",
+                   mixing([s, pattern, new]), True, s.const and pattern.const and new.const)
+
     # numbers
+    def _fn_random(self, node, ctx):
+        self._args(node, ctx, 0)
+        ctx.row_level = True            # a number for each row
+        return Sql("RAND()", "real")
+
+    def _pair(self, node, ctx, fn: str) -> Sql:
+        """A total of two numbers of each row."""
+        before = ctx.row_level
+        x, y = self._args(node, ctx, 2)
+        ctx.row_level = before or ctx.row_level
+        for one in (x, y):
+            self._need(one, NUMERIC, node.name)
+            if one.agg:
+                raise Untranslatable("TEK-T005", "a total of a total")
+        text = f"{fn}({x.text}, {y.text})"
+        return Sql(TC_TOTAL + text + TC_END if ctx.in_total else text, "real", True)
+
+    def _fn_corr(self, node, ctx):
+        return self._pair(node, ctx, "CORR")
+
+    def _fn_covar(self, node, ctx):
+        return self._pair(node, ctx, "COVAR_SAMP")
+
+    def _fn_covarp(self, node, ctx):
+        return self._pair(node, ctx, "COVAR_POP")
+
     def _fn_abs(self, node, ctx):
         (x,) = self._args(node, ctx, 1)
         self._need(x, NUMERIC, "ABS")
@@ -1166,6 +1409,36 @@ class Translator:
         if len(node.args) == 2:
             return self._math(node, ctx, "SAFE.LOG({}, {})", 2)
         return self._math(node, ctx, "SAFE.LOG10({})")
+
+    def _fn_sin(self, node, ctx):
+        return self._math(node, ctx, "SIN({})")
+
+    def _fn_cos(self, node, ctx):
+        return self._math(node, ctx, "COS({})")
+
+    def _fn_tan(self, node, ctx):
+        return self._math(node, ctx, "TAN({})")
+
+    def _fn_cot(self, node, ctx):
+        return self._math(node, ctx, "SAFE_DIVIDE(1, TAN({}))")
+
+    def _fn_asin(self, node, ctx):
+        return self._math(node, ctx, "SAFE.ASIN({})")
+
+    def _fn_acos(self, node, ctx):
+        return self._math(node, ctx, "SAFE.ACOS({})")
+
+    def _fn_atan(self, node, ctx):
+        return self._math(node, ctx, "ATAN({})")
+
+    def _fn_atan2(self, node, ctx):
+        return self._math(node, ctx, "ATAN2({}, {})", 2)
+
+    def _fn_radians(self, node, ctx):
+        return self._math(node, ctx, "({} * ACOS(-1) / 180)")
+
+    def _fn_degrees(self, node, ctx):
+        return self._math(node, ctx, "({} * 180 / ACOS(-1))")
 
     def _fn_sign(self, node, ctx):
         (x,) = self._args(node, ctx, 1)

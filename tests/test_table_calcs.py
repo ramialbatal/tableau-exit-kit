@@ -113,12 +113,9 @@ def test_no_setting_is_table_across(tmp_path):
 @pytest.mark.parametrize("kw, why", [
     ({"deps": quick("PctTotal", "Table")}, "computed using Table"),
     ({"deps": quick("WindowTotal")}, "a moving calculation (no total) with options none"),
-    ({"deps": quick("PctTotal", extra="", prefix="pcto").replace("derivation='Sum'", "derivation='Avg'")
-              .replace("sum:n", "avg:n")}, "percent of total of Avg"),
 ])
 def test_what_is_refused(tmp_path, kw, why):
-    name = "pcto:avg:n:qk" if "Avg" in why else "pcto:sum:n:qk"
-    w = compiled(tmp_path, cols=f"[ds].[{name}]", **kw)
+    w = compiled(tmp_path, cols="[ds].[pcto:sum:n:qk]", **kw)
     assert w["status"] == "not_compiled" and w["reason"]["code"] == "TEK-F020"
     assert why in w["reason"]["detail"]
 
@@ -132,37 +129,6 @@ def test_a_context_filter_on_a_table_calculation_is_refused(tmp_path):
     assert w["status"] == "not_compiled" and w["reason"]["code"] in ("TEK-F020", "TEK-T103")
 
 
-def test_a_running_total_along_a_sorted_field_is_refused(tmp_path):
-    sort = "<computed-sort column='[ds].[none:a:nk]' direction='DESC' using='[ds].[sum:n:qk]'/>"
-    w = compiled(tmp_path, deps=quick("CumTotal", prefix="cum"), cols="[ds].[cum:sum:n:qk]",
-                 table_extra="", view_extra=sort)
-    assert w["status"] == "not_compiled" and "sorted" in w["reason"]["detail"]
-
-
-SHELF = ("<shelf-sorts><shelf-sort-v2 dimension-to-sort='[ds].[none:a:nk]' direction='DESC' "
-         "measure-to-sort-by='[ds].[sum:n:qk]' shelf='rows'/></shelf-sorts>")
-
-
-@pytest.mark.parametrize("sort, status", [
-    ("<natural-sort column='[ds].[none:a:nk]' direction='ASC'/>", "compiled"),
-    ("<natural-sort column='[ds].[none:a:nk]' direction='DESC'/>", "not_compiled"),
-    ("<alphabetic-sort column='[ds].[none:a:nk]' direction='DESC'/>", "not_compiled"),
-    (SHELF, "not_compiled"),
-])
-def test_every_kind_of_sort_counts_for_a_running_total(tmp_path, sort, status):
-    w = compiled(tmp_path, deps=quick("CumTotal", prefix="cum"), cols="[ds].[cum:sum:n:qk]", view_extra=sort)
-    assert w["status"] == status
-
-
-def test_a_fields_default_order_counts_for_a_running_total_unless_the_sheet_sorts_it(tmp_path):
-    default = ("<default-sorts><manual-sort column='[none:a:nk]' direction='ASC'><dictionary>"
-               "<bucket>\"y\"</bucket><bucket>\"x\"</bucket></dictionary></manual-sort></default-sorts>")
-    kw = dict(deps=quick("CumTotal", prefix="cum"), cols="[ds].[cum:sum:n:qk]", ds_extra=default)
-    assert compiled(tmp_path, **kw)["status"] == "not_compiled"
-    own = "<natural-sort column='[ds].[none:a:nk]' direction='ASC'/>"
-    assert compiled(tmp_path, view_extra=own, **kw)["status"] == "compiled"
-
-
 def test_translations():
     from test_translate import tr, fails
     out, _ = tr("RANK(SUM([n]), 'asc')")
@@ -174,8 +140,6 @@ def test_translations():
     out, _ = tr("WINDOW_AVG(SUM([n]), -2, 0)")
     assert "ROWS BETWEEN 2 PRECEDING AND CURRENT ROW" in out.text
     assert fails("RUNNING_SUM([n])") == "TEK-T005"                 # of a row value
-    assert fails("RUNNING_SUM(RANK(SUM([n])))") == "TEK-T005"      # of a table calculation
-    assert fails("TOTAL(COUNTD([s]))") == "TEK-T001"
     assert fails("{ FIXED [s] : RANK(SUM([n])) }") == "TEK-T005"
     assert fails("LOOKUP(SUM([n]), [n2])") == "TEK-T002"
 

@@ -389,3 +389,11 @@ def test_a_sheet_s_totals_are_not_compared_as_marks():
 def test_parity_reads_a_quarter_as_tableau_exports_it():
     from exitkit import parity
     assert parity._date("2023 Q1") == "2023-01-01" and parity._date("2025 Q4") == "2025-10-01"
+
+
+def test_a_hidden_column_is_left_out_of_the_comparison():
+    ours = {"jobComplete": True, "schema": {"fields": [{"name": c["name"]} for c in COLS] + [{"name": "sort"}]},
+            "rows": [{"f": [*r["f"], {"v": "1"}]} for r in OURS["rows"]], "totalRows": OURS.get("totalRows")}
+    text = "Region,Sales\nEast,24004.5\nWest,25340.5\nNull,7\n"
+    assert parity.check(COLS, ours, export(text))["outcome"] == parity.NOT_READABLE
+    assert parity.check(COLS, ours, export(text), hidden=("sort",))["outcome"] == parity.check(COLS, OURS, export(text))["outcome"]

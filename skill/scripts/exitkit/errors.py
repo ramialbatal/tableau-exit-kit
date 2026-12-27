@@ -68,7 +68,7 @@ _CODES = [
     Code("TEK-F015", "block", "The connection uses BigQuery legacy SQL.",
          "Switch the connection to standard SQL in Tableau and export again."),
     Code("TEK-F016", "block", "The data source combines tables in a way this version does not migrate.",
-         "The detail says what. Joins and pivots are migrated; unions and all the files of a folder are not. Use a custom SQL query."),
+         "The detail says what. Joins, pivots and unions of tables are migrated; unions of joined tables and all the files of a folder are not. Use a custom SQL query."),
     Code("TEK-F020", "block", "The worksheet uses a table calculation this version does not migrate.",
          "The detail says what. Running totals, rank, percent of total, differences and most table functions are migrated."),
     Code("TEK-F021", "block", "The worksheet uses a filter kind this version does not migrate.",
@@ -78,8 +78,8 @@ _CODES = [
     Code("TEK-F023", "block", "The worksheet uses Measure Names or Measure Values in a way this version does not migrate.",
          "Measure Names and Measure Values are migrated when the sheet lists its measures under Measure Values. The detail names the field."),
     Code("TEK-F024", "block", "The worksheet is a map this version does not migrate.",
-         "The detail says why. Maps of countries, US states, cities and of latitude and longitude are migrated; "
-         "maps of shapes from a spatial file, maps with layers and maps with other fields on rows or columns are not."),
+         "The detail says why. Maps of countries, US states, counties, ZIP codes and cities, and of latitude and longitude, are migrated; "
+         "maps of other places, of shapes from a spatial file, and with a number on rows or columns are not."),
     Code("TEK-F025", "block", "The worksheet uses a set, a bin or a group in a form this version does not migrate.",
          "The detail says what. Most sets, bins and groups are migrated; clusters are not. A calculated field with CASE can replace a group."),
     Code("TEK-F026", "block", "The worksheet depends on who is viewing it (a user filter or user function).",
@@ -133,8 +133,8 @@ _CODES = [
     Code("TEK-T206", "block", "BigQuery's answer does not have the columns the query names.",
          "This is a bug in the skill if it ever happens. Report it."),
     # --- notes -----------------------------------------------------------
-    Code("TEK-T208", "block", "The map's places are not all countries, US states or cities.",
-         "This version draws maps of countries, US states and cities. The detail names values that are none of these. "
+    Code("TEK-T208", "block", "The map's places are not all known places of their kind.",
+         "This version draws maps of countries, US states, counties, ZIP codes and cities. The detail names values it does not find. "
          "The sheet stays as a placeholder rather than a map that leaves places out."),
     Code("TEK-N001", "note", "Phone and tablet layouts are ignored.",
          "The default layout is used."),

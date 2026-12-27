@@ -8,7 +8,6 @@ import subprocess
 
 import pytest
 
-from conftest import ROOT
 from exitkit import build, inks
 
 NODE = shutil.which("node")
@@ -36,8 +35,8 @@ def pane(mark, **on):
                                         for c, names in on.items() for n in names.split()]}
 
 
-def spec(rows, cols, *panes, constants=(), more=None):
-    used = dict.fromkeys(rows.split() + cols.split())
+def spec(rows, cols, *panes, constants=(), more=None, also=""):
+    used = dict.fromkeys(rows.split() + cols.split() + also.split())
     for p in panes:
         used |= dict.fromkeys(n for n in COLS for e in p["encodings"] if e["field"] == ref(n))
     inv = {"name": "W", "title": None, "rows": {"fields": [ref(n) for n in rows.split()]},

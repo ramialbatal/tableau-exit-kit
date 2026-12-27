@@ -999,11 +999,13 @@ def test_a_group(tmp_path, default, expected):
     assert sorted(run(w["sql"])) == sorted(expected)
 
 
-def test_a_group_of_values_with_both_quotes_stays_blocked(tmp_path):
-    cols = COLUMNS + group_column([("&quot;G&quot;", ["&quot;a&apos;b\\&quot;c&quot;"])])
-    inv, _ = compile_book(tmp_path, rows="[ds].[none:Region (group):nk]", cols="[ds].[sum:sales:qk]",
-                          columns=cols, instances=GROUP_INST)
-    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F025"] == ["categorical-bin"]
+def test_a_group_of_values_with_both_quotes(tmp_path):
+    """O'Neil, "x" is one of the regions: both kinds of quote in one value."""
+    cols = COLUMNS + group_column([("&quot;G&quot;", ["&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;"])])
+    _, w = compile_book(tmp_path, rows="[ds].[none:Region (group):nk]", cols="[ds].[sum:sales:qk]",
+                        columns=cols, instances=GROUP_INST)
+    assert w["status"] == "compiled", w["reason"]
+    assert ("G", 0.0) in run(w["sql"])
 
 
 def test_measure_names_on_colour_with_the_measures_on_the_shelves(tmp_path):
@@ -1369,24 +1371,52 @@ def test_a_map_of_cities(tmp_path):
     assert w["map"]["checks"][0]["level"] == "city"
 
 
-@pytest.mark.parametrize("role,why", [
-    ("[ZipCode].[Name]", "a map of places of kind ZipCode"),
-])
-def test_maps_of_other_places_stay_blocked(tmp_path, role, why):
-    inv, _ = map_book(tmp_path, role=role)
-    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == [why]
+def test_maps_of_other_places_stay_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, role="[AreaCode].[Name]")
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == ["a map of places of kind AreaCode"]
 
 
-@pytest.mark.parametrize("mark,why", [("Pie", "a map with pie marks"), ("Heatmap", "a map with heatmap marks")])
-def test_maps_with_other_marks_stay_blocked(tmp_path, mark, why):
-    inv, _ = map_book(tmp_path, mark=mark)
-    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == [why]
+@pytest.mark.parametrize("role,level", [("[ZipCode].[Name]", "zip"), ("[County].[Name]", "county")])
+def test_maps_of_zip_codes_and_counties(tmp_path, role, level):
+    _, w = map_book(tmp_path, role=role)
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["level"] == level and [c["level"] for c in w["map"]["checks"]] == [level]
 
 
-def test_a_map_with_another_field_on_rows_stays_blocked(tmp_path):
-    inv, _ = map_book(tmp_path, rows=f"{GEO[0]} [ds].[none:category:nk]")
+@pytest.mark.parametrize("mark", ["Pie", "Heatmap", "Line", "Text"])
+def test_maps_with_other_marks(tmp_path, mark):
+    _, w = map_book(tmp_path, mark=mark)
+    assert w["status"] == "compiled" and w["map"]["mark"] == mark, w["reason"]
+
+
+def test_a_map_with_an_unknown_mark_stays_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, mark="GanttBar")
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == ["a map with ganttbar marks"]
+
+
+def test_a_map_for_each_value_of_another_field(tmp_path):
+    _, w = map_book(tmp_path, rows=f"([ds].[none:category:nk] / {GEO[0]})")
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["by"] == {"rows": ["category"], "cols": []}
+
+
+def test_a_map_with_a_number_on_rows_stays_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, rows=f"({GEO[0]} * [ds].[sum:sales:qk])")
     assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == \
         ["a map with other fields on rows or columns"]
+
+
+def test_regions_made_of_states_carry_their_states(tmp_path):
+    """Regions are drawn as the outlines of the states in them."""
+    columns = geo_columns().replace("name='[category]'", "name='[category]' aggregate-role-from='[region]'")
+    inv, w = compile_book(tmp_path, rows=GEO[0], cols=GEO[1], columns=columns,
+                          pane="<mark class='Multipolygon'/><encodings><lod column='[ds].[none:category:nk]'/>"
+                               "<color column='[ds].[sum:sales:qk]'/></encodings>")
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["members"] == "places" and [c["alias"] for c in w["columns"]] == ["sum_of_sales", "category"]
+    names = [c["alias"] for c in w["columns"]] + ["places"]
+    assert {r[1]: r[2] for r in run(w["sql"])}["A"].split("\n")[0] == "East", names
+    assert "East" in {v for (v,) in run(w["map"]["checks"][0]["sql"])}
 
 
 def test_a_point_map_of_countries(tmp_path):
@@ -1762,3 +1792,118 @@ def test_a_month_year_filter_saved_as_a_number(tmp_path):
                         filters=flt, tables={"orders": {"columns": ORDERS_SCHEMA | {"d": "DATE"}}})
     assert w["status"] == "compiled", w.get("reason")
     assert "DATE_TRUNC(`d`, MONTH) IN (DATE '2021-07-01')" in w["sql"]
+
+
+# --- unions, FIXED of FIXED, sets by a row's condition, more functions ------------------------
+
+def calculation(formula, kind="real", name="calc"):
+    column = (f"<column name='[{name}]' datatype='{kind}' role='measure' type='quantitative'>"
+              f"<calculation class='tableau' formula='{formula}'/></column>")
+    instance = (f"<column-instance column='[{name}]' derivation='User' name='[usr:{name}:qk]' "
+                "pivot='key' type='quantitative'/>")
+    return COLUMNS + column, INSTANCES + instance
+
+
+def test_a_union_puts_tables_together_by_column_name(tmp_path):
+    union = ("<relation all='true' name='both' type='union'>"
+             "<relation connection='bq' name='orders' table='[s].[orders]' type='table'/>"
+             "<relation connection='bq' name='orders1' table='[s].[orders]' type='table'/></relation>")
+    inv, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", relation=union,
+                          tables={"both/orders": {"columns": ORDERS_SCHEMA}, "both/orders1": {"columns": ORDERS_SCHEMA}})
+    assert w["status"] == "compiled", (inv["flags"], w["reason"])
+    assert "FULL OUTER UNION ALL BY NAME" in w["sql"]
+    got = dict(run(w["sql"].replace("FULL OUTER UNION", "UNION")))      # as DuckDB writes the same
+    assert got["West"] == 210.0 and got["East"] == 54.0
+
+
+def test_a_column_of_a_union_takes_the_widest_kind():
+    rel = {"type": "union", "name": "u", "relations": [{"type": "table", "name": "a"}, {"type": "table", "name": "b"}]}
+    ds = {"connection": {"relation": rel}}
+    got = catalogue._union_tables(ds, {"u/a": {"columns": {"x": "INT64", "y": "STRING", "z": "DATE"}},
+                                       "u/b": {"columns": {"X": "FLOAT64", "y": "INT64"}}})
+    assert got["u"]["columns"] == {"Table Name": "STRING", "x": "FLOAT64", "y": catalogue.MIXED, "z": "DATE"}
+
+
+@pytest.mark.parametrize("formula,want", [
+    # One value for each region and category, then their average: not one for each order.
+    ("AVG({FIXED [region]: MAX({FIXED [region], [category]: SUM([sales])})})", None),
+    ("MAX({FIXED : AVG({FIXED [region], [category]: SUM([sales])})})", "average"),
+])
+def test_a_fixed_total_of_another(tmp_path, formula, want):
+    columns, instances = calculation(formula)
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[usr:calc:qk]",
+                        columns=columns, instances=instances)
+    assert w["status"] == "compiled", w["reason"]
+    groups = {}
+    for _id, region, category, _customer, sales in ORDERS:
+        groups.setdefault((region, category), []).append(sales)
+    sums = {k: sum(x for x in v if x is not None) if any(x is not None for x in v) else None for k, v in groups.items()}
+    got = dict(run(w["sql"]))
+    if want == "average":
+        known = [v for v in sums.values() if v is not None]
+        assert got["West"] == pytest.approx(sum(known) / len(known))
+    else:
+        assert got["West"] == pytest.approx(max(v for (r, _), v in sums.items() if r == "West" and v is not None))
+
+
+@pytest.mark.parametrize("formula,sql", [
+    ("REGEXP_MATCH([region], '^W')", "REGEXP_CONTAINS(`region`, '^W')"),
+    ("REGEXP_EXTRACT([region], '(\\d+)')", "REGEXP_EXTRACT(`region`, '(\\\\d+)')"),
+    ("REGEXP_REPLACE([region], '(a)b', '$1c')", "REGEXP_REPLACE(`region`, '(a)b', '\\\\1c')"),
+    ("CHAR(10)", "CHR(10)"), ("PROPER([region])", "INITCAP(`region`)"), ("RANDOM()", "RAND()"),
+    ("MAKETIME(1, 2, 3)", "SAFE.DATETIME(1899, 1, 1, 1, 2, 3)"),
+    ("CORR([sales], [order_id])", "CORR(`sales`, `order_id`)"),
+    ("__CONDSET([region], [region] = 'West', 1)", "(`region` IS NOT NULL AND COALESCE(`region` = 'West', FALSE))"),
+])
+def test_more_functions(formula, sql):
+    kinds = {"region": "string", "sales": "real", "order_id": "integer"}
+    tr = rules.Translator({n: rules.Column(f"`{n}`", k, "X") for n, k in kinds.items()}, {"f": formula}, {})
+    assert tr.field("f", rules.Context()).text == sql
+
+
+def test_a_set_by_another_fields_condition_stays_refused():
+    tr = rules.Translator({n: rules.Column(f"`{n}`", "string", "STRING") for n in "ab"},
+                          {"f": "__CONDSET([a], [b] = 'x', 0)"}, {})
+    with pytest.raises(rules.Untranslatable, match="not on a total"):
+        tr.field("f", rules.Context())
+
+
+# --- found by review before 0.6.0 ----------------------------------------------------------
+
+def test_a_union_leaves_out_a_column_whose_types_do_not_go_together(tmp_path):
+    union = ("<relation all='true' name='both' type='union'>"
+             "<relation connection='bq' name='orders' table='[s].[orders]' type='table'/>"
+             "<relation connection='bq' name='old' table='[s].[customers]' type='table'/></relation>")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:sales:qk]", relation=union,
+                        tables={"both/orders": {"columns": ORDERS_SCHEMA},
+                                "both/old": {"columns": ORDERS_SCHEMA | {"order_id": "STRING"}}})
+    assert w["status"] == "compiled", w["reason"]
+    assert w["sql"].count("SELECT * EXCEPT (`order_id`), ") == 2
+
+
+def test_a_formula_of_constants_with_aggregate_measures_off_is_not_a_total(tmp_path):
+    columns, instances = calculation("1 + 2")
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[usr:calc:qk]", columns=columns,
+                        instances=instances, view_extra="", pane="<mark class='Automatic'/>")
+    assert "MAX(1 + 2)" in w["sql"]
+    xml_off = (tmp_path / "w.twb").read_text().replace("<aggregation value='true'/>", "<aggregation value='false'/>")
+    (tmp_path / "w.twb").write_text(xml_off)
+    inv = parse.build_inventory(loader.load(tmp_path / "w.twb"))
+    cat = catalogue.build_catalogue(inv, {"schema_version": 1, "datasources": {"ds": {"tables": {
+        "orders": {"columns": ORDERS_SCHEMA}}}}})
+    off = query.build_queries(inv, cat)["worksheets"][0]
+    assert off["status"] == "compiled" and "(1 + 2) AS" in off["sql"].replace("1 + 2 AS", "(1 + 2) AS") \
+        and "MAX(" not in off["sql"]
+    assert len(run(off["sql"])) == len(ORDERS)          # a mark for each row
+
+
+def test_a_number_a_sheet_is_only_sorted_by_is_in_the_catalogue(tmp_path):
+    sort = "<computed-sort column='[ds].[none:region:nk]' direction='DESC' using='[ds].[avg:sales:qk]'/>"
+    inst = INSTANCES + ("<column-instance column='[sales]' derivation='Avg' name='[avg:sales:qk]' "
+                        "pivot='key' type='quantitative'/>")
+    columns = COLUMNS + "<column name='[other]' datatype='real' role='measure' type='quantitative'/>"
+    _, w = compile_book(tmp_path, rows="[ds].[none:region:nk]", cols="[ds].[sum:order_id:qk]", view_extra=sort,
+                        instances=inst + "<column-instance column='[order_id]' derivation='Sum' "
+                        "name='[sum:order_id:qk]' pivot='key' type='quantitative'/>", columns=columns)
+    assert w["status"] == "compiled", w["reason"]
+    assert [x["sorts"] for x in w["sorters"]] == ["region"]

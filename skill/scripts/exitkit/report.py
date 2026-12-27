@@ -67,7 +67,7 @@ def _sql_of(field: dict) -> str | None:
         lod = fx.get("lod")
         if lod == "total":
             return f"({fx['template'].format(expand(fx['arg']))}, one value per level of detail)"
-        dims = ", ".join(fx["dimensions"])
+        dims, fx = ", ".join(fx["dimensions"]), fx | {"expression": expand(fx["expression"])}
         if lod == "include":
             return f"({fx['expression']} per the view's dimensions" + (f" and {dims})" if dims else ")")
         if lod == "exclude":

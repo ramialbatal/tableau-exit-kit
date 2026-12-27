@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.0; 0.4.0 is the last release); this design is kept up to date with the code |
-| Date | First written 13 December 2026; last updated 26 December 2026 |
+| Status | Built (skill 0.6.0, the current release); this design is kept up to date with the code |
+| Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
 ## 1. Summary
@@ -328,26 +328,33 @@ Which dimensions it moves along (Tableau's "Compute using"):
 | Specific dimensions, `ordering-type='Field'` | the fields it names, in order | the other dimensions |
 | no setting saved | as Table (across), Tableau's default | |
 
-It moves along them in ascending order, NULL first, as Tableau draws them.
-Checked against Tableau on 15 December 2026 (C1 to C4 of `truth-2.twb`).
+It moves along them in the order the sheet shows: ascending with NULL first,
+or as the field is sorted (`looks.order_of`, the order the page draws in).
+The ascending order was checked against Tableau on 15 December 2026 (C1 to C4 of `truth-2.twb`).
 
-Built: the quick calculations percent of total (of a sum, a count, a
-minimum or a maximum), running total, rank (competition, dense, modified),
+A table calculation inside another keeps its own setting: its markers are
+signed with its name (`rules.tagged`). SQL has no window over a window, so
+`windows.py` makes the inner one a column of a query that the outer one reads.
+
+`TOTAL` of a sum adds up the marks' sums. `TOTAL` of a distinct count or a
+median cannot, so it is a step of its own (`__part1`), grouped by the fields
+the calculation restarts at, over the same rows.
+
+Built: the quick calculations percent of total, running total, percent of
+total of a running total, rank (competition, dense, modified, unique),
 difference and percent difference from the previous or a later mark; and
 in formulas `RUNNING_SUM`, `_AVG`, `_MIN`, `_MAX`, `_COUNT`, `WINDOW_SUM`,
-`_AVG`, `_MIN`, `_MAX`, `_COUNT` (whole or between fixed offsets), `TOTAL`,
+`_AVG`, `_MIN`, `_MAX`, `_COUNT`, `_STDEV`, `_VAR`, `_CORR`, `_COVAR` (whole
+or between fixed offsets), `WINDOW_MEDIAN` and `_PERCENTILE` (whole), `TOTAL`,
 `RANK`, `RANK_DENSE`, `RANK_MODIFIED`, `RANK_UNIQUE`, `RANK_PERCENTILE`, `INDEX`, `SIZE`, `FIRST`, `LAST` and
 `LOOKUP` with a fixed offset. `TOTAL` of an expression is that expression
 with each total over the partition (`TOTAL(AVG(x))` is the partition's sum
 over its count, not an average of averages).
 
-Refused with TEK-F020 and the reason: Pane and Cell directions; settings for
-nested calculations; a filter, set or level of detail expression on a table
-calculation (Tableau filters on one last; not built yet); a calculation
-whose result depends on the order of marks along a field the sheet sorts;
-percent of total of an average, a distinct count or a calculated field
-(Tableau's total of those is not the sum of the marks); `PREVIOUS_VALUE`,
-`RANK_PERCENTILE`, `RANK_UNIQUE` and the statistics windows.
+Refused with TEK-F020 and the reason: a set or level of detail expression on
+a table calculation; one along a field sorted in a way the page cannot follow;
+a total over the rows of several marks together with a filter on a total,
+which hides marks Tableau leaves out of it; `PREVIOUS_VALUE`.
 
 ### 7.5 Relationships
 
@@ -375,7 +382,7 @@ result. Refused with TEK-F012 and the reason: a dimension of a table related
 to the measure's table only through another; a field mixing columns of
 several tables; and, on a relationship model, level of detail expressions,
 sets by a total, Top N filters and filters on totals. A logical table that is itself a
-join, union or pivot is refused too.
+join or pivot is refused too.
 
 ### 7.6 Blends
 
@@ -435,7 +442,8 @@ with no week start set, text functions with a computed length, and dates
 written in a locale's own form. `skill/references/tableau-to-sql.md` lists
 them, and lists which rules still have to be confirmed against Tableau.
 
-`MEDIAN` is held back until open question 4 is answered.
+`MEDIAN` and `PERCENTILE` are read from the sorted list of a mark's values
+(open question 4).
 
 Places where the two languages differ and the rule must handle it. Each one
 has golden tests:
@@ -598,15 +606,15 @@ unlabelled.
 - Drawings of every common mark on panes, axes and layers as Tableau builds
   them, crosstabs, tables and KPIs; Measure Names and Measure Values.
   Any other form is drawn as a table of the same numbers
-- Maps of countries, US states and cities, and of latitude and longitude
+- Maps of countries, US states, counties, ZIP codes and cities, and of
+  latitude and longitude; in layers, and repeated for other fields
 
 **Flagged, not migrated**
 
 - Sources that are not BigQuery
 - Published data sources whose file was not provided
-- Unions, and all the files of a folder
-- Maps of ZIP codes, counties or shapes from a spatial file; maps with
-  layers
+- Unions of joined tables, and all the files of a folder
+- Maps of shapes from a spatial file, and of area codes or NUTS regions
 - Forecasts, clusters, wildcard filters
 - Dashboard actions other than click to filter and highlighting (left out and reported)
 - Row-level rules (user filters and user functions): Blocked, section 11
@@ -781,7 +789,7 @@ tableau-exit-kit/
     references/
       tableau-to-sql.md        # what each rule assumes, and what is confirmed
       error-codes.md           # every stop and flag: code, message, what to do
-    assets/geo/                # map outlines and cities
+    assets/geo/                # map outlines, cities and ZIP code centres
   tests/                       # pytest; workbooks/ holds hand-written demo workbooks
   truth/                       # workbooks checked in Tableau, and Tableau's exports
   evaluation/                  # public workbooks the skill is measured on
@@ -809,7 +817,7 @@ Questions 1, 2, 3, 5 and 7 are answered.
    section 19 for how that share grew.
 2. **Answered.** How consistent is workbook XML across Tableau versions? Which versions do we support? The parser reads public workbooks from versions 8.2 to 2026.3 (`evaluation/`). Answered for BigQuery since: 71 public workbooks that connect to BigQuery, and Tableau's own save of a truth workbook on BigQuery (`truth/tableau-2026-12-16/`).
 3. **Answered.** Can the store be written from a file on every Claude surface? On claude.ai with the Artifact connector, yes (`db_write_files`, checked 14 December 2026). On surfaces without that tool, one write is capped at 64 KB and the text passes through Claude.
-4. Does BigQuery have an exact median that works with `GROUP BY`? If not, `MEDIAN` needs its own grouped step or stays flagged.
+4. **Answered.** Does BigQuery have an exact median that works with `GROUP BY`? Not as a function: `PERCENTILE_CONT` is a window. `ARRAY_AGG(x ORDER BY x)` with the middle positions gives it. Still to be run on BigQuery itself.
 5. **Answered.** Can the parity check use the SQL that Tableau itself sent to BigQuery, read from BigQuery's job history, instead of a Tableau export? Yes: stage 7 takes either a Tableau download or BigQuery's answer to that SQL.
 6. Which clock did Tableau use for `TODAY()` and `NOW()`: BigQuery's (UTC) on a live connection, the server's on an extract? If they differ from `CURRENT_DATE()`, a chart can be a day off near midnight.
 7. **Answered.** Which characters does Tableau escape with a backslash inside a filter value? Public workbooks show `\#` for `#`, and the parser drops the backslash before any character. Answered: T9 and T10 of the first Tableau session (a value with `#`, one with a backslash) match.
@@ -861,9 +869,79 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.0). |
 
 ## 19. Changes since v0.1
+
+### v0.50 (unions, FIXED of FIXED, more functions)
+
+- **Unions.** `all="true"` on a union is Tableau's ordinary union of the
+  tables listed in it, not "all the files of a folder" as was read before. It
+  is `FULL OUTER UNION ALL BY NAME`: columns by name, Null where a table lacks
+  one, and `Table Name` for the table of each row. A column's type is the
+  widest of its kinds of number; other mixtures are refused (TEK-T007).
+- **A FIXED that totals another FIXED** reads that one's step. A total of its
+  values alone is one value for each of its groups, not one for each row.
+- **A set by a condition on its own field** (the last week, say) needs no
+  step: each value answers for itself.
+- **Functions:** `REGEXP_MATCH`, `REGEXP_EXTRACT`, `REGEXP_REPLACE`, `CHAR`,
+  `ASCII`, `PROPER`, `RANDOM`, `CORR`, `COVAR`, `COVARP`, `MAKETIME`,
+  `MAKEDATETIME` and the ISO 8601 parts of a date; and dates cut to the hour,
+  minute or second. Regular expressions run as BigQuery reads them, as a live
+  Tableau connection's do.
+- **Found by review, and mended before release:** `-[x] ^ 2` negates first
+  and powers read left to right, as Tableau's help has it; a setting saved
+  for a calculation inside another alone is followed; a number a sheet is
+  only sorted by is in the catalogue, and is left out of the comparison with
+  Tableau; a sorter given up leaves no step behind; a union leaves out a
+  column whose types do not go together (`unions` in metrics.json); a map
+  with no rows keeps its outlines.
+- **To confirm on BigQuery:** the union, and `MAKETIME`'s day (1 January 1899).
+- Sample sheets compiling: 1,097 before v0.49, 1,151 now.
+
+### v0.49 (map layers, more places)
+
+- A map is one or more **layers** (Tableau's Marks cards), each with its own
+  places, mark, colours and words. `maps.py` reads them from the workbook;
+  `mapdraw.py` says what the page draws. A layer with fewer fields than
+  another is totalled on the page, as a chart's layers are; where its number
+  cannot be (an average), the layer is left out and the map says so.
+- **Repeated maps:** other fields on Rows and Columns give a map for each
+  value, with one frame and one colour scale.
+- **Marks:** density, pies, lines and text, beside filled and points.
+- **Regions** made from places (a group of states) are drawn as their
+  members' outlines, from a hidden column that lists the members.
+- **US counties**, by name and state or by FIPS code (US Census outlines), and
+  **ZIP codes**, by number or text, with or without the last four digits.
+  ZIP codes are dots at their centres: the areas' outlines are too large for
+  a page. A filled ZIP map says so.
+- A map file too large for one document (256 KB) is stored in parts. Before,
+  a city map of many countries could not be.
+- **Fixed:** a place field used only in a filter could stop a map; labels no
+  longer cover each other; a mark at the edge is no longer cut off.
+- **Not done:** shapes from a spatial file, or kept in BigQuery as GEOGRAPHY.
+
+### v0.48 (small forms, and table calculations inside others)
+
+- **Small forms.** Field names written without brackets, combined fields, sets
+  of a range or of all values, ISO calendars, and a date part chosen by a
+  parameter (a `CASE` with a branch for each part).
+- **Along a sorted field.** A running total, a rank's ties or `INDEX()` follow
+  the order the sheet shows: down, by a number, or by hand (section 7.4).
+- **Inside others.** Each table calculation used by another keeps the setting
+  of its own. `windows.py` splits what SQL cannot nest into a query around a
+  query. A Pareto line (a running total, then percent of total) is one.
+- **Totals that do not add up.** `TOTAL` and percent of total of a distinct
+  count, an average or a median read the rows again, in a step of their own.
+- **Sorted by a number the sheet does not show**, or one its marks do not add
+  up to: the query has a hidden column for it (`sorters`), which the page
+  orders by and never shows. Before, 46 sample sheets kept their own order.
+- **Functions:** `MEDIAN`, `PERCENTILE`, `STDEV`, `VAR`, `ATTR`, `^`, the
+  trigonometry, and the window forms of the statistics.
+- **Fixed:** a coloured table with several measures wrote the colour's number
+  in every column.
+- **Not done:** `PREVIOUS_VALUE`, a total over several marks together with a
+  filter on a total, and a filter on a table calculation over relationships.
 
 ### v0.47 (highlighting)
 

@@ -112,6 +112,7 @@ def judge(build_plan: dict, queries: dict, stored: dict,
                          "type": c["type"]} for c in w["columns"]]
             for w in queries["worksheets"]}
     summed = {w["name"]: w["totals"] for w in queries["worksheets"] if w.get("totals")}
+    hidden = {w["name"]: tuple(c["alias"] for c in w.get("sorters") or []) for w in queries["worksheets"]}
     for n, given in (build_plan.get("renamed") or {}).items():
         for c in cols.get(n, []):
             c["renamed"] = given.get(c["name"]) or {}
@@ -131,7 +132,7 @@ def judge(build_plan: dict, queries: dict, stored: dict,
             if err:
                 w["run_error"] = str(err)[:300]
             if n in tableau:
-                w["parity"] = parity.check(cols[n], ans or {}, tableau[n], summed.get(n)) if err is None else \
+                w["parity"] = parity.check(cols[n], ans or {}, tableau[n], summed.get(n), hidden.get(n, ())) if err is None else \
                     {"outcome": parity.NOT_READABLE, "detail": "the query did not run", "mismatches": []}
             else:
                 w["parity"] = {"outcome": "none"}

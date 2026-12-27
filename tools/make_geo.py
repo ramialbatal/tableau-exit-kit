@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Build the map files the dashboards use: skill/assets/geo/world.json and
-skill/assets/geo/us.json. Run by a maintainer; the outputs are committed.
+"""Build the map files the dashboards use, in skill/assets/geo: world.json,
+us.json, counties.json and zips.json. Run by a maintainer; the outputs are committed.
 
-    python tools/make_geo.py --world-atlas DIR --us-atlas DIR --natural-earth FILE
+    python tools/make_geo.py --world-atlas DIR --us-atlas DIR --us-zips FILE --natural-earth FILE
 
 Sources, all free to use and redistribute:
     world-atlas 2.0.2 (ISC, Mike Bostock): countries-110m.json, Natural
         Earth 4.1.0 admin 0 countries at 1:110m, as TopoJSON
-    us-atlas 3.0.1 (ISC, Mike Bostock): states-10m.json, US Census Bureau
-        cartographic boundaries, as TopoJSON
+    us-atlas 3.0.1 (ISC, Mike Bostock): states-10m.json and counties-10m.json,
+        US Census Bureau cartographic boundaries, as TopoJSON
+    us-zips 2022.9.1 (MIT): array.js, the centres of the US Census Bureau's
+        ZIP code areas (Gazetteer files, public domain)
     Natural Earth 4.1.0 (public domain): ne_50m_admin_0_countries.geojson,
         for every country's names and codes, and a centre for each country
         too small to have an outline at 1:110m
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -178,15 +181,39 @@ def us(atlas_dir: Path) -> dict:
             "aliases": dict(sorted(aliases.items()))}
 
 
+def counties(atlas_dir: Path) -> dict:
+    """US counties, by their FIPS code. A name is of several counties: its
+    state says which."""
+    topo = json.loads((atlas_dir / "counties-10m.json").read_text())
+    topo["objects"] = {"counties": topo["objects"]["counties"]}
+    places, aliases = {}, {}
+    for i, g in enumerate(topo["objects"]["counties"]["geometries"]):
+        code, name = g["id"], g["properties"]["name"]
+        places[code] = {"name": name, "shape": i, "c": None, "st": US_STATES[code[:2]]}
+        aliases.setdefault(normalize(name), []).append(code)
+        del g["properties"], g["id"]
+    return {"topology": topo, "object": "counties", "places": dict(sorted(places.items())),
+            "aliases": {n: sorted(c) for n, c in sorted(aliases.items())}}
+
+
+def zips(file: Path) -> dict:
+    """The centre of each ZIP code's area, as [longitude, latitude]."""
+    rows = re.findall(r'latitude: (-?[\d.]+), longitude: (-?[\d.]+), zipCode: "(\d{5})"', file.read_text())
+    return {"places": {z: [round(float(lon), 3), round(float(lat), 3)] for lat, lon, z in sorted(rows, key=lambda r: r[2])},
+            "aliases": {}}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--world-atlas", type=Path, required=True)
     ap.add_argument("--us-atlas", type=Path, required=True)
+    ap.add_argument("--us-zips", type=Path, required=True)
     ap.add_argument("--natural-earth", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "skill" / "assets" / "geo")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    for name, doc in (("world.json", world(args.world_atlas, args.natural_earth)), ("us.json", us(args.us_atlas))):
+    for name, doc in (("world.json", world(args.world_atlas, args.natural_earth)), ("us.json", us(args.us_atlas)),
+                      ("counties.json", counties(args.us_atlas)), ("zips.json", zips(args.us_zips))):
         text = json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
         (args.out / name).write_text(text + "\n", encoding="utf-8")
         print(name, len(text.encode()), "bytes,", len(doc["places"]), "places,", len(doc["aliases"]), "names")

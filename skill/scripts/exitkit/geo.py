@@ -1,8 +1,8 @@
 """Maps: which places a map sheet's values name (DESIGN.md section 12).
 
-Three kinds of place are drawn: countries (the world, Natural Earth), US
-states (US Census) and cities (GeoNames, every city of 15,000 people or
-more). Their outlines or points and every name each goes by are in
+Five kinds of place are drawn: countries (the world, Natural Earth), US
+states, counties and ZIP codes (US Census) and cities (GeoNames, every city
+of 15,000 people or more). Their outlines or points and every name each goes by are in
 skill/assets/geo, built by tools/make_geo.py and tools/make_cities.py from
 public sources.
 
@@ -19,7 +19,8 @@ from functools import lru_cache
 from pathlib import Path
 
 GEO_DIR = Path(__file__).resolve().parent.parent.parent / "assets" / "geo"
-LEVELS = {"country": "world.json", "us_state": "us.json", "city": "cities.json"}
+LEVELS = {"country": "world.json", "us_state": "us.json", "city": "cities.json",
+          "county": "counties.json", "zip": "zips.json"}
 # The least share of a map's values that must be places on its map. Below
 # it, the map would mislead (a "State" field of another country's states,
 # say), so the sheet is a placeholder instead.
@@ -64,6 +65,42 @@ def city(value, country: str | None = None, state: str | None = None) -> str | N
     return keys[0] if keys and len(regions) == 1 else None
 
 
+_COUNTY = re.compile(r" (county|parish|borough|census area|municipality|municipio|city and borough|city)$")
+
+
+def county(value, state: str | None = None) -> str | None:
+    """A US county's FIPS code, from its name and its state (a key of
+    us.json), or from the code itself. None for no county, or a name in
+    several states with no state given. charts.js resolves the same way."""
+    data = load("county")
+    text = str(value)
+    if re.fullmatch(r"\d{4,5}", text):
+        code = text.zfill(5)
+        return code if code in data["places"] else None
+    n = normalize(value)
+    keys = data["aliases"].get(n) or data["aliases"].get(_COUNTY.sub("", n)) or []
+    if state:
+        keys = [k for k in keys if data["places"][k]["st"] == state]
+        # A city of its own beside the county of its name: Baltimore City.
+        towns = [k for k in keys if k[2:] >= "500"]
+        keys = (towns if n.endswith(" city") and towns else keys)[:1]
+    return keys[0] if len(keys) == 1 else None
+
+
+def zip_code(value) -> str:
+    """A ZIP code as its five digits: 2139 (a number has lost its zero), or
+    02139-4307."""
+    m = re.fullmatch(r"(\d{3,5})(\.0+|-?\d{4})?", str(value).strip())
+    return m.group(1).zfill(5) if m else ""
+
+
+def zip_subset(digits) -> dict:
+    """The ZIP codes that start with the digits given, as a page's map file
+    holds them."""
+    data = load("zip")
+    return {"places": {k: c for k, c in data["places"].items() if k[0] in digits}, "aliases": {}}
+
+
 def city_subset(countries) -> dict:
     """The cities of the countries given, as a page's map file holds them."""
     data = load("city")
@@ -80,21 +117,24 @@ def city_subset(countries) -> dict:
 
 def match(level: str, values: list) -> tuple[dict, list]:
     """values -> ({value: place key}, [values that name no place]). For a
-    city: any city of that name, wherever (the key of the largest)."""
-    if level == "city":
-        aliases = load("city")["aliases"]
-        found, missing = {}, []
-        for v in values:
-            keys = aliases.get(normalize(v)) if v is not None else None
-            if keys:
-                found[v] = keys[0]
-            else:
-                missing.append(v)
-        return found, missing
-    aliases = load(level)["aliases"]
+    city: any city of that name, wherever (the key of the largest); for a
+    county, any of that name."""
+    data = load(level)
+    aliases = data["aliases"]
+
+    def of(v):
+        if level == "zip":
+            z = zip_code(v)
+            return z if z in data["places"] else None
+        if level == "county":
+            n = normalize(v)
+            return county(v) or next(iter(aliases.get(n) or aliases.get(_COUNTY.sub("", n)) or []), None)
+        key = aliases.get(normalize(v))
+        return key[0] if level == "city" and key else key
+
     found, missing = {}, []
     for v in values:
-        key = aliases.get(normalize(v)) if v is not None else None
+        key = of(v) if v is not None else None
         if key is None:
             missing.append(v)
         else:

@@ -48,6 +48,9 @@ checked against numbers from Tableau itself.
 | `ROUND(x, n)` | Rounds halves away from zero, as BigQuery does. |
 | date `+` whole number | Adds days. |
 | `TODAY()`, `NOW()` | Translated to BigQuery's clock, which is UTC. Which clock Tableau used is an open question. |
+| `MEDIAN`, `PERCENTILE` | Exact, halfway or in proportion between the two nearest values. |
+| `TOTAL(COUNTD(x))`, percent of total of a distinct count | Counted again over the rows of the partition, not added up. |
+| A table calculation along a sorted field | Follows the order the sheet shows. |
 | Weeks with no week start in the data source | The workbook's locale decides; with none, Sunday, as Tableau does in English (US). TEK-N015 says so. |
 
 ## Left out on purpose
@@ -56,7 +59,6 @@ checked against numbers from Tableau itself.
 |---|---|
 | A backslash in text (`'a\b'`) | How Tableau reads it is not confirmed. |
 | `#1/2/2025#` | Day first or month first depends on the locale. Only `#2025-01-02#` is read. |
-| `MEDIAN` | Held back until it is known whether BigQuery has an exact median that works with grouping. |
 | `DATE` of text, `DATEPARSE` without a fixed pattern | The result depends on formats that are not confirmed. |
 
 `SPLIT` with a negative part, `FINDNTH`, `MAKEDATE` and `DATEPARSE` are

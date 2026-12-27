@@ -19,7 +19,8 @@ TABLE_CALC_BUILT = frozenset({
     "FIRST", "INDEX", "LAST", "LOOKUP", "RANK", "RANK_DENSE", "RANK_MODIFIED",
     "RANK_PERCENTILE", "RANK_UNIQUE", "RUNNING_AVG", "RUNNING_COUNT", "RUNNING_MAX", "RUNNING_MIN", "RUNNING_SUM",
     "SIZE", "TOTAL", "WINDOW_AVG", "WINDOW_COUNT", "WINDOW_MAX", "WINDOW_MIN",
-    "WINDOW_SUM",
+    "WINDOW_CORR", "WINDOW_COVAR", "WINDOW_COVARP", "WINDOW_MEDIAN", "WINDOW_PERCENTILE", "WINDOW_STDEV",
+    "WINDOW_STDEVP", "WINDOW_SUM", "WINDOW_VAR", "WINDOW_VARP",
 })
 TABLE_CALC_FUNCTIONS = frozenset({
     "FIRST", "INDEX", "LAST", "LOOKUP", "PREVIOUS_VALUE", "RANK", "RANK_DENSE",
@@ -39,6 +40,13 @@ USER_FUNCTIONS = frozenset({
 })
 
 LOD_KEYWORDS = frozenset({"FIXED", "INCLUDE", "EXCLUDE"})
+# The words of the language itself. Any other word is a function when a "("
+# follows it, else a field: Tableau takes a field with a one-word name
+# without its brackets, as in SUM(Sales).
+KEYWORDS = LOD_KEYWORDS | {
+    "IF", "THEN", "ELSEIF", "ELSE", "END", "CASE", "WHEN", "AND", "OR", "NOT",
+    "IN", "TRUE", "FALSE", "NULL",
+}
 
 
 @dataclass(frozen=True)
@@ -145,6 +153,8 @@ def scan(formula: str) -> Scan:
             upper = t.text.upper()
             if nxt is not None and nxt.kind == "op" and nxt.text == "(":
                 functions.add(upper)
+            elif upper not in KEYWORDS and (None, t.text) not in fields:
+                fields.append((None, t.text))
             if upper in LOD_KEYWORDS and i > 0 and tokens[i - 1].text == "{":
                 lod.add(upper)
         elif t.kind == "op" and t.text == "{":

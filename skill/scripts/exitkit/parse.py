@@ -19,7 +19,7 @@ import hashlib
 import re
 from urllib.parse import unquote
 
-from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, formula
+from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, formula, maps
 from .errors import CATALOGUE, BugError, StopError
 
 USER_NS = "{http://www.tableausoftware.com/xml/user}"
@@ -42,22 +42,14 @@ SUPPORTED_DERIVATIONS = frozenset({
     "None", "Sum", "Avg", "Min", "Max", "Count", "CountD", "User",
     "Year", "Quarter", "Month", "Day",
     "Year-Trunc", "Quarter-Trunc", "Month-Trunc", "Week-Trunc", "Day-Trunc",
+    "Hour-Trunc", "Minute-Trunc", "Second-Trunc",
     "Attribute",            # ATTR: the value where all rows share it
     "MY", "MDY",            # discrete month and year, discrete exact date
     "Weekday", "Hour", "Week",
-    "Stdev", "StdevP", "Var", "VarP",
+    "Stdev", "StdevP", "Var", "VarP", "Median",
     "InOut",                # a set's membership: in or out
 })
 MEASURE_NAMES_FIELDS = frozenset({":Measure Names", "Multiple Values"})
-GENERATED_GEO_FIELDS = frozenset({
-    "Latitude (generated)", "Longitude (generated)", "Geometry (generated)",
-})
-MAP_MARKS = frozenset({"Multipolygon"})
-# Geographic roles drawn on a map, by the kind of place they name.
-COUNTRY_ROLES = frozenset({"[Country].[ISO3166_2]", "[Country].[Name]"})
-STATE_ROLES = frozenset({"[State].[Name]"})
-CITY_ROLES = frozenset({"[City].[Name]"})
-LATITUDE_ROLES = frozenset({"[Geographical].[Latitude]"})
 # Countries whose weeks start on Sunday (Unicode CLDR week data); the
 # others start them on Monday.
 SUNDAY_FIRST = frozenset(
@@ -86,8 +78,6 @@ def _uses_weeks(root) -> bool:
     return False
 
 
-LONGITUDE_ROLES = frozenset({"[Geographical].[Longitude]"})
-POINT_MARKS = frozenset({"Circle", "Shape", "Square"})
 # The aggregations a measure on Measure Values is shown with.
 AGGREGATE_DERIVATIONS = frozenset({"Sum", "Avg", "Count", "CountD", "Min", "Max", "Attribute", "User"})
 ENCODING_CHANNELS = frozenset({
@@ -505,82 +495,24 @@ def member(raw: str | None) -> dict:
     return {"raw": raw, "type": "unknown", "value": raw}
 
 
-def _map_of(ws: dict, refs: list, instances: dict, datasources: dict) -> tuple[dict | None, str | None]:
-    """A worksheet drawn as a map -> ({kind, level, geo, mark}, None); a map
-    this version cannot draw -> (None, why); not a map -> (None, None).
-
-    Tableau draws a map when its generated Latitude and Longitude are on the
-    rows and columns, with the places on Detail (or colour, or labels), and
-    from real latitude and longitude columns in the same way."""
-    def role(ref):
-        inst = instances.get((ref["datasource"], ref["name"]))
-        ds = datasources.get(ref["datasource"]) or {}
-        name = inst["column"] if inst else ref["name"]
-        col = next((c for c in ds.get("columns", []) if c["name"] == name), None)
-        return (col or {}).get("semantic_role"), (inst or {}).get("derivation")
-
-    shelves = [r for r in ws["rows"]["fields"] + ws["cols"]["fields"] if r]
-    generated = {r["name"] for r in refs if r and r["name"] in GENERATED_GEO_FIELDS}
-    # Tableau 2020 and later keep a filled map's outlines as a geometry
-    # encoding of "Geometry (generated)": a filled map, whatever the mark.
-    outlines = any(pane.get("geometry") for pane in ws["panes"])
-    marks = {"Multipolygon" if pane.get("geometry") else pane["mark"] for pane in ws["panes"]}
-    on_shelves = [role(r)[0] for r in shelves]
-    real = set(on_shelves) & (LATITUDE_ROLES | LONGITUDE_ROLES)
-    if not generated and not real and not marks & MAP_MARKS and not outlines:
-        return None, None
-    generated.discard("Geometry (generated)")
-    if len(ws["panes"]) > 1 and len(marks) > 1:
-        return None, "a map with layers of different marks"
-    mark = marks.pop() if len(marks) == 1 else None
-    if mark not in MAP_MARKS | POINT_MARKS | {"Automatic"}:
-        return None, f"a map with {(mark or 'mixed').lower()} marks"
-    if real:
-        # Real latitude and longitude: points where the data says.
-        lat = [r for r, ro in zip(shelves, on_shelves, strict=True) if ro in LATITUDE_ROLES]
-        lon = [r for r, ro in zip(shelves, on_shelves, strict=True) if ro in LONGITUDE_ROLES]
-        if len(lat) != 1 or len(lon) != 1 or len(shelves) != 2 or generated:
-            return None, "a map with other fields on rows or columns"
-        return {"kind": "points", "level": "xy", "geo": [], "lat": lat[0], "lon": lon[0], "mark": mark}, None
-    if {r["name"] for r in shelves} != {"Latitude (generated)", "Longitude (generated)"}:
-        return None, "a map with other fields on rows or columns"
-    if any(r and (r["name"].startswith("clct:") or role(r)[1] == "Collect") for r in refs):
-        return None, "a map of shapes from a spatial file"
-    geo, other = [], set()
-    for r in refs:
-        if not r or r["name"] in GENERATED_GEO_FIELDS:
-            continue
-        ro, derivation = role(r)
-        if ro in COUNTRY_ROLES | STATE_ROLES | CITY_ROLES and derivation in (None, "None"):
-            if r not in geo:
-                geo.append(r)
-        elif ro and ro.startswith("[") and ro not in LATITUDE_ROLES | LONGITUDE_ROLES:
-            other.add(ro.split("]")[0].strip("["))
-    if other:
-        return None, f"a map of places of kind {', '.join(sorted(other))}"
-    cities = [r for r in geo if role(r)[0] in CITY_ROLES]
-    states = [r for r in geo if role(r)[0] in STATE_ROLES]
-    countries = [r for r in geo if role(r)[0] in COUNTRY_ROLES]
-    if len(cities) > 1 or len(states) > 1 or len(countries) > 1 or not geo:
-        return None, ("a map with several countries, states or cities fields" if geo
-                      else "a map whose places have no geographic role (country, state or city)")
-    # The finest place is drawn; the others say where to look for it.
-    level = "city" if cities else "us_state" if states else "country"
-    levels = ["city"] * len(cities) + ["us_state"] * len(states) + ["country"] * len(countries)
-    return {"kind": "places", "level": level, "geo": cities + states + countries, "levels": levels,
-            "mark": mark}, None
+def _draws(ws: dict) -> bool:
+    """Whether a worksheet has anything on its shelves. One with filters
+    alone is a blank sheet in Tableau."""
+    return bool(ws["rows"]["fields"] or ws["cols"]["fields"]
+                or any(pane["encodings"] or pane.get("geometry") for pane in ws["panes"]))
 
 
-def _formula_text(value: str) -> str | None:
-    """Text as a Tableau formula writes it, in quotes it does not hold.
-    None for text holding both kinds of quote, or a backslash."""
-    if "\\" in value:
+def _combined_value(raw: str | None) -> dict | None:
+    """A value of a combined field, ("House","Private room"), as the text
+    Tableau shows for it: House, Private room. None for any other value."""
+    if not re.fullmatch(r'\("[^"]*"(,"[^"]*")+\)', raw or ""):
         return None
-    if '"' not in value:
-        return f'"{value}"'
-    if "'" not in value:
-        return f"'{value}'"
-    return None
+    return {"raw": raw, "type": "string", "value": ", ".join(re.findall(r'"([^"]*)"', raw))}
+
+
+def _formula_text(value: str) -> str:
+    """Text as a Tableau formula writes it: a quote inside is written twice."""
+    return '"' + value.replace('"', '""') + '"'
 
 
 def _int(s):
@@ -798,24 +730,31 @@ class Parser:
                 # the sheet's filter, which is read there (DESIGN.md v0.10).
                 # The group itself only names the fields.
                 return
+            formula = self._combined_formula(g, ds)
+            if formula is not None:
+                self._group_column(ds, gname, ga, formula, p, "string")
+                return
             formula = self._set_formula(g, {"kind": "column", "datasource": name, "name": gname}, p + "/group")
             if formula is not None:
                 # A set that lists its members: membership is a formula.
-                col = {"name": gname, "caption": ga.get("caption"), "datatype": "boolean",
-                       "role": "dimension", "type": "nominal", "aggregation": None,
-                       "default_format": None, "hidden": False, "semantic_role": None,
-                       "auto_column": None, "formula": formula, "functions": [], "references": [],
-                       "lod": [], "aliases": [], "set": True, "table_calcs": []}
-                self._scan_formula(col, {"kind": "column", "datasource": name, "name": gname}, p + "/group")
-                ds["columns"].append(col)
+                self._group_column(ds, gname, ga, formula, p, "boolean")
                 return
             ds["groups"].append(gname)
             self.flag("TEK-F025", {"kind": "column", "datasource": name, "name": gname},
                       p + "/group", "group or set")
 
+        def calendar(c):
+            # "Gregorian" (the usual one) or "ISO8601", whose years hold
+            # whole weeks.
+            kind = (c.text or "").strip().lower()
+            if kind == "iso8601":
+                ds["date_options"]["calendar"] = kind
+            elif kind != "gregorian":
+                self.flag("TEK-F001", scope, p, "default-calendar-type")
+
         def date_options(d):
             da = self.take(d, {"start-of-week", "fiscal-year-start"}, scope, p + "/date-options")
-            ds["date_options"] = {k.replace("-", "_"): v for k, v in sorted(da.items())}
+            ds["date_options"].update({k.replace("-", "_"): v for k, v in sorted(da.items())})
             # The week start goes into SQL as WEEK(SUNDAY): only a day's name.
             start = (ds["date_options"].get("start_of_week") or "").lower()
             if start in WEEKDAYS:
@@ -851,6 +790,7 @@ class Parser:
             "group": group,
             "object-graph": lambda g: self._object_graph(g, ds, scope, p + "/object-graph"),
             "date-options": date_options,
+            "default-calendar-type": calendar,
             "repository-location": repository,
             "aliases": IGNORE, "layout": IGNORE,
             "style": lambda st: ds["colours"].extend(x for _t, rule in kids(st) for x in _colours(rule)),
@@ -932,9 +872,9 @@ class Parser:
 
     def _relation(self, el, scope, p: str) -> dict:
         a = self.take(el, RELATION_ATTRS, scope, p)
-        if a.get("all") == "true":
-            self.flag("TEK-F016", scope, p, "all the files in a folder")
         typ = a.get("type", "")
+        if a.get("path") or a.get("all") == "true" and typ != "union":
+            self.flag("TEK-F016", scope, p, "all the files in a folder")
         r = {"type": typ, "name": a.get("name")}
         if typ == "table":
             r.update(table=a.get("table"), table_parts=bracket_parts(a.get("table") or ""),
@@ -962,6 +902,13 @@ class Parser:
             r["relations"] = []
             self.each(el, {"relation": lambda c: r["relations"].append(
                 self._relation(c, scope, p + "/relation"))}, scope, p)
+        elif typ == "union":
+            # Rows of several tables, one after the other, by column name.
+            r["relations"] = []
+            self.each(el, {"columns": IGNORE, "relation": lambda c: r["relations"].append(
+                self._relation(c, scope, p + "/relation"))}, scope, p)
+            if not r["name"] or not r["relations"] or any(x["type"] not in ("table", "text") for x in r["relations"]):
+                self.flag("TEK-F016", scope, p, "a union of joined tables, or of no tables")
         elif typ == "pivot":
             r.update(self._pivot(el, scope, p))
         else:
@@ -1123,6 +1070,33 @@ class Parser:
 
     # -- columns and parameters ---------------------------------------------------
 
+    def _group_column(self, ds: dict, name: str, a: dict, formula: str, p: str, datatype: str) -> None:
+        """A set or a combined field, as the calculated field it stands for."""
+        col = {"name": name, "caption": a.get("caption"), "datatype": datatype,
+               "role": "dimension", "type": "nominal", "aggregation": None,
+               "default_format": None, "hidden": False, "semantic_role": None,
+               "auto_column": None, "formula": formula, "functions": [], "references": [],
+               "lod": [], "aliases": [], "set": datatype == "boolean", "table_calcs": []}
+        self._scan_formula(col, {"kind": "column", "datasource": ds["name"], "name": name}, p + "/group")
+        ds["columns"].append(col)
+
+    @staticmethod
+    def _combined_formula(g, ds: dict) -> str | None:
+        """A combined field (Create > Combined Field): its fields' values with
+        ", " between them. None for anything else, and for fields that are
+        not text, whose values Tableau writes in their own formats."""
+        roots = [c for t, c in kids(g) if t == "groupfilter"]
+        if len(roots) != 1 or attrs(roots[0]).get("function") != "crossjoin":
+            return None
+        parts = [attrs(c) for _t, c in kids(roots[0])]
+        levels = [a.get("level") or "" for a in parts]
+        kinds = {f"[{c['name']}]": c["datatype"] for c in ds["columns"]} \
+            | {f"[{m.get('local_name')}]": m.get("local_type") for m in ds["metadata"]}
+        if any(a.get("function") != "level-members" for a in parts) or len(parts) < 2 \
+                or any(kinds.get(x) != "string" for x in levels):
+            return None
+        return " + \", \" + ".join(f"IFNULL({x}, \"Null\")" for x in levels)
+
     def _set_formula(self, g, scope, p: str) -> str | None:
         """A set that lists the values in it (or the ones left out) as the
         formula for its membership: TRUE in, FALSE out, as Tableau's In/Out.
@@ -1133,6 +1107,11 @@ class Parser:
         root = roots[0]
         levels = {attrs(e).get("level") for e in root.iter() if attrs(e).get("level")}
         fns = {attrs(e).get("function") for e in root.iter()}
+        if fns == {"empty-level"} and len(levels) <= 1:
+            # A set with nothing in it, as a set action starts with. Its
+            # field is written as the "member".
+            field = levels.pop() if levels else attrs(root).get("member") or ""
+            return f"NOT ISNULL({field}) AND ISNULL({field})" if field.startswith("[") else None
         field = levels.pop() if len(levels) == 1 else None
         top_fn = attrs(root).get("function")
         if top_fn in ("union", "intersection", "except") and fns <= {top_fn, "reference"}:
@@ -1154,6 +1133,8 @@ class Parser:
             if rule.get("kind") != "all" and not null_out:
                 return None
             return f"__CONDSET({field}, {attrs(root)['expression']}, {1 if null_out else 0})"
+        if fns == {"level-members"} and field:
+            return f"ISNULL({field}) OR NOT ISNULL({field})"       # every value is in it
         if fns <= {"end", "order", "level-members"} and field:
             # A Top N set: the top values of the field by an expression,
             # worked out after context filters, as a Top N filter is.
@@ -1163,30 +1144,42 @@ class Parser:
             n = f"[Parameters].[{rule['count_parameter']}]" if rule.get("count_parameter") else str(rule["count"])
             highest = 1 if (rule["direction"] == "DESC") == (rule["end"] == "top") else 0
             return f"__TOPSET({field}, {rule['expression']}, {n}, {highest})"
-        if field is None or not fns <= {"member", "union", "except", "level-members"}:
+        if field is None or not fns <= {"member", "union", "except", "level-members", "range"}:
             return None
         rule = self._groupfilter(roots[0], scope, p)
-        if rule.get("kind") not in ("include", "exclude") or rule.get("ranges") or not rule.get("members"):
+        if rule.get("kind") not in ("include", "exclude") or not (rule.get("members") or rule.get("ranges")):
             return None
+        tests = []
+        for rg in rule.get("ranges") or []:
+            ends = [(op, self._formula_value(rg[side])) for side, op in (("from", ">="), ("to", "<="))
+                    if rg.get(side)]
+            if any(v is None for _op, v in ends):
+                return None
+            tests.append("(" + " AND ".join(f"{field} {op} {v}" for op, v in ends) + ")")
         values, null = [], False
         for m in rule["members"]:
             if m["type"] == "null":
                 null = True
-            elif m["type"] == "string":
-                values.append(_formula_text(m["value"]))
-            elif m["type"] == "number":
-                values.append(m["value"])
             else:
-                return None
+                values.append(self._formula_value(m))
         if None in values:
             return None
-        listed = f"{field} IN ({', '.join(values)})" if values else "FALSE"
+        if values:
+            tests.append(f"{field} IN ({', '.join(values)})")
+        listed = " OR ".join(tests) or "FALSE"
         inside = rule["kind"] == "include"
         # A Null value is in the set when it is listed (included) or not
         # listed (excluded).
         null_in = "TRUE" if null == inside else "FALSE"
         return (f"IF ISNULL({field}) THEN {null_in} ELSE "
                 f"{listed if inside else f'NOT ({listed})'} END")
+
+    @staticmethod
+    def _formula_value(m: dict) -> str | None:
+        """A saved value as a formula writes it, or None."""
+        if m["type"] == "string":
+            return _formula_text(m["value"])
+        return {"number": m["value"], "date": f"#{m['value']}#"}.get(m["type"])
 
     def _group_formula(self, c, scope, p: str) -> str | None:
         """A group (Tableau's "categorical bin") as the formula it stands
@@ -1211,34 +1204,25 @@ class Parser:
                 if vt != "value":
                     self.flag("TEK-F001", scope, p, vt)
                     return None
-                m = member(v.text)
+                m = _combined_value(v.text) or member(v.text)
                 if m["type"] == "null":
                     null = True
-                elif m["type"] == "string":
-                    values.append(_formula_text(m["value"]))
-                elif m["type"] == "number":
-                    values.append(m["value"])
-                elif m["type"] == "date":
-                    values.append(f"#{m['value']}#")
                 else:
-                    return None
+                    values.append(self._formula_value(m))
             if None in values:
                 return None
             tests = ([f"{field} IN ({', '.join(values)})"] if values else []) \
                 + ([f"ISNULL({field})"] if null else [])
-            label = _formula_text(name["value"])
-            if tests and label is not None:
-                bins.append((" OR ".join(tests), label))
-            elif tests:
-                return None
+            if tests:
+                bins.append((" OR ".join(tests), _formula_text(name["value"])))
         if not bins:
             return None
         other = a.get("default")
         if other is not None:
             m = member(other)
-            other = _formula_text(m["value"]) if m["type"] == "string" else None
-            if other is None:
+            if m["type"] != "string":
                 return None
+            other = _formula_text(m["value"])
         parts = [f"{'IF' if i == 0 else 'ELSEIF'} {t} THEN {lab}" for i, (t, lab) in enumerate(bins)]
         return "\n".join(parts) + f"\nELSE {other if a.get('default') is not None else field}\nEND"
 
@@ -1256,6 +1240,8 @@ class Parser:
             "formula": None, "functions": [], "references": [], "lod": [], "table_calcs": [],
             "aliases": [],
         }
+        if a.get("aggregate-role-from"):
+            col["role_from"] = unbracket(a["aggregate-role-from"])      # a region made of these places
 
         def calculation(c):
             cls = attrs(c).get("class", "")
@@ -1329,7 +1315,7 @@ class Parser:
               "nested": a.get("field"),
               "other": sorted(k for k in ("from", "to", "window-options", "level-address") if k in a),
               "from": a.get("from"), "to": a.get("to"), "window": a.get("window-options"),
-              "order": [], "address": []}
+              "level": field_ref(a.get("level-address")), "order": [], "address": []}
 
         def order(o):
             tc["order"].append(field_ref(self.take(o, {"field"}, scope, path + "/order").get("field")))
@@ -2217,7 +2203,7 @@ def build_inventory(loaded, provided=()) -> dict:
                 if not names_ok:
                     parser.flag("TEK-F023", scope, path, ref["name"])
                 continue
-            if ref["name"] in GENERATED_GEO_FIELDS:
+            if ref["name"] in maps.GENERATED:
                 continue        # a map: read below
             if ref["datasource"] == "Parameters":
                 params.add(ref["name"])
@@ -2227,7 +2213,10 @@ def build_inventory(loaded, provided=()) -> dict:
                 continue        # a dashboard action's link, left out (TEK-N010)
             inst = instances.get((ref["datasource"], ref["name"]))
             fields.add((ref["datasource"], inst["column"] if inst else ref["name"]))
-        the_map, why = _map_of(ws, refs, instances, datasources)
+        the_map, why = maps.map_of(ws, instances, datasources)
+        for layer in maps.layers(the_map):
+            if "members" in layer:
+                fields.add((layer["members"]["datasource"], layer["members"]["name"]))
         if why:
             parser.flag("TEK-F024", scope, path, why)
         if blend:
@@ -2235,6 +2224,13 @@ def build_inventory(loaded, provided=()) -> dict:
             blend["pairs"] = _blend_pairs(ws, blend, instances, datasources)
             for pr in blend["pairs"]:
                 fields.add((pr["secondary"]["datasource"], pr["secondary"]["column"]))
+
+        if the_map and the_map["kind"] == "places":
+            # Tableau's "hide unknown places": a filter of its own generated
+            # coordinates. A place with none is never drawn here either.
+            view["filters"] = [f for f in view["filters"] if not (
+                (f.get("field") or {}).get("name") in maps.GENERATED
+                and f.get("included_values") == "non-null")]
 
         # Follow calculated fields to the fields they use. A field that is
         # neither defined in the data source nor a column of its tables is
@@ -2324,7 +2320,7 @@ def build_inventory(loaded, provided=()) -> dict:
         ws["blocking"] = sorted(blocking)
         ws["notes"] = sorted(notes)
         ws["row_level_rules"] = "TEK-F026" in blocking
-        ws["parse_status"] = ("empty" if not ws["datasources"]
+        ws["parse_status"] = ("empty" if not ws["datasources"] or not _draws(ws)
                               else "flagged" if blocking else "ok")
 
     for ds in st["datasources"]:
