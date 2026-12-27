@@ -606,15 +606,15 @@ unlabelled.
 - Drawings of every common mark on panes, axes and layers as Tableau builds
   them, crosstabs, tables and KPIs; Measure Names and Measure Values.
   Any other form is drawn as a table of the same numbers
-- Maps of countries, US states and cities, and of latitude and longitude
+- Maps of countries, US states, counties, ZIP codes and cities, and of
+  latitude and longitude; in layers, and repeated for other fields
 
 **Flagged, not migrated**
 
 - Sources that are not BigQuery
 - Published data sources whose file was not provided
 - Unions, and all the files of a folder
-- Maps of ZIP codes, counties or shapes from a spatial file; maps with
-  layers
+- Maps of shapes from a spatial file, and of area codes or NUTS regions
 - Forecasts, clusters, wildcard filters
 - Dashboard actions other than click to filter and highlighting (left out and reported)
 - Row-level rules (user filters and user functions): Blocked, section 11
@@ -789,7 +789,7 @@ tableau-exit-kit/
     references/
       tableau-to-sql.md        # what each rule assumes, and what is confirmed
       error-codes.md           # every stop and flag: code, message, what to do
-    assets/geo/                # map outlines and cities
+    assets/geo/                # map outlines, cities and ZIP code centres
   tests/                       # pytest; workbooks/ holds hand-written demo workbooks
   truth/                       # workbooks checked in Tableau, and Tableau's exports
   evaluation/                  # public workbooks the skill is measured on
@@ -872,6 +872,28 @@ Answered since v0.1:
 | M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.4.0). |
 
 ## 19. Changes since v0.1
+
+### v0.49 (map layers, more places)
+
+- A map is one or more **layers** (Tableau's Marks cards), each with its own
+  places, mark, colours and words. `maps.py` reads them from the workbook;
+  `mapdraw.py` says what the page draws. A layer with fewer fields than
+  another is totalled on the page, as a chart's layers are; where its number
+  cannot be (an average), the layer is left out and the map says so.
+- **Repeated maps:** other fields on Rows and Columns give a map for each
+  value, with one frame and one colour scale.
+- **Marks:** density, pies, lines and text, beside filled and points.
+- **Regions** made from places (a group of states) are drawn as their
+  members' outlines, from a hidden column that lists the members.
+- **US counties**, by name and state or by FIPS code (US Census outlines), and
+  **ZIP codes**, by number or text, with or without the last four digits.
+  ZIP codes are dots at their centres: the areas' outlines are too large for
+  a page. A filled ZIP map says so.
+- A map file too large for one document (256 KB) is stored in parts. Before,
+  a city map of many countries could not be.
+- **Fixed:** a place field used only in a filter could stop a map; labels no
+  longer cover each other; a mark at the edge is no longer cut off.
+- **Not done:** shapes from a spatial file, or kept in BigQuery as GEOGRAPHY.
 
 ### v0.48 (small forms, and table calculations inside others)
 

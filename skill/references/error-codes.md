@@ -40,7 +40,7 @@ The worksheet that owns the item is not migrated.
 | TEK-F021 | The worksheet uses a filter kind this version does not migrate. | The detail says what. Lists, ranges, Top N, conditions and relative dates are migrated; wildcard filters and rarer forms are not. |
 | TEK-F022 | A field is aggregated or split in a way this version does not migrate. | The detail names the aggregation. |
 | TEK-F023 | The worksheet uses Measure Names or Measure Values in a way this version does not migrate. | Measure Names and Measure Values are migrated when the sheet lists its measures under Measure Values. The detail names the field. |
-| TEK-F024 | The worksheet is a map this version does not migrate. | The detail says why. Maps of countries, US states, cities and of latitude and longitude are migrated; maps of shapes from a spatial file, maps with layers and maps with other fields on rows or columns are not. |
+| TEK-F024 | The worksheet is a map this version does not migrate. | The detail says why. Maps of countries, US states, counties, ZIP codes and cities, and of latitude and longitude, are migrated; maps of other places, of shapes from a spatial file, and with a number on rows or columns are not. |
 | TEK-F025 | The worksheet uses a set, a bin or a group in a form this version does not migrate. | The detail says what. Most sets, bins and groups are migrated; clusters are not. A calculated field with CASE can replace a group. |
 | TEK-F026 | The worksheet depends on who is viewing it (a user filter or user function). | The dashboard is Blocked until BigQuery row access policies replace this rule. |
 | TEK-F027 | A calculated field passes raw SQL to the database. | Not migrated. Rewrite the field with Tableau functions. |
@@ -65,7 +65,7 @@ The worksheet that owns the item is not migrated.
 | TEK-T204 | The query would scan more data than the limit allows. | Every viewer runs it on each load. Narrow it in Tableau with a filter, or raise the limit on purpose. |
 | TEK-T205 | The query failed, or returned too many rows, when it was run once. | The detail gives BigQuery's message or the row count. |
 | TEK-T206 | BigQuery's answer does not have the columns the query names. | This is a bug in the skill if it ever happens. Report it. |
-| TEK-T208 | The map's places are not all countries, US states or cities. | This version draws maps of countries, US states and cities. The detail names values that are none of these. The sheet stays as a placeholder rather than a map that leaves places out. |
+| TEK-T208 | The map's places are not all known places of their kind. | This version draws maps of countries, US states, counties, ZIP codes and cities. The detail names values it does not find. The sheet stays as a placeholder rather than a map that leaves places out. |
 
 ## Notes
 

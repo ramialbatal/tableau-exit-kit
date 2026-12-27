@@ -1371,24 +1371,52 @@ def test_a_map_of_cities(tmp_path):
     assert w["map"]["checks"][0]["level"] == "city"
 
 
-@pytest.mark.parametrize("role,why", [
-    ("[ZipCode].[Name]", "a map of places of kind ZipCode"),
-])
-def test_maps_of_other_places_stay_blocked(tmp_path, role, why):
-    inv, _ = map_book(tmp_path, role=role)
-    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == [why]
+def test_maps_of_other_places_stay_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, role="[AreaCode].[Name]")
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == ["a map of places of kind AreaCode"]
 
 
-@pytest.mark.parametrize("mark,why", [("Pie", "a map with pie marks"), ("Heatmap", "a map with heatmap marks")])
-def test_maps_with_other_marks_stay_blocked(tmp_path, mark, why):
-    inv, _ = map_book(tmp_path, mark=mark)
-    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == [why]
+@pytest.mark.parametrize("role,level", [("[ZipCode].[Name]", "zip"), ("[County].[Name]", "county")])
+def test_maps_of_zip_codes_and_counties(tmp_path, role, level):
+    _, w = map_book(tmp_path, role=role)
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["level"] == level and [c["level"] for c in w["map"]["checks"]] == [level]
 
 
-def test_a_map_with_another_field_on_rows_stays_blocked(tmp_path):
-    inv, _ = map_book(tmp_path, rows=f"{GEO[0]} [ds].[none:category:nk]")
+@pytest.mark.parametrize("mark", ["Pie", "Heatmap", "Line", "Text"])
+def test_maps_with_other_marks(tmp_path, mark):
+    _, w = map_book(tmp_path, mark=mark)
+    assert w["status"] == "compiled" and w["map"]["mark"] == mark, w["reason"]
+
+
+def test_a_map_with_an_unknown_mark_stays_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, mark="GanttBar")
+    assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == ["a map with ganttbar marks"]
+
+
+def test_a_map_for_each_value_of_another_field(tmp_path):
+    _, w = map_book(tmp_path, rows=f"([ds].[none:category:nk] / {GEO[0]})")
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["by"] == {"rows": ["category"], "cols": []}
+
+
+def test_a_map_with_a_number_on_rows_stays_blocked(tmp_path):
+    inv, _ = map_book(tmp_path, rows=f"({GEO[0]} * [ds].[sum:sales:qk])")
     assert [f["detail"] for f in inv["flags"] if f["code"] == "TEK-F024"] == \
         ["a map with other fields on rows or columns"]
+
+
+def test_regions_made_of_states_carry_their_states(tmp_path):
+    """Regions are drawn as the outlines of the states in them."""
+    columns = geo_columns().replace("name='[category]'", "name='[category]' aggregate-role-from='[region]'")
+    inv, w = compile_book(tmp_path, rows=GEO[0], cols=GEO[1], columns=columns,
+                          pane="<mark class='Multipolygon'/><encodings><lod column='[ds].[none:category:nk]'/>"
+                               "<color column='[ds].[sum:sales:qk]'/></encodings>")
+    assert w["status"] == "compiled", w["reason"]
+    assert w["map"]["members"] == "places" and [c["alias"] for c in w["columns"]] == ["sum_of_sales", "category"]
+    names = [c["alias"] for c in w["columns"]] + ["places"]
+    assert {r[1]: r[2] for r in run(w["sql"])}["A"].split("\n")[0] == "East", names
+    assert "East" in {v for (v,) in run(w["map"]["checks"][0]["sql"])}
 
 
 def test_a_point_map_of_countries(tmp_path):

@@ -33,13 +33,14 @@ import re
 from . import clicks as clicks_mod
 from . import geo as geo_mod
 from . import looks
+from . import maps as maps_mod
 from . import params as params_mod
 from . import rules
 from . import windows
 from .catalogue import _relations, _table_path, connections
 from .errors import BugError, reason as _reason
 from . import TOOL_VERSION
-from .parse import GENERATED_GEO_FIELDS, bracket_parts, field_ref, member, unbracket
+from .parse import bracket_parts, field_ref, member, unbracket
 
 QUERIES_SCHEMA_VERSION = 1
 
@@ -803,7 +804,7 @@ class Worksheet:
         part = [_grouped(c["sql"]) for c in columns if c["role"] == "dimension" and c["field"] in names]
         over = ("PARTITION BY " + ", ".join(part)) if part else ""
         for c in columns:
-            if c["role"] != "measure" or c.get("sorts"):
+            if c["role"] != "measure" or c.get("hides"):
                 continue
             if str(c["field"]).startswith("pcto:"):
                 # Tableau saves the setting twice: here, and as a percent of
@@ -1592,36 +1593,72 @@ class Worksheet:
                 c.pop(k, None)
         return dict(inner, sql=sql, columns=columns, map=self._map(columns, sql))
 
+    def _add_members(self, columns: list, taken: set) -> None:
+        """A hidden column for a map of regions made of places (a group of
+        states): the places in each, a line for each."""
+        for layer in maps_mod.layers(self.ws.get("map")):
+            if "members" not in layer:
+                continue
+            r = self.resolve(layer["members"])
+            if _is_related(self.ds) or r["role"] != "dimension" or self.rows_only:
+                raise NotCompiled("TEK-F024", "a map of regions, on tables related by relationships")
+            x = f"CAST({r['sql']} AS STRING)"
+            columns.append({"alias": alias_for("places", taken), "field": layer["geo"][0]["name"], "column": "",
+                            "role": "measure", "type": "string", "label": "", "hides": "members",
+                            "sql": f"ARRAY_TO_STRING(ARRAY_AGG(DISTINCT {x} IGNORE NULLS ORDER BY {x}), '\\n')"})
+
     def _map(self, columns: list, sql: str) -> dict | None:
-        """A map sheet: which columns hold its places (or its latitude and
-        longitude), and, for each place column, a query for the names it
-        will draw, so stage 5 can check they are places on the map."""
+        """A map sheet: for each layer, which columns hold its places (or its
+        latitude and longitude), and, for each place column, a query for the
+        names it will draw, so stage 5 can check they are places on the map."""
         m = self.ws.get("map")
         if not m:
             return None
-        alias = {c["field"]: c["alias"] for c in columns}
+        alias = {c["field"]: c["alias"] for c in columns if not c.get("hides")}
+        members = {c["field"]: c["alias"] for c in columns if c.get("hides") == "members"}
+        first, *over = [self._map_layer(x, alias, members, sql) for x in maps_mod.layers(m)]
+        if over:
+            first["over"] = over
+            seen = set()                # a check for each column, once
+            for x in (first, *over):
+                x["checks"] = [c for c in x["checks"] if (k := (c["alias"], c["level"])) not in seen and not seen.add(k)]
+            first["checks"] += [c for x in over for c in x.pop("checks")]
+        if "by" in m:
+            first["by"] = {side: [alias[r["name"]] for r in refs] for side, refs in m["by"].items()}
+        return first
+
+    def _map_layer(self, m: dict, alias: dict, members: dict, sql: str) -> dict:
+        at = {"pane": m["pane"]} if "pane" in m else {}
         if m["kind"] == "points" and m["level"] == "xy":
             lat, lon = alias.get(m["lat"]["name"]), alias.get(m["lon"]["name"])
             if not lat or not lon:
                 raise NotCompiled("TEK-T102", "a map whose latitude or longitude is not in the query")
             return {"kind": "points", "level": "xy", "lat": lat, "lon": lon, "mark": m["mark"], "geo": [],
-                    "checks": []}
+                    "checks": []} | at
         geo = []
-        levels = m.get("levels") or [m["level"]] + ["country"] * (len(m["geo"]) - 1)
-        for ref, level in zip(m["geo"], levels, strict=True):
+        for ref, level in zip(m["geo"], m["levels"], strict=True):
             a = alias.get(ref["name"])
             if a is None:
                 raise NotCompiled("TEK-T102", "a map whose places are not in the query")
-            if m["level"] == "us_state" and level == "country":
+            if m["level"] in maps_mod.IN_THE_US and level == "country":
                 level = "country_usa"       # a US state map's country: it must be the US
             geo.append({"alias": a, "level": level})
-        # A city map's state and country only say where to look for each city.
-        checked = [g for g in geo if m["level"] != "city" or g["level"] == "city"]
-        checks = [{"alias": g["alias"], "level": g["level"],
-                   "sql": f"SELECT DISTINCT CAST(`{g['alias']}` AS STRING) AS `value`\nFROM (\n{sql})\n"
-                          f"LIMIT {MAX_PLACES + 1}\n"} for g in checked]
-        out = {"kind": "places", "level": m["level"], "geo": geo, "mark": m["mark"], "checks": checks}
-        if m["level"] == "city":
+        names = "FROM (\n" + sql + ")"
+        if "members" in m:
+            at["members"] = members[m["geo"][0]["name"]]
+            checks = [{"alias": at["members"], "level": m["level"],
+                       "sql": f"SELECT DISTINCT `value`\n{names}, UNNEST(SPLIT(`{at['members']}`, '\\n')) AS `value`\n"
+                              f"LIMIT {MAX_PLACES + 1}\n"}]
+        else:
+            # A city's, a county's or a ZIP code's state and country only say
+            # where to look for it.
+            fine = m["level"] in ("city", "county", "zip")
+            checks = [{"alias": g["alias"], "level": g["level"],
+                       "sql": f"SELECT DISTINCT CAST(`{g['alias']}` AS STRING) AS `value`\n{names}\n"
+                              f"LIMIT {MAX_PLACES + 1}\n"}
+                      for g in geo if not fine or g["level"] in (m["level"], "country_usa")]
+        out = {"kind": "places", "level": m["level"], "geo": geo, "mark": m["mark"], "checks": checks} | at
+        if m["level"] in ("city", "county"):
             # Edit Locations' fixed country and state, for a view without them.
             d = self.ds.get("geo_defaults") or {}
             out["defaults"] = {
@@ -1711,12 +1748,13 @@ class Worksheet:
     # -- the query --------------------------------------------------------------
 
     def build(self) -> dict:
-        """The sheet's query. "sorters": the columns only its order needs."""
+        """The sheet's query. "sorters": the columns only its order, or its
+        map, needs."""
         out = self._build()
-        sorters = [c for c in out["columns"] if c.get("sorts")]
-        if sorters:
-            out["columns"] = [c for c in out["columns"] if not c.get("sorts")]
-            out["sorters"] = [{"alias": c["alias"], "sorts": c["sorts"], "type": c["type"]} for c in sorters]
+        hidden = [c for c in out["columns"] if c.get("hides")]
+        if hidden:
+            out["columns"] = [c for c in out["columns"] if not c.get("hides")]
+            out["sorters"] = [{"alias": c["alias"], "sorts": c.get("sorts"), "type": c["type"]} for c in hidden]
         return out
 
     def _add_sorters(self, columns: list, taken: set, having: list) -> None:
@@ -1747,7 +1785,7 @@ class Worksheet:
                     continue
                 sql = self._part_total(tuple(d["sql"] for d in columns if d["alias"] in each), sql)
             columns.append({"alias": alias_for("sort", taken), "field": by["name"], "column": "", "role": "measure",
-                            "type": r["type"], "sql": sql, "label": "", "sorts": c["alias"]})
+                            "type": r["type"], "sql": sql, "label": "", "hides": "order", "sorts": c["alias"]})
 
     def _part_total(self, part: tuple, total: str) -> str:
         """A total over the rows of the marks that share some of their
@@ -1768,7 +1806,7 @@ class Worksheet:
         expanded = []
         for ref in refs:
             name = (ref or {}).get("name")
-            if name == ":Measure Names" or name in GENERATED_GEO_FIELDS:
+            if name == ":Measure Names" or name in maps_mod.GENERATED:
                 continue        # which measure a value is; a map's own position
             if name == "Multiple Values":
                 if not ws.get("measure_values"):
@@ -1920,6 +1958,7 @@ class Worksheet:
             raise NotCompiled("TEK-F020", "a filter on a table calculation, on tables related by "
                               "relationships or with Aggregate Measures off")
         self._add_sorters(columns, taken, totals)
+        self._add_members(columns, taken)
         only = self._one_table(columns, base + rows + totals + [x for _, x in latest]) \
             if _is_related(self.ds) else None
         if _is_related(self.ds) and only is None:
@@ -2135,7 +2174,7 @@ class Worksheet:
         sides = total_sides(self.ws, dims)
         if not sides:
             return None
-        using = {c["alias"]: self.instances[k]["total_using"] for c in columns if not c.get("sorts")
+        using = {c["alias"]: self.instances[k]["total_using"] for c in columns if not c.get("hides")
                  for k in [(self.ds["name"], c["field"])] if self.instances.get(k, {}).get("total_using")}
         dropped = {a for side in sides for off in side for a in off}
         on_colour = {e["field"]["name"] for p in self.ws["panes"] for e in p["encodings"]
@@ -2250,7 +2289,7 @@ def _shown_refs(ws: dict) -> list:
     out, seen = [], set()
     for r in refs:
         key = (r.get("datasource"), r.get("name")) if r else None
-        if key and key not in seen and r["name"] != ":Measure Names" and r["name"] not in GENERATED_GEO_FIELDS:
+        if key and key not in seen and r["name"] != ":Measure Names" and r["name"] not in maps_mod.GENERATED:
             seen.add(key)
             out.append(r)
     return out

@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 from conftest import ROOT
-from exitkit import geo
+from exitkit import geo, maps
 
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="Node is not installed")
@@ -21,7 +21,9 @@ def js_functions() -> str:
     """normalize and cityKey, as the page has them."""
     norm = re.search(r"  const normalize = \(t\) => \{.*?\n  \};\n", CHARTS, re.S).group(0)
     city = re.search(r"  function cityKey.*?\n  \}\n", CHARTS, re.S).group(0)
-    return norm + city
+    county = re.search(r"  function countyKey.*?\n  \}\n", CHARTS, re.S).group(0)
+    zips = re.search(r"  const zipKey = .*?\n", CHARTS).group(0)
+    return norm + city + county + zips
 
 
 def run_js(body: str, data) -> list:
@@ -59,3 +61,20 @@ def test_a_city_is_found_the_same_way(monkeypatch):
     assert at("London", (None, None)) is None           # London, Ontario too: ambiguous
     assert at("Springfield", ("USA", None)) is None     # ambiguous
     assert at("Portland", ("USA", "ME")) is not None    # the state says which
+
+
+def test_a_county_and_a_zip_code_are_found_the_same_way():
+    cases = [(n, s) for n in ("Washington", "Orange County", "Baltimore City", "Baltimore", "St. Louis", "Orleans Parish",
+                              "6037", "Mohave", "nowhere") for s in (None, "CA", "MD", "MO", "LA", "OR")]
+    got = run_js(f"console.log(JSON.stringify({json.dumps(cases)}.map(([n, s]) => countyKey(n, s))));", {"county": geo.load("county")})
+    assert got == [geo.county(n, s) for n, s in cases]
+    codes = [2139, "02139-4307", "90210.0", "abc", "", 501]
+    assert run_js(f"console.log(JSON.stringify({json.dumps(codes)}.map(zipKey)));", {}) == [geo.zip_code(z) for z in codes]
+
+
+def test_a_map_file_in_parts_is_the_whole():
+    files = maps.geo_files("county")
+    assert len(files) > 1
+    out = subprocess.run([NODE, "-"], input="const window = {};\n" + "".join(files.values())
+                         + "console.log(JSON.stringify(window.TEK_GEO.county));", capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == geo.load("county")

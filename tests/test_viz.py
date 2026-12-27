@@ -70,7 +70,7 @@ def test_a_gantt_bar_on_an_axis_is_drawn():
 def test_a_total_the_rows_cannot_give_is_checked_on_the_page():
     """An average over another layer's field is never added up."""
     js = (Path(viz.__file__).parent / "charts.js").read_text("utf-8")
-    assert "how === 'same'" in js and "Not drawn: marks Tableau adds here" in js
+    assert "to === 'same'" in js and "Not drawn: marks Tableau adds here" in js
     assert not (viz.ADD | viz.LEAST) & {"avg", "med", "cntd", "stdev"}
 
 

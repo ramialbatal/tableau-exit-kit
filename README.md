@@ -55,7 +55,7 @@ save it as `.twb` in Tableau: the skill does not need the data inside.
   donuts, scatter plots, tables, headline numbers, filters
   and parameters, calculated fields (level of detail too), table
   calculations, sets, groups and bins, joins, relationships and blends, and
-  maps of countries, US states and cities.
+  maps of countries, US states, counties, ZIP codes and cities, with layers.
 - A **migration report** in plain words.
 
 ## Not supported yet
@@ -65,8 +65,8 @@ says why; the other sheets still migrate.
 
 - **Data:** unions, all the files of a folder, initial SQL, BigQuery legacy
   SQL, and some rarer relationships and blends.
-- **Maps:** ZIP codes, counties, shapes from a spatial file, and maps with
-  layers of different marks.
+- **Maps:** shapes from a spatial file, and places such as area codes or
+  European regions. ZIP codes are dots at their centre, not filled areas.
 - **Analytics:** forecasts, clusters, and R or Python scripts (`SCRIPT_`
   functions).
 - **Filters:** wildcard filters and a few rarer forms.
@@ -164,7 +164,8 @@ pip install -e ".[dev]" && python -m pytest -q
 
 Map outlines: [Natural Earth](https://www.naturalearthdata.com/) and US
 Census (public domain) via [world-atlas](https://github.com/topojson/world-atlas)
-and [us-atlas](https://github.com/topojson/us-atlas) (ISC). Cities:
+and [us-atlas](https://github.com/topojson/us-atlas) (ISC). ZIP code
+centres: US Census, via us-zips (MIT). Cities:
 [GeoNames](https://www.geonames.org/) (CC BY 4.0) via
 [geonamescache](https://github.com/yaph/geonamescache) (MIT). Tableau's named
 gradients: [chartjs-plugin-colorschemes](https://github.com/nagix/chartjs-plugin-colorschemes) (MIT).
