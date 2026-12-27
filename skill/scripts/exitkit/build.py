@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from . import TOOL_VERSION, clicks, inks, looks, mapdraw, maps, params as params_mod, reflines, viz
+from . import MEASURE_VALUES, TOOL_VERSION, clicks, inks, looks, mapdraw, maps, params as params_mod, reflines, viz
 from .errors import CATALOGUE
 from .parse import bracket_parts
 
@@ -118,7 +118,7 @@ def _cross_spec(ws_inv: dict, dims: list, meas: list, mark: str | None) -> dict 
     loose = [m for m in meas if m["field"] not in channels]
     if named:
         cells = [m for m in meas if m in loose or m in inside]
-        if not cells or "Multiple Values" not in {f for f, ch in channels.items() if "text" in ch}:
+        if not cells or MEASURE_VALUES not in {f for f, ch in channels.items() if "text" in ch}:
             return None
     else:
         cells = inside
@@ -216,7 +216,7 @@ def chart_spec(ws_inv: dict, q: dict, source: str, constants: frozenset = frozen
         spec["columns"] = [{k: v for k, v in c.items() if k not in ("inks", "ramp")} for c in spec["columns"]]
         hit = [c for c in cols if c["field"] in coloured]
         square = {p["mark"] for p in ws_inv["panes"]} == {"Square"} or bool(spec.get("blank"))
-        if "Multiple Values" in coloured:
+        if MEASURE_VALUES in coloured:
             notes = notes + ["Tableau colours each number here by its size. This table does not."]
         if len(hit) == 1 and (hit[0].get("ramp") or hit[0]["role"] == "dimension"):
             # The numbers in the mark's colour, or on it (a highlight table).

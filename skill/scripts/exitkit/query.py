@@ -40,7 +40,7 @@ from . import rules
 from . import windows
 from .catalogue import SINGLE, TABLE_NAME, _relations, _table_path, connections, stored
 from .errors import BugError, reason as _reason
-from . import TOOL_VERSION
+from . import MEASURE_NAMES, MEASURE_VALUES, TOOL_VERSION
 from .parse import bracket_parts, field_ref, member, unbracket
 
 QUERIES_SCHEMA_VERSION = 1
@@ -1866,15 +1866,15 @@ class Worksheet:
         expanded = []
         for ref in refs:
             name = (ref or {}).get("name")
-            if name == ":Measure Names" or name in maps_mod.GENERATED:
+            if name == MEASURE_NAMES or name in maps_mod.GENERATED:
                 continue        # which measure a value is; a map's own position
-            if name == "Multiple Values":
+            if name == MEASURE_VALUES:
                 if not ws.get("measure_values"):
                     raise NotCompiled("TEK-T102", "Measure Values with no list of measures")
                 expanded += ws["measure_values"]
                 continue
             expanded.append(ref)
-        spread = any((r or {}).get("name") == "Multiple Values" for r in refs)
+        spread = any((r or {}).get("name") == MEASURE_VALUES for r in refs)
         refs = expanded
         if ws.get("measure_values") and not spread:
             # A Measure Names filter with the measures on the shelves: the
@@ -1921,7 +1921,7 @@ class Worksheet:
                           "field": ws["page"]["field"]})] if ws.get("page") else [])
         )
         for origin, f in sources:
-            if (f.get("field") or {}).get("name") == ":Measure Names":
+            if (f.get("field") or {}).get("name") == MEASURE_NAMES:
                 continue                # which measures to show, read above
             if f["kind"] == "condition":
                 cond = self._condition(f, origin)
@@ -2289,7 +2289,7 @@ def _over_measures(ws: dict) -> bool:
     holds Measure Names and no other name."""
     return any((ws.get("totals") or {}).get(side) and [
         f["name"] for f in ws[side]["fields"] if f and f["name"].rsplit(":", 1)[-1] not in ("qk", "qi")
-    ] == [":Measure Names"] for side in ("rows", "cols"))
+    ] == [MEASURE_NAMES] for side in ("rows", "cols"))
 
 
 # --------------------------------------------------------------------------
@@ -2358,7 +2358,7 @@ def _shown_refs(ws: dict) -> list:
     out, seen = [], set()
     for r in refs:
         key = (r.get("datasource"), r.get("name")) if r else None
-        if key and key not in seen and r["name"] != ":Measure Names" and r["name"] not in maps_mod.GENERATED:
+        if key and key not in seen and r["name"] != MEASURE_NAMES and r["name"] not in maps_mod.GENERATED:
             seen.add(key)
             out.append(r)
     return out
@@ -2396,11 +2396,11 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
         raise NotCompiled("TEK-F020", "percentages, on blended data")
     shown = _shown_refs(ws)
     values = ws.get("measure_values") or []
-    if any(r["name"] == "Multiple Values" for r in shown):
+    if any(r["name"] == MEASURE_VALUES for r in shown):
         # Measure Values: each measure it lists is a column, from its own source.
         if not values:
             raise NotCompiled("TEK-T102", "Measure Values with no list of measures")
-        at = next(i for i, r in enumerate(shown) if r["name"] == "Multiple Values")
+        at = next(i for i, r in enumerate(shown) if r["name"] == MEASURE_VALUES)
         shown = shown[:at] + [m for m in values if m not in shown] + shown[at + 1:]
     elif values:
         raise NotCompiled("TEK-F013", "a Measure Names filter on blended data")
@@ -2414,7 +2414,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
 
     # The primary source's own fields, laid out as the sheet lays them out.
     def keep(r):
-        return bool(r) and (r["datasource"] == primary or (r["name"] == "Multiple Values" and p_values))
+        return bool(r) and (r["datasource"] == primary or (r["name"] == MEASURE_VALUES and p_values))
     p_ws = dict(ws, blend=None, totals=None, datasources=[primary], measure_values=p_values or None,
                 rows=dict(ws["rows"], fields=[r for r in ws["rows"]["fields"] if keep(r)]),
                 cols=dict(ws["cols"], fields=[r for r in ws["cols"]["fields"] if keep(r)]),

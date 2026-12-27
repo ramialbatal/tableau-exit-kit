@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 
-from . import geo
+from . import MEASURE_NAMES, MEASURE_VALUES, geo
 
 GENERATED = frozenset({"Latitude (generated)", "Longitude (generated)", "Geometry (generated)"})
 LATITUDE, LONGITUDE = "[Geographical].[Latitude]", "[Geographical].[Longitude]"
@@ -66,7 +66,7 @@ def map_of(ws: dict, instances: dict, datasources: dict) -> tuple[dict | None, s
                 or (lat[0]["name"] in GENERATED) != (lon[0]["name"] in GENERATED):
             raise _No("a map with other fields on rows or columns")
         by = {side: [r for r in ws[side]["fields"] if r and r not in placed] for side in ("rows", "cols")}
-        if any(r["name"].endswith(":qk") or r["name"] in (":Measure Names", "Multiple Values")
+        if any(r["name"].endswith(":qk") or r["name"] in (MEASURE_NAMES, MEASURE_VALUES)
                for r in by["rows"] + by["cols"]):
             raise _No("a map with other fields on rows or columns")
         # With several Marks cards, the first is "All" and draws nothing.

@@ -849,6 +849,18 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.52 (long functions split; no output changes)
+
+The four longest functions of the scripts are split into named steps:
+the inventory's (`parse.build_inventory`, 407 lines to 133), the query
+builder's (`Worksheet._build`, 373 to 220), the page builder's (`build.build`,
+now a small `_Page` class) and the report's (a function per section). SQL
+written in several places has one name (`_group_by`, `_join_step`), and so
+have a blank column and Tableau's two own fields. Every stage's output on
+every sample, truth and demo workbook is byte for byte what it was. Left
+for later: `viz` in `charts.js`, one function of a thousand lines whose
+steps share some forty values of the layout.
+
 ### v0.51 (each drawn page compared with its workbook's file)
 
 Every sample page was drawn and compared with what the workbook's XML says

@@ -19,7 +19,7 @@ import hashlib
 import re
 from urllib.parse import unquote
 
-from . import INVENTORY_SCHEMA_VERSION, TOOL_VERSION, formula, maps
+from . import INVENTORY_SCHEMA_VERSION, MEASURE_NAMES, MEASURE_VALUES, TOOL_VERSION, formula, maps
 from .errors import CATALOGUE, BugError, StopError
 
 USER_NS = "{http://www.tableausoftware.com/xml/user}"
@@ -49,7 +49,7 @@ SUPPORTED_DERIVATIONS = frozenset({
     "Stdev", "StdevP", "Var", "VarP", "Median",
     "InOut",                # a set's membership: in or out
 })
-MEASURE_NAMES_FIELDS = frozenset({":Measure Names", "Multiple Values"})
+MEASURE_NAMES_FIELDS = frozenset({MEASURE_NAMES, MEASURE_VALUES})
 # Countries whose weeks start on Sunday (Unicode CLDR week data); the
 # others start them on Monday.
 SUNDAY_FIRST = frozenset(
@@ -2053,8 +2053,8 @@ def _measure_values(view, refs):
     """Measure Values: the measures it shows are the ones the Measure Names
     filter keeps, in the order of its manual sort if it has one. Gives them
     (None: no list) and the Measure Names filters that still count."""
-    names_filter = [f for f in view["filters"] if (f["field"] or {}).get("name") == ":Measure Names"]
-    values_wanted = any(r and r["name"] == "Multiple Values" for r in refs)
+    names_filter = [f for f in view["filters"] if (f["field"] or {}).get("name") == MEASURE_NAMES]
+    values_wanted = any(r and r["name"] == MEASURE_VALUES for r in refs)
     # Measures hidden (right-click, Hide) or excluded: a filter of their
     # own beside the one that lists what to show. Tableau shows the
     # list without them, so the list loses them here too.
@@ -2190,7 +2190,7 @@ def _sheet(parser, st, datasources, shown_on, ws):
     # apart measures already on the shelves (by colour, say), and adds
     # nothing to the query, unless a Measure Names filter hides some of
     # them, which this version does not migrate.
-    values_used = any(r and r["name"] == "Multiple Values" for r in refs)
+    values_used = any(r and r["name"] == MEASURE_VALUES for r in refs)
     # Without Measure Values, a Measure Names filter that lists the
     # measures to show hides the others on the shelves (stage 4 drops them).
     names_ok = measure_values is not None if (values_used or names_filter) else True
