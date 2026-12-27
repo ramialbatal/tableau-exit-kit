@@ -5,7 +5,7 @@
 (function () {
   const SPECS = new Map();
   document.querySelectorAll('[data-chart]').forEach((el) => {
-    SPECS.set(el.dataset.draw, JSON.parse(el.dataset.chart));
+    SPECS.set(el.dataset.draw, { ...JSON.parse(el.dataset.chart), card: el.dataset.draw });
   });
 
   const num = d3.format(',.2~f');
@@ -234,6 +234,56 @@
   };
   const FAINT = 0.25;
 
+  // --- highlighting (clicks.py, lights) ---
+  // What is lit on each chart: by the pointer, by a legend, by a click. Each
+  // is a map, card -> [[column, its values]...], and the first there is counts.
+  const LIT = { hover: new Map(), legend: new Map(), select: new Map() }, LAST = {}, PAINT = new Map();
+  const glow = (how, next, last) => {
+    if (LAST[how] === last) return;
+    const cards = new Set([...LIT[how].keys(), ...next.keys()]);
+    LIT[how] = next;
+    LAST[how] = last;
+    cards.forEach((c) => { if (PAINT.has(c)) PAINT.get(c)(); });
+  };
+  // Lights the values of a mark, or nothing (no row).
+  const shine = (how, s, r, names) => {
+    const to = s.lights && s.lights[how], next = new Map();
+    if (!to) return;
+    if (r) {
+      Object.entries(to).forEach(([card, pairs]) => {
+        const by = pairs.filter(([n]) => n in r && (!names || names.has(n)) && !isSum(r[n])).map(([n, m]) => [m, new Set([idOf(r[n])])]);
+        if (by.length) next.set(card, by);
+      });
+    }
+    const last = next.size ? JSON.stringify([s.card, r, names && [...names]]) : undefined;
+    // The same mark clicked again lets go.
+    if (how === 'select' && last === LAST.select) glow(how, new Map()); else glow(how, next, last);
+  };
+  // A legend lights its values on the other charts its own chart's marks do.
+  const shineKeys = (s, field, ids) => {
+    const next = new Map();
+    Object.values(s.lights || {}).forEach((to) => Object.entries(to).forEach(([card, pairs]) => {
+      const by = pairs.filter(([n]) => n === field).map(([, m]) => [m, ids]);
+      if (ids && by.length && card !== s.card) next.set(card, by);
+    }));
+    glow('legend', next, next.size ? JSON.stringify([s.card, field, [...ids]]) : undefined);
+  };
+  // Whether a mark is to be seen, by what is lit here, else by what is chosen
+  // here; null for all. As in "choice", a mark may stand for some fields only.
+  const bright = (s) => {
+    const by = Object.values(LIT).map((m) => m.get(s.card)).find(Boolean);
+    return by ? (r, names) => by.every(([n, ids]) => !(n in r) || (names && !names.has(n)) || ids.has(idOf(r[n]))) : choice(s);
+  };
+  // Runs a chart's own light now, and each time what is lit there changes.
+  const lit = (s, paint) => { PAINT.set(s.card, paint); paint(); };
+  // A click on a mark, or on nothing: all it does.
+  const tap = (s, r, names) => { shine('select', s, r, names); if (s.picks) pick(s, r, names); };
+  const taps = (s) => Boolean(s.picks || (s.lights && s.lights.select));
+  // Whether a field's names answer: some action has the field.
+  const answers = (s, field) => Boolean((s.picks && s.picks.fields[field])
+    || Object.values(s.lights || {}).some((to) => Object.values(to).some((pairs) => pairs.some(([n]) => n === field))));
+  document.querySelectorAll('.tek-reset').forEach((b) => b.addEventListener('click', () => glow('select', new Map())));
+
   function kpi(el, s, rows) {
     if (!rows.length || !s.says) { el.textContent = rows.length ? value(rows[0][s.y], s.val) : '—'; return; }
     // The author's words, each as large beside the others as in Tableau.
@@ -276,14 +326,17 @@
       });
       return tr;
     }));
-    if (!s.picks) return;
-    const on = choice(s);
-    [...el.rows].forEach((tr, i) => { tr.style.cursor = 'pointer'; tr.style.opacity = !on || on(rows[i]) ? '' : FAINT; });
+    lit(s, () => { const on = bright(s); [...el.rows].forEach((tr, i) => { tr.style.opacity = !on || on(rows[i]) ? '' : FAINT; }); });
+    if (!s.picks && !s.lights) return;
+    if (taps(s)) [...el.rows].forEach((tr) => { tr.style.cursor = 'pointer'; });
     // The table's body stays from one drawing to the next: one handler.
-    el.onclick = (ev) => {
+    const at = (ev, then) => {
       const td = ev.target.closest('td'), n = td ? td.cellIndex : 0;
-      if (td) pick(s, rows[td.parentElement.sectionRowIndex], n < (s.once || 0) ? new Set(s.columns.slice(0, n + 1).map((c) => c.name)) : undefined);
+      if (td) then(rows[td.parentElement.sectionRowIndex], n < (s.once || 0) ? new Set(s.columns.slice(0, n + 1).map((c) => c.name)) : undefined);
     };
+    el.onclick = (ev) => at(ev, (r, names) => tap(s, r, names));
+    el.onpointermove = (ev) => at(ev, (r, names) => shine('hover', s, r, names));
+    el.onpointerleave = () => shine('hover', s);
   }
 
   // --- bars, lines and pies ---------------------------------------------------
@@ -489,9 +542,10 @@
     const picked = pal.kept.picked;
     [...picked].forEach((id) => { if (!items.some((s) => s.id === id)) picked.delete(id); });
     let over = null;
-    const show = () => {
+    // told: by the reader, not by a new drawing.
+    const show = (told) => {
       const on = items.filter((s) => picked.has(s.id) || s.id === over);
-      paint(on.length ? new Set(on.flatMap((s) => s.ids)) : null);
+      paint(on.length ? new Set(on.flatMap((s) => s.ids)) : null, told === true);
     };
     items.forEach((s) => {
       const b = document.createElement('button');
@@ -505,15 +559,15 @@
       const t = document.createElement('span');
       t.textContent = s.name;
       b.append(sw, t);
-      b.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') { over = s.id; show(); } });
-      b.addEventListener('pointerleave', () => { over = null; show(); });
-      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) { over = s.id; show(); } });
-      b.addEventListener('blur', () => { over = null; show(); });
+      b.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') { over = s.id; show(true); } });
+      b.addEventListener('pointerleave', () => { over = null; show(true); });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) { over = s.id; show(true); } });
+      b.addEventListener('blur', () => { over = null; show(true); });
       b.addEventListener('click', () => {
         if (picked.has(s.id)) picked.delete(s.id); else picked.add(s.id);
         b.setAttribute('aria-pressed', String(picked.has(s.id)));
         over = null;
-        show();
+        show(true);
       });
       box.appendChild(b);
     });
@@ -848,9 +902,9 @@
       runs(top, n, acrosses).forEach((x) => { if (!x.over) return; const th = make('th', x.text); th.colSpan = x.n; if (x.over > 1) th.rowSpan = x.over; th.scope = 'colgroup'; tr.append(th); tops.push([th, top[x.i], n]); });
       head.append(tr);
     });
-    const can = new Map(), on = choice(s);
+    const can = new Map(), dim = [];
     // A name stands for itself and the names it is under.
-    const heads = (th, x, n, levels) => { if (s.picks && x.rows.length) can.set(th, [x.rows[0], new Set(levels.slice(0, n + 1).map((c) => c.name))]); };
+    const heads = (th, x, n, levels) => { if ((s.picks || s.lights) && x.rows.length) can.set(th, [x.rows[0], new Set(levels.slice(0, n + 1).map((c) => c.name))]); };
     if (!acrosses.length && !off('rows') && s.down.some(title)) { const tr = make('tr'); corner(tr, true); tr.append(make('th', '')); head.append(tr); }
 
     tops.forEach(([th, x, n]) => heads(th, x, n, s.across));
@@ -889,10 +943,8 @@
           const what = here.flatMap((r) => [...shown, ...s.tips].map((m) => ({ id: '', name: m.label, v: r[m.name], text: cell(r[m.name], m) })));
           about.set(td, s.tip ? [here, l.m || c.m] : [[...l.path, ...c.path].filter((p) => p.text).map((p) => p.text).join(' · '), what]);
           if (s.blank) td.setAttribute('aria-label', what.map((w) => `${w.name}: ${w.text}`).join(', '));
-          if (s.picks) {
-            can.set(td, [here[0], here.length > 1 ? new Set([...s.down, ...s.across].map((q) => q.name)) : undefined]);
-            if (on && !here.some((r) => on(r))) td.style.opacity = FAINT;
-          }
+          dim.push([td, here]);
+          if (s.picks || s.lights) can.set(td, [here[0], here.length > 1 ? new Set([...s.down, ...s.across].map((q) => q.name)) : undefined]);
         }
         tr.append(td);
       });
@@ -921,9 +973,13 @@
     tab.addEventListener('pointermove', point);
     tab.addEventListener('pointerdown', point);
     tab.addEventListener('pointerleave', (ev) => tip.hide(ev));
-    if (!s.picks) return;
-    can.forEach((_, e) => { e.style.cursor = 'pointer'; });
-    tab.addEventListener('click', (ev) => pick(s, ...(can.get(ev.target.closest('td, th')) || [])));
+    lit(s, () => { const on = bright(s); dim.forEach(([td, here]) => { td.style.opacity = !on || here.some((r) => on(r)) ? '' : FAINT; }); });
+    if (!s.picks && !s.lights) return;
+    const under = (ev) => can.get(ev.target.closest('td, th')) || [];
+    if (taps(s)) can.forEach((_, e) => { e.style.cursor = 'pointer'; });
+    tab.addEventListener('click', (ev) => tap(s, ...under(ev)));
+    tab.addEventListener('pointermove', (ev) => shine('hover', s, ...under(ev)));
+    tab.addEventListener('pointerleave', () => shine('hover', s));
   }
 
   // Lines: one, or one per value of a series, over dates, numbers or names.
@@ -1146,11 +1202,10 @@
         .style('font-size', 'var(--cds-font-size-caption)').style('fill', 'var(--color-fg)')
         .text((m) => (s.says ? flatLabel(s, m.r) : cell(m.r[s.text], s.textCol)));
     }
-    if (s.picks) {
-      const on = choice(s), spots = svg.selectAll('path, circle').filter((m) => m && m.r);
-      spots.style('cursor', 'pointer').style('opacity', (m) => (!on || on(m.r) ? null : FAINT));
-      svg.on('click', (ev) => { const m = d3.select(ev.target).datum(); pick(s, m && m.r); });
-    }
+    const spots = svg.selectAll('path, circle').filter((m) => m && m.r), under = (ev) => (d3.select(ev.target).datum() || {}).r;
+    lit(s, () => { const on = bright(s); spots.style('opacity', (m) => (!on || on(m.r) ? null : FAINT)); });
+    if (taps(s)) { spots.style('cursor', 'pointer'); svg.on('click', (ev) => tap(s, under(ev))); }
+    svg.on('pointermove', (ev) => shine('hover', s, under(ev))).on('pointerleave', () => shine('hover', s));
     box.prepend(svg.node());
 
     if (legend) {
@@ -1632,7 +1687,7 @@
     // A name can be clicked: it stands for itself and the names it is under.
     const heads = (node, levels, path) => {
       const mine = path.map((p, i) => [levels[i].name, p.v]).filter(([n]) => n !== N);
-      if (s.picks && mine.some(([n]) => s.picks.fields[n])) node.datum({ head: [Object.fromEntries(mine), new Set(mine.map(([n]) => n))] }).style('cursor', 'pointer');
+      if (mine.some(([n]) => answers(s, n))) node.datum({ head: [Object.fromEntries(mine), new Set(mine.map(([n]) => n))] }).style('cursor', taps(s) ? 'pointer' : null);
       return node;
     };
     const pieAxis = kinds.has('Pie') && s.layers.every((L) => L.mark === 'Pie' || L.mark === 'Circle');
@@ -2109,17 +2164,20 @@
       // The nearest point of a line, or of an area under the pointer.
       return d3.least(awake.filter((q) => q.near && Math.abs(q.tipAt.x - px) < 40 && Math.abs(q.tipAt.y - py) < 40), (q) => Math.hypot(q.tipAt.x - px, q.tipAt.y - py));
     };
-    const choose = (m) => pick(s, m && m.r, m && m.L.stands);
-    if (s.picks) {
+    const choose = (m) => tap(s, m && m.r, m && m.L.stands), point = (m) => shine('hover', s, m && m.r, m && m.L.stands);
+    const away = (ev) => { leave(ev); point(); };
+    if (taps(s)) {
       f.svg.on('click', (ev) => {
         const at = d3.select(ev.target).datum();
-        if (at && at.head) pick(s, ...at.head); else choose(find(...d3.pointer(ev, g.node())));
+        if (at && at.head) tap(s, ...at.head); else choose(find(...d3.pointer(ev, g.node())));
       });
     }
     f.svg.on('pointermove pointerdown', (ev) => {
       const [px, py] = d3.pointer(ev, g.node());
       let m = find(px, py);
-      if (s.picks) f.svg.style('cursor', m ? 'pointer' : null);
+      if (taps(s)) f.svg.style('cursor', m ? 'pointer' : null);
+      const named = !m && d3.select(ev.target).datum();
+      if (named && named.head) shine('hover', s, ...named.head); else point(m);
       const rule = !m && ruled.find((q) => q.hit(px, py));
       if (rule) { ring.style('display', 'none'); f.tip.show(ev, tipLines(...rule.show)); return; }
       if (!m) {
@@ -2132,39 +2190,41 @@
       if (!what) { leave(ev); return; }
       spotOn(m);
       f.tip.show(ev, what);
-    }).on('pointerleave', leave);
+    }).on('pointerleave', away);
     walk(f, awake.length, (i, seen) => {
       const what = tell(awake[i]);
       const at = seen(left + awake[i].tipAt.x, top + awake[i].tipAt.y);
       spotOn(awake[i]);
+      point(awake[i]);
       if (what) f.tip.show(at, what);
-    }, leave, s.picks && ((i) => choose(awake[i])));
+    }, away, taps(s) && ((i) => choose(awake[i])));
 
     // --- legends ---
-    const legends = [], on = choice(s);
+    const legends = [];
     // A line is one drawing for all its points: seen if one of them is.
-    let named_ = () => true;
-    const light = () => {
-      const seen = new Map();
-      const see = (node, yes) => { if (node) seen.set(node.node(), seen.get(node.node()) || yes); };
-      const is = (m) => named_(m) && (!on || on(m.r, m.L.stands));
+    let named_ = null, was = false;
+    const show = () => {
+      const on = bright(s), is = (m) => (!named_ || named_(m)) && (!on || on(m.r, m.L.stands));
+      if (!on && !named_ && !was) return;
+      was = Boolean(on || named_);
+      const nodes = new Map();
+      const see = (node, yes) => { if (node) nodes.set(node.node(), nodes.get(node.node()) || yes); };
       layerNodes.forEach((m) => { see(m.node, is(m)); see(m.dot, is(m)); });
       wrote.forEach(([node, m]) => see(node, is(m)));
-      seen.forEach((yes, node) => { node.style.opacity = yes ? 1 : 0.15; });
+      nodes.forEach((yes, node) => { node.style.opacity = yes ? 1 : 0.15; });
+      // The points of a line, or under an area, where they are not all of it.
+      const some = !on ? [] : d3.groups(awake.filter((m) => m.near && m.node), (m) => m.node).flatMap(([, ms]) => { const yes = ms.filter(is); return yes.length < ms.length ? yes : []; });
+      front.selectAll('.tek-chosen').data(some).join('circle').attr('class', 'tek-chosen').style('pointer-events', 'none')
+        .attr('cx', (m) => m.tipAt.x).attr('cy', (m) => m.tipAt.y).attr('r', 4).style('fill', (m) => m.color).style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
     };
-    if (on) {
-      light();
-      // The points chosen on a line, or under an area.
-      awake.filter((m) => m.near && on(m.r, m.L.stands)).forEach((m) => front.append('circle').attr('class', 'tek-chosen')
-        .attr('cx', m.tipAt.x).attr('cy', m.tipAt.y).attr('r', 4).style('fill', m.color).style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5));
-    }
     inkSets.forEach((k, field) => {
       if (k.sh) { legends.push({ box: rampKey(k.c, k.sh) }); return; }
       if (k.pal.list.length < 2) return;
       // Names already on the drawing, each in its colour, need no legend.
-      const paint = (ids) => {
-        named_ = (m) => !ids || !m.L.color || m.L.color.name !== field || ids.has(idOf(m.r[field]));
-        light();
+      const paint = (ids, told) => {
+        named_ = ids && ((m) => !m.L.color || m.L.color.name !== field || ids.has(idOf(m.r[field])));
+        show();
+        if (told) shineKeys(s, field, ids);
       };
       legends.push(keys(k.pal, s.layers.every((L) => !L.color || L.color.name !== field || L.mark === 'Line'), paint));
     });
@@ -2196,6 +2256,7 @@
       unlogged && 'Tableau’s axis is logarithmic. This one is not, as it has values that are zero or less.'].filter(Boolean).map((t) => div('tek-note', t));
     place(el, ...legends.map((x) => x.box), f.box, ...lack);
     legends.forEach((x) => { if (x.show) x.show(); });
+    lit(s, show);
 
     // Many marks with no axis: a tree map, or a heap of bubbles.
     function packed(L, real, gg, add) {

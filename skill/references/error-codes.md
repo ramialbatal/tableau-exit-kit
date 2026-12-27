@@ -80,7 +80,7 @@ The item is left out or changed. The worksheet still migrates.
 | TEK-N005 | The data source is an extract. It is migrated as a live query. | Numbers will come from live data, not from the last extract refresh. |
 | TEK-N006 | A calculated field is not used by any worksheet. | It is not translated. |
 | TEK-N007 | A custom SQL query contains parameters. | Each becomes a dashboard filter where it can. One that cannot is written in at its saved value, and the report lists it. |
-| TEK-N008 | Some dashboard actions are not migrated. | Click to filter is. Highlighting, links and actions that change a parameter or a set are not. |
+| TEK-N008 | Some dashboard actions are not migrated. | Click to filter and highlighting are. Links and actions that change a parameter or a set are not. |
 | TEK-N009 | A story is not migrated. | Its sheets and dashboards are migrated on their own. |
 | TEK-N010 | What a click had chosen when the workbook was saved is left out. | The chart opens unfiltered. Click on the other chart to filter it. |
 | TEK-N012 | A trend line of a kind this version does not know is left out. | The chart's own numbers are unchanged. Add the line by hand on the new dashboard if needed. |

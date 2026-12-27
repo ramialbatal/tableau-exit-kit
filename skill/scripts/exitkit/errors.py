@@ -152,7 +152,7 @@ _CODES = [
          "Each becomes a dashboard filter where it can. One that cannot is written in at its saved value, "
          "and the report lists it."),
     Code("TEK-N008", "note", "Some dashboard actions are not migrated.",
-         "Click to filter is. Highlighting, links and actions that change a parameter or a set are not."),
+         "Click to filter and highlighting are. Links and actions that change a parameter or a set are not."),
     Code("TEK-N009", "note", "A story is not migrated.",
          "Its sheets and dashboards are migrated on their own."),
     Code("TEK-N010", "note", "What a click had chosen when the workbook was saved is left out.",

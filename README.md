@@ -79,8 +79,8 @@ says why; the other sheets still migrate.
 
 **These are left out; the sheet still migrates.** The report lists them.
 
-- Dashboard actions other than click to filter: highlighting, links, going to
-  another sheet, and changing a parameter or a set.
+- Dashboard actions other than click to filter and highlighting: links, going
+  to another sheet, and changing a parameter or a set.
 - A reference line's confidence interval.
 - Totals of table calculations (running totals, percent of total), of most
   level of detail expressions, and on blended or related tables. The other
@@ -102,6 +102,9 @@ says why; the other sheets still migrate.
   the others follow; click it again, or an empty spot, to let go. One mark is
   chosen at a time, and each click runs the other charts' queries again. A
   dashboard opens with nothing chosen.
+- Highlighting works as the author set it, by pointing or by a click: the same
+  values stay bright on every chart that has the field, and the rest fades. It
+  runs no query.
 - Trend lines are fitted on the page to the marks shown: straight,
   logarithmic, exponential, power and polynomial, with their confidence bands.
 - An author's own picture shapes are plain circles.

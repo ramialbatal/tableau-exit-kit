@@ -1469,10 +1469,19 @@ def test_cards_of_two_sheets_have_blanks_of_their_own():
     zones = [{"type": "worksheet", "name": "A"}, {"type": "worksheet", "name": "B"},
              {"type": "filter", "name": "A", "field": {"datasource": "ds", "name": "f"}, "mode": "checkdropdown"},
              {"type": "filter", "name": None, "field": {"datasource": "ds", "name": "g"}, "mode": ""}]
-    got = query._controls({"dashboards": [{"name": "D", "zones": zones}]})
+    got = query._controls({"dashboards": [{"name": "D", "zones": zones}], "worksheets": []})
     assert got["A"] == {("ds", "f"): "checkdropdown", ("ds", "g"): ""}
     assert got["B"] == {("ds", "g"): ""}          # a card that names no sheet: every sheet shown
     assert got[query.SHARED] == {("ds", "f"): "checkdropdown", ("ds", "g"): ""}
+
+
+def test_a_card_changes_the_sheets_its_author_chose():
+    """"Apply to selected worksheets": the sheets of one group, and no other."""
+    ref = {"datasource": "ds", "name": "f"}
+    sheets = [{"name": n, "filters": [{"field": ref, "group": g}]} for n, g in (("A", "2"), ("B", "2"), ("C", "3"), ("D", None))]
+    zones = [{"type": "filter", "name": "A", "field": ref, "mode": "checkdropdown"}]
+    got = query._controls({"dashboards": [{"name": "Board", "zones": zones}], "worksheets": sheets})
+    assert {n for n in got if n != query.SHARED} == {"A", "B"}
 
 
 def test_a_card_on_a_shared_filter_changes_the_sheets_that_share_it(tmp_path):

@@ -1,4 +1,5 @@
-"""Click to filter: a dashboard's filter actions (DESIGN.md 19, v0.46).
+"""Click to filter, and highlighting: a dashboard's actions (DESIGN.md 19, v0.46
+and v0.47).
 
 A click on a mark of one sheet keeps, on the others, the rows with that
 mark's values. Each field of the clicked sheet has a blank of its own in the
@@ -9,6 +10,10 @@ is in.
 As in Tableau's own workbooks: a sheet never filters itself; "All fields"
 is every dimension of the clicked sheet that the other sheet's data has; a
 choice on one dashboard changes the sheets that dashboard's action names.
+
+A highlight changes no query: the page makes faint what does not have the
+values pointed at. Here is only which of a sheet's columns are the same field
+as which of another's.
 """
 
 from __future__ import annotations
@@ -144,6 +149,50 @@ def picks(queries: dict, dashboard: str | None, sheet: str, sections: dict) -> d
                     **({"keep": True} if c.get("keep") else {}),
                     **({"go": sections[c["to"]]} if c.get("to") in sections else {})}
     return None
+
+
+# A date's part, as Tableau names it in an action: "MONTH(Order Date)".
+_PARTS = {p: name for ps, name in (("yr tyr", "YEAR"), ("qr tqr", "QUARTER"), ("mn tmn", "MONTH"), ("wk twk", "WEEK"),
+                                   ("dy tdy", "DAY"), ("hr thr", "HOUR"), ("wd", "WEEKDAY"), ("my", "MY"), ("md", "MD"),
+                                   ("mdy", "MDY")) for p in ps.split()}
+NAMES = ("Measure Names", "tek:name")       # and what the page calls it (charts.js, N)
+
+
+def _called(columns: list, captions: dict) -> dict:
+    """A sheet's dimensions by the name an action has for each:
+    name -> (the column, whether it is a date or a time)."""
+    out = {}
+    for c in columns:
+        if c["role"] == "dimension":
+            name = captions.get(base_of(c["field"])) or base_of(c["field"])
+            part = _PARTS.get(c["field"].split(":")[0]) if c["field"].count(":") >= 2 else None
+            out.setdefault(f"{part}({name})" if part else name,
+                           (c["alias"], bool(part) or c["type"] in ("date", "datetime", "timestamp")))
+    if sum(c["role"] == "measure" for c in columns) > 1:
+        out[NAMES[0]] = (NAMES[1], False)
+    return out
+
+
+def lights(inv: dict, queries: dict, cards: dict) -> dict:
+    """What pointing at, or a click on, each chart highlights:
+    card -> {"hover" or "select": {other card: [[its column, the other's]]}}.
+    cards: (dashboard or None, sheet) -> its place on the page. A sheet that
+    does not have the field is left as it is, as in Tableau."""
+    captions = {c["name"]: c.get("caption") for ds in inv["datasources"] for c in ds["columns"]}
+    called = {w["name"]: _called(w["columns"], captions) for w in queries["worksheets"] if w["status"] == "compiled"}
+    out: dict = {}
+    for a in inv.get("highlights") or []:
+        clicked, targets = _ends(inv, a)
+        for sheet in clicked:
+            here = cards.get((a["dashboard"], sheet))
+            for t in targets if here else ():
+                there = cards.get((a["dashboard"], t))
+                pairs = [[mine, called[t][name][0]] for name, (mine, date) in called[sheet].items()
+                         if name in called[t] and (date if a.get("dates") else a["fields"] is None or name in a["fields"])] \
+                    if there else []
+                have = out.setdefault(here, {}).setdefault(a["on"], {}).setdefault(there, []) if pairs else []
+                have += [p for p in pairs if p not in have]
+    return out
 
 
 def notes(queries: dict, sheet: str, dashboard: str | None) -> list:
