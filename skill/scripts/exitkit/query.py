@@ -2422,14 +2422,10 @@ def _part(ws: dict, ds_name: str, rows: list, instances: list) -> dict:
     return part
 
 
-def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: dict, shared: dict) -> dict:
-    """A blend (DESIGN.md 7.6). The primary data source's marks, as if the
-    sheet showed its fields alone; each secondary source's fields totalled
-    at its active links; the secondary values joined to the marks on the
-    links. A link is active when its primary field is a dimension of the
-    view; a sheet whose secondary source has none fails in Tableau too."""
-    b = ws["blend"]
-    primary = b["primary"]
+def _blend_shown(ws: dict, primary: str) -> tuple:
+    """The fields a blended sheet shows, Measure Values as the measures it
+    lists, and those of them that are the primary source's; or why the
+    sheet cannot be blended here."""
     if ws.get("aggregated") is False:
         raise NotCompiled("TEK-T101", "a blend, with Aggregate Measures off")
     if ws.get("percentages"):
@@ -2451,11 +2447,15 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
         if (f.get("field") or {}).get("datasource") not in (primary, None, "Parameters") \
                 and f["kind"] not in ("include", "exclude", "range", "relative_date"):
             raise NotCompiled("TEK-F013", f"a {f['kind']} filter on a secondary data source's field")
+    return shown, p_values
 
-    # The primary source's own fields, laid out as the sheet lays them out.
+
+def _blend_primary(ws: dict, primary: str, p_values: list) -> dict:
+    """The sheet with the primary source's own fields alone, laid out as
+    the sheet lays them out."""
     def keep(r):
         return bool(r) and (r["datasource"] == primary or (r["name"] == MEASURE_VALUES and p_values))
-    p_ws = dict(ws, blend=None, totals=None, datasources=[primary], measure_values=p_values or None,
+    return dict(ws, blend=None, totals=None, datasources=[primary], measure_values=p_values or None,
                 rows=dict(ws["rows"], fields=[r for r in ws["rows"]["fields"] if keep(r)]),
                 cols=dict(ws["cols"], fields=[r for r in ws["cols"]["fields"] if keep(r)]),
                 panes=[dict(p, encodings=[e for e in p["encodings"] if (e["field"] or {}).get("datasource")
@@ -2464,7 +2464,59 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
                          if (f.get("field") or {}).get("datasource") in (primary, None, "Parameters")],
                 shared_filters=[f for f in ws.get("shared_filters", [])
                                 if (f.get("field") or {}).get("datasource") in (primary, None, "Parameters")])
-    p = Worksheet(p_ws, datasources[primary], fields, controls, blanks, shared).build()
+
+
+def _blend_links(ws: dict, other: str, mine: list, p_dims: dict) -> tuple:
+    """A secondary source on a blended sheet: its active links, the fields
+    its own query has (the links first), their instances, and the
+    dimensions shown as ATTR, by the field that stands for each."""
+    b = ws["blend"]
+    over = b.get("overrides") or {}
+    off = {r["name"] for r in over.get("exclude", []) if r["datasource"] == other}
+    on = {r["name"] for r in over.get("include", []) if r["datasource"] == other}
+    links = [pr for pr in b.get("pairs", []) if pr["secondary"]["datasource"] == other
+             and pr["primary"] in p_dims and pr["secondary"]["column"] not in off]
+    if on - {pr["secondary"]["column"] for pr in links}:
+        # A link switched on by hand for a field not on the sheet: Tableau
+        # blends at that finer level and totals back up.
+        raise NotCompiled("TEK-F013", "a blend link switched on for a field not on the sheet")
+    if not links:
+        raise NotCompiled("TEK-F013", "a secondary data source with no active link")
+    link_refs, link_inst = [], []
+    for pr in links:
+        sref = {"datasource": other, "name": pr["secondary"]["name"]}
+        link_refs.append(sref)
+        link_inst.append({"datasource": other, "name": sref["name"], "column": pr["secondary"]["column"],
+                          "derivation": pr["secondary"]["derivation"] or "None"})
+    linked = {(x["datasource"], x["name"]) for x in link_refs}
+    rows, attr = list(link_refs), {}
+    for r in mine:
+        if (r["datasource"], r["name"]) in linked:
+            continue
+        inst = next((i for i in ws["instances"] if (i["datasource"], i["name"]) == (r["datasource"], r["name"])),
+                    None)
+        if inst is not None and inst.get("derivation") in (None, "None") and inst["name"].startswith("none:"):
+            # A secondary source's dimension: Tableau shows its value
+            # when the mark has one, else "*" (ATTR).
+            a = {"datasource": other, "name": "attr:" + inst["name"][len("none:"):]}
+            link_inst.append({"datasource": other, "name": a["name"], "column": inst["column"],
+                              "derivation": "Attribute"})
+            attr[(a["datasource"], a["name"])] = r
+            r = a
+        rows.append(r)
+    return links, rows, link_inst, attr
+
+
+def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: dict, shared: dict) -> dict:
+    """A blend (DESIGN.md 7.6). The primary data source's marks, as if the
+    sheet showed its fields alone; each secondary source's fields totalled
+    at its active links; the secondary values joined to the marks on the
+    links. A link is active when its primary field is a dimension of the
+    view; a sheet whose secondary source has none fails in Tableau too."""
+    b = ws["blend"]
+    primary = b["primary"]
+    shown, p_values = _blend_shown(ws, primary)
+    p = Worksheet(_blend_primary(ws, primary, p_values), datasources[primary], fields, controls, blanks, shared).build()
     if p.get("map"):
         raise NotCompiled("TEK-F024", "a map of blended data")
     p_dims = {c["field"]: c for c in p["columns"] if c["role"] == "dimension"}
@@ -2477,39 +2529,7 @@ def _blend(ws: dict, datasources: dict, fields: dict, controls: dict, blanks: di
         mine = [r for r in shown if r["datasource"] == other]
         if not mine:
             continue
-        over = b.get("overrides") or {}
-        off = {r["name"] for r in over.get("exclude", []) if r["datasource"] == other}
-        on = {r["name"] for r in over.get("include", []) if r["datasource"] == other}
-        links = [pr for pr in b.get("pairs", []) if pr["secondary"]["datasource"] == other
-                 and pr["primary"] in p_dims and pr["secondary"]["column"] not in off]
-        if on - {pr["secondary"]["column"] for pr in links}:
-            # A link switched on by hand for a field not on the sheet: Tableau
-            # blends at that finer level and totals back up.
-            raise NotCompiled("TEK-F013", "a blend link switched on for a field not on the sheet")
-        if not links:
-            raise NotCompiled("TEK-F013", "a secondary data source with no active link")
-        link_refs, link_inst = [], []
-        for pr in links:
-            sref = {"datasource": other, "name": pr["secondary"]["name"]}
-            link_refs.append(sref)
-            link_inst.append({"datasource": other, "name": sref["name"], "column": pr["secondary"]["column"],
-                              "derivation": pr["secondary"]["derivation"] or "None"})
-        linked = {(x["datasource"], x["name"]) for x in link_refs}
-        rows, attr = list(link_refs), {}
-        for r in mine:
-            if (r["datasource"], r["name"]) in linked:
-                continue
-            inst = next((i for i in ws["instances"] if (i["datasource"], i["name"]) == (r["datasource"], r["name"])),
-                        None)
-            if inst is not None and inst.get("derivation") in (None, "None") and inst["name"].startswith("none:"):
-                # A secondary source's dimension: Tableau shows its value
-                # when the mark has one, else "*" (ATTR).
-                a = {"datasource": other, "name": "attr:" + inst["name"][len("none:"):]}
-                link_inst.append({"datasource": other, "name": a["name"], "column": inst["column"],
-                                  "derivation": "Attribute"})
-                attr[(a["datasource"], a["name"])] = r
-                r = a
-            rows.append(r)
+        links, rows, link_inst, attr = _blend_links(ws, other, mine, p_dims)
         s = Worksheet(_part(ws, other, rows, link_inst), datasources[other], fields, controls, blanks,
                       shared).build()
         s_cols = s["columns"]
