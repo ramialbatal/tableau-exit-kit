@@ -699,8 +699,9 @@ def _controls(filters: list) -> str:
             continue
         if c["kind"] == "bound":
             typ_attr = {"date": "date", "datetime": "datetime-local"}.get(c["input"], "text")
+            # To the second, or to the fraction of one the saved end has.
             mode = ' inputmode="decimal"' if c["input"] == "number" else \
-                ' step="1"' if c["input"] == "datetime" else ""
+                f' step="{"0.001" if "." in str(f.get("default") or "") else "1"}"' if c["input"] == "datetime" else ""
             out.append(f'<label class="tek-filter"><span>{cap}</span>'
                        f'<input type="{typ_attr}" class="tek-input"{mode} data-param="{f["blank"]}" '
                        f'data-type="bound" aria-label="{cap}" data-pattern="{html.escape(f["rule"]["pattern"])}">'

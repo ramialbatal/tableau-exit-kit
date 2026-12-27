@@ -597,3 +597,11 @@ def test_a_card_that_excludes_in_a_browser():
     assert none[0] == ["West"] and none[2] == "All but West"
     # North too: two of three left out. East as well would leave nothing.
     assert north[0] == ["North", "West"] and all_but_one == north
+
+
+def test_a_time_box_steps_by_what_its_saved_end_has():
+    c = {"kind": "range", "blank": "f_t", "blanks": ["f_t_from", "f_t_to"], "label": "When", "type": "datetime",
+         "default": ["", "2024-06-21T15:52:53.200"], "pattern": "^.*$"}
+    ok, _ = build.card_filters({"worksheets": [{"name": "W", "controls": [c]}]}, {"controls": {}})
+    page = build._controls(list(ok.values()))
+    assert 'step="1" data-param="f_t_from"' in page and 'step="0.001" data-param="f_t_to"' in page

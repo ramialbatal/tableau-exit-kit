@@ -850,6 +850,17 @@ Answered since v0.1:
 
 ## 19. Changes since v0.1
 
+### v0.55 (a range card keeps the end the workbook saved)
+
+Tableau saves the end of a range on a real number as its double, with up to
+seventeen digits ("5.8149999999999995"), and a time to the fraction of a
+second. Such a card stayed at its saved choice. The rule of a number's end
+now takes those digits, and a real column is compared as FLOAT64, since
+NUMERIC keeps nine decimals and would move the end past the row that stands
+on it. A time's end takes up to three digits of a second, and its box steps
+by the thousandth where the saved end has them. Every range card of the
+sample workbooks is now a control.
+
 ### v0.54 (every sample page is drawn on each change)
 
 `tools/sample_pages.py` writes the page of each sample workbook with

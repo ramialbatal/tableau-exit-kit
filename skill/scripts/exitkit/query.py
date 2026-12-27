@@ -1322,7 +1322,8 @@ class Worksheet:
         if inc not in ("in-range", "in-range-or-null", "all"):
             return None             # "only Null" and "only non-Null" have no ends
         if r["type"] in ("integer", "real", "decimal"):
-            kind, cast, pattern = "number", "NUMERIC", params_mod.BOUND_NUMBER
+            # A real number's end is the double it is: NUMERIC keeps nine decimals.
+            kind, cast, pattern = "number", "FLOAT64" if r["type"] == "real" else "NUMERIC", params_mod.BOUND_NUMBER
         elif r["type"] == "date":
             kind, cast, pattern = "date", "DATE", params_mod.BOUND_DATE
         elif r["type"] in ("datetime", "timestamp"):
@@ -1338,7 +1339,7 @@ class Worksheet:
                 continue
             m = member(raw)
             v = str(m["value"])
-            if kind == "number" and m["type"] == "number" and not re.fullmatch(pattern, v):
+            if kind == "number" and m["type"] == "number" and re.search(r"\.\d{10,}$", v):
                 # Tableau writes a real number with every digit of its
                 # double ("2.7000000000000002"): the same number, at its shortest.
                 v = _shortest(v)
