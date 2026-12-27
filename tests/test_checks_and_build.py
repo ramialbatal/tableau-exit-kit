@@ -338,9 +338,7 @@ def test_plan_reads_each_cards_values_once(demo):
 @pytest.mark.parametrize("answer,ok", [
     (values_answer(["Furniture", "Office Supplies", "Technology", None]), True),
     (values_answer(["Furniture", "Technology"], total=5), False),          # not read in full
-    (values_answer(["Furniture", "Tech, Inc", "Technology"]), False),      # a comma
-    (values_answer(["Furniture", "Technology", "O'Neil"]), False),         # a quote
-    (values_answer(["Furniture", "Technology", "’quoted"]), False),   # a look-alike
+    (values_answer(["Furniture", "Technology", "x" * 101]), False),        # too long for a pick
     (values_answer(["Office Supplies"]), False),                           # saved picks gone
     (values_answer([str(i) for i in range(201)] + ["Furniture", "Technology"]), False),
     ({"error": "Access Denied"}, False),
@@ -351,9 +349,30 @@ def test_judge_reads_a_cards_values(demo, answer, ok):
     (c,) = plan["controls"]
     got = checks.judge(plan, {}, {c["blank"]: answer})["controls"][c["blank"]]
     if ok:
-        assert got == {"values": ["Furniture", "Office Supplies", "Technology"]}
+        # The rows with no value are a pick of their own, Tableau's "Null".
+        assert got == {"values": ["Furniture", "Office Supplies", "Technology", "~"]}
     else:
         assert got["reason"]["code"] == "TEK-N013"
+
+
+@pytest.mark.parametrize("odd", ["Tech, Inc", "O'Neil", "’quoted", "", " padded", "é\\"])
+def test_a_value_a_pick_cannot_hold_is_sent_in_hexadecimal(demo, odd):
+    """A comma, a quote, a look-alike of one: the list has the value as its
+    bytes, the page and the report its own text."""
+    from exitkit import params, report
+    inv, cat, q, plan = demo
+    (c,) = plan["controls"]
+    code = "=" + odd.encode().hex()
+    assert params.choice(odd) == code and params.plain(code) == odd and params.safe_choice(code) is False
+    assert params.choice("~") == "=7e" and params.plain("~") == "Null"         # the text "~" is not "Null"
+    chk = checks.judge(plan, _passed(plan), {c["blank"]: values_answer(["Furniture", "Technology", odd])})
+    assert chk["controls"][c["blank"]] == {"values": ["Furniture", "Technology", code]}
+    out = build.build(inv, q, chk, "demo-billing", cat)
+    (f,) = [f for f in out["filters"] if f["blank"] == c["blank"]]
+    assert f["rule"]["items"]["enum"] == ["Furniture", "Technology", code]
+    assert report._rule_words(f).endswith(f"Furniture, Technology, {odd}.")
+    import html
+    assert f'value="{code}"><span>{html.escape(odd)}</span>' in out["documents"]["files/index.html"]["text"]
 
 
 def _passed(plan):

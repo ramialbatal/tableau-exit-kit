@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.1, the current release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.2, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -297,9 +297,14 @@ is mapped by kind:
 
 Known limits, each one reported per filter:
 
-- A value that contains a quote, a backslash, a backtick or a comma cannot
-  be passed in a blank. A list with such a value gets no control: the filter
-  stays at its saved picks (TEK-N013).
+- A value of a list that contains a quote, a backslash, a comma or another
+  sign a pick cannot have is sent as "=" and its bytes in hexadecimal, as a
+  click's value is, and the query looks for the field in that form too. It
+  cannot end the text it is written in, nor be taken for two picks. The
+  page and the report show the value's own text. A list with a value of
+  more than 100 characters gets no control: the filter stays at its saved
+  picks (TEK-N013).
+- The rows with no value are the pick "Null", sent as "~".
 - A list read from the data is fixed at migration time. A value that appears
   later is missing until the migration is run again.
 - Filtering on the page instead of in the query is not used for charts with
@@ -846,9 +851,27 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.1). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.2). |
 
 ## 19. Changes since v0.1
+
+### v0.57 (a list takes a value with a comma or a quote, and "Null")
+
+A card whose field had one value with a comma, a quote or an unusual sign
+("O'Brien", "Smith, John") stayed at its saved picks. Such a value is now a
+pick like any other, sent as "=" and its bytes in hexadecimal
+(`params.choice`), the form a click's value already has. A text field's
+condition looks for it both ways: `x IN UNNEST(SPLIT('{{b}}', ','))` or
+`CONCAT('=', TO_HEX(CAST(x AS BYTES)))` in the same list. The rule still
+lists every allowed pick, and no pick can hold a quote or a comma, so the
+blank stays inside its text. Left at their saved picks: a list of more than
+200 values, and one with a value of more than 100 characters.
+
+The rows with no value are a pick too, Tableau's "Null": "~", which no text
+is (the text "~" is sent as "=7e"). It is offered where the field has such
+rows, first in the list. A card that excludes leaves a row out only where
+it is a pick, so rows with no value stay unless "Null" is ticked, as in
+Tableau (section 7.3).
 
 ### v0.56 (more long functions split; no output changes)
 

@@ -882,15 +882,43 @@ def test_a_one_value_card_saved_at_all(tmp_path):
     assert c["one"] is True and c["default"] == ""
 
 
-@pytest.mark.parametrize("filters,why", [
-    (categorical("none:region:nk", ['&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;']), "a saved value with a comma"),
-    (categorical("none:region:nk", ["%null%"]), "a saved NULL"),
-])
-def test_a_card_this_cannot_do_stays_at_its_saved_values(tmp_path, filters, why):
-    _, w = compile_book(tmp_path, rows="[ds].[none:category:nk]", cols="[ds].[sum:sales:qk]",
-                        filters=filters, dashboards=card("none:region:nk"))
-    assert w["status"] == "compiled", why
-    assert w["controls"] == [] and "{{" not in w["sql"], why
+def test_a_card_has_a_pick_for_the_rows_with_no_value(tmp_path):
+    """Tableau's "Null" in a card's list. Orders 5 and 7 have no region: 7 + 50."""
+    shelves = {"rows": "[ds].[none:region:nk]", "cols": "[ds].[sum:sales:qk]"}
+    none, everything = [(None, 57.0)], [("East", 27.0), ("O'Neil, \"x\"", 0.0), ("West", 105.0), (None, 57.0)]
+    for exclude, saved, alone, with_east in (
+            (False, ["%null%", '"East"'], none, [("East", 27.0), (None, 57.0)]),
+            (True, ["%null%"], everything[:3], [("O'Neil, \"x\"", 0.0), ("West", 105.0)])):
+        flt = categorical("none:region:nk", saved, exclude=exclude)
+        _, fixed = compile_book(tmp_path, **shelves, filters=flt)
+        _, w = compile_book(tmp_path, **shelves, filters=flt, dashboards=card("none:region:nk"))
+        (c,) = w["controls"]
+        assert c["default"] == (["~"] if exclude else ["East", "~"])
+        assert by_region(run(fill(w["sql"], ",".join(c["default"])))) == by_region(run(fixed["sql"]))
+        assert by_region(run(fill(w["sql"], "~"))) == by_region(alone)
+        assert by_region(run(fill(w["sql"], "East,~"))) == by_region(with_east)
+        assert by_region(run(fill(w["sql"], ""))) == by_region(everything)
+    # Left out, a value: the rows with no value stay, as Tableau keeps them.
+    assert by_region(run(fill(w["sql"], "East"))) == by_region(everything[1:])
+    assert None in [v for (v,) in run(c["values_sql"])]
+
+
+def test_a_card_takes_a_value_with_a_comma_and_quotes(tmp_path):
+    """Such a value is sent as its bytes in hexadecimal, so it cannot end the
+    text it is written in, nor be taken for two picks."""
+    odd = "O'Neil, \"x\""
+    code = "=" + odd.encode().hex()
+    for exclude in (False, True):
+        shelves = {"rows": "[ds].[none:region:nk]", "cols": "[ds].[sum:sales:qk]", "filters": categorical(
+            "none:region:nk", ['&quot;O&apos;Neil, \\&quot;x\\&quot;&quot;'], exclude=exclude)}
+        _, fixed = compile_book(tmp_path, **shelves)
+        _, w = compile_book(tmp_path, **shelves, dashboards=card("none:region:nk"))
+        (c,) = w["controls"]
+        assert c["default"] == [code]
+        assert by_region(run(fill(w["sql"], code))) == by_region(run(fixed["sql"]))
+        both = by_region(run(fill(w["sql"], "East," + code)))
+        assert both == by_region([(None, 57.0), ("West", 105.0)] if exclude else [("East", 27.0), (odd, 0.0)])
+    assert sorted(v for (v,) in run(c["values_sql"]) if v) == ["East", odd, "West"]
 
 
 def test_a_card_that_excludes_takes_the_values_to_leave_out(tmp_path):
@@ -907,14 +935,6 @@ def test_a_card_that_excludes_takes_the_values_to_leave_out(tmp_path):
     assert by_region(run(fill(w["sql"], ""))) == by_region(
         [("East", 27.0), ("O'Neil, \"x\"", 0.0), ("West", 105.0), (None, 57.0)])
     assert by_region(run(fill(w["sql"], "A,B"))) == by_region(run(fixed["sql"].replace("('A')", "('A', 'B')")))
-    # Rows with no value, left out in the workbook, stay out: the card is for the others.
-    shelves["filters"] = categorical("none:category:nk", ["%null%"], exclude=True)
-    _, fixed = compile_book(tmp_path, **shelves)
-    _, w = compile_book(tmp_path, **shelves, dashboards=card("none:category:nk"))
-    assert w["controls"][0]["default"] == []
-    assert by_region(run(fill(w["sql"], ""))) == by_region(run(fixed["sql"]))
-    assert "IS NOT NULL" in fixed["sql"] and by_region(run(fill(w["sql"], "A"))) == by_region(
-        [("East", 20.0), ("West", 5.0), (None, 50.0)])
     # A card of one value has nothing to leave out: it stays as saved.
     _, one = compile_book(tmp_path, **shelves, dashboards=card("none:category:nk", "dropdown"))
     assert one["controls"] == [] and "{{" not in one["sql"]

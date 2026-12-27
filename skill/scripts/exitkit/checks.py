@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 
 from . import TOOL_VERSION, geo, rules
-from .params import MAX_CHOICES, safe_choice
+from .params import MAX_CHOICES, NO_VALUE, choice
 from .catalogue import _table_path, connections, stored
 from .errors import StopError, reason as _reason
 from .parse import _is_bigquery, member
@@ -291,9 +291,10 @@ def _count(value) -> int | None:
     return n if n >= 0 else None
 
 
-def _one_column(answer) -> tuple[list | None, str | None]:
+def _one_column(answer, empty: bool = False) -> tuple[list | None, str | None]:
     """The non-empty values of a one-column answer, read in full, or (None,
-    why not). Shared by a card's values and a map's place names."""
+    why not); with `empty`, a None too where a row has no value. Shared by
+    a card's values and a map's place names."""
     err = _error_of(answer)
     if err:
         return None, err
@@ -310,7 +311,7 @@ def _one_column(answer) -> tuple[list | None, str | None]:
             v = cells[0]["v"]
         except (KeyError, IndexError, TypeError):
             return None, "an answer of an unexpected shape"
-        if v is not None:
+        if v is not None or empty:
             out.append(v)
     return out, None
 
@@ -318,15 +319,17 @@ def _one_column(answer) -> tuple[list | None, str | None]:
 def _values(answer) -> tuple[list | None, str | None]:
     """The values a card offers, from the connector's answer to its values
     query: (values, None), or (None, why not)."""
-    out, why = _one_column(answer)
+    out, why = _one_column(answer, empty=True)
     if out is None:
         return None, why
     if len(out) > MAX_CHOICES:
         return None, f"more than {MAX_CHOICES} values"
     if not out:
         return None, "no values"
-    if not all(safe_choice(v) for v in out):
-        return None, "a value with a comma, a quote or a sign a list cannot hold"
+    # The rows with no value are a pick of their own; a text may be too long for one.
+    out = [NO_VALUE if v is None else choice(v) for v in out]
+    if None in out:
+        return None, "a value of more than 100 characters"
     return out, None
 
 
