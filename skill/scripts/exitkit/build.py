@@ -1099,7 +1099,7 @@ class _Page:
 
 
 def build(inv: dict, queries: dict, checks: dict, project: str | None = None, cat: dict | None = None,
-          status: str | None = None) -> dict:
+          status: str | None = None, said: str | None = None) -> dict:
     """One plan per Claude dashboard: its title and its documents. status is
     stage 7's, once it has run: every status but "verified" is one line under
     the title, so a viewer sent the link knows what the numbers are.
@@ -1126,7 +1126,7 @@ def build(inv: dict, queries: dict, checks: dict, project: str | None = None, ca
         '<meta name="dash-one-writer">\n<meta name="dash-form" content="dashboard">\n'
         f"<style>{CSS}</style>\n"
         f'<header class="tek-head"><h1>{html.escape(title)}</h1>'
-        + (f'<p class="tek-status" id="status">{html.escape(SHOWN[status or "unverified"])}</p>'
+        + (f'<p class="tek-status" id="status">{html.escape(said or SHOWN[status or "unverified"])}</p>'
            if (status or "unverified") in SHOWN else "")
         + "</header>\n"
         + _controls(bar) + "\n"
