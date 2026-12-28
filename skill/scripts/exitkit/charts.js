@@ -246,7 +246,7 @@
     cards.forEach((c) => { if (PAINT.has(c)) PAINT.get(c)(); });
   };
   // Lights the values of a mark, or nothing (no row).
-  const shine = (how, s, r, names) => {
+  const shine = (how, s, r, names, again = how === 'select') => {
     const to = s.lights && s.lights[how], next = new Map();
     if (!to) return;
     if (r) {
@@ -257,8 +257,16 @@
     }
     const last = next.size ? JSON.stringify([s.card, r, names && [...names]]) : undefined;
     // The same mark clicked again lets go.
-    if (how === 'select' && last === LAST.select) glow(how, new Map()); else glow(how, next, last);
+    if (again && last === LAST[how]) glow(how, new Map()); else glow(how, next, last);
   };
+  // A finger cannot point: it "leaves" as soon as it lifts, and moves to
+  // scroll. So the pointer lights by passing (hover_), a finger by a tap
+  // (press), which stays until the same tap again or one on an empty place.
+  // A click does not say what made it in every browser; the press before does.
+  let finger = false;
+  document.addEventListener('pointerdown', (ev) => { finger = ev.pointerType === 'touch'; }, true);
+  const hover_ = (ev, s, r, names) => { if (ev.pointerType !== 'touch') shine('hover', s, r, names); };
+  const press = (s, r, names) => { if (finger) shine('hover', s, r, names, true); };
   // A legend lights its values on the other charts its own chart's marks do.
   const shineKeys = (s, field, ids) => {
     const next = new Map();
@@ -333,10 +341,11 @@
     const at = (ev, then) => {
       const td = ev.target.closest('td'), n = td ? td.cellIndex : 0;
       if (td) then(rows[td.parentElement.sectionRowIndex], n < (s.once || 0) ? new Set(s.columns.slice(0, n + 1).map((c) => c.name)) : undefined);
+      return Boolean(td);
     };
-    el.onclick = (ev) => at(ev, (r, names) => tap(s, r, names));
-    el.onpointermove = (ev) => at(ev, (r, names) => shine('hover', s, r, names));
-    el.onpointerleave = () => shine('hover', s);
+    el.onclick = (ev) => at(ev, (r, names) => { tap(s, r, names); press(s, r, names); }) || press(s);
+    el.onpointermove = (ev) => at(ev, (r, names) => hover_(ev, s, r, names));
+    el.onpointerleave = (ev) => hover_(ev, s);
   }
 
   // --- bars, lines and pies ---------------------------------------------------
@@ -981,9 +990,9 @@
     if (!s.picks && !s.lights) return;
     const under = (ev) => can.get(ev.target.closest('td, th')) || [];
     if (taps(s)) can.forEach((_, e) => { e.style.cursor = 'pointer'; });
-    tab.addEventListener('click', (ev) => tap(s, ...under(ev)));
-    tab.addEventListener('pointermove', (ev) => shine('hover', s, ...under(ev)));
-    tab.addEventListener('pointerleave', () => shine('hover', s));
+    tab.addEventListener('click', (ev) => { tap(s, ...under(ev)); press(s, ...under(ev)); });
+    tab.addEventListener('pointermove', (ev) => hover_(ev, s, ...under(ev)));
+    tab.addEventListener('pointerleave', (ev) => hover_(ev, s));
   }
 
   // Lines: one, or one per value of a series, over dates, numbers or names.
@@ -1336,7 +1345,8 @@
       const spots = svg.selectAll('path, circle').filter((m) => m && m.r), under = (ev) => d3.select(ev.target).datum() || {};
       lit(s, () => { const on = bright(s); spots.style('opacity', (m) => (!on || on(m.r, stands.get(m.L)) ? null : FAINT)); });
       if (taps(s)) { spots.style('cursor', 'pointer'); svg.on('click', (ev) => tap(s, under(ev).r, stands.get(under(ev).L))); }
-      svg.on('pointermove', (ev) => shine('hover', s, under(ev).r, stands.get(under(ev).L))).on('pointerleave', () => shine('hover', s));
+      svg.on('pointermove', (ev) => hover_(ev, s, under(ev).r, stands.get(under(ev).L))).on('pointerleave', (ev) => hover_(ev, s))
+        .on('click.press', (ev) => press(s, under(ev).r, stands.get(under(ev).L)));
       return svg.node();
     }));
     if (!by.down.length && !by.across.length) box.prepend(...drawn);
@@ -2288,7 +2298,11 @@
       return d3.least(awake.filter((q) => q.near && Math.abs(q.tipAt.x - px) < 40 && Math.abs(q.tipAt.y - py) < 40), (q) => Math.hypot(q.tipAt.x - px, q.tipAt.y - py));
     };
     const choose = (m) => tap(s, m && m.r, m && m.L.stands), point = (m) => shine('hover', s, m && m.r, m && m.L.stands);
-    const away = (ev) => { leave(ev); point(); };
+    const away = (ev) => { leave(ev); if (!ev || ev.pointerType !== 'touch') point(); };
+    f.svg.on('click.press', (ev) => {
+      const at = d3.select(ev.target).datum(), m = find(...d3.pointer(ev, g.node()));
+      if (at && at.head) press(s, ...at.head); else press(s, m && m.r, m && m.L.stands);
+    });
     if (taps(s)) {
       f.svg.on('click', (ev) => {
         const at = d3.select(ev.target).datum();
@@ -2300,7 +2314,7 @@
       let m = find(px, py);
       if (taps(s)) f.svg.style('cursor', m ? 'pointer' : null);
       const named = !m && d3.select(ev.target).datum();
-      if (named && named.head) shine('hover', s, ...named.head); else point(m);
+      if (named && named.head) hover_(ev, s, ...named.head); else if (ev.pointerType !== 'touch') point(m);
       const rule = !m && ruled.find((q) => q.hit(px, py));
       if (rule) { ring.style('display', 'none'); f.tip.show(ev, tipLines(...rule.show)); return; }
       if (!m) {

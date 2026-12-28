@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.3, the current release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.4, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -850,9 +850,21 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.3). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.4). |
 
 ## 19. Changes since v0.1
+
+### v0.59 (a tap highlights, on a phone)
+
+Found in the first live test, on a phone. Highlighting by pointing was let
+go on `pointerleave`, which a touch screen sends as soon as the finger
+lifts: a tap lit nothing. Now the mouse lights by passing and lets go by
+leaving, as before, and a finger lights by a tap (`press` in charts.js),
+which stays while the page scrolls, until the same tap again or one on an
+empty place of a chart. The tap is read from `click`, not `pointerdown`,
+which a scroll sends too. Click to filter is as it was. tests/test_touch.py
+runs each kind of chart (bars, table, crosstab, map) with a mouse and with
+a finger.
 
 ### v0.58 (two faults found by review of the cards)
 

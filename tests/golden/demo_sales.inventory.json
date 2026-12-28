@@ -607,7 +607,7 @@
     "Customers",
     "Loose Sheet"
   ],
-  "tool_version": "0.6.3",
+  "tool_version": "0.6.4",
   "workbook": {
     "features": [
       "ObjectModelEncapsulateLegacy",
