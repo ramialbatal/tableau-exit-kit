@@ -882,22 +882,33 @@ def _names(control: dict) -> dict:
 
 def bill_line(c: dict, limits: dict) -> str:
     """One query's billing, in words, for its card and the report."""
-    from .checks import cost_usd, cost_words, size_words
+    from .checks import billed_bytes, cost_usd, cost_words, size_words
+    billed = billed_bytes(c.get("bytes"), c.get("tables"))
     return (f"Bills to {c['billing_project']}. One run scans {size_words(c.get('bytes'))} "
-            f"at the saved filter values, {cost_words(cost_usd(c.get('bytes'), limits))} "
-            "at BigQuery's on-demand price.")
+            f"at the saved filter values{_least(c.get('bytes'), billed)}, "
+            f"{cost_words(cost_usd(billed, limits))} at BigQuery's on-demand price.")
+
+
+def _least(scanned, billed) -> str:
+    """What is billed, where BigQuery's minimum makes it more than the scan."""
+    from .checks import size_words
+    return f" and is billed as {size_words(billed)}, BigQuery's minimum" if billed and billed > (scanned or 0) else ""
 
 
 def billing_words(cost: dict) -> str:
     """Opening the page: what it scans, per billing project."""
     from .checks import cost_words, size_words
-    parts = [f"{p['project']} {size_words(p['bytes'])} ({cost_words(p['cost_usd'])})"
-             for p in cost.get("projects") or []]
+    # A plan of before the minimum was counted has no billed amount: the scan stands in.
+    def billed(p):
+        return p.get("billed_bytes", p["bytes"])
+    parts = [f"{p['project']} {size_words(p['bytes'])} scanned, {size_words(billed(p))} billed "
+             f"({cost_words(p['cost_usd'])})" for p in cost.get("projects") or []]
     if not parts:
         return ""
     return (f"Opening the dashboard runs each chart's query once, about {size_words(cost['bytes'])} "
-            f"scanned at the saved filter values, {cost_words(cost['cost_usd'])} at BigQuery's "
-            f"on-demand price of ${cost['price_per_tib_usd']:g} per TiB. Billed by project: "
+            f"scanned at the saved filter values and {size_words(billed(cost))} billed (BigQuery bills "
+            f"at least 10 MB for each table a query reads), {cost_words(cost['cost_usd'])} at BigQuery's "
+            f"on-demand price of ${cost['price_per_tib_usd']:g} per TiB. By project: "
             + "; ".join(parts) + ".")
 
 

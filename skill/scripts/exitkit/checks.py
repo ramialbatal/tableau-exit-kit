@@ -37,14 +37,26 @@ CHECKS_SCHEMA_VERSION = 2
 DEFAULT_LIMITS = {"max_bytes": 100 * 10**9, "max_rows": 10_000, "job_timeout_ms": 120_000,
                   "price_per_tib_usd": 6.25}
 TIB = 2**40
+# On demand, BigQuery bills at least 10 MB for each table a query reads, and
+# at least 10 MB for a query.
+MIN_BILLED = 10 * 2**20
 
 
 def is_project_id(text) -> bool:
     return isinstance(text, str) and bool(text) and all(ch.isalnum() or ch in "-_.:" for ch in text)
 
 
+def billed_bytes(n_bytes: int | None, tables) -> int | None:
+    """The least BigQuery bills for a query that scans n_bytes of these
+    tables: the dry run gives one count for all of them, so a small table
+    beside a large one may add a little more."""
+    if n_bytes is None:
+        return None
+    return max(n_bytes, MIN_BILLED * max(1, len(tables or [])))
+
+
 def cost_usd(n_bytes: int | None, limits: dict) -> float | None:
-    """The estimated on-demand cost of scanning n_bytes, in US dollars."""
+    """The estimated on-demand cost of n_bytes billed, in US dollars."""
     if n_bytes is None:
         return None
     price = limits.get("price_per_tib_usd", DEFAULT_LIMITS["price_per_tib_usd"])
@@ -405,7 +417,7 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
     out = []
     for w in plan_doc["worksheets"]:
         entry = {"name": w["name"], "status": w["status"], "reason": w["reason"],
-                 "bytes": None, "cost_usd": None, "rows": None, "tables": w["tables"],
+                 "bytes": None, "billed_bytes": None, "cost_usd": None, "rows": None, "tables": w["tables"],
                  "run_sql": w["run_sql"], "billing_project": w.get("billing_project")}
         if w["status"] != "to_check":
             entry["status"] = "refused" if w["status"] == "refused" else "skipped"
@@ -429,7 +441,8 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
             entry.update(status="failed", reason=_reason("TEK-T203", "a byte count that is not a number"))
             out.append(entry)
             continue
-        entry["cost_usd"] = cost_usd(entry["bytes"], lim)
+        entry["billed_bytes"] = billed_bytes(entry["bytes"], entry["tables"])
+        entry["cost_usd"] = cost_usd(entry["billed_bytes"], lim)
         if entry["bytes"] > lim["max_bytes"]:
             entry.update(status="failed", reason=_reason("TEK-T204", f"{entry['bytes']} bytes"))
             out.append(entry)
@@ -475,16 +488,17 @@ def judge(plan_doc: dict, results: dict, values: dict | None = None) -> dict:
 
 
 def cost_per_open(worksheets: list, limits: dict) -> dict:
-    """What one opening of the dashboard scans and costs, at the saved filter
-    values, per billing project: one run of each passed query."""
+    """What one opening of the dashboard scans, is billed and costs, at the
+    saved filter values, per billing project: one run of each passed query."""
     by: dict = {}
     for w in worksheets:
         if w["status"] == "passed" and w.get("billing_project"):
             p = by.setdefault(w["billing_project"], {"project": w["billing_project"],
-                                                     "worksheets": [], "bytes": 0})
+                                                     "worksheets": [], "bytes": 0, "billed_bytes": 0})
             p["worksheets"].append(w["name"])
             p["bytes"] += w["bytes"] or 0
-    projects = [p | {"cost_usd": cost_usd(p["bytes"], limits)} for _, p in sorted(by.items())]
-    total = sum(p["bytes"] for p in projects)
+            p["billed_bytes"] += billed_bytes(w["bytes"] or 0, w.get("tables"))
+    projects = [p | {"cost_usd": cost_usd(p["billed_bytes"], limits)} for _, p in sorted(by.items())]
+    total, billed = (sum(p[k] for p in projects) for k in ("bytes", "billed_bytes"))
     return {"price_per_tib_usd": limits.get("price_per_tib_usd", DEFAULT_LIMITS["price_per_tib_usd"]),
-            "projects": projects, "bytes": total, "cost_usd": cost_usd(total, limits)}
+            "projects": projects, "bytes": total, "billed_bytes": billed, "cost_usd": cost_usd(billed, limits)}

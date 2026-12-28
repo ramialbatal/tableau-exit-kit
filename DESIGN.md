@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.4, the current release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.5, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -850,9 +850,22 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.4). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.5). |
 
 ## 19. Changes since v0.1
+
+### v0.60 (the cost counts BigQuery's minimum)
+
+Found in the first live test: seven queries on a table of 29 KB were told
+as "109 KB scanned, under $0.01", but on demand BigQuery bills at least
+10 MB for each table a query reads and at least 10 MB for a query.
+`checks.billed_bytes` is the scan or that minimum, whichever is more; the
+cost per run and `cost_per_open` are worked out from it. The scan is still
+told as it is, and what is billed beside it: `billed_bytes` in checks.json
+and the build plan, a "Billed per run" column in the report, and on the
+page where the minimum is more than the scan. It is the least that is
+billed: the dry run gives one count for all a query's tables, so a small
+table beside a large one may add a little more.
 
 ### v0.59 (a tap highlights, on a phone)
 
