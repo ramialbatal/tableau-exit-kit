@@ -21,7 +21,7 @@ guesses, do the work:
 3. **Build** one query per chart.
 4. **Check** each query on BigQuery: a dry run, then one real run.
 5. **Build** a Claude dashboard whose charts query BigQuery live.
-6. **Verify** it by running every query again, and against Tableau's numbers if you give them.
+6. **Verify** it by running every query again, and against Tableau's own numbers, read from BigQuery's job history or from a download you give.
 7. **Report** what migrated, what did not, and why.
 
 A sheet that cannot migrate gets a card on the dashboard saying why. A

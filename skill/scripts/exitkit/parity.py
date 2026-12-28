@@ -34,6 +34,9 @@ AS_DISPLAYED = "matches_as_displayed"
 FAILED = "failed"
 NOTHING = "nothing_to_compare"
 NOT_READABLE = "not_readable"
+# Tableau itself shows no mark, by the user's word: nothing to compare, so
+# neither a match nor a difference.
+EMPTY_IN_TABLEAU = "empty_in_tableau"
 
 
 class NotReadable(Exception):
@@ -176,13 +179,18 @@ def _norm_agg(name: str) -> str:
     return agg + "|" + _norm(s)
 
 
-def line_up(columns: list, header: list) -> list:
+def line_up(columns: list, header: list, named: dict | None = None) -> list:
     """For each of the query's columns, the index of Tableau's column with
     the same name (ignoring case, signs and a total's prefix), else, when
     the counts match, the one in the same place among those left. A name is
     the column's label, its alias, or its "source": the column of the data
     it is, as it is, in a query of one row per row of the data. Tableau may
     answer two such sheets with one query, of the columns of both."""
+    if named is not None:
+        # Told which is which (history.py, from the SQL Tableau sent): no name is guessed.
+        if any(named.get(c["name"]) not in header for c in columns):
+            raise NotReadable("Tableau's answer does not have the columns its query was matched by")
+        return [header.index(named[c["name"]]) for c in columns]
     if len(header) < len(columns):
         raise NotReadable(f"{len(header)} columns in Tableau's numbers, {len(columns)} in the query")
     out, taken = [None] * len(columns), set()
@@ -285,7 +293,7 @@ def _unpivot_measure_values(header: list, rows: list) -> tuple:
 
 
 def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False,
-            totals: frozenset = frozenset()) -> dict:
+            totals: frozenset = frozenset(), named: dict | None = None) -> dict:
     """columns: the query's columns ({name, label, role, type}). ours and
     theirs: (header, rows). Returns {outcome, rows, mismatches, ...}."""
     o_header, o_rows = ours
@@ -296,7 +304,7 @@ def compare(columns: list, ours: tuple, theirs: tuple, shown: bool = False,
     t_header, t_rows = _unpivot_measure_values(*theirs)
     if [c["name"] for c in columns] != o_header:
         raise NotReadable("the query's answer does not have the query's columns")
-    where = line_up(columns, t_header)
+    where = line_up(columns, t_header, named)
     t_rows = _own_values(columns, where, t_rows)
     dims = [i for i, c in enumerate(columns) if c["role"] == "dimension"]
     if totals:
@@ -419,14 +427,18 @@ def check(columns: list, ours_answer: dict, truth: dict, totals: dict | None = N
           hidden: tuple = ()) -> dict:
     """One worksheet. truth: {"kind": "export", "text": ...} or
     {"kind": "answer", "answer": ...}, with "taken_at" and "filters" as the
-    person gave them. totals: the query's, if it has any. hidden: the columns
+    person gave them, or {"kind": "empty"}: empty in Tableau, by their word.
+    An answer may come with "columns" (ours -> Tableau's, by name). totals: the query's, if it has any. hidden: the columns
     the page never shows (a number a field is sorted by). Never raises: an unreadable input is an outcome."""
     base = {"source": truth.get("kind"), "taken_at": truth.get("taken_at"),
-            "filters": truth.get("filters")}
+            "filters": truth.get("filters")} | {k: truth[k] for k in ("job_id", "answer_is", "read_at") if truth.get(k)}
     try:
         if truth.get("unreadable"):
             raise NotReadable(truth["unreadable"])
         ours = read_answer(ours_answer)
+        if truth.get("kind") == "empty":
+            return base | {"outcome": EMPTY_IN_TABLEAU, "rows": len(ours[1]), "seen_at": truth.get("seen_at"),
+                           "note": truth.get("note"), "mismatches": []}
         keep = [i for i, h in enumerate(ours[0]) if h not in hidden]
         ours = ([ours[0][i] for i in keep], [[r[i] for i in keep] for r in ours[1]])
         if totals and totals["name"] in ours[0]:
@@ -441,6 +453,7 @@ def check(columns: list, ours_answer: dict, truth: dict, totals: dict | None = N
         else:
             raise NotReadable("Tableau's numbers of an unknown kind")
         names = frozenset({"Grand Total", "Total", *totals.get("called", ())}) if totals else frozenset()
-        return base | compare(columns, ours, theirs, shown=truth.get("kind") == "export", totals=names)
+        return base | compare(columns, ours, theirs, shown=truth.get("kind") == "export", totals=names,
+                              named=truth.get("columns"))
     except NotReadable as e:
         return base | {"outcome": NOT_READABLE, "detail": str(e), "mismatches": []}

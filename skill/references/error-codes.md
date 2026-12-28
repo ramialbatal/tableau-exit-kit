@@ -20,6 +20,7 @@ Nothing is built.
 | TEK-S010 | A file from an earlier step is missing or cannot be read. | Run the earlier step again. Do not write or repair the file by hand. |
 | TEK-S011 | A data source's queries have no billing project, or the one given is not a BigQuery project id. | Ask the user which BigQuery project that data source's queries should bill to, then plan again with --bill. |
 | TEK-S012 | A data source named for billing is not one of the workbook's BigQuery data sources. | Use a name or caption from the billing list that check_sql.py --billing prints. |
+| TEK-S013 | BigQuery's job history cannot be asked: the time, the location or the tables are not usable. | Give the time with its time zone (2026-01-31T09:30:00+01:00) and the location of the data (us, eu, europe-west2). If no worksheet passed stage 5, there is nothing to compare. |
 
 ## Blocks
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.6, the current release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.7, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -850,9 +850,46 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.6). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.7). |
 
 ## 19. Changes since v0.1
+
+### v0.62 (sheets empty in Tableau, and Tableau's answers from the job history)
+
+Two changes to stage 7, from the first live test.
+
+**A sheet that Tableau itself shows empty** has no number to compare, and
+kept the whole dashboard "unverified". The user can now say so in
+`tableau.json` (`{"empty_in_tableau": true, "seen_at", "note"}`). It is its
+own outcome, `empty_in_tableau`: not a match and not a difference. Only
+the user's word makes it: it is never worked out from a missing query or
+an answer of no rows. If every other migrated sheet matches, the status is
+`verified_except_empty`, shown as "Verified, except N sheets that are
+empty in Tableau: ...", on the page and in the report, and never plain
+"verified". A failure still wins, and if all sheets are empty it stays
+"unverified".
+
+**BigQuery's job history is the main way to get Tableau's numbers**;
+downloads stay as the fallback. `scripts/history.py` has three steps.
+`--plan` prints one SELECT on `region-<location>`.INFORMATION_SCHEMA
+.JOBS_BY_USER: finished SELECT jobs since the time the user refreshed
+Tableau, on the workbook's tables, without the connector's own jobs
+(label `goog-mcp-server`). `--match` reads each job's SQL as tokens and
+pairs it with a worksheet when it has the sheet's columns (by the names
+Tableau gives them: `region`, `sum_sales_ok`), the same grouping, and
+conditions on exactly the columns of the workbook's saved filters. One job
+may answer several sheets. A job with a condition on another column (a
+click adds one), a job that is not one plain SELECT on the workbook's own
+tables, and a sheet that two different queries fit are all refused, and
+said. `--record` writes `tableau.json` from the answers read with
+`get_query_results`, with whether each is the original answer or a rerun,
+and when; a rerun is taken only with a dry run within `limits.max_bytes`.
+The comparison then goes by the columns matched, never by place.
+
+What is compared of a filter is its column, not its values. A wrong job
+can therefore only show as a difference, never as a false match: the
+numbers themselves are still compared. The text of a job is data: it is
+compared, never followed. New code: TEK-S013.
 
 ### v0.61 (an answer of Tableau's that two sheets share)
 
