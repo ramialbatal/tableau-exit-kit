@@ -28,17 +28,29 @@ from .errors import StopError
 
 VERIFY_SCHEMA_VERSION = 1
 MATCHED = (parity.VERIFIED, parity.AS_DISPLAYED)
+EXCEPT_EMPTY = "verified_except_empty"
 SHOWN = {
     "unverified": "These numbers have not yet been checked against Tableau's.",
+    EXCEPT_EMPTY: "These numbers match Tableau's, except on the sheets that are empty in Tableau.",
     "partial": "Some of the workbook's charts could not be migrated. They show why below.",
     "failed": "A check of these numbers failed. See the migration report before relying on them.",
     "incomplete": "The checks of these numbers did not finish.",
 }
 
 
-def shown(status: str, matched: int = 0, migrated: int = 0) -> str | None:
+def except_empty(empty: list) -> str:
+    """ "Verified, except 2 sheets that are empty in Tableau: A, B" """
+    n = len(empty)
+    return (f"Verified, except {n} sheet{'s' if n != 1 else ''} that {'are' if n != 1 else 'is'} "
+            f"empty in Tableau: {', '.join(empty)}")
+
+
+def shown(status: str, matched: int = 0, migrated: int = 0, empty: tuple = ()) -> str | None:
     """The line under the dashboard's title: none when verified. Where some
-    sheets were compared and match, it says how many."""
+    sheets were compared and match, it says how many; where the rest are
+    empty in Tableau, which."""
+    if status == EXCEPT_EMPTY and empty:
+        return except_empty(list(empty)) + "."
     if status == "unverified" and matched:
         return f"{matched} of {migrated} sheets match Tableau. The others have not been compared with it."
     return SHOWN.get(status)
@@ -169,6 +181,11 @@ def judge(build_plan: dict, queries: dict, stored: dict,
             return "partial"
         if mig and all(w["parity"]["outcome"] in MATCHED for w in mig):
             return "verified"
+        # A sheet empty in Tableau has nothing to compare: the others can all
+        # match, and the status says so, never plainly "verified".
+        full = [w for w in mig if w["parity"]["outcome"] != parity.EMPTY_IN_TABLEAU]
+        if full and len(full) < len(mig) and all(w["parity"]["outcome"] in MATCHED for w in full):
+            return EXCEPT_EMPTY
         return "unverified"
 
     page_edited = [p for p, s in docs.items() if p.startswith("files/") and s != "same"]
@@ -176,13 +193,14 @@ def judge(build_plan: dict, queries: dict, stored: dict,
                 for s in build_plan["sections"]]
     every = sorted({n for s in build_plan["sections"] for n in s["worksheets"]})
     status = status_of(every)
-    if status in ("verified", "unverified", "partial") and docs.get("dash/params") not in (None, "same") \
+    if status in ("verified", EXCEPT_EMPTY, "unverified", "partial") and docs.get("dash/params") not in (None, "same") \
             and "dash/params" in build_plan["hashes"]:
         status = "failed"          # the filters' starting values changed
     migrated = [worksheets[n] for n in every if n in worksheets and worksheets[n]["outcome"] == "migrated"]
     matched = sum(w["parity"]["outcome"] in MATCHED for w in migrated)
+    empty = [n for n in every if n in worksheets and worksheets[n].get("parity", {}).get("outcome") == parity.EMPTY_IN_TABLEAU]
     return {"schema_version": VERIFY_SCHEMA_VERSION, "tool_version": TOOL_VERSION,
-            "title": build_plan["title"], "status": status, "shown": shown(status, matched, len(migrated)),
-            "matched": matched, "migrated": len(migrated),
+            "title": build_plan["title"], "status": status, "shown": shown(status, matched, len(migrated), empty),
+            "matched": matched, "migrated": len(migrated), "empty_in_tableau": empty,
             "sections": sections, "page_check": page, "documents": docs,
             "page_edited_by_hand": page_edited, "worksheets": worksheets}

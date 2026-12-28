@@ -12,12 +12,14 @@ from __future__ import annotations
 import re
 
 from . import TOOL_VERSION, parity
+from . import verify as verify_mod
 from .errors import CATALOGUE
 from .build import billing_words, left_out
 from .checks import DEFAULT_LIMITS, billed_bytes, cost_usd, cost_words, size_words
 
 STATUS_WORDS = {
     "verified": "Verified: every migrated chart matched Tableau's numbers.",
+    verify_mod.EXCEPT_EMPTY: "Verified, except the sheets that are empty in Tableau.",
     "unverified": "Unverified: the dashboard is built and its queries run, but its numbers "
                   "have not been compared with Tableau's.",
     "partial": "Partial: the dashboard is built, but some charts are placeholders.",
@@ -30,6 +32,7 @@ PARITY_WORDS = {
     parity.FAILED: "Different",
     parity.NOTHING: "Both empty",
     parity.NOT_READABLE: "Could not compare",
+    parity.EMPTY_IN_TABLEAU: "Empty in Tableau",
     "none": "Not given",
 }
 OUTCOME_WORDS = {"migrated": "Migrated", "placeholder": "Not migrated", "skipped": "Not shown"}
@@ -193,9 +196,26 @@ def _differences(vws) -> list:
     if matched:
         out += ["A match covers the filter values Tableau's numbers were taken with, and no others:", ""]
         out += [f"- {n}: {p.get('filters') or 'the saved filter values'}, taken "
-                f"{p.get('taken_at') or 'at a time not given'}." for n, p in sorted(matched.items())]
+                f"{p.get('taken_at') or 'at a time not given'}{_answer_words(p)}." for n, p in sorted(matched.items())]
+        out += [""]
+    empty = {n: w["parity"] for n, w in vws.items() if w.get("parity", {}).get("outcome") == parity.EMPTY_IN_TABLEAU}
+    if empty:
+        out += ["Empty in Tableau, as the person who checked said, so there was nothing to compare. "
+                "This is neither a match nor a difference:", ""]
+        out += [f"- {n}: seen {p.get('seen_at') or 'at a time not given'}"
+                + (f"; the migrated chart has {p['rows']} rows" if p.get("rows") else "")
+                + (f". {_cell(p['note'])}" if p.get("note") else "") + ("" if str(p.get("note") or "").endswith(".") else ".")
+                for n, p in sorted(empty.items())]
         out += [""]
     return out
+
+
+def _answer_words(p: dict) -> str:
+    """Where an answer of Tableau's came from, when BigQuery's job history gave it."""
+    if not p.get("answer_is"):
+        return ""
+    how = {"original": "the answer BigQuery gave Tableau", "rerun": "Tableau's query, run again"}.get(p["answer_is"], "Tableau's query")
+    return f", from BigQuery's job history ({how}" + (f", read {p['read_at']}" if p.get("read_at") else "") + ")"
 
 
 def _not_migrated(inv, metrics, queries, checks, outcomes) -> list:
@@ -364,10 +384,12 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
     if status == "unverified" and v.get("matched"):
         words = (f"Unverified: the dashboard is built and its queries run. {v['matched']} of {v['migrated']} "
                  "sheets match Tableau; the others have not been compared with it.")
+    if status == verify_mod.EXCEPT_EMPTY and v.get("empty_in_tableau"):
+        words = verify_mod.except_empty(v["empty_in_tableau"]) + ". Every other migrated chart matched Tableau's numbers."
     out += [words if verify else "Not checked yet: the checks of stage 7 have not run.", ""]
     if build_plan.get("sections") and v.get("sections"):
         out += ["| Tableau dashboard | Status |", "|---|---|"]
-        out += [f"| {_cell(s['name'])} | {s['status'].capitalize()} |" for s in v["sections"]]
+        out += [f"| {_cell(s['name'])} | {s['status'].capitalize().replace('_', ' ')} |" for s in v["sections"]]
         out += [""]
     if verify and status != "verified":
         out += ["Viewers see this status in a line under the dashboard's title.", ""]

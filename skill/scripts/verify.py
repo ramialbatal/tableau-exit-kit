@@ -14,7 +14,9 @@
         --check, --runs  the files db_get wrote for the page's own check and
                    runs documents, where they exist
         --tableau  {"<worksheet>": {"file": "export.csv"} or {"answer": ...},
-                   with "taken_at" and "filters"}: Tableau's numbers
+                   with "taken_at" and "filters"}: Tableau's numbers; or
+                   {"empty_in_tableau": true, "seen_at": ..., "note": ...}
+                   where the user says the sheet is empty in Tableau
         Writes DIR/verify.json: a status for the dashboard and each section.
 
 Prints one JSON object on stdout. Exit codes: 0 ok, 2 wrong command line,
@@ -63,15 +65,22 @@ def _tableau(path: Path) -> dict:
         raise StopError("TEK-S010", "tableau.json: not {worksheet: {file or answer}}")
     out = {}
     for name, t in given.items():
-        base = {"taken_at": t.get("taken_at"), "filters": t.get("filters")}
-        if "file" in t:
+        base = {"taken_at": t.get("taken_at"), "filters": t.get("filters")} \
+            | {k: t[k] for k in ("job_id", "answer_is", "read_at") if isinstance(t.get(k), str)} \
+            | ({"columns": t["columns"]} if isinstance(t.get("columns"), dict) else {})
+        if t.get("empty_in_tableau") is True:
+            # Only the person can say so: it is never worked out from a missing query.
+            out[name] = {"kind": "empty", "seen_at": t.get("seen_at"), "note": t.get("note")}
+        elif "file" in t:
             f = (path.parent / t["file"]) if not Path(t["file"]).is_absolute() else Path(t["file"])
             try:
                 out[name] = base | {"kind": "export", "text": parity.decode(f.read_bytes())}
             except (OSError, parity.NotReadable) as e:
                 out[name] = base | {"kind": "export", "text": "", "unreadable": str(e)}
+        elif "answer" in t:
+            out[name] = base | {"kind": "answer", "answer": t["answer"]}
         else:
-            out[name] = base | {"kind": "answer", "answer": t.get("answer")}
+            out[name] = base | {"kind": "answer", "unreadable": "neither a file nor an answer was given"}
     return out
 
 

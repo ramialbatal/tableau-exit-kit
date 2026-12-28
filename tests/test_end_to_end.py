@@ -16,6 +16,7 @@ import pytest
 import build_dashboard
 import check_sql
 import compile as compile_cli
+import history as history_cli
 import inventory
 import report as report_cli
 import translate
@@ -47,7 +48,8 @@ def answer(sql: str, dry: bool = False) -> dict:
     con.execute("CREATE TABLE orders (order_id BIGINT, order_date DATE, region VARCHAR, "
                 "category VARCHAR, customer_id BIGINT, sales DOUBLE, profit DOUBLE)")
     con.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)", orders())
-    duck = sqlglot.transpile(sql.replace(f"`{PROJECT}.sales.orders`", "orders"),
+    duck = sqlglot.transpile(sql.replace(f"`{PROJECT}.sales.orders`", "orders")
+                             .replace(f"`{PROJECT}.sales`.`orders`", "orders"),      # as Tableau writes it
                              read="bigquery", write="duckdb")[0]
     cur = con.execute(duck)
     rows = cur.fetchall()
@@ -69,6 +71,32 @@ def run(main, *argv) -> dict:
     got = json.loads(buf.getvalue())
     assert code == 0, got
     return got
+
+
+# What Tableau sends BigQuery for "Sales by Region", with its saved filter.
+TABLEAU_SQL = (f"SELECT `orders`.`region` AS `region`,\n  SUM(`orders`.`sales`) AS `sum_sales_ok`\n"
+               f"FROM `{PROJECT}.sales`.`orders` `orders`\n"
+               "WHERE (`orders`.`category` IN ('Furniture', 'Technology'))\nGROUP BY 1")
+
+
+def job_history(out, answers):
+    """Stage 7, step 4: Tableau's own answer for a sheet, from BigQuery's job
+    history, added to tableau.json."""
+    planned = run(history_cli.main, "--plan", "--out", out, "--since", "2026-12-28T09:00:00+00:00", "--location", "US")
+    assert "`region-us`.INFORMATION_SCHEMA.JOBS_BY_USER" in planned["sql"] and f"'{PROJECT}.sales.orders'" in planned["sql"]
+    jobs = {"schema": {"fields": [{"name": n} for n in ("job_id", "created", "query")]}, "jobComplete": True, "totalRows": "2",
+            "rows": [{"f": [{"v": "job_a"}, {"v": "2026-12-28T09:05:00Z"}, {"v": TABLEAU_SQL}]},
+                     {"f": [{"v": "job_b"}, {"v": "2026-12-28T09:06:00Z"}, {"v": "DROP TABLE `x.y.z`"}]}]}
+    (out / "jobs.json").write_text(json.dumps(jobs))
+    matched = run(history_cli.main, "--match", "--out", out, "--jobs", out / "jobs.json")
+    assert list(matched["matched"]) == ["Sales by Region"] and matched["matched"]["Sales by Region"]["job_id"] == "job_a"
+    assert "job_b" in matched["jobs_refused"] and "Monthly Sales" in matched["not_matched"] and matched["location"] == "us"
+    theirs = answer(json.loads((out / "history.json").read_text())["matched"]["Sales by Region"]["sql"])
+    (out / "job-answers.json").write_text(json.dumps({"job_a": {"answer": theirs, "answer_is": "original",
+                                                                "read_at": "2026-12-28T09:30:00Z"}}))
+    recorded = run(history_cli.main, "--record", "--out", out, "--results", out / "job-answers.json")
+    assert recorded["worksheets"] == ["Sales by Region"] and recorded["without"] == {}
+    assert len(json.loads((out / "tableau.json").read_text())) == 2          # what was given before is kept
 
 
 def test_the_whole_run(tmp_path):
@@ -123,6 +151,7 @@ def test_the_whole_run(tmp_path):
     first = vp["run"][0]["worksheet"]
     (out / "tableau.json").write_text(json.dumps({first: {"answer": answers[first], "taken_at": "2026-12-14",
                                                           "filters": "as saved"}}))
+    job_history(out, answers)
     judge = ["--judge", "--out", out, "--answers", out / "answers.json", "--tableau", out / "tableau.json"]
     for c, f in stored.items():
         judge += ["--stored", f"{c}={f}"]
@@ -131,6 +160,8 @@ def test_the_whole_run(tmp_path):
     assert set(v["documents"].values()) == {"same"}
     assert v["worksheets"][first]["parity"]["outcome"] in ("verified", "as_displayed")
     assert verified["dashboard_status"] == "partial"       # one sheet is a placeholder
+    from_history = v["worksheets"]["Sales by Region"]["parity"]
+    assert from_history["outcome"] == "verified" and from_history["answer_is"] == "original" and from_history["job_id"] == "job_a"
 
     # The status goes on the page; nothing else changes.
     again = run(build_dashboard.main, *build, "--verify", out / "verify.json")
@@ -140,3 +171,4 @@ def test_the_whole_run(tmp_path):
     run(report_cli.main, "--out", out)
     text = (out / "migration-report.md").read_text()
     assert "Partial" in text and first in text
+    assert "from BigQuery's job history (the answer BigQuery gave Tableau, read 2026-12-28T09:30:00Z)" in text

@@ -233,9 +233,7 @@ def test_the_status_says_how_many_sheets_match(built):
     assert verify.shown("unverified") == verify.SHOWN["unverified"] and verify.shown("verified", 7, 7) is None
     assert verify.shown("failed", 3, 7) == verify.SHOWN["failed"]
     # With no placeholder, that is the dashboard's status: on the page and in the report.
-    plan = _plan(out) | {"outcomes": {n: o for n, o in out["outcomes"].items() if o == "migrated"},
-                         "sections": [s | {"worksheets": [n for n in s["worksheets"] if out["outcomes"][n] == "migrated"]}
-                                      for s in out["sections"]]}
+    plan = _all_migrated(out)
     v = verify.judge(plan, q, out["documents"], page, answers, {n: {"kind": "answer", "answer": answers[n]} for n in names})
     said = f"2 of {len(answers)} sheets match Tableau"
     assert v["status"] == "unverified" and v["shown"].startswith(said)
@@ -246,6 +244,83 @@ def test_the_status_says_how_many_sheets_match(built):
     assert said in html_ and "not yet been checked" not in html_
     none = verify.judge(plan, q, out["documents"], page, answers, {})
     assert none["matched"] == 0 and "have not been compared with Tableau's" in report.render(inv, cat, q, chk, plan, none)
+
+
+def _all_migrated(out):
+    """The plan with no placeholder: every sheet left is a migrated one."""
+    return _plan(out) | {"outcomes": {n: o for n, o in out["outcomes"].items() if o == "migrated"},
+                         "sections": [s | {"worksheets": [n for n in s["worksheets"] if out["outcomes"][n] == "migrated"]}
+                                      for s in out["sections"]]}
+
+
+EMPTY = {"kind": "empty", "seen_at": "2026-12-28 10:00 CET", "note": "No rows for this quarter yet"}
+
+
+def test_a_sheet_empty_in_tableau_is_neither_a_match_nor_a_failure(built):
+    inv, cat, q, chk, out, answers = built
+    plan, page = _all_migrated(out), verify.page_check(None, None)
+    one, *rest = sorted(answers)
+    truth = {n: {"kind": "answer", "answer": answers[n]} for n in rest} | {one: EMPTY}
+    v = verify.judge(plan, q, out["documents"], page, answers, truth)
+    p = v["worksheets"][one]["parity"]
+    assert p["outcome"] == parity.EMPTY_IN_TABLEAU and p["seen_at"] == EMPTY["seen_at"] and p["note"] == EMPTY["note"]
+    assert v["matched"] == len(rest) and v["empty_in_tableau"] == [one]
+    said = f"Verified, except 1 sheet that is empty in Tableau: {one}."
+    assert v["status"] == verify.EXCEPT_EMPTY != "verified" and v["shown"] == said
+    # On the page, and in the report.
+    html_ = build.build(inv, q, chk, "demo-billing", cat, v["status"], v["shown"])["documents"]["files/index.html"]["text"]
+    assert 'id="status"' in html_ and said.split(":")[0] in html_
+    text = report.render(inv, cat, q, chk, plan, v)
+    assert said in text and "Verified: every migrated chart matched" not in text
+    assert "| Empty in Tableau |" in text and "No rows for this quarter yet" in text and EMPTY["seen_at"] in text
+    assert "Viewers see this status in a line under the dashboard's title." in text
+    # Two of them: both named, in the plural.
+    two, *others = rest
+    v2 = verify.judge(plan, q, out["documents"], page, answers,
+                      {n: {"kind": "answer", "answer": answers[n]} for n in others} | {one: EMPTY, two: EMPTY})
+    assert v2["shown"] == f"Verified, except 2 sheets that are empty in Tableau: {', '.join(v2['empty_in_tableau'])}."
+    assert sorted(v2["empty_in_tableau"]) == sorted([one, two])
+
+
+def test_a_failure_wins_over_a_sheet_empty_in_tableau(built):
+    inv, cat, q, chk, out, answers = built
+    plan, page = _all_migrated(out), verify.page_check(None, None)
+    one, bad, *rest = sorted(answers)
+    wrong = json.loads(json.dumps(answers[bad]))
+    wrong["rows"][0]["f"][-1]["v"] = "123456789"
+    truth = {n: {"kind": "answer", "answer": answers[n]} for n in rest} | {one: EMPTY, bad: {"kind": "answer", "answer": wrong}}
+    v = verify.judge(plan, q, out["documents"], page, answers, truth)
+    assert v["worksheets"][bad]["parity"]["outcome"] == parity.FAILED
+    assert v["status"] == "failed" and v["shown"] == verify.SHOWN["failed"] and v["empty_in_tableau"] == [one]
+    # And a sheet not compared at all keeps it unverified, with the count of those that match.
+    v = verify.judge(plan, q, out["documents"], page, answers,
+                     {n: {"kind": "answer", "answer": answers[n]} for n in rest} | {one: EMPTY})
+    assert v["status"] == "unverified" and v["shown"].startswith(f"{len(rest)} of {len(answers)} sheets match Tableau")
+
+
+def test_all_sheets_empty_in_tableau_stays_unverified(built):
+    inv, cat, q, chk, out, answers = built
+    plan = _all_migrated(out)
+    v = verify.judge(plan, q, out["documents"], verify.page_check(None, None), answers, {n: EMPTY for n in answers})
+    assert v["status"] == "unverified" and v["matched"] == 0 and v["shown"] == verify.SHOWN["unverified"]
+    assert sorted(v["empty_in_tableau"]) == sorted(answers)
+    assert "Unverified" in report.render(inv, cat, q, chk, plan, v)
+
+
+def test_only_the_person_s_word_makes_a_sheet_empty_in_tableau(built, tmp_path):
+    import verify as verify_cli
+    inv, cat, q, chk, out, answers = built
+    (tmp_path / "t.json").write_text(json.dumps({
+        "Said": {"empty_in_tableau": True, "seen_at": "today", "note": "blank"},
+        "Not said": {"empty_in_tableau": "yes"}, "Nor this": {"empty_in_tableau": False}}))
+    got = verify_cli._tableau(tmp_path / "t.json")
+    assert got["Said"] == {"kind": "empty", "seen_at": "today", "note": "blank"}
+    assert "unreadable" in got["Not said"] and "unreadable" in got["Nor this"]
+    # A sheet with nothing given for it, or an answer of no rows, is never taken for one.
+    plan, one = _all_migrated(out), sorted(answers)[0]
+    v = verify.judge(plan, q, out["documents"], verify.page_check(None, None), answers,
+                     {one: {"kind": "answer", "answer": answers[one] | {"rows": [], "totalRows": "0"}}})
+    assert v["empty_in_tableau"] == [] and v["worksheets"][one]["parity"]["outcome"] == parity.FAILED
 
 
 def test_status_line_on_the_page(built):
