@@ -159,6 +159,95 @@ def test_a_failed_page_check_fails(built):
     assert v["status"] == "failed" and "labels_cut" in page["detail"]
 
 
+# One answer of Tableau's for two sheets (found in the first live test): the
+# columns of both, named as the data names them.
+SPREAD = [{"name": "weight_g", "label": "Weight (g)", "role": "dimension", "type": "real", "source": "body_mass_g"},
+          {"name": "species", "label": "Species", "role": "dimension", "type": "string", "source": "species"}]
+PENGUINS = [["3750", "Adelie"], ["3750", "Adelie"], ["3800", "Adelie"], ["5000", "Gentoo"]]
+SHARED = ("body_mass_g", "flipper_length_mm", "species")
+
+
+def shared(rows):
+    return {"kind": "answer", "answer": answer(rows, SHARED)}
+
+
+def test_a_sheet_is_found_in_an_answer_two_sheets_share():
+    theirs = shared([["3750", "181", "Adelie"], ["5000", "230", "Gentoo"], ["3800", "186", "Adelie"], ["3750", "190", "Adelie"]])
+    out = parity.check(SPREAD, answer(PENGUINS, ("weight_g", "species")), theirs)
+    assert out["outcome"] == parity.VERIFIED, out
+    assert out["rows"] == out["rows_tableau"] == 4          # two penguins of one weight are two rows
+
+
+def test_a_real_difference_in_a_shared_answer_is_found():
+    theirs = shared([["3750", "181", "Adelie"], ["5000", "230", "Gentoo"], ["3800", "186", "Adelie"], ["3900", "190", "Adelie"]])
+    out = parity.check(SPREAD, answer(PENGUINS, ("weight_g", "species")), theirs)
+    assert out["outcome"] == parity.FAILED and out["mismatch_count"] == 2, out
+    # A row too few is a difference too.
+    assert parity.check(SPREAD, answer(PENGUINS, ("weight_g", "species")), shared(theirs["answer"] and [
+        ["3750", "181", "Adelie"], ["5000", "230", "Gentoo"], ["3800", "186", "Adelie"]]))["outcome"] == parity.FAILED
+
+
+def test_an_extra_column_and_a_name_not_found_is_never_guessed():
+    theirs = shared([["3750", "181", "Adelie"]])
+    for cols in ([{**c, "source": None} for c in SPREAD],                                  # a query that groups has no source
+                 [SPREAD[0] | {"source": "body_mass"}, SPREAD[1]]):                        # another column of the data
+        out = parity.check(cols, answer(PENGUINS[:1], ("weight_g", "species")), theirs)
+        assert out["outcome"] == parity.NOT_READABLE and "not every one of the query's found by name" in out["detail"], out
+    # As many columns, and one not found by name: still by its place, as before.
+    two = {"kind": "answer", "answer": answer([["3750", "Adelie"]], ("f0_", "species"))}
+    assert parity.check([{**c, "source": None} for c in SPREAD], answer(PENGUINS[:1], ("weight_g", "species")), two)["outcome"] == parity.VERIFIED
+
+
+def test_only_a_field_as_it_is_in_a_query_of_rows_goes_by_its_source(built):
+    assert verify._source("none:body_mass_g:qk") == "body_mass_g" and verify._source("none:a:b:nk") == "a:b"
+    assert verify._source("sum:sales:qk") is None and verify._source("region") is None
+    inv, cat, q, chk, out, answers = built
+    seen = {}
+    real = parity.check
+
+    def spy(cols, *a, **k):
+        seen[tuple(c["name"] for c in cols)] = [c["source"] for c in cols]
+        return real(cols, *a, **k)
+    grouped = next(w for w in q["worksheets"] if w["name"] in answers and not w.get("rows_only")
+                   and any(c["field"].startswith("none:") for c in w["columns"]))
+    key = tuple(c["alias"] for c in grouped["columns"])
+    rows = q | {"worksheets": [w | {"rows_only": True} if w is grouped else w for w in q["worksheets"]]}
+    truth = {grouped["name"]: {"kind": "answer", "answer": answers[grouped["name"]]}}
+    try:
+        parity.check = spy
+        verify.judge(_plan(out), q, out["documents"], verify.page_check(None, None), answers, truth)
+        assert set(seen.pop(key)) == {None}
+        verify.judge(_plan(out), rows, out["documents"], verify.page_check(None, None), answers, truth)
+        assert [s for s in seen[key] if s]
+    finally:
+        parity.check = real
+
+
+def test_the_status_says_how_many_sheets_match(built):
+    inv, cat, q, chk, out, answers = built
+    page = verify.page_check(None, None)
+    names = sorted(answers)[:2]
+    v = verify.judge(_plan(out), q, out["documents"], page, answers, {n: {"kind": "answer", "answer": answers[n]} for n in names})
+    assert v["matched"] == 2 and v["migrated"] == len(answers)
+    assert verify.shown("unverified", 3, 7) == "3 of 7 sheets match Tableau. The others have not been compared with it."
+    assert verify.shown("unverified") == verify.SHOWN["unverified"] and verify.shown("verified", 7, 7) is None
+    assert verify.shown("failed", 3, 7) == verify.SHOWN["failed"]
+    # With no placeholder, that is the dashboard's status: on the page and in the report.
+    plan = _plan(out) | {"outcomes": {n: o for n, o in out["outcomes"].items() if o == "migrated"},
+                         "sections": [s | {"worksheets": [n for n in s["worksheets"] if out["outcomes"][n] == "migrated"]}
+                                      for s in out["sections"]]}
+    v = verify.judge(plan, q, out["documents"], page, answers, {n: {"kind": "answer", "answer": answers[n]} for n in names})
+    said = f"2 of {len(answers)} sheets match Tableau"
+    assert v["status"] == "unverified" and v["shown"].startswith(said)
+    text = report.render(inv, cat, q, chk, plan, v)
+    assert f"Unverified: the dashboard is built and its queries run. {said}; the others" in text
+    assert "have not been compared with Tableau's" not in text
+    html_ = build.build(inv, q, chk, "demo-billing", cat, v["status"], v["shown"])["documents"]["files/index.html"]["text"]
+    assert said in html_ and "not yet been checked" not in html_
+    none = verify.judge(plan, q, out["documents"], page, answers, {})
+    assert none["matched"] == 0 and "have not been compared with Tableau's" in report.render(inv, cat, q, chk, plan, none)
+
+
 def test_status_line_on_the_page(built):
     inv, cat, q, chk, out, answers = built
     page = lambda status: build.build(inv, q, chk, "demo-billing", cat, status)["documents"]["files/index.html"]["text"]

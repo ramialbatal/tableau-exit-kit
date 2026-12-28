@@ -27,12 +27,27 @@ from . import TOOL_VERSION, parity
 from .errors import StopError
 
 VERIFY_SCHEMA_VERSION = 1
+MATCHED = (parity.VERIFIED, parity.AS_DISPLAYED)
 SHOWN = {
     "unverified": "These numbers have not yet been checked against Tableau's.",
     "partial": "Some of the workbook's charts could not be migrated. They show why below.",
     "failed": "A check of these numbers failed. See the migration report before relying on them.",
     "incomplete": "The checks of these numbers did not finish.",
 }
+
+
+def shown(status: str, matched: int = 0, migrated: int = 0) -> str | None:
+    """The line under the dashboard's title: none when verified. Where some
+    sheets were compared and match, it says how many."""
+    if status == "unverified" and matched:
+        return f"{matched} of {migrated} sheets match Tableau. The others have not been compared with it."
+    return SHOWN.get(status)
+
+
+def _source(field: str) -> str | None:
+    """The column of the data a field is, as it is: "none:body_mass_g:qk" is body_mass_g."""
+    parts = field.split(":")
+    return ":".join(parts[1:-1]) if len(parts) >= 3 and parts[0] == "none" else None
 
 
 def _hash(data) -> str:
@@ -108,8 +123,11 @@ def judge(build_plan: dict, queries: dict, stored: dict,
     """answers: worksheet -> the connector's answer to its query, run now.
     tableau: worksheet -> Tableau's numbers ({"kind": "export", "text"} or
     {"kind": "answer", "answer"}, with "taken_at" and "filters")."""
-    cols = {w["name"]: [{"name": c["alias"], "label": c["label"], "role": c["role"],
-                         "type": c["type"]} for c in w["columns"]]
+    # One row per row of the data: Tableau may name a column as the data does,
+    # and answer two such sheets with one query (parity.line_up).
+    cols = {w["name"]: [{"name": c["alias"], "label": c["label"], "role": c["role"], "type": c["type"],
+                         "source": _source(c.get("field") or "") if w.get("rows_only") else None}
+                        for c in w["columns"]]
             for w in queries["worksheets"]}
     summed = {w["name"]: w["totals"] for w in queries["worksheets"] if w.get("totals")}
     hidden = {w["name"]: tuple(c["alias"] for c in w.get("sorters") or []) for w in queries["worksheets"]}
@@ -149,7 +167,7 @@ def judge(build_plan: dict, queries: dict, stored: dict,
             return "incomplete"
         if any(w["outcome"] == "placeholder" for w in ws):
             return "partial"
-        if mig and all(w["parity"]["outcome"] in (parity.VERIFIED, parity.AS_DISPLAYED) for w in mig):
+        if mig and all(w["parity"]["outcome"] in MATCHED for w in mig):
             return "verified"
         return "unverified"
 
@@ -161,7 +179,10 @@ def judge(build_plan: dict, queries: dict, stored: dict,
     if status in ("verified", "unverified", "partial") and docs.get("dash/params") not in (None, "same") \
             and "dash/params" in build_plan["hashes"]:
         status = "failed"          # the filters' starting values changed
+    migrated = [worksheets[n] for n in every if n in worksheets and worksheets[n]["outcome"] == "migrated"]
+    matched = sum(w["parity"]["outcome"] in MATCHED for w in migrated)
     return {"schema_version": VERIFY_SCHEMA_VERSION, "tool_version": TOOL_VERSION,
-            "title": build_plan["title"], "status": status, "shown": SHOWN.get(status),
+            "title": build_plan["title"], "status": status, "shown": shown(status, matched, len(migrated)),
+            "matched": matched, "migrated": len(migrated),
             "sections": sections, "page_check": page, "documents": docs,
             "page_edited_by_hand": page_edited, "worksheets": worksheets}

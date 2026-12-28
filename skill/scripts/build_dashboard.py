@@ -44,9 +44,10 @@ def run(args) -> dict:
     catalogue.check_inventory(inv)
     cat = cli.read_json(args.metrics, "metrics.json")
     catalogue.check_catalogue(cat)
+    checked = cli.read_json(args.verify, "verify.json") if args.verify else {}
     plan = build.build(inv, cli.read_json(args.queries, "queries.json"),
                        cli.read_json(args.checks, "checks.json"), args.project, cat,
-                       cli.read_json(args.verify, "verify.json")["status"] if args.verify else None)
+                       checked.get("status"), checked.get("shown"))
     ddir = out / "dashboard"
     writes = []
     for path, body in sorted(plan["documents"].items()):

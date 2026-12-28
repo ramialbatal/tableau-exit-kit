@@ -179,7 +179,10 @@ def _norm_agg(name: str) -> str:
 def line_up(columns: list, header: list) -> list:
     """For each of the query's columns, the index of Tableau's column with
     the same name (ignoring case, signs and a total's prefix), else, when
-    the counts match, the one in the same place among those left."""
+    the counts match, the one in the same place among those left. A name is
+    the column's label, its alias, or its "source": the column of the data
+    it is, as it is, in a query of one row per row of the data. Tableau may
+    answer two such sheets with one query, of the columns of both."""
     if len(header) < len(columns):
         raise NotReadable(f"{len(header)} columns in Tableau's numbers, {len(columns)} in the query")
     out, taken = [None] * len(columns), set()
@@ -190,7 +193,7 @@ def line_up(columns: list, header: list) -> list:
     def new(c):
         return ((c.get("renamed") or {}).get("label") or c["label"],)
     for norm, keys in ((str.strip, new), (_norm_agg, lambda c: (c["label"],)),
-                       (_norm, lambda c: (c["label"], c["name"]))):
+                       (_norm, lambda c: (c["label"], c["name"], *filter(None, [c.get("source")])))):
         normed = [norm(h) for h in header]
         for i, c in enumerate(columns):
             if out[i] is not None:
@@ -204,7 +207,8 @@ def line_up(columns: list, header: list) -> list:
     left = [j for j in range(len(header)) if j not in taken]
     if len(header) > len(columns) and None in out:
         # Tableau's View Data also lists fields the view does not show (a
-        # measure Measure Names hides): only names can say which is which.
+        # measure Measure Names hides), and one answer may serve two sheets:
+        # only names can say which is which, never the place.
         raise NotReadable(f"{len(header)} columns in Tableau's numbers, {len(columns)} in the query, "
                           "and not every one of the query's found by name")
     for i in range(len(columns)):

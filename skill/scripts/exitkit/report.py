@@ -360,8 +360,11 @@ def render(inv: dict, metrics: dict, queries: dict, checks: dict, build_plan: di
             f"Dashboard: {url or 'not recorded yet'}  ",
             f"Tableau Exit Kit {TOOL_VERSION}", ""]
     out += ["## Status", ""]
-    out += [STATUS_WORDS[status] if verify else
-            "Not checked yet: the checks of stage 7 have not run.", ""]
+    words = STATUS_WORDS[status]
+    if status == "unverified" and v.get("matched"):
+        words = (f"Unverified: the dashboard is built and its queries run. {v['matched']} of {v['migrated']} "
+                 "sheets match Tableau; the others have not been compared with it.")
+    out += [words if verify else "Not checked yet: the checks of stage 7 have not run.", ""]
     if build_plan.get("sections") and v.get("sections"):
         out += ["| Tableau dashboard | Status |", "|---|---|"]
         out += [f"| {_cell(s['name'])} | {s['status'].capitalize()} |" for s in v["sections"]]

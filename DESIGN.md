@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.5, the current release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.6, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -850,9 +850,29 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.5). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.6). |
 
 ## 19. Changes since v0.1
+
+### v0.61 (an answer of Tableau's that two sheets share)
+
+Found in the first live test. Tableau may answer two sheets with one
+query: for a scatter plot and a box plot of the same rows, one answer of
+`body_mass_g`, `flipper_length_mm`, `species`. The box plot's query has
+two of those, under other names (`weight_g`, "Weight (g)"), so the
+comparison could not be read. `parity.line_up` now also finds a column by
+its "source", the column of the data it is, and leaves Tableau's other
+columns out. Only where that is sound: a field taken as it is (`none:`),
+in a query of one row per row of the data (`rows_only`). A query that
+groups would count the rows of Tableau's finer answer twice, so it has no
+source and is refused as before. With more columns in Tableau's answer,
+a column not found by name is never taken by its place. Rows keep their
+duplicates: 344 penguins are 344 rows on both sides.
+
+The status no longer says nothing was compared when some of it was:
+"3 of 7 sheets match Tableau. The others have not been compared with it.",
+on the page (`shown` in verify.json, which stage 6 now writes) and in the
+report. verify.json has the counts (`matched`, `migrated`).
 
 ### v0.60 (the cost counts BigQuery's minimum)
 
