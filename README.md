@@ -51,79 +51,57 @@ save it as `.twb` in Tableau: the skill does not need the data inside.
 
 ## What you get
 
-- A **live dashboard**: bars (stacked and side by side), lines, pies and
-  donuts, scatter plots, tables, headline numbers, filters
-  and parameters, calculated fields (level of detail too), table
-  calculations, sets, groups and bins, joins, relationships and blends, and
-  maps of countries, US states, counties, ZIP codes and cities, with layers.
-- A **migration report** in plain words.
+A **live dashboard** that reads and looks like the Tableau one, and a
+**migration report** in plain words.
+
+- **Charts in Tableau's own shapes:** bars, lines, areas, dual axes, pies,
+  scatter plots, histograms, tree maps, Gantt bars, box plots, crosstabs,
+  headline numbers, grids of small charts, and maps (countries, US states,
+  counties, ZIP codes, cities).
+- **Copied from the workbook:** titles, names, colours, sort order, number
+  formats, tooltips, labels, and where each chart stands on a dashboard.
+- **The analysis:** calculated fields (level of detail too), table
+  calculations, totals and subtotals, reference lines and trend lines,
+  sets, groups and bins, joins, unions, relationships and blends.
+- **Interaction:** filters, parameters, click to filter, and highlighting.
 
 ## Not supported yet
 
-**These stop a sheet from migrating.** It gets a card on the dashboard that
-says why; the other sheets still migrate.
+A sheet that cannot migrate gets a card on the dashboard saying why. The
+other sheets still migrate, and the report lists everything left out.
 
-- **Data:** all the files of a folder, initial SQL, BigQuery legacy
-  SQL, and some rarer relationships and blends.
-- **Maps:** shapes from a spatial file, and places such as area codes or
-  European regions. ZIP codes are dots at their centre, not filled areas.
-- **Analytics:** forecasts, clusters, and R or Python scripts (`SCRIPT_`
-  functions).
-- **Filters:** wildcard filters and a few rarer forms.
-- **Functions:** spatial functions and raw SQL (`RAWSQL_`), among others.
-- **Table calculations:** `PREVIOUS_VALUE`, and a few rarer forms.
-- **Row-level security:** sheets that use user filters or functions such as
-  `USERNAME()`. Set the rule in BigQuery instead.
+**A sheet does not migrate if it uses:**
 
-**These are left out; the sheet still migrates.** The report lists them.
+| Area | Not supported |
+|---|---|
+| Data | Initial SQL, BigQuery legacy SQL, all the files of a folder, some rarer relationships and blends |
+| Maps | Spatial files, and places such as area codes or European regions |
+| Analytics | Forecasts, clusters, R or Python scripts (`SCRIPT_`) |
+| Formulas | Spatial functions, raw SQL (`RAWSQL_`), `PREVIOUS_VALUE`, a few rarer forms |
+| Filters | Wildcard filters and a few rarer kinds |
+| Security | User filters and functions such as `USERNAME()`. Set the rule in BigQuery instead |
 
-- Dashboard actions other than click to filter and highlighting: links, going
-  to another sheet, and changing a parameter or a set.
+**The sheet migrates, but these are left out:**
+
+- Actions that open a link, go to another sheet, or change a parameter or a set.
+- Some totals: of table calculations, of most level of detail expressions,
+  and on blended or related tables. The chart says so.
 - A reference line's confidence interval.
-- Totals of table calculations (running totals, percent of total), of most
-  level of detail expressions, and on blended or related tables. The other
-  totals and subtotals are drawn. Where one is left out, the chart says so.
 - Images, web pages and extensions on a dashboard.
 - Stories (their sheets still migrate), and phone and tablet layouts.
 
-**These look different.** The numbers are the same.
+**These differ from Tableau.** The numbers are the same.
 
-- Charts are drawn in Tableau's own shapes: bars, stacks, lines, areas, dual
-  axes, grids of small charts, histograms, scatter plots, dots, Gantt bars,
-  polygons, pies and donuts, tree maps, bubbles and maps. A few layouts, such
-  as a heat map by density, are still a table with the same numbers.
-- Reference lines, bands, distributions and box plots are drawn from the
-  numbers on the chart, so they follow the filters. A line of a value the
-  chart does not have is left out, and the card says so. A distribution or a
-  box in a colour palette of Tableau's is in greys.
-- Click to filter works as in Tableau: click a mark or a name on one chart and
-  the others follow; click it again, or an empty spot, to let go. One mark is
-  chosen at a time, and each click runs the other charts' queries again. A
-  dashboard opens with nothing chosen.
-- Highlighting works as the author set it, by pointing or by a click: the same
-  values stay bright on every chart that has the field, and the rest fades. It
-  runs no query.
-- A filter card is a control of the dashboard: a list of text, whole numbers,
-  dates or true and false (also one that excludes, and with "Null" for
-  empty values), or a range. It stays at
-  the choice saved in the workbook, and the report says so, when its field
-  has more than 200 values or a value of more than 100 characters.
-- Trend lines are fitted on the page to the marks shown: straight,
-  logarithmic, exponential, power and polynomial, with their confidence bands.
-- An author's own picture shapes are plain circles.
-- Colours, a sheet's background, titles, axis titles, texts, the order of sheets and filters, and
-  where each sheet stands on a dashboard are copied from the workbook, and so
-  are hand-written tooltips and labels, and which marks have a label. Fonts,
-  text colours, borders and sizes to the pixel are not, nor are
-  a sheet drawn inside a tooltip, or a plain table's tooltip.
-- A crosstab with more fields on Detail than its names show is a plain
-  list, one row per value.
-- Past forty values, a chart's smallest share one grey, unless the workbook
-  gives them colours. Each is still drawn on its own.
-- Sort order, number formats (such as $ or %) and renamed values are carried
-  over, with exceptions: a sort the page cannot work out from its own rows
-  becomes name order, and the card says so. Date formats, and currency formats that
-  follow a country other than the US, use the dashboard's own style.
+- **Styling:** fonts, text colours, borders and exact sizes are the
+  dashboard's own. Date formats and non-US currency formats too.
+- **Filters:** a list filter with more than 200 values, or a value of more
+  than 100 characters, stays at the choice saved in the workbook.
+- **Click to filter:** one mark at a time, and the dashboard opens with
+  nothing chosen.
+- **A few chart kinds** (such as a density heat map) are shown as a table.
+- **Small things:** custom picture shapes become circles; ZIP codes are dots,
+  not areas; a chart inside a tooltip is not drawn; past forty values, the
+  smallest share one grey.
 
 ## Access, sharing and cost
 
