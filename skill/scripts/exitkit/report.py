@@ -14,7 +14,7 @@ import re
 from . import TOOL_VERSION, parity
 from .errors import CATALOGUE
 from .build import billing_words, left_out
-from .checks import DEFAULT_LIMITS, cost_usd, cost_words, size_words
+from .checks import DEFAULT_LIMITS, billed_bytes, cost_usd, cost_words, size_words
 
 STATUS_WORDS = {
     "verified": "Verified: every migrated chart matched Tableau's numbers.",
@@ -263,14 +263,18 @@ def _billing(checks, outcomes) -> list:
                 "to run queries in that project.", ""]
         if cost.get("projects"):
             out += [billing_words(cost), ""]
-        out += ["| Worksheet | Billing project | Scanned per run | Estimated cost per run |",
-                "|---|---|---|---|"]
+        out += ["| Worksheet | Billing project | Scanned per run | Billed per run | Estimated cost per run |",
+                "|---|---|---|---|---|"]
         for w in sorted(billed, key=lambda w: w["name"]):
+            least = billed_bytes(w.get("bytes"), w.get("tables"))
             out.append(f"| {_cell(w['name'])} | `{_cell(w['billing_project'])}` | "
                        f"{size_words(w.get('bytes')) if w.get('bytes') is not None else 'not measured'} | "
-                       f"{cost_words(cost_usd(w.get('bytes'), limits)) if w.get('bytes') is not None else ''} |")
+                       f"{size_words(least) if least is not None else ''} | "
+                       f"{cost_words(cost_usd(least, limits)) if least is not None else ''} |")
         out += ["", "Scans are BigQuery's dry-run estimates at the saved filter values; other "
-                "filter values scan more or less. Costs use the on-demand list price of "
+                "filter values scan more or less. On demand, BigQuery bills at least 10 MB for each "
+                "table a query reads and at least 10 MB for a query: \"Billed\" is the scan or that "
+                "minimum, whichever is more. Costs use the on-demand list price of "
                 f"${limits.get('price_per_tib_usd', DEFAULT_LIMITS['price_per_tib_usd']):g} per TiB; "
                 "a region or a capacity contract can price them differently. Reading the filter "
                 "cards' values and map places, once at build time, bills to the same project as the "

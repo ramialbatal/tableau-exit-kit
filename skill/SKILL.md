@@ -198,8 +198,10 @@ source.
 
    `OUT/checks.json` says passed, failed, refused or skipped for each
    worksheet. Only passed queries are stored. Do not decide this yourself.
-   Its `cost_per_open` says what one opening of the dashboard scans and
-   costs, per billing project. Give the user those numbers as they are.
+   Its `cost_per_open` says what one opening of the dashboard scans
+   (`bytes`), what BigQuery bills for it (`billed_bytes`: at least 10 MB for
+   each table a query reads) and what that costs, per billing project. Give
+   the user those numbers as they are.
 
 ## Stage 6: build the dashboard
 
@@ -312,8 +314,8 @@ In plain words, no file names unless they ask:
   and reason from `queries.json`.
 - If stage 5 ran: how many queries passed, and for the others, the code and
   reason from `checks.json`. Which project each query bills to, and what
-  opening the dashboard scans and costs per project (`cost_per_open`), an
-  estimate at the on-demand list price.
+  opening the dashboard scans, is billed and costs per project
+  (`cost_per_open`), an estimate at the on-demand list price.
 - If stage 6 ran: that the dashboard shows each migrated chart, and a card
   for each one that was not migrated, with the reason.
 - If stage 7 ran: the dashboard's status in one sentence, from

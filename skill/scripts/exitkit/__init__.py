@@ -1,6 +1,6 @@
 """Tableau Exit Kit: shared code for the pipeline scripts."""
 
-TOOL_VERSION = "0.6.4"
+TOOL_VERSION = "0.6.5"
 
 # Version of the inventory.json layout. Bump on any change a later stage
 # would have to know about.

@@ -145,7 +145,7 @@ def test_each_query_bills_to_its_own_project(demo):
     assert ds["Customers"] == EU and {v for k, v in ds.items() if k != "Customers"} == {"demo-project"}
     page = out["documents"]["files/index.html"]["text"]
     assert "Bills to demo-eu-data. One run scans 2.0 GB" in page
-    assert "Billed by project: demo-eu-data 2.0 GB" in page
+    assert "By project: demo-eu-data 2.0 GB scanned, 2.0 GB billed" in page
     assert out["billing"]["Customers"] == EU
 
     vplan = verify.plan(out, judged)
@@ -153,7 +153,7 @@ def test_each_query_bills_to_its_own_project(demo):
 
     md = report.render(inv, cat, q, judged, out)
     assert "## Billing" in md
-    assert "| Customers | `demo-eu-data` | 2.0 GB | about $0.01 |" in md
+    assert "| Customers | `demo-eu-data` | 2.0 GB | 2.0 GB | about $0.01 |" in md
     assert "- orders (EU): `demo-eu-data`, the project that holds its data." in md
 
 
@@ -163,6 +163,53 @@ def test_dry_run_over_the_cap_is_not_billed_and_not_counted(demo):
     judged = checks.judge(plan, answers(plan, 200 * 10**9))
     assert all(w["status"] != "passed" for w in judged["worksheets"])
     assert judged["cost_per_open"]["projects"] == [] and judged["cost_per_open"]["bytes"] == 0
+
+
+@pytest.mark.parametrize("scanned,tables,billed", [
+    (None, ["a"], None),
+    (16_000, ["a"], 10 * 2**20),                    # a small table: the minimum of a query
+    (16_000, ["a", "b", "c"], 30 * 2**20),          # and of each table it reads
+    (25 * 2**20, ["a", "b", "c"], 30 * 2**20),
+    (2 * 10**9, ["a", "b"], 2 * 10**9),             # past the minimum: what is scanned
+    (0, [], 10 * 2**20),
+])
+def test_what_is_billed_is_at_least_bigquerys_minimum(scanned, tables, billed):
+    assert checks.billed_bytes(scanned, tables) == billed
+
+
+def test_a_small_scan_is_billed_and_costed_at_the_minimum(demo):
+    """Found in the first live test: 109 KB scanned by seven queries is 70 MB billed."""
+    inv, cat, q = demo
+    plan = checks.plan(inv, cat, q)
+    judged = checks.judge(plan, answers(plan, 16_000))
+    passed = [w for w in judged["worksheets"] if w["status"] == "passed"]
+    least = [checks.MIN_BILLED * len(w["tables"]) for w in passed]
+    assert passed and [w["bytes"] for w in passed] == [16_000] * len(passed)         # the scan is told as it is
+    assert [w["billed_bytes"] for w in passed] == least
+    assert [w["cost_usd"] for w in passed] == [checks.cost_usd(n, plan["limits"]) for n in least]
+    cost = judged["cost_per_open"]
+    assert cost["bytes"] == 16_000 * len(passed) and cost["billed_bytes"] == sum(least)
+    assert cost["cost_usd"] == checks.cost_usd(sum(least), plan["limits"]) > checks.cost_usd(cost["bytes"], plan["limits"])
+    assert [p["billed_bytes"] for p in cost["projects"]] == [sum(least)]
+
+    out = build.build(inv, q, judged, cat=cat)
+    assert out["cost_per_open"] == cost
+    page = out["documents"]["files/index.html"]["text"]
+    one = passed[0]
+    assert (f"One run scans 16 KB at the saved filter values and is billed as "
+            f"{checks.size_words(one['billed_bytes'])}, BigQuery&#x27;s minimum") in page
+    assert f"scanned at the saved filter values and {checks.size_words(sum(least))} billed" in page
+    md = report.render(inv, cat, q, judged, out)
+    assert "| Scanned per run | Billed per run | Estimated cost per run |" in md
+    assert f"| 16 KB | {checks.size_words(one['billed_bytes'])} | under $0.01 |" in md
+    assert "bills at least 10 MB for each table" in md
+
+
+def test_a_scan_past_the_minimum_says_nothing_of_it(demo):
+    inv, cat, q = demo
+    plan = checks.plan(inv, cat, q)
+    page = build.build(inv, q, checks.judge(plan, answers(plan, 2 * 10**9)), cat=cat)["documents"]["files/index.html"]["text"]
+    assert "One run scans 2.0 GB at the saved filter values, about $0.01" in page and "is billed as" not in page
 
 
 def test_old_checks_file_needs_a_project_to_build(demo):
