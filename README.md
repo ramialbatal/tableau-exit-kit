@@ -116,11 +116,11 @@ other sheets still migrate, and the report lists everything left out.
   Sharing it with live data needs an organization plan; elsewhere, only you see numbers.
 - **Each viewer's own access applies.** Someone who cannot read a table sees
   no numbers for the charts that use it.
-- **Queries cost money.** Each data source's queries are billed to the
-  project you confirm for it, during the migration and every time the
-  dashboard loads. Viewers need permission to run queries in that project.
-  The dashboard and the report show how much data each opening scans.
-  A chart whose query would scan more than 100 GB is not migrated.
+- **You choose who pays.** Queries are billed to the BigQuery project you
+  confirm, and they run each time someone opens the dashboard, so viewers
+  need permission to run queries in that project. The report shows how much
+  data each opening scans. A chart that would scan more than 100 GB is not
+  migrated.
 - **No secrets copied.** Extract data is never opened; usernames, servers
   and tokens are left out.
 
