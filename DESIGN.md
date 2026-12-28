@@ -444,7 +444,7 @@ This list is built, with many more functions since (section 19;
 `rules.SUPPORTED_FUNCTIONS` is the whole list). Some forms are left out on
 purpose, because what Tableau does is not confirmed: a backslash in text,
 dates written in a locale's own form, and `DATE` of text.
-`skill/references/tableau-to-sql.md` lists them, and lists which rules still
+`docs/tableau-to-sql.md` lists them, and lists which rules still
 have to be confirmed against Tableau.
 
 `MEDIAN` and `PERCENTILE` are read from the sorted list of a mark's values.
@@ -769,13 +769,12 @@ tableau-exit-kit/
       report.py                # stage 8
       census.py                # counts what a set of workbooks uses
     references/
-      tableau-to-sql.md        # what each rule assumes, and what is confirmed
       error-codes.md           # every stop and flag: code, message, what to do
     assets/geo/                # map outlines, cities and ZIP code centres
   tests/                       # pytest; workbooks/ holds hand-written demo workbooks
   truth/                       # workbooks checked in Tableau, and Tableau's exports
   evaluation/                  # public workbooks the skill is measured on
-  docs/                        # images for the README
+  docs/                        # the picture for the README; notes on the translation rules
   tools/                       # packaging, coverage, truth workbooks, map data, sandbox data
   .github/workflows/ci.yml
   .github/workflows/release.yml  # a version tag publishes the zip
@@ -1525,9 +1524,10 @@ Superstore ones on BigQuery 75.3% -> 77.5%.
 ### v0.26 (other people's Superstore workbooks on BigQuery)
 
 Pathway step 2. Tableau's Superstore sample data (10,194 orders) loaded into
-the sandbox (`superstore` dataset, tools/make_superstore_csv.py), and the 98
-public workbooks built on it repointed there as a company would
-(tools/superstore_eval.py). 553 of their 734 sheets (75%) compile; 37
+the sandbox (`superstore` dataset), and the 98
+public workbooks built on it repointed there as a company would. (The two
+scripts that did this were one-off and are no longer in the repository: the
+data and the workbooks they need are not either.) 553 of their 734 sheets (75%) compile; 37
 workbooks whole. All 553 queries run on the data, and BigQuery accepts all
 89 kinds of query among them. Of the rest, 78 need columns this Superstore
 has not (Global Superstore's Market, Shipping Cost), the others the known
@@ -1536,7 +1536,7 @@ gaps (TEK-F020, F024, T102...).
 The numbers, against Tableau: four of these workbooks (LOD calculations,
 Top N, parameters, quarters, joins of Orders, People and Returns, maps,
 bins, ranks) opened in Tableau Desktop 2026.3 on the same Superstore file,
-and every migrated sheet's View Data compared (superstore_eval.py compare):
+and every migrated sheet's View Data compared:
 34 of 34 match. The exports are not stored: the data is Tableau's and the
 workbooks carry no licence. What the comparing changed: parity tells apart
 two columns of one name by their aggregation, allows float's error at the

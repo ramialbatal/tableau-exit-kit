@@ -1,6 +1,6 @@
 # Translation rules: what is settled and what is not
 
-The rules themselves are in `scripts/exitkit/rules.py`. Every rule has an
+The rules themselves are in `skill/scripts/exitkit/rules.py`. Every rule has an
 exact expected result in `tests/test_translate.py`.
 
 This file lists what each rule assumes about Tableau. A rule marked
