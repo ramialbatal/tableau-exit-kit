@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built (skill 0.6.7, the current release); this design is kept up to date with the code |
+| Status | Built (skill 0.6.8, the current release); this design is kept up to date with the code |
 | Date | First written 13 December 2026; last updated 27 December 2026 |
 | Name | `tableau-exit-kit` |
 
@@ -850,9 +850,20 @@ Answered since v0.1:
 | M3 | Query compiler | Golden tests and truth fixtures pass for filter order, `FIXED` with filters, NULLs and joins. **Done.** Checked against numbers from Tableau itself (`truth/`). |
 | M4 | SQL checks and dashboard builder | A demo workbook becomes a loading Claude dashboard, stored equals generated, and an interrupted run resumes without duplicates. **Done**, but for resuming a run interrupted halfway through the writes. |
 | M5 | Parity check and report | The demo migration reports Verified. **Done**: stage 7 reads Tableau's downloads, and 65 truth sheets match. |
-| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.7). |
+| M6 | Publish | Public repository, README, one demo workbook. **Done**: released as a zip (0.6.8). |
 
 ## 19. Changes since v0.1
+
+### v0.63 (the number Tableau groups a sheet of one number by)
+
+Found in the live test of the job history. For a sheet with no dimension
+Tableau sends `SELECT COUNT(...) AS cnt_species_ok, 1.1000000000000001 AS
+X__alias__0 ... GROUP BY 2`: a number it makes up, to group by. The match
+took that column for a grouping and refused the job. A column that is one
+number or one text is now no grouping. A condition a click adds, and a
+real column more in the grouping, are refused as before. Where a Refresh
+sends no query, SKILL.md now asks for the sheet opened alone with
+`:refresh=yes` in its link.
 
 ### v0.62 (sheets empty in Tableau, and Tableau's answers from the job history)
 

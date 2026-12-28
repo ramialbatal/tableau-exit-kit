@@ -312,7 +312,12 @@ saved selection in this version.
 
    e. A worksheet with no job was probably shown from Tableau's cache. Ask
       the user to refresh that dashboard once more and repeat b to d once.
-      If it still has none, leave it out: the report says "Not given".
+      If Refresh still sends no query, ask them to open that sheet on its
+      own with `:refresh=yes` in the link, which makes Tableau ask BigQuery
+      again. It must come before any `#`, for example
+      `.../views/<workbook>/<sheet>?:embed=y&:refresh=yes`. Then repeat b
+      to d once more. If the sheet still has no job, leave it out: the
+      report says "Not given".
 
    The fallback, for a worksheet the history cannot give: a file the user
    downloaded from Tableau (on the sheet, Download, then Data or Crosstab).

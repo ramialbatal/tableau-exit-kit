@@ -133,6 +133,27 @@ def test_no_job_is_said_and_never_taken_for_an_empty_sheet():
     assert found([SALES], ("j1", "t", f"SELECT `orders`.`region` AS `region`, `orders`.`sales` AS `sum_sales_ok` {FROM}"))["matched"] == {}
 
 
+COUNT = sheet("Count", col("count_of_species", "cnt:species:qk"))
+# What Tableau sends for a sheet with no dimension: it groups by a number it makes up.
+DUMMY = "SELECT COUNT(`orders`.`species`) AS `cnt_species_ok`, 1.1000000000000001 AS `X__alias__0` " + FROM
+
+
+def test_the_number_tableau_makes_up_to_group_by_is_no_grouping():
+    out = found([COUNT], ("j1", "t", DUMMY + " GROUP BY 2"))
+    assert out["matched"]["Count"]["columns"] == {"count_of_species": "cnt_species_ok"} and out["not_matched"] == {}
+    # The same query with the condition a click adds is still refused.
+    clicked = found([COUNT], ("j1", "t", DUMMY + " WHERE (`orders`.`species` = 'Adelie') GROUP BY 2"))
+    assert clicked["matched"] == {} and "a filter the workbook does not save (species): a click adds one" in clicked["not_matched"]["Count"]
+    # And a real column more in the grouping is another grouping.
+    finer = DUMMY.replace(" FROM", ", `orders`.`island` AS `island` FROM") + " GROUP BY 2, 3"
+    out = found([COUNT], ("j1", "t", finer))
+    assert out["matched"] == {} and "cache" in out["not_matched"]["Count"]
+    assert found([SALES], ("j1", "t", BOTH.replace(" FROM", ", `orders`.`segment` AS `segment` FROM") + ", 4"))["matched"] == {}
+    # A made-up text is the same; a sheet of rows never takes a grouped answer.
+    assert found([COUNT], ("j1", "t", DUMMY.replace("1.1000000000000001", "'x'") + " GROUP BY 2"))["matched"]
+    assert found([ROWS], ("j1", "t", DUMMY + " GROUP BY 2"))["matched"] == {}
+
+
 def test_a_sheet_whose_columns_are_no_plain_fields_is_left_to_a_download():
     odd = sheet("Odd", {"alias": "x", "field": "Measure Names", "role": "dimension", "label": "X", "type": "string"})
     assert "give a download from Tableau" in found([odd], ("j1", "t", BOTH))["not_matched"]["Odd"]

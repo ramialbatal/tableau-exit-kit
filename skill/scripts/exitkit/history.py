@@ -135,6 +135,8 @@ def shape(sql: str, allowed: set) -> dict:
         if not named and not all(t.kind == "quoted" or t.text == "." for t in it):
             return {"refused": "a column with no name"}
         items.append({"alias": it[-1].text, "expr": [t.text for t in expr],
+                      # Tableau groups a sheet with no dimension by a number it makes up.
+                      "constant": len(expr) == 1 and expr[0].kind in ("number", "string"),
                       "summed": any(t.kind == "word" and t.text.upper() in AGGREGATES and k + 1 < len(expr)
                                     and expr[k + 1].text == "(" for k, t in enumerate(expr))})
     grouped = set()
@@ -218,7 +220,7 @@ def fit(want: dict, job: dict, tables: list) -> tuple:
             return None, {"why": "it groups its rows"}
     else:
         dims = {named[c["alias"]]["alias"] for c in want["columns"] if c["dim"]}
-        kept = {it["alias"] for it in job["items"] if not it["summed"]}
+        kept = {it["alias"] for it in job["items"] if not it["summed"] and not it["constant"]}
         if kept != dims or (dims and not job["groups"]) or any(not it["grouped"] for it in job["items"] if not it["summed"] and job["groups"]) \
                 or any(not named[c["alias"]]["summed"] for c in want["columns"] if not c["dim"]):
             return None, {"why": "another grouping"}
